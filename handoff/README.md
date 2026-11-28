@@ -2,7 +2,7 @@
 
 When a chat gets close to its context limit, these hooks make the agent run the
 `state-closeout` skill once in closeout mode: tag what the session did, graduate each item to its home, queue the rest in `BACKLOG.md`, and rewrite this branch's STATE file in the repo (`STATE.md` on trunk, `STATE-<branch-slug>.md` committed on a branch). No HANDOFF/handoffs files; STATE-<slug> is the handoff. A paste block for a new chat is `state-closeout` handoff mode, on demand. The skill does not push to main.
-`context-guard.ps1` still copies the transcript to `~\.claude\compaction-backups\` before compaction. That copy is a backup of the chat, not the handoff record.
+`context-guard.ps1` still copies the transcript to `~\.claude\compaction-backups\` before compaction. That copy is a backup of the chat, not the handoff record. The weekly `Workstation-PruneCaches` task (`workstation\maintenance\prune-caches.ps1`) deletes files there older than 30 days.
 
 All of these run from the workstation-core plugin (decision D-2026-11-26-hooks-in-plugin). `install.ps1` copies no
 hook files and writes no hook entries, `statusLine` or `~\.cursor\hooks.json`.

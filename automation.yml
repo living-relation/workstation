@@ -92,10 +92,10 @@ automations:
     check_cmd: python3 scripts/test_gen_code_index.py
   - id: install
     script: install.ps1
-    helpers: [preflight.ps1, ownership-notes.ps1, link-skills.ps1, workstation/make-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py]
+    helpers: [preflight.ps1, ownership-notes.ps1, link-skills.ps1, workstation/make-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
     trigger: manual
     reads: [toolkit.psd1, memory/templates/**, instructions/**, handoff/**, memory/hooks/**, skills/**, claude/**]
-    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk]
+    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, per-user scheduled task Workstation-PruneCaches (no backups, no .bak files)]
     committed: no
     auto_commit: false
     enabled: true
@@ -132,9 +132,10 @@ automations:
     run_cmd: python3 scripts/repo_profile.py scan
   - id: uninstall
     script: uninstall.ps1
+    helpers: [scripts/test_install_no_backups.py]
     trigger: manual
-    reads: [Projects _claude automation-installed-files.txt]
-    writes: [removes only what install.ps1 recorded]
+    reads: [Projects _claude automation-installed-files.txt, the Workstation-PruneCaches scheduled task]
+    writes: [removes only what install.ps1 recorded, and the Workstation-PruneCaches task while it runs prune-caches.ps1 (no backups, no .bak files)]
     committed: no
     auto_commit: false
     enabled: true
@@ -158,9 +159,9 @@ automations:
     enabled: true
   - id: health-check
     script: workstation/health/workstation-status.ps1
-    helpers: [workstation/health/workstation-common.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-app-locks.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
+    helpers: [workstation/health/workstation-common.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-app-locks.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
     trigger: manual
-    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, app-lock rule files]
+    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, app-lock rule files, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log]
     writes: []
     committed: no
     auto_commit: false
@@ -185,6 +186,17 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/cursor-worker/tests/test-cursor-worker.ps1
+  - id: prune-caches
+    script: workstation/maintenance/prune-caches.ps1
+    helpers: [workstation/maintenance/prune-lib.ps1, workstation/maintenance/tests/test-prune-caches.ps1]
+    trigger: scheduled weekly and 15 min after sign-in via install (per-user task Workstation-PruneCaches); also manual
+    reads: [UV_CACHE_DIR or LOCALAPPDATA uv cache, npm_config_cache or LOCALAPPDATA npm-cache, LOCALAPPDATA Claude Logs, USERPROFILE .claude compaction-backups]
+    writes: [outside the repo - uv cache prune, npm cache verify, deletes rotated Claude Desktop logs and compaction-backups files older than -MaxAgeDays (default 30), appends one line to LOCALAPPDATA Workstation logs prune-caches.log]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/maintenance/prune-caches.ps1 -WhatIf
+    check_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/maintenance/tests/test-prune-caches.ps1
   - id: cleanup-legacy
     script: cleanup-legacy.ps1
     trigger: manual

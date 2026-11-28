@@ -1,7 +1,9 @@
 <#
 .SYNOPSIS
   Workstation setup: shared Claude / Cursor memory, the Bridge toolkit and the 80% handoff hooks, for the CURRENT
-  Windows user. It adds no autostart: no scheduled task, no Startup item, no Run key.
+  Windows user. Nothing it adds starts a worker or a remote on its own: no Startup item, no Run key, and no batch
+  git pull, push or merge job. The one scheduled task is maintenance: Workstation-PruneCaches (weekly and at sign-in,
+  workstation\maintenance\prune-caches.ps1), which prunes caches by age (decision D-2026-11-28-maintenance-auto-prune).
 
 .DESCRIPTION
   Run as a normal user (not elevated) from the workstation repo clone (normally <Projects>\active\workstation; the
@@ -24,7 +26,9 @@
   - <Projects>\AGENTS.md (read by every agent, including ones with no hooks) still gets the memory section
     (marker <!-- shared-memory:v1 -->) and the lock block (<!-- app-locks:v1 -->) when missing.
     uninstall removes only a block this install added.
-  - Backs up ~\.claude\settings.json (timestamped .bak next to it) before changing it.
+  - Keeps no backups (decision D-2026-11-28-maintenance-auto-prune): no .bak files and no <Projects>\_archive
+    backup folder. A JSON write is checked: if the written file does not parse, the original is put back from a
+    temporary copy in %TEMP%, and that copy is deleted either way.
   - Installs nothing third-party (decision D-2026-11-26-no-third-party-installs): no MCP servers in ~\.claude.json,
     no other Claude Code plugins, and no pluginConfigs in ~\.claude\settings.json. Which
     plugins and MCP servers a PC has is the user's choice. Anything an older install added stays as it is.
@@ -58,7 +62,8 @@
     `claude plugin install workstation-core@workstation-plugins` (skipped if the claude CLI is missing;
     it never uninstalls or disables a plugin). This script does not
     copy skills into ~\.claude\skills. No zip upload. On a real run it opens the Plugins page and prints the clicks.
-    Nothing is scheduled and nothing reinstalls in the background.
+    Nothing reinstalls in the background. The only scheduled task is Workstation-PruneCaches (cache pruning);
+    re-running install replaces it, uninstall.ps1 removes it, and -WhatIf only reports it.
     An existing Cursor sign-in entry is only reported (WARN), never added or removed.
     Desktop Commander is a manual shortcut only.
   - Everything it adds is listed in <Projects>\_claude\automation-installed-files.txt for uninstall.ps1.
@@ -111,7 +116,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Marker    = '<!-- shared-memory:v1 -->'
-$Stamp     = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Today     = Get-Date -Format 'yyyy-MM-dd'
 $PkgRoot   = $PSScriptRoot
 if (-not $PkgRoot) { $PkgRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -156,7 +160,6 @@ $DotClaude   = Join-Path $UserHome '.claude'
 $LinkPath    = Join-Path $DotClaude ("projects\$ProjectKey\memory")
 $SettingsPath = Join-Path $DotClaude 'settings.json'
 $CursorRule  = Join-Path $UserHome '.cursor\rules\claude-shared-memory.mdc'
-$BackupDir   = Join-Path $ProjectsRoot ("_archive\automation-install-backup-$Stamp")
 # The toolkit runs straight from this package (no copy under <Projects>).
 $BridgeDir   = Join-Path $PkgRoot $TK.PackageFolder
 $StateDir    = Join-Path $LocalAppData $(if ($TK.StateFolder) { $TK.StateFolder } else { 'Workstation' })
@@ -223,16 +226,6 @@ function Add-Manifest([string]$FullPath) {
   if ($FullPath.ToLower().StartsWith($ProjectsRoot.ToLower() + '\')) { $AddedFiles.Add($FullPath.Substring($ProjectsRoot.Length + 1)) }
 }
 function ConvertTo-Newline([string]$Text, [string]$Nl) { if ($Nl -eq "`r`n") { return ($Text -replace "`r?`n", "`r`n") } return $Text }
-function Get-FreePath([string]$Path) {
-  $candidate = $Path; $i = 1
-  while (Test-Path -LiteralPath $candidate) { $candidate = "$Path-$i"; $i++ }
-  return $candidate
-}
-function Backup-File([string]$Path) {
-  if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-  $name = ($Path -replace '[:\\/]+', '_').Trim('_')
-  Copy-Item -LiteralPath $Path -Destination (Get-FreePath (Join-Path $BackupDir $name))
-}
 function Ensure-Dir([string]$Path, [string]$Label) {
   if (Test-Path -LiteralPath $Path -PathType Container) { Note 'OK' "$Label exists: $Path"; return }
   if (Test-Path -LiteralPath $Path) { Note 'ERROR' "$Label is a file, not a folder: $Path"; return }
@@ -268,8 +261,7 @@ function Add-MemoryBlock([string]$Path, [string]$TemplateName, [switch]$CreateIf
   $nl = if ($existing.Contains("`r`n") -or -not $existing.Contains("`n")) { "`r`n" } else { "`n" }
   $prefix = if ($existing.Length -eq 0 -or $existing.EndsWith("`n")) { $nl } else { $nl + $nl }
   $add = ConvertTo-Newline ($prefix + $block) $nl
-  Invoke-Change "append memory section to: $Path (backup in $BackupDir)" {
-    Backup-File $Path
+  Invoke-Change "append memory section to: $Path" {
     [IO.File]::AppendAllText($Path, $add, $Utf8NoBom)
     Add-ManifestJson @{ kind = 'section'; path = $Path; created = $false }
   }
@@ -289,8 +281,7 @@ function Add-AppLockBlock([string]$Path) {
   $nl = if ($existing.Contains("`r`n") -or -not $existing.Contains("`n")) { "`r`n" } else { "`n" }
   $prefix = if ($existing.Length -eq 0 -or $existing.EndsWith("`n")) { $nl } else { $nl + $nl }
   $add = ConvertTo-Newline ($prefix + $block.TrimStart("`n")) $nl
-  Invoke-Change "append app lock section to: $Path (backup in $BackupDir)" {
-    Backup-File $Path
+  Invoke-Change "append app lock section to: $Path" {
     [IO.File]::AppendAllText($Path, $add, $Utf8NoBom)
     Add-ManifestJson @{ kind = 'app-locks'; path = $Path }
   }
@@ -298,7 +289,7 @@ function Add-AppLockBlock([string]$Path) {
 # Fixes old paths inside a marked app-locks block an older install wrote: fusion-lock\fusion-lock.ps1 ->
 # app-lock\app-lock.ps1, agents\projects-AGENTS.md -> instructions\projects-AGENTS.md, and drops retired
 # Fusion rule lines (D-2026-11-24-no-fusion-mcp). Adds the Fusion Desktop lock lines from the template when
-# the block has none, and replaces an older Fusion Desktop line with the template's. Only text between the markers changes. No backup.
+# the block has none, and replaces an older Fusion Desktop line with the template's. Only text between the markers changes.
 function Update-AppLockPaths([string]$Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
   $text = [IO.File]::ReadAllText($Path)
@@ -336,22 +327,6 @@ function Update-AppLockPaths([string]$Path) {
     [IO.File]::WriteAllText($Path, $out, $Utf8NoBom)
   }
 }
-function Copy-PackageFile([string]$Source, [string]$Dest) {
-  if (-not (Test-Path -LiteralPath $Source)) { Note 'ERROR' "package file missing: $Source"; return }
-  if (Test-Path -LiteralPath $Dest) {
-    if ((Get-FileHash -LiteralPath $Dest).Hash -eq (Get-FileHash -LiteralPath $Source).Hash) { Note 'OK' "up to date: $Dest"; return }
-    Invoke-Change "update $Dest (old copy kept as .bak-$Stamp)" {
-      Copy-Item -LiteralPath $Dest -Destination (Get-FreePath "$Dest.bak-$Stamp")
-      Copy-Item -LiteralPath $Source -Destination $Dest -Force
-    }
-    return
-  }
-  Invoke-Change "install $Dest" {
-    New-Item -ItemType Directory -Path (Split-Path $Dest -Parent) -Force | Out-Null
-    Copy-Item -LiteralPath $Source -Destination $Dest
-    Add-Manifest $Dest
-  }
-}
 # PowerShell 5.1 writes \u0027-style escapes and very wide indentation. Undo the escapes (only where the
 # backslash is not itself escaped) and re-indent with 2 spaces. Only whitespace outside strings changes.
 function Format-Json([string]$Json, [string]$Nl = "`r`n") {
@@ -387,16 +362,27 @@ function New-RecordedDir([string]$Dir) {
   while ($d -and -not (Test-Path -LiteralPath $d)) { $missing = @($d) + $missing; $d = Split-Path $d -Parent }
   foreach ($m in $missing) { New-Item -ItemType Directory -Path $m -Force | Out-Null; Add-ManifestJson @{ kind = 'dir'; path = $m } }
 }
-# Writes JSON, checks it parses, restores the backup if not. Keeps the file's newline style and final newline.
-function Write-JsonChecked([string]$Path, $Obj, [string]$Raw, [bool]$Existed, [string]$Bak) {
+# Writes JSON and checks it parses. Keeps the file's newline style and final newline. No backup is kept: the
+# original goes to a temporary copy in %TEMP% only while writing, is put back if the new JSON does not parse,
+# and that copy is deleted either way (never left next to the live file).
+function Write-JsonChecked([string]$Path, $Obj, [string]$Raw, [bool]$Existed) {
   $nl = "`r`n"; if ($Existed -and $Raw -and $Raw.Contains("`n") -and -not $Raw.Contains("`r`n")) { $nl = "`n" }
   $json = Format-Json ($Obj | ConvertTo-Json -Depth 100) $nl
   if ($Existed -and $Raw -and -not $Raw.EndsWith("`n")) { $json = $json.TrimEnd("`r", "`n") }
   New-Item -ItemType Directory -Path (Split-Path $Path -Parent) -Force | Out-Null
-  if ($Existed) { Copy-Item -LiteralPath $Path -Destination $Bak -Force; Backup-File $Path }
-  [IO.File]::WriteAllText($Path, $json, $Utf8NoBom)
-  try { [IO.File]::ReadAllText($Path) | ConvertFrom-Json | Out-Null }
-  catch { if ($Existed) { Copy-Item -LiteralPath $Bak -Destination $Path -Force } else { Remove-Item -LiteralPath $Path -Force }; throw "written JSON did not parse; restored the original" }
+  $tmp = $null
+  if ($Existed) {
+    $tmpRoot = $env:TEMP; if (-not $tmpRoot) { $tmpRoot = [IO.Path]::GetTempPath() }
+    $tmp = Join-Path $tmpRoot ('workstation-json-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    Copy-Item -LiteralPath $Path -Destination $tmp -Force
+  }
+  try {
+    [IO.File]::WriteAllText($Path, $json, $Utf8NoBom)
+    try { [IO.File]::ReadAllText($Path) | ConvertFrom-Json | Out-Null }
+    catch { if ($Existed) { Copy-Item -LiteralPath $tmp -Destination $Path -Force } else { Remove-Item -LiteralPath $Path -Force }; throw "written JSON did not parse; restored the original" }
+  } finally {
+    if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+  }
 }
 # ---------------------------------------------------------------- final Health check
 # Runs Health check -NoPause (read-only, never prompts) and reports the FAIL / WARN counts.
@@ -560,7 +546,7 @@ if ($settingsOk) {
   if ($DeferHook -and $oldAuto -ne $AutoMemValue) {
     Note 'WARN' "autoMemoryDirectory NOT set yet ($LinkPath is a real folder with notes). Re-run install.ps1 after the migration."
   } elseif ($oldAuto -ne $AutoMemValue) {
-    if ($oldAuto) { Note 'WARN' "autoMemoryDirectory was '$oldAuto'. Include that folder in MIGRATION.md (uninstall.ps1 puts that value back; it is also in the settings .bak)." }
+    if ($oldAuto) { Note 'WARN' "autoMemoryDirectory was '$oldAuto'. Include that folder in MIGRATION.md (uninstall.ps1 puts that value back from the install record)." }
     if ($hadAuto) { $settings.autoMemoryDirectory = $AutoMemValue }
     else { $settings | Add-Member -NotePropertyName autoMemoryDirectory -NotePropertyValue $AutoMemValue }
     $changes += "autoMemoryDirectory = $AutoMemValue"
@@ -579,10 +565,9 @@ if ($settingsOk) {
   $pendingS = New-Object System.Collections.Generic.List[object]
 
   if ($changes.Count -gt 0) {
-    $bak = Get-FreePath "$SettingsPath.bak-$Stamp"
-    $what = "update $SettingsPath (" + ($changes -join '; ') + ')' + $(if ($settingsExisted) { "; backup $bak" } else { '' })
+    $what = "update $SettingsPath (" + ($changes -join '; ') + ')'
     Invoke-Change $what {
-      Write-JsonChecked $SettingsPath $settings $raw $settingsExisted $bak
+      Write-JsonChecked $SettingsPath $settings $raw $settingsExisted
       foreach ($p in $pendingS) { Add-ManifestJson $p }
     }
   }
@@ -638,8 +623,7 @@ $cfgCur = $null
 if (Test-Path -LiteralPath $WsConfig) { try { $cfgCur = [IO.File]::ReadAllText($WsConfig) | ConvertFrom-Json } catch { } }
 if ($cfgCur -and ([string]$cfgCur.projectsRoot -ieq $ProjectsRoot) -and ([string]$cfgCur.toolkit -ieq $BridgeDir)) { Note 'OK' "runtime config up to date: $WsConfig" }
 elseif (Test-Path -LiteralPath $WsConfig) {
-  Invoke-Change "update runtime config $WsConfig (projectsRoot = $ProjectsRoot; toolkit = $BridgeDir; old copy kept as .bak-$Stamp)" {
-    Copy-Item -LiteralPath $WsConfig -Destination (Get-FreePath "$WsConfig.bak-$Stamp")
+  Invoke-Change "update runtime config $WsConfig (projectsRoot = $ProjectsRoot; toolkit = $BridgeDir)" {
     [IO.File]::WriteAllText($WsConfig, $cfgText, $Utf8NoBom)
   }
 } else {
@@ -733,6 +717,39 @@ try {
     if ($r.Action -eq 'added') { Note 'DONE' "ownership note $($r.Path)"; Add-Manifest $r.Path }
   }
 } catch { Note 'ERROR' ("ownership notes -- " + $_.Exception.Message) }
+
+# 9e. Scheduled maintenance (decision D-2026-11-28-maintenance-auto-prune). One per-user task, Workstation-PruneCaches,
+#     runs workstation\maintenance\prune-caches.ps1 weekly and 15 minutes after sign-in. It only prunes caches and old
+#     logs by age; it never pulls, pushes or merges and never starts a worker or a remote. Re-running install replaces
+#     the task (Register-ScheduledTask -Force); uninstall.ps1 removes it. -WhatIf and -UserHome only report it.
+$PruneTask = 'Workstation-PruneCaches'
+$pruneScript = Join-Path $BridgeDir 'maintenance\prune-caches.ps1'
+$pruneArgs = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$pruneScript`""
+$pruneWhat = "scheduled task $PruneTask (weekly, and 15 min after sign-in; current user): powershell.exe $pruneArgs"
+if (-not (Test-Path -LiteralPath $pruneScript)) { Note 'ERROR' "not found: $pruneScript" }
+elseif ($WhatIf) { Note 'WOULD' "register $pruneWhat" }
+elseif ($testMode) { Note 'SKIP' "test mode (-UserHome): not registering $pruneWhat" }
+elseif (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { Note 'WARN' "Register-ScheduledTask is not available in this PowerShell; $PruneTask not registered" }
+else {
+  Invoke-Change "register $pruneWhat" {
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $pruneArgs -WorkingDirectory $BridgeDir
+    $weekly = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At '12:00'
+    $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $logon.Delay = 'PT15M'
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $taskSet = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    $desc = 'Workstation: prunes the uv and npm caches and old Claude logs by age (workstation\maintenance\prune-caches.ps1). Made by install.ps1; uninstall.ps1 removes it.'
+    try {
+      Register-ScheduledTask -TaskName $PruneTask -Action $action -Trigger @($weekly, $logon) -Principal $principal -Settings $taskSet -Description $desc -Force -ErrorAction Stop | Out-Null
+    } catch {
+      # Some PCs refuse a sign-in trigger for a normal user; the weekly trigger alone still prunes (StartWhenAvailable catches up).
+      Register-ScheduledTask -TaskName $PruneTask -Action $action -Trigger $weekly -Principal $principal -Settings $taskSet -Description $desc -Force -ErrorAction Stop | Out-Null
+      Note 'WARN' "$PruneTask registered weekly only; the sign-in trigger was refused: $($_.Exception.Message)"
+    }
+    Add-ManifestJson @{ kind = 'scheduled-task'; name = $PruneTask; script = $pruneScript }
+  }
+}
 
 # 10. Record the files this run added (uninstall.ps1 removes only files listed here)
 if (($AddedFiles.Count -gt 0 -or $AddedLinks.Count -gt 0 -or $AddedJson.Count -gt 0) -and -not $WhatIf) {

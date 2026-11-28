@@ -10,6 +10,7 @@ $BridgeRoot = Split-Path -Parent $HealthDir
 . (Join-Path $HealthDir 'claude-ai-plugin.ps1')
 $__cwLib = Join-Path (Join-Path $BridgeRoot 'cursor-worker') 'cursor-worker-lib.ps1'
 if (-not (Get-Command Get-CursorWorkerHealthLines -ErrorAction SilentlyContinue)) { . $__cwLib }
+. (Join-Path (Join-Path $BridgeRoot 'maintenance') 'prune-lib.ps1')
 $BridgeProjects = $WsProjectsRoot
 
 function Write-Title([string]$t) {
@@ -271,6 +272,55 @@ function Show-Orphans {
     $warn = @(Get-HealthOrphanWarnings)
     if ($warn.Count) { Write-Warn "$($warn.Count) leftover process(es). Run workstation\kill-orphans.ps1" }
     else { Write-Ok 'no leftover processes (workstation\kill-orphans.ps1)' }
+}
+
+# The Workstation-PruneCaches scheduled task (D-2026-11-28-maintenance-auto-prune). Tests set
+# WORKSTATION_FAKE_PRUNE_TASK to 'none' or to JSON {"State","LastRunTime","LastTaskResult","Action"}.
+function Get-WsPruneTaskInfo {
+    $fake = $env:WORKSTATION_FAKE_PRUNE_TASK
+    if ($fake) {
+        if ($fake -eq 'none') { return [pscustomobject]@{ Readable = $true; Exists = $false } }
+        $j = $fake | ConvertFrom-Json
+        $lr = $null; if ($j.LastRunTime) { $lr = [datetime]$j.LastRunTime }
+        return [pscustomobject]@{ Readable = $true; Exists = $true; State = [string]$j.State; LastRunTime = $lr; LastTaskResult = $j.LastTaskResult; Action = [string]$j.Action }
+    }
+    if (-not (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue)) { return [pscustomobject]@{ Readable = $false; Exists = $false } }
+    $t = $null
+    try { $t = Get-ScheduledTask -TaskName $WsPruneTaskName -ErrorAction Stop } catch { $t = $null }
+    if (-not $t) { return [pscustomobject]@{ Readable = $true; Exists = $false } }
+    $info = $null
+    try { $info = Get-ScheduledTaskInfo -TaskName $WsPruneTaskName -ErrorAction Stop } catch { $info = $null }
+    $lr = $null; $res = $null
+    if ($info) { $lr = $info.LastRunTime; $res = $info.LastTaskResult }
+    $act = (@($t.Actions) | ForEach-Object { ("$($_.Execute) $($_.Arguments)").Trim() }) -join ' ; '
+    return [pscustomobject]@{ Readable = $true; Exists = $true; State = [string]$t.State; LastRunTime = $lr; LastTaskResult = $res; Action = $act }
+}
+
+# Cache sizes and the pruning task. Sizes are info only; caches are pruned by age by the weekly task.
+function Show-Caches {
+    Write-Host ''
+    Write-Host 'Caches (pruned by age by the Workstation-PruneCaches task)' -ForegroundColor Cyan
+    $P = Get-WsPrunePaths
+    foreach ($c in @(@('uv cache', $P.UvCache), @('npm cache', $P.NpmCache), @('Claude Desktop logs', $P.ClaudeLogs))) {
+        $b = Get-WsFolderBytes $c[1]
+        if ($null -eq $b) { Write-Off "$($c[0]): none ($($c[1]) not found)" }
+        else { Write-Off "$($c[0]): $(Format-WsBytes $b) ($($c[1]))" }
+    }
+    $t = Get-WsPruneTaskInfo
+    if (-not $t.Readable) { Write-Off "scheduled task $WsPruneTaskName`: not checked (scheduled tasks cannot be read in this PowerShell)" }
+    elseif (-not $t.Exists) { Write-Warn "scheduled task $WsPruneTaskName is missing: run install.ps1 to register it (weekly cache pruning)" }
+    else {
+        $when = 'never'
+        if ($t.LastRunTime -and ([datetime]$t.LastRunTime).Year -ge 2000) { $when = ([datetime]$t.LastRunTime).ToString('yyyy-MM-dd HH:mm') }
+        $res = ''; if ($when -ne 'never' -and $null -ne $t.LastTaskResult -and "$($t.LastTaskResult)" -ne '') { $res = " (result $($t.LastTaskResult))" }
+        if ($t.Action -and $t.Action -notmatch '(?i)prune-caches\.ps1') { Write-Warn "scheduled task $WsPruneTaskName does not run prune-caches.ps1 ('$($t.Action)'): re-run install.ps1" }
+        elseif ($t.State -eq 'Disabled') { Write-Warn "scheduled task $WsPruneTaskName is disabled (last run $when): re-run install.ps1" }
+        else { Write-Ok "scheduled task $WsPruneTaskName`: $($t.State), last run $when$res" }
+    }
+    if (Test-Path -LiteralPath $P.LogFile) {
+        $last = @(Get-Content -LiteralPath $P.LogFile -ErrorAction SilentlyContinue | Select-Object -Last 1)
+        if ($last.Count -and $last[0]) { Write-Off "last prune: $($last[0])" }
+    }
 }
 
 function Get-LockShell {

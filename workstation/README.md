@@ -4,6 +4,7 @@
 - `desktop-commander-remote/` - manual Start, Stop, and status. One phone remote per PC. No sign-in item. Start does not launch the desktop app.
 - `cursor-worker/` - manual Start and Stop for a Cursor self-hosted worker. Start lists folders in the detected `<Projects>\active` and starts the one you pick. Run it again for another folder. Stop lists workers this tool started. No sign-in item, no scheduled task, no hourly check.
 - `kill-orphans.ps1` - lists leftover processes and asks before stopping each one.
+- `maintenance/` - `prune-caches.ps1`, run weekly and 15 min after sign-in by the `Workstation-PruneCaches` task that install.ps1 registers. Prunes the uv and npm caches and deletes rotated Claude Desktop logs and `~\.claude\compaction-backups` files older than 30 days (`-MaxAgeDays`). `-WhatIf` lists only. One summary line per run in `%LOCALAPPDATA%\Workstation\logs\prune-caches.log`. Always exits 0.
 - `check-upstream.ps1` - manual. Merges upstream into a skill that has `metadata.upstream` and opens a PR. No schedule.
 - `app-lock/` - one lock per PC per app: harness.design (`-Name harness-design`) and Fusion Desktop (`-Name fusion-desktop`), each with its own lock file. `-Repo` is recorded and shown. It does not change who is blocked.
 - `repo-status.ps1`, `repo-branch.ps1` - read-only status of project repos.

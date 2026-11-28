@@ -21,7 +21,8 @@
 
   # Manual shortcuts only. make-shortcuts.ps1 writes them in ShortcutFolder (gitignored .lnk files).
   # Nothing in this list starts at sign-in. No Startup item and no Run key.
-  # No scheduled task either.
+  # No scheduled task for any of them. The only scheduled task is install.ps1's maintenance task
+  # Workstation-PruneCaches (maintenance\prune-caches.ps1; D-2026-11-28-maintenance-auto-prune).
   ShortcutFolder     = 'shortcuts'
   Shortcuts          = @(
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
@@ -33,7 +34,7 @@
     @{ Name = 'Kill orphaned remote processes'; Script = 'kill-orphans.ps1'; Icon = 131 }
   )
 
-  # No sign-in links. An old Startup link that still runs the start script is removed (backup first).
+  # No sign-in links. An old Startup link that still runs the start script is removed (no backup kept).
   StartupLinks        = @()
   RetiredStartupLinks = @(
     @{ Name = 'Desktop Commander Remote'; Script = 'start-dc-remote.ps1' }

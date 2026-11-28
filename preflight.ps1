@@ -217,9 +217,12 @@ else { Add-Finding 'OK' 'prereq' 'elevation' 'normal window (right for install.p
 
 # ---------------------------------------------------------------- 2. scheduled tasks
 # No memory sync task any more (Claude-Memory-To-Cursor-Sync is retired; see $RetiredNameRx).
-# install.ps1 registers no task. Workstation-UpdateFusionAddins came from an older install; that updater
+# install.ps1 registers one task, Workstation-PruneCaches (cache pruning; D-2026-11-28-maintenance-auto-prune).
+# Workstation-UpdateFusionAddins came from an older install; that updater
 # was removed on 2026-11-22, so a task of that name is a WARN with the command to remove it by hand.
-$knownTasks = @{}
+$knownTasks = @{
+  'Workstation-PruneCaches' = @('maintenance\prune-caches.ps1')
+}
 $oldOwnTasks = @{
   'Workstation-UpdateFusionAddins' = @('update-fusion-addins.ps1')
 }
@@ -258,7 +261,7 @@ if ($null -ne $tasks) {
       Add-Finding 'WARN' 'tasks' $label "similar name or purpose; check it is not a duplicate: '$act'"
     }
   }
-  foreach ($k in $knownTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered' } }
+  foreach ($k in $knownTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered yet (install.ps1 registers it)' } }
   foreach ($k in $oldOwnTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered (that old updater was removed)' } }
 }
 
@@ -298,7 +301,7 @@ foreach ($a in $autostarts) {
   if ($a.Name -match $RetiredNameRx -or $a.Command -match $RetiredRx) {
     Add-Finding 'CONFLICT' 'autostart' $id "retired auto-start, should be gone: $($a.Command)"
   } elseif ($a.Kind -eq 'StartupFolder' -and @($TK.RetiredStartupLinks | Where-Object { $a.Name -ieq ($_.Name + '.lnk') -and $a.Command -match [regex]::Escape($_.Script) }).Count) {
-    Add-Finding 'WARN' 'autostart' $id "retired sign-in link; the shortcuts installer removes it (backup first): $($a.Command)"
+    Add-Finding 'WARN' 'autostart' $id "retired sign-in link; the shortcuts installer removes it: $($a.Command)"
   } elseif ($a.Command -match $CursorExeRx) {
     $cursorEntries += $a
   } elseif ($a.Command -match $OurScriptRx) {

@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 # Health check (read-only): memory, hooks, skills, app locks, the phone remote,
-# and the manual Cursor worker. [ RUN ] = running, [STOP] = off (normal for a manual tool),
+# the manual Cursor worker, and cache sizes plus the Workstation-PruneCaches task. [ RUN ] = running, [STOP] = off (normal for a manual tool),
 # [ -- ] = not checked or info only, [WARN] / [FAIL] = needs a fix.
 # -NoPause never prompts. -Locks runs only the app-lock check.
 # Exit 1 if any app-lock item fails.
@@ -21,6 +21,7 @@ Show-DcRemote
 Show-DcAutostart
 Show-CursorWorker
 Show-Orphans
+Show-Caches
 Write-Host ''
 $lockFails = Show-AppLocks
 Wait-BridgeClose -NoPause:$NoPause

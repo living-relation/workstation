@@ -222,8 +222,8 @@ Always:
 - Never run git init on a plain project folder unless asked.
 - Never force-push.
 - Never copy, ship, or print secrets (keys, credentials, .env files, anything that looks like an API key).
-- Never delete, overwrite, or move anything without approval. Back up before you change a settings file.
-- Nothing is scheduled. No startup task.
+- Never delete, overwrite, or move anything without approval. Check a settings file still parses after you change it; install keeps no backup copies.
+- No startup task and no batch git pull, push or merge job. The one scheduled task is install's Workstation-PruneCaches (cache pruning by age).
 """
 
 

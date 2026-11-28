@@ -40,7 +40,7 @@ Target: `<Projects>\_scratch\memory-backup-<yyyy-MM-dd>\<account>\<source-label>
 
 Back up, for each account, every one of these that exists:
 - `~\.claude\projects\*\memory\` (skip a junction; back up its target once instead)
-- the folder named by `autoMemoryDirectory` in `~\.claude\settings.json` and any `settings.json.bak-*`, if it is somewhere else
+- the folder named by `autoMemoryDirectory` in `~\.claude\settings.json` and any `settings.json.bak-*` an older install left (install keeps no backups now), if it is somewhere else
 - the shared store `<Projects>\_claude\Claude Projects\Working Memory\memory\` (if it already has notes)
 - `<Projects>\_claude\Cursor Notes\` (legacy folder; and, on older installs, `<Projects>\_claude\Cursor Copy of Claude Memory\cursor-notes\` and `claude-chat-summaries\`)
 - Claude desktop app data. Current personal-account location (verified 2026-11-03, Store app 4.4212.0.0,
