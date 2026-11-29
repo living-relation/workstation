@@ -33,9 +33,12 @@
   - junctions install created (the link only; the notes stay in the store),
   - the manual shortcuts and shortcut folder install created (only while a link still runs its script),
   - the Cursor.lnk autostart if install created it. Existing Cursor autostarts are never touched.
-  Every changed or removed file is copied first to <Projects>\_archive\automation-uninstall-backup-<time>\.
+  Keeps no backups (decision D-2026-11-28-maintenance-auto-prune): no .bak files and no <Projects>\_archive backup
+  folder. A JSON write is checked; if the written file does not parse, the original is put back from a temporary
+  copy in %TEMP%, and that copy is deleted either way. An older manifest that lists a backup does not stop uninstall.
   Keeps: the memory store, Cursor's copy, all notes, the Projects layout folders, all projects.
-  Install registers no task. A Workstation-UpdateFusionAddins task left by an older install is only
+  - the Workstation-PruneCaches scheduled task (install registers it; removed only while it runs prune-caches.ps1).
+  Install registers no other task. A Workstation-UpdateFusionAddins task left by an older install is only
   reported by preflight.ps1 (that updater was removed on 2026-11-22). The older Claude-Memory-To-Cursor-Sync task still needs an admin PowerShell;
   that command is printed.
 #>
@@ -48,7 +51,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $Marker = '<!-- shared-memory:v1 -->'
 $EndMarker = '<!-- /shared-memory:v1 -->'
-$Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Utf8NoBom = New-Object Text.UTF8Encoding $false
 
 $testMode = [bool]$UserHome
@@ -66,7 +68,6 @@ $Store      = Join-Path $WorkingMem 'memory'
 $DotClaude  = Join-Path $UserHome '.claude'
 $LinkPath   = Join-Path $DotClaude ("projects\$ProjectKey\memory")
 $SettingsPath = Join-Path $DotClaude 'settings.json'
-$BackupDir  = Join-Path $ProjectsRoot ("_archive\automation-uninstall-backup-$Stamp")
 $ManifestPath = Join-Path $ClaudeDir 'automation-installed-files.txt'
 $CursorHooksJson = Join-Path $UserHome '.cursor\hooks.json'
 # 'json|{...}' manifest entries written by install.ps1 (hooks, statusLine, files outside <Projects>, startup link).
@@ -138,24 +139,20 @@ function Undo-Hooks($Container, [string]$Target, [switch]$Nested) {
   }
   return $done
 }
-# Writes JSON with a .bak first, keeps newline style and final newline, restores the .bak if it does not parse.
-function Write-JsonChecked([string]$Path, $Obj, [string]$Raw, [string]$Bak) {
+# Writes JSON and checks it parses. Keeps newline style and final newline. No backup is kept: the original goes to
+# a temporary copy in %TEMP% only while writing, is put back if the new JSON does not parse, and is deleted either way.
+function Write-JsonChecked([string]$Path, $Obj, [string]$Raw) {
   $nl = "`r`n"; if ($Raw.Contains("`n") -and -not $Raw.Contains("`r`n")) { $nl = "`n" }
   $json = Format-Json ($Obj | ConvertTo-Json -Depth 100) $nl
   if (-not $Raw.EndsWith("`n")) { $json = $json.TrimEnd("`r", "`n") }
-  Copy-Item -LiteralPath $Path -Destination $Bak -Force
-  [IO.File]::WriteAllText($Path, $json, $Utf8NoBom)
-  try { [IO.File]::ReadAllText($Path) | ConvertFrom-Json | Out-Null }
-  catch { Copy-Item -LiteralPath $Bak -Destination $Path -Force; throw 'written JSON did not parse; restored the backup' }
-}
-function Get-FreePath([string]$Path) {
-  $candidate = $Path; $i = 1
-  while (Test-Path -LiteralPath $candidate) { $candidate = "$Path-$i"; $i++ }
-  return $candidate
-}
-function Backup-File([string]$Path) {
-  if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-  Copy-Item -LiteralPath $Path -Destination (Get-FreePath (Join-Path $BackupDir (($Path -replace '[:\\/]+', '_').Trim('_'))))
+  $tmpRoot = $env:TEMP; if (-not $tmpRoot) { $tmpRoot = [IO.Path]::GetTempPath() }
+  $tmp = Join-Path $tmpRoot ('workstation-json-' + [guid]::NewGuid().ToString('N') + '.tmp')
+  Copy-Item -LiteralPath $Path -Destination $tmp -Force
+  try {
+    [IO.File]::WriteAllText($Path, $json, $Utf8NoBom)
+    try { [IO.File]::ReadAllText($Path) | ConvertFrom-Json | Out-Null }
+    catch { Copy-Item -LiteralPath $tmp -Destination $Path -Force; throw 'written JSON did not parse; restored the original' }
+  } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
 }
 # PowerShell 5.1 writes \u0027-style escapes and very wide indentation. Undo the escapes (only where the
 # backslash is not itself escaped) and re-indent with 2 spaces. Only whitespace outside strings changes.
@@ -209,11 +206,11 @@ function Remove-MemoryBlock([string]$Path, [string]$CreatedFrom) {
     }
   }
   if ($rec.created -and (-not $rest -or $rest -match '^(?s)---\r?\n.*?\r?\n---$' -or ($createdTop -and (($rest -replace "`r`n", "`n") -eq $createdTop)))) {
-    Invoke-Change "remove file (it held only the memory section): $Path" { Backup-File $Path; Remove-Item -LiteralPath $Path -Force }
+    Invoke-Change "remove file (it held only the memory section): $Path" { Remove-Item -LiteralPath $Path -Force }
   } else {
     $nl = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }
     $out = $new.TrimEnd() + $nl
-    Invoke-Change "remove memory section from: $Path" { Backup-File $Path; [IO.File]::WriteAllText($Path, $out, $Utf8NoBom) }
+    Invoke-Change "remove memory section from: $Path" { [IO.File]::WriteAllText($Path, $out, $Utf8NoBom) }
   }
 }
 
@@ -235,7 +232,7 @@ function Remove-AppLockBlock([string]$Path) {
   $new = [regex]::Replace($t, $pattern, '')
   if ($new.Contains($start)) { Note 'WARN' "app lock start marker without end marker, left alone: $Path"; return }
   $nl = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }
-  Invoke-Change "remove app lock section from: $Path" { Backup-File $Path; [IO.File]::WriteAllText($Path, ($new.TrimEnd() + $nl), $Utf8NoBom) }
+  Invoke-Change "remove app lock section from: $Path" { [IO.File]::WriteAllText($Path, ($new.TrimEnd() + $nl), $Utf8NoBom) }
 }
 # 1. Rule files
 foreach ($rec in @($ManifestJson | Where-Object { $_.kind -eq 'app-locks' -and $_.path })) { Remove-AppLockBlock ([string]$rec.path) }
@@ -301,8 +298,7 @@ if (Test-Path -LiteralPath $SettingsPath) {
     }
     if ($s.PSObject.Properties['hooks'] -and $s.hooks -and @($s.hooks.PSObject.Properties).Count -eq 0 -and $changes.Count) { $s.PSObject.Properties.Remove('hooks') }
     if ($changes.Count) {
-      $bak = Get-FreePath "$SettingsPath.bak-$Stamp"
-      Invoke-Change ("update $SettingsPath (" + ($changes -join '; ') + "; backup $bak)") { Write-JsonChecked $SettingsPath $s $rawS $bak }
+      Invoke-Change ("update $SettingsPath (" + ($changes -join '; ') + ')') { Write-JsonChecked $SettingsPath $s $rawS }
     } else { Note 'OK' 'settings.json has nothing from install' }
   }
 }
@@ -321,10 +317,9 @@ if (Test-Path -LiteralPath $CursorHooksJson) {
     $empty = (-not $hj.PSObject.Properties['hooks'] -or -not $hj.hooks -or @($hj.hooks.PSObject.Properties).Count -eq 0)
     $onlyOurs = (@($hj.PSObject.Properties | Where-Object { @('version', 'hooks') -notcontains $_.Name }).Count -eq 0)
     if ($hc.Count -and $created -and $empty -and $onlyOurs) {
-      Invoke-Change "remove $CursorHooksJson (install created it; nothing else in it)" { Backup-File $CursorHooksJson; Remove-Item -LiteralPath $CursorHooksJson -Force }
+      Invoke-Change "remove $CursorHooksJson (install created it; nothing else in it)" { Remove-Item -LiteralPath $CursorHooksJson -Force }
     } elseif ($hc.Count) {
-      $hbak = Get-FreePath "$CursorHooksJson.bak-$Stamp"
-      Invoke-Change ("update $CursorHooksJson (" + ($hc -join '; ') + "; backup $hbak)") { Write-JsonChecked $CursorHooksJson $hj $rawH $hbak }
+      Invoke-Change ("update $CursorHooksJson (" + ($hc -join '; ') + ')') { Write-JsonChecked $CursorHooksJson $hj $rawH }
     } else { Note 'OK' 'hooks.json has nothing from install' }
   }
 }
@@ -333,14 +328,14 @@ if (Test-Path -LiteralPath $CursorHooksJson) {
 foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'file' })) {
   $p = [string]$m.path
   if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
-  if ((Get-Sha $p) -eq [string]$m.sha256) { Invoke-Change "remove $p (added by install)" { Backup-File $p; Remove-Item -LiteralPath $p -Force } }
+  if ((Get-Sha $p) -eq [string]$m.sha256) { Invoke-Change "remove $p (added by install)" { Remove-Item -LiteralPath $p -Force } }
   else { Note 'WARN' "changed since install, left alone: $p" }
 }
 foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'startup' })) {
   $p = [string]$m.path
   if (-not (Test-Path -LiteralPath $p)) { continue }
   $tgt = ''; try { $tgt = (New-Object -ComObject WScript.Shell).CreateShortcut($p).TargetPath } catch { }
-  if ((Split-Path $tgt -Leaf) -ieq 'Cursor.exe') { Invoke-Change "remove Cursor autostart added by install: $p" { Backup-File $p; Remove-Item -LiteralPath $p -Force } }
+  if ((Split-Path $tgt -Leaf) -ieq 'Cursor.exe') { Invoke-Change "remove Cursor autostart added by install: $p" { Remove-Item -LiteralPath $p -Force } }
   else { Note 'WARN' "no longer starts Cursor.exe, left alone: $p" }
 }
 
@@ -352,11 +347,13 @@ foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'skill-link' })) {
   if (-not ([string]$m.target).StartsWith((Join-Path $PSScriptRoot 'skills'), [StringComparison]::OrdinalIgnoreCase)) { Note 'OK' "skill link not owned by this repo, left alone: $p"; continue }
   if ($it.LinkType -eq 'Junction' -and (@($it.Target | ForEach-Object { $_.TrimEnd('\') }) -icontains ([string]$m.target).TrimEnd('\'))) {
     Invoke-Change "remove skill link added by install (the link only; the skill stays in its repo): $p" { [IO.Directory]::Delete($p) }
+    # Older installs recorded a moved-aside skill as 'backup'. Install keeps no backups now; an old entry is only
+    # put back when that folder is still there, and a missing one is skipped (it never stops uninstall).
     $bk = [string]$m.backup
     if ($bk) {
-      if ((Test-Path -LiteralPath $bk) -and -not (Test-Path -LiteralPath $p)) { Invoke-Change "restore the skill install backed up: $bk -> $p" { Move-Item -LiteralPath $bk -Destination $p } }
-      elseif (Test-Path -LiteralPath $bk) { Note 'TODO' "backed-up skill kept at $bk ($p is in use); restore it by hand if you want it" }
-      else { Note 'WARN' "install recorded a skill backup that is gone: $bk" }
+      if ((Test-Path -LiteralPath $bk) -and -not (Test-Path -LiteralPath $p)) { Invoke-Change "put back the skill an older install moved aside: $bk -> $p" { Move-Item -LiteralPath $bk -Destination $p } }
+      elseif (Test-Path -LiteralPath $bk) { Note 'TODO' "skill an older install moved aside is still at $bk ($p is in use); put it back by hand if you want it" }
+      else { Note 'INFO' "an older install recorded a skill copy that is gone (nothing to put back): $bk" }
     }
   }
   else { Note 'WARN' "skill link changed since install, left alone: $p" }
@@ -366,7 +363,7 @@ foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'startup-link' })) {
   $p = [string]$m.path
   if (-not (Test-Path -LiteralPath $p)) { continue }
   $a = ''; try { $a = (New-Object -ComObject WScript.Shell).CreateShortcut($p).Arguments } catch { }
-  if ($a -match [regex]::Escape((Split-Path ([string]$m.script) -Leaf))) { Invoke-Change "remove sign-in link added by install: $p" { Backup-File $p; Remove-Item -LiteralPath $p -Force } }
+  if ($a -match [regex]::Escape((Split-Path ([string]$m.script) -Leaf))) { Invoke-Change "remove sign-in link added by install: $p" { Remove-Item -LiteralPath $p -Force } }
   else { Note 'WARN' "sign-in link changed since install (does not run $(Split-Path ([string]$m.script) -Leaf)), left alone: $p" }
 }
 
@@ -430,9 +427,9 @@ if (Test-Path -LiteralPath $ManifestPath) {
     $topDir = ($rel -split '\\')[0]
     # toolkit files under <Projects> only come from older installs that copied the toolkit (LegacyFolders)
     if ((@('_claude') + @($TK.LegacyFolders)) -notcontains $topDir -or $rel -notmatch '\\') { Note 'WARN' "manifest entry outside an old toolkit copy / _claude ignored: $rel"; continue }
-    Invoke-Change "remove $p (added by install)" { Backup-File $p; Remove-Item -LiteralPath $p -Force }
+    Invoke-Change "remove $p (added by install)" { Remove-Item -LiteralPath $p -Force }
   }
-  Invoke-Change "remove $ManifestPath" { Backup-File $ManifestPath; Remove-Item -LiteralPath $ManifestPath -Force }
+  Invoke-Change "remove $ManifestPath" { Remove-Item -LiteralPath $ManifestPath -Force }
 } else { Note 'INFO' "no install manifest ($ManifestPath): nothing on this PC is recorded as installed by this package, so nothing is removed" }
 
 # 5b. Folders install created (deepest first, only if empty), after the files and junctions inside them are gone
@@ -452,7 +449,7 @@ foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'shortcut' })) {
   if (-not $wsh) { $wsh = New-Object -ComObject WScript.Shell }
   $sc = $wsh.CreateShortcut($lnk)
   if ($sc.TargetPath -match 'powershell\.exe$' -and $sc.Arguments -like "*$([string]$m.script)*") {
-    Invoke-Change "remove shortcut (added by install): $lnk" { Backup-File $lnk; Remove-Item -LiteralPath $lnk -Force }
+    Invoke-Change "remove shortcut (added by install): $lnk" { Remove-Item -LiteralPath $lnk -Force }
   } else { Note 'WARN' "shortcut changed since install (does not run $($m.script)); left alone: $lnk" }
 }
 foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'shortcut-dir' })) {
@@ -470,6 +467,20 @@ if (-not $testMode) {
     if ((Test-Path -LiteralPath $lp) -and -not @($listedLnk | Where-Object { $_ -ieq $lp }).Count) { Note 'OK' "not installed by this package, left alone: $lp" }
   }
 }
+
+# 6b. Scheduled maintenance task install registers (D-2026-11-28-maintenance-auto-prune). Removed only while its action
+#     still runs prune-caches.ps1; a task of that name that runs something else is left alone.
+$PruneTask = 'Workstation-PruneCaches'
+if ($testMode) { Note 'SKIP' "test mode (-UserHome): scheduled task $PruneTask not checked" }
+elseif (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
+  $pt = $null
+  try { $pt = Get-ScheduledTask -TaskName $PruneTask -ErrorAction Stop } catch { $pt = $null }
+  if ($pt) {
+    $act = (@($pt.Actions) | ForEach-Object { ("$($_.Execute) $($_.Arguments)").Trim() }) -join ' ; '
+    if ($act -match '(?i)prune-caches\.ps1') { Invoke-Change "remove scheduled task $PruneTask (install registered it)" { Unregister-ScheduledTask -TaskName $PruneTask -Confirm:$false -ErrorAction Stop } }
+    else { Note 'WARN' "scheduled task $PruneTask does not run prune-caches.ps1 ('$act'); left alone" }
+  } else { Note 'OK' "scheduled task $PruneTask is not registered" }
+} else { Note 'INFO' "scheduled tasks cannot be read in this PowerShell; $PruneTask not checked" }
 
 # 7. Older memory-sync task, if a previous install left one. Admin PowerShell.
 Write-Host ''

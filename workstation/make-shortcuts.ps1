@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 # Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task.
-# Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1.
+# Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1 (no backup kept).
 param([Parameter(Mandatory = $true)][string]$LinkDir, [string]$StartupDir, [switch]$NoPause)
 $ErrorActionPreference = 'Continue'
 $toolkit = $PSScriptRoot
@@ -62,11 +62,8 @@ if ($StartupDir -and (Test-Path -LiteralPath $StartupDir)) {
         if (-not (Test-Path -LiteralPath $lp)) { continue }
         $old = $wsh.CreateShortcut($lp)
         if ("$($old.TargetPath) $($old.Arguments)" -notmatch [regex]::Escape([string]$r.Script)) { continue }
-        $bak = Join-Path $env:LOCALAPPDATA ("Workstation\backups\retired-startup-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-        New-Item -ItemType Directory -Force -Path $bak | Out-Null
-        Copy-Item -LiteralPath $lp -Destination $bak -Force
         Remove-Item -LiteralPath $lp -Force
-        Write-Host "removed Startup link $($r.Name) (backup $bak)"
+        Write-Host "removed Startup link $($r.Name)"
     }
 }
 if (-not $NoPause) {

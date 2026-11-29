@@ -82,11 +82,14 @@ $env:WORKSTATION_FAKE_MAIN_SHA = $sha
 $env:WORKSTATION_FAKE_CURSOR_WORKER_STATE = Join-Path $root 'cursor-worker-state'
 $env:WORKSTATION_LOCKCHECK_USERS = $users
 $env:WORKSTATION_LOCKCHECK_SCRIPT = Join-Path $repo 'workstation\app-lock\app-lock.ps1'
+$env:WORKSTATION_FAKE_PRUNE_TASK = '{"State":"Ready","LastRunTime":"2026-11-22T12:00:00","LastTaskResult":0,"Action":"powershell.exe -File prune-caches.ps1"}'
+$env:UV_CACHE_DIR = Join-Path $root 'uv-cache'
+$env:npm_config_cache = Join-Path $root 'npm-cache'
 $out = & pwsh -NoProfile -ExecutionPolicy Bypass -File $status -NoPause 2>&1
 $code = $LASTEXITCODE
 $text = $out -join "`n"
 $bad = @($out | Where-Object { "$_" -match '\[(FAIL|WARN)\]' })
-foreach ($want in '[ OK ] Claude Code: workstation-core@workstation-plugins 0123456', '[ OK ] Cursor: workstation-core copy matches', '[STOP] Desktop Commander remote STOPPED', '[STOP] Cursor worker STOPPED', '[ -- ] claude.ai copy', '[ -- ] working-memory junction') {
+foreach ($want in '[ OK ] Claude Code: workstation-core@workstation-plugins 0123456', '[ OK ] Cursor: workstation-core copy matches', '[STOP] Desktop Commander remote STOPPED', '[STOP] Cursor worker STOPPED', '[ -- ] claude.ai copy', '[ -- ] working-memory junction', '[ OK ] scheduled task Workstation-PruneCaches: Ready, last run 2026-11-22 12:00') {
     if (-not ($text.Contains($want))) { "missing line: $want"; $bad += $want }
 }
 if ($bad.Count -or $code -ne 0) {
