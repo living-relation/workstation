@@ -219,3 +219,34 @@ function Stop-TrackedPid([int]$ProcId) {
     }
     try { Stop-Process -Id $ProcId -Force -ErrorAction Stop; return $true } catch { return -not (Get-Process -Id $ProcId -ErrorAction SilentlyContinue) }
 }
+
+# The remote's shell tools start Windows PowerShell 5.1. When the launcher was started from a PowerShell 7 window,
+# PSModulePath still lists the PowerShell 7 module folders, and 5.1 then loses built-in commands (for example
+# Import-PowerShellDataFile) and cannot load the profile. Keep the Windows PowerShell folders first, drop the
+# PowerShell 7 ones, keep any other folder (vendor modules). Pure: inputs in, string out (';' separated).
+function Get-DcRemoteCleanModulePath([string]$Current, [string]$MyDocs, [string]$SystemRoot, [string]$ProgramFiles) {
+    $want = @()
+    # String joins, not Join-Path, so the tests give the same Windows paths when they run on Linux.
+    if ($MyDocs) { $want += ($MyDocs.TrimEnd('\') + '\WindowsPowerShell\Modules') }
+    if ($ProgramFiles) { $want += ($ProgramFiles.TrimEnd('\') + '\WindowsPowerShell\Modules') }
+    if ($SystemRoot) { $want += ($SystemRoot.TrimEnd('\') + '\system32\WindowsPowerShell\v1.0\Modules') }
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($p in @($want + @("$Current" -split ';'))) {
+        $t = "$p".Trim().TrimEnd('\')
+        if (-not $t) { continue }
+        if ($t -match '(?i)\\PowerShell\\Modules$|\\PowerShell\\7[^\\]*(\\|$)|powershell_7') { continue }
+        if (@($out | Where-Object { $_ -ieq $t }).Count -eq 0) { $out.Add($t) }
+    }
+    return ($out -join ';')
+}
+
+# Run just before the launcher starts the remote: clean PSModulePath (above) and take the shared cache folders
+# (UV_CACHE_DIR, npm_config_cache) from the user's saved settings, so a window opened before they were set still
+# hands the right ones to the remote and the tools it starts.
+function Set-DcRemoteLaunchEnv {
+    $env:PSModulePath = Get-DcRemoteCleanModulePath $env:PSModulePath ([Environment]::GetFolderPath('MyDocuments')) $env:SystemRoot $env:ProgramFiles
+    foreach ($n in @('UV_CACHE_DIR', 'npm_config_cache')) {
+        $v = [Environment]::GetEnvironmentVariable($n, 'User')
+        if ($v) { Set-Item -Path "Env:$n" -Value $v }
+    }
+}

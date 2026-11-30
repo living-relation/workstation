@@ -732,21 +732,24 @@ elseif ($testMode) { Note 'SKIP' "test mode (-UserHome): not registering $pruneW
 elseif (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { Note 'WARN' "Register-ScheduledTask is not available in this PowerShell; $PruneTask not registered" }
 else {
   Invoke-Change "register $pruneWhat" {
+    # register-prune-task.ps1 holds the task definition. Some PCs refuse to create any scheduled task from a normal
+    # window ("Access is denied"); then it runs once more as admin (one UAC prompt). The task still runs without admin.
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $pruneArgs -WorkingDirectory $BridgeDir
-    $weekly = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At '12:00'
-    $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
-    $logon.Delay = 'PT15M'
-    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    $taskSet = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-    $desc = 'Workstation: prunes the uv and npm caches and old Claude logs by age (workstation\maintenance\prune-caches.ps1). Made by install.ps1; uninstall.ps1 removes it.'
+    $helper = Join-Path $BridgeDir 'maintenance\register-prune-task.ps1'
+    $res = Join-Path ([IO.Path]::GetTempPath()) ('ws-prune-task-' + [guid]::NewGuid().ToString('N') + '.txt')
     try {
-      Register-ScheduledTask -TaskName $PruneTask -Action $action -Trigger @($weekly, $logon) -Principal $principal -Settings $taskSet -Description $desc -Force -ErrorAction Stop | Out-Null
-    } catch {
-      # Some PCs refuse a sign-in trigger for a normal user; the weekly trigger alone still prunes (StartWhenAvailable catches up).
-      Register-ScheduledTask -TaskName $PruneTask -Action $action -Trigger $weekly -Principal $principal -Settings $taskSet -Description $desc -Force -ErrorAction Stop | Out-Null
-      Note 'WARN' "$PruneTask registered weekly only; the sign-in trigger was refused: $($_.Exception.Message)"
-    }
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper -Script $pruneScript -WorkingDirectory $BridgeDir -UserId $user -ResultFile $res | Out-Null
+      $r = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL no result' }
+      if ($r -match '(?i)^FAIL .*access is denied') {
+        Note 'INFO' "$PruneTask needs admin rights on this PC to be created; asking once (UAC). Click Yes."
+        Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue
+        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$helper`"", '-Script', "`"$pruneScript`"", '-WorkingDirectory', "`"$BridgeDir`"", '-UserId', "`"$user`"", '-ResultFile', "`"$res`"")
+        try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList $argList -ErrorAction Stop } catch { }
+        $r = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL the admin prompt was declined or closed' }
+      }
+    } finally { Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue }
+    if ($r -match '^OK-WEEKLY-ONLY') { Note 'WARN' "$PruneTask registered weekly only; the sign-in trigger was refused: $($r.Substring(15))" }
+    elseif ($r -notmatch '^OK') { throw "$PruneTask not registered: $r" }
     Add-ManifestJson @{ kind = 'scheduled-task'; name = $PruneTask; script = $pruneScript }
   }
 }

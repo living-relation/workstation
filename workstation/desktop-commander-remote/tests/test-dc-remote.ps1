@@ -118,4 +118,11 @@ $webWarn = @(Get-HealthOrphanWarnings $withWeb)
 Check 'chain plus old server warns once' $webWarn.Count 1
 Check 'that warning is the old server' $webWarn[0].Kind 'old-web-server'
 
+# Launch environment: a PowerShell 7 window's module folders are dropped, Windows PowerShell's come first.
+$ps7 = 'C:\Users\A\Documents\PowerShell\Modules;C:\Program Files\PowerShell\Modules;c:\program files\powershell\7\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\Vendor\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules'
+$clean = Get-DcRemoteCleanModulePath $ps7 'C:\Users\A\Documents' 'C:\WINDOWS' 'C:\Program Files'
+Check 'module path drops PowerShell 7 folders' $clean 'C:\Users\A\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules;C:\Vendor\Modules'
+Check 'module path from nothing' (Get-DcRemoteCleanModulePath '' 'D:\Docs\' 'C:\Windows' '') 'D:\Docs\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules'
+Check 'store PowerShell 7 dropped' (Get-DcRemoteCleanModulePath 'C:\Program Files\WindowsApps\Microsoft.PowerShell_7.5.0.0_x64__8wekyb3d8bbwe\Modules' '' '' '') ''
+
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }

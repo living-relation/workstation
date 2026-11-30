@@ -120,6 +120,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/kill-orphans.ps1` | Manual tool. Lists leftover processes and asks once per item before stopping any. |
 | `workstation/maintenance/prune-caches.ps1` | Prunes the uv and npm caches and old Claude logs by age; run weekly by the Workstation-PruneCaches task. |
 | `workstation/maintenance/prune-lib.ps1` | Shared paths and size helpers for cache pruning (prune-caches.ps1 and the Health check). Read-only. |
+| `workstation/maintenance/register-prune-task.ps1` | Registers (or with -Remove, removes) the Workstation-PruneCaches scheduled task for the signed-in user. |
 | `workstation/make-shortcuts.ps1` | Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task. |
 | `workstation/paths.ps1` | Shared paths for the Workstation toolkit. Dot-sourced by health\workstation-common.ps1 |
 | `workstation/repo-branch.ps1` | Shared git branch helpers for the status shortcuts. Dot-sourced. Read-only: |

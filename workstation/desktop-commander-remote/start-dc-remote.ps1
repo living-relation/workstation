@@ -63,6 +63,7 @@ if (-not (Test-Path -LiteralPath $npxCmd)) {
 }
 $out = Join-Path $dir 'remote.out.log'
 $err = Join-Path $dir 'remote.err.log'
+Set-DcRemoteLaunchEnv
 try {
     $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\cmd.exe') `
         -ArgumentList @('/c', 'npx.cmd', '--yes', '@wonderwhy-er/desktop-commander@latest', 'remote') `
