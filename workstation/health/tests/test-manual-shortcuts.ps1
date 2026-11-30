@@ -20,6 +20,16 @@ foreach ($pair in @(
     Check ($pair.Name + ' script') $row[0].Script $pair.Script
     Check ($pair.Name + ' exists') (Test-Path -LiteralPath (Join-Path $repo ('workstation\' + $pair.Script))) True
 }
+# One Start Desktop Commander shortcut per account; the single old one is retired.
+foreach ($acct in @('Personal', 'Work')) {
+    $row = @($tk.Shortcuts | Where-Object { $_.Name -eq "Start Desktop Commander - $acct" })
+    Check "one DC start $acct" $row.Count 1
+    Check "DC start $acct script" $row[0].Script 'desktop-commander-remote\start-dc-remote.ps1'
+    Check "DC start $acct args" $row[0].Args ('-Show -Account ' + $acct.ToLower())
+}
+Check 'old DC start not made' @($tk.Shortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' }).Count 0
+Check 'old DC start retired' @($tk.RetiredShortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' -and $_.Script -eq 'start-dc-remote.ps1' }).Count 1
+
 $startup = 0
 if ($tk.StartupLinks) { $startup = @($tk.StartupLinks).Count }
 Check 'no startup links' $startup 0
@@ -34,6 +44,21 @@ New-Item -ItemType Directory -Path (Join-Path $tmp 'rc') -Force | Out-Null
 Set-Content (Join-Path $tmp 'rc\keep.txt') 'x'
 & pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
 Check 'rc with a file stays' (Test-Path -LiteralPath (Join-Path $tmp 'rc\keep.txt')) True
+
+# Retired shortcut: removed only while it still runs start-dc-remote.ps1. Needs WScript.Shell (Windows).
+$wsh = $null; try { $wsh = New-Object -ComObject WScript.Shell } catch { }
+if ($wsh) {
+    $oldLnk = Join-Path $tmp 'Start Desktop Commander.lnk'
+    $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c start-dc-remote.ps1 -Show'; $s.Save()
+    & pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+    Check 'retired DC start removed' (Test-Path -LiteralPath $oldLnk) False
+    Check 'personal DC start made' (Test-Path -LiteralPath (Join-Path $tmp 'Start Desktop Commander - Personal.lnk')) True
+    $wl = $wsh.CreateShortcut((Join-Path $tmp 'Start Desktop Commander - Work.lnk'))
+    Check 'work DC start args' ($wl.Arguments -match 'start-dc-remote\.ps1" -Show -Account work$') True
+    $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c my-own-script.cmd'; $s.Save()
+    & pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+    Check 'changed old link stays' (Test-Path -LiteralPath $oldLnk) True
+} else { 'SKIP retired shortcut test (Windows only)' }
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }

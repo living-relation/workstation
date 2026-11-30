@@ -1,6 +1,7 @@
 #Requires -Version 5.1
 # Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task.
-# Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1 (no backup kept).
+# Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1 (no backup kept),
+# and each RetiredShortcuts link in -LinkDir that still runs its listed script (no backup kept).
 param([Parameter(Mandatory = $true)][string]$LinkDir, [string]$StartupDir, [switch]$NoPause)
 $ErrorActionPreference = 'Continue'
 $toolkit = $PSScriptRoot
@@ -54,6 +55,16 @@ foreach ($sc in @($TK.Shortcuts)) {
     if ($shell32) { $s.IconLocation = "$shell32,$icon" }
     $s.Save()
     Write-Host "shortcut $($sc.Name)"
+}
+# Retired shortcuts: removed by exact name, and only while they still run their listed script.
+foreach ($r in @($TK.RetiredShortcuts)) {
+    if (-not $r) { continue }
+    $lp = Join-Path $linkDir ($r.Name + '.lnk')
+    if (-not (Test-Path -LiteralPath $lp)) { continue }
+    $old = $wsh.CreateShortcut($lp)
+    if ("$($old.TargetPath) $($old.Arguments)" -notmatch [regex]::Escape([string]$r.Script)) { Write-Host "left $lp alone (it no longer runs $($r.Script))"; continue }
+    Remove-Item -LiteralPath $lp -Force
+    Write-Host "removed retired shortcut $($r.Name)"
 }
 if ($StartupDir -and (Test-Path -LiteralPath $StartupDir)) {
     foreach ($r in @($TK.RetiredStartupLinks)) {

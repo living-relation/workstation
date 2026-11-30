@@ -1,7 +1,7 @@
 # Workstation helpers
 
 - `health/` - Health check (`workstation-status.ps1`). Read-only: memory, hooks, plugins (Claude Code, Cursor, claude.ai), app locks, the Desktop Commander phone remote, and the Cursor worker. Marks: `[ OK ]` fine, `[ RUN ]` running, `[STOP]` off (normal for a manual tool), `[ -- ]` not checked or info only, `[WARN]` / `[FAIL]` needs a fix. `-Locks` checks only the locks. install also makes a manual Health check shortcut. No sign-in item.
-- `desktop-commander-remote/` - manual Start, Stop, and status. One phone remote per PC. No sign-in item. Start does not launch the desktop app.
+- `desktop-commander-remote/` - manual Start (one shortcut per account: `-Account personal` or `work`), Stop, and status. One phone remote per PC; starting the other account switches the sign-in folder junction and restarts it. No sign-in item. Start does not launch the desktop app.
 - `cursor-worker/` - manual Start and Stop for a Cursor self-hosted worker. Start lists folders in the detected `<Projects>\active` and starts the one you pick. Run it again for another folder. Stop lists workers this tool started. No sign-in item, no scheduled task, no hourly check.
 - `kill-orphans.ps1` - lists leftover processes and asks before stopping each one.
 - `maintenance/` - `prune-caches.ps1`, run weekly and 15 min after sign-in by the `Workstation-PruneCaches` task that install.ps1 registers. Prunes the uv and npm caches and deletes rotated Claude Desktop logs and `~\.claude\compaction-backups` files older than 30 days (`-MaxAgeDays`). `-WhatIf` lists only. One summary line per run in `%LOCALAPPDATA%\Workstation\logs\prune-caches.log`. Always exits 0.

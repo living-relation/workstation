@@ -28,7 +28,9 @@
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1'; Icon = 137 }
     @{ Name = 'Stop Cursor worker';  Script = 'cursor-worker\stop-cursor-worker.ps1'; Icon = 131 }
-    @{ Name = 'Start Desktop Commander'; Script = 'desktop-commander-remote\start-dc-remote.ps1'; Args = '-Show'; Icon = 137 }
+    # One Start per Desktop Commander account (D-2026-11-30-dc-account-shortcuts). Starting one stops the other.
+    @{ Name = 'Start Desktop Commander - Personal'; Script = 'desktop-commander-remote\start-dc-remote.ps1'; Args = '-Show -Account personal'; Icon = 137 }
+    @{ Name = 'Start Desktop Commander - Work';     Script = 'desktop-commander-remote\start-dc-remote.ps1'; Args = '-Show -Account work'; Icon = 137 }
     @{ Name = 'Stop Desktop Commander';  Script = 'desktop-commander-remote\stop-dc-remote.ps1'; Icon = 131 }
     @{ Name = 'DC remote status';        Script = 'desktop-commander-remote\dc-remote-status.ps1'; Icon = 23 }
     @{ Name = 'Kill orphaned remote processes'; Script = 'kill-orphans.ps1'; Icon = 131 }
@@ -38,6 +40,12 @@
   StartupLinks        = @()
   RetiredStartupLinks = @(
     @{ Name = 'Desktop Commander Remote'; Script = 'start-dc-remote.ps1' }
+  )
+
+  # Shortcuts in ShortcutFolder that a newer list replaced. make-shortcuts.ps1 removes one (no backup kept)
+  # only while it still runs the listed script; a link changed by hand stays.
+  RetiredShortcuts    = @(
+    @{ Name = 'Start Desktop Commander'; Script = 'start-dc-remote.ps1' }
   )
 
   LegacyShortcutFolders = @('Bridge', 'Workstation')

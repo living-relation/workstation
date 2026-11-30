@@ -228,3 +228,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - `start-dc-remote.ps1` calls `Set-DcRemoteLaunchEnv` (`dc-remote-lib.ps1`) before it starts the remote: `PSModulePath` keeps the Windows PowerShell folders first and drops PowerShell 7 ones, and `UV_CACHE_DIR` / `npm_config_cache` are taken from the user's saved settings, so the remote uses the shared caches even from an older window.
 - **Rejected:** making install always run as admin (most steps must run as the user); a task that runs with highest privileges (not needed for pruning).
 - **Reopen if:** a PC refuses the task even as admin, or the remote needs a PowerShell 7 module.
+
+## D-2026-11-30-dc-account-shortcuts: one Start Desktop Commander shortcut per account
+- **Status:** accepted, 2026-11-30 (Dan)
+- **Source:** Dan's Claude Code chat, 2026-11-30 ET: one shortcut per Desktop Commander account so either account can be put online at any time, replacing the single Start Desktop Commander shortcut in the workstation shortcuts.
+- **Context:** the remote keeps one sign-in per PC in `<home>\.desktop-commander-device` (a fixed path in the Desktop Commander package). Using a second account meant `remote --logout`, then a fresh sign-in, every time.
+- **Decision:**
+  - `start-dc-remote.ps1 -Account <name>` (default `personal`; `a-z`, `0-9`, `-`, up to 32). Each account has `<home>\.desktop-commander-device-<account>`, and `.desktop-commander-device` becomes a directory junction to it (`Switch-DcSignInAccount` in `dc-remote-lib.ps1`).
+  - A healthy copy already serving that account: "already online", as before. Otherwise Start stops the running copy, points the junction at the account, and starts one. A first start for an account prints the sign-in link from the remote's log and waits up to 3 minutes.
+  - First switch on a PC: the existing real folder holds the default account and is moved to `-personal`. If `-personal` already exists too, Start stops and changes nothing. A junction is only removed as a link, never recursively.
+  - `toolkit.psd1`: `Start Desktop Commander - Personal` (`-Show -Account personal`) and `Start Desktop Commander - Work` (`-Show -Account work`) replace `Start Desktop Commander`. New `RetiredShortcuts`: `make-shortcuts.ps1` removes the old link (no backup kept) only while it still runs `start-dc-remote.ps1`.
+  - DC remote status also shows which account the sign-in folder points at. `WORKSTATION_DC_HOME` overrides the home folder in tests.
+- **Rejected:** copying `device.json` in and out per account (a running copy refreshes it, so a copy goes stale); `--no-persist-session` (a sign-in on every start).
+- **Supersedes:** the "3 manual shortcuts" for Desktop Commander in D-2026-11-26-no-third-party-installs; they are now 4 (two Start, Stop, status).
+- **Reopen if:** Desktop Commander adds its own profile or config-folder option, or a junction there stops working.
