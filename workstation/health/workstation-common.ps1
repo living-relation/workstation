@@ -223,7 +223,7 @@ function Show-DcRemote {
     }
     else {
         $keep = Get-DcRemoteKeep $rows
-        if ($keep) { Write-Warn "Desktop Commander remote RUNNING pid $($keep.Pid), plus $($rows.Count - 1) extra copy(ies). Start Desktop Commander stops the extras" }
+        if ($keep) { Write-Warn "Desktop Commander remote RUNNING pid $($keep.Pid), plus $($rows.Count - 1) extra copy(ies). a Start Desktop Commander shortcut stops the extras" }
         else { Write-Warn "Desktop Commander remote: $($rows.Count) copies, none healthy. Use Stop Desktop Commander, then Start" }
     }
 }

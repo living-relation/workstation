@@ -250,3 +250,90 @@ function Set-DcRemoteLaunchEnv {
         if ($v) { Set-Item -Path "Env:$n" -Value $v }
     }
 }
+
+# ---- Per-account sign-in folder (D-2026-11-30-dc-account-shortcuts) ----
+# The remote keeps its sign-in in <home>\.desktop-commander-device (a fixed path in the Desktop Commander package).
+# Each account gets <home>\.desktop-commander-device-<account>; the fixed path becomes a directory junction to it.
+# A junction is only ever removed as a link, never recursively, so the account folder behind it stays intact.
+$script:DcSignInLeaf = '.desktop-commander-device'
+$script:DcDefaultAccount = 'personal'
+
+# Home folder that holds the sign-in folder. WORKSTATION_DC_HOME is a test override.
+function Get-DcDeviceHome {
+    if ($env:WORKSTATION_DC_HOME) { return $env:WORKSTATION_DC_HOME }
+    if ($env:USERPROFILE) { return $env:USERPROFILE }
+    return [Environment]::GetFolderPath('UserProfile')
+}
+
+function Test-DcAccountName([string]$Name) {
+    return [bool]($Name -cmatch '^[a-z0-9][a-z0-9-]{0,31}$')
+}
+
+function Get-DcAccountFolder([string]$HomeDir, [string]$Account) {
+    return (Join-Path $HomeDir ($script:DcSignInLeaf + '-' + $Account))
+}
+
+# Kind: none (no sign-in folder), folder (a real folder: not split yet, it holds the default account),
+# link (a junction to <home>\.desktop-commander-device-<account>), other (a link to anywhere else).
+function Get-DcSignInState([string]$HomeDir = (Get-DcDeviceHome)) {
+    $path = Join-Path $HomeDir $script:DcSignInLeaf
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item) { return [pscustomobject]@{ Kind = 'none'; Account = ''; Path = $path; Target = '' } }
+    if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        return [pscustomobject]@{ Kind = 'folder'; Account = $script:DcDefaultAccount; Path = $path; Target = '' }
+    }
+    $target = "$(@($item.Target)[0])"
+    $leaf = if ($target) { Split-Path $target -Leaf } else { '' }
+    $prefix = $script:DcSignInLeaf + '-'
+    $sameHome = $target -and ([IO.Path]::GetFullPath((Split-Path $target -Parent)).TrimEnd('\') -ieq [IO.Path]::GetFullPath($HomeDir).TrimEnd('\'))
+    if ($sameHome -and $leaf.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+        $acct = $leaf.Substring($prefix.Length)
+        if (Test-DcAccountName $acct) { return [pscustomobject]@{ Kind = 'link'; Account = $acct; Path = $path; Target = $target } }
+    }
+    return [pscustomobject]@{ Kind = 'other'; Account = ''; Path = $path; Target = $target }
+}
+
+# Removes a junction or symlink itself. Refuses a real folder. Never recursive.
+function Remove-DcLinkOnly([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (-not $item) { return $true }
+    if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+    [IO.Directory]::Delete($Path, $false)
+    return -not (Test-Path -LiteralPath $Path)
+}
+
+# Points <home>\.desktop-commander-device at the account's folder. The remote must already be stopped.
+# First split on a PC: the real folder holds the default account's sign-in, so it is moved to that account's folder.
+# Returns Ok, Message, Moved (the real folder was moved), Created (the account folder is new: first sign-in).
+function Switch-DcSignInAccount([string]$Account, [string]$HomeDir = (Get-DcDeviceHome)) {
+    $res = [pscustomobject]@{ Ok = $false; Message = ''; Moved = $false; Created = $false }
+    if (-not (Test-DcAccountName $Account)) { $res.Message = "account name '$Account' is not allowed (a-z, 0-9 and '-', up to 32)"; return $res }
+    $state = Get-DcSignInState $HomeDir
+    $dest = Get-DcAccountFolder $HomeDir $Account
+    if ($state.Kind -eq 'link' -and $state.Account -eq $Account -and (Test-Path -LiteralPath $dest -PathType Container)) {
+        $res.Ok = $true; $res.Message = "sign-in folder already points at $Account"; return $res
+    }
+    if ($state.Kind -eq 'folder') {
+        $defDest = Get-DcAccountFolder $HomeDir $script:DcDefaultAccount
+        if (Test-Path -LiteralPath $defDest) {
+            $res.Message = "$($state.Path) is a real folder and $defDest already exists. Nothing was changed; move one of them by hand."
+            return $res
+        }
+        try { Move-Item -LiteralPath $state.Path -Destination $defDest -ErrorAction Stop } catch {
+            $res.Message = "could not move $($state.Path) to ${defDest}: $($_.Exception.Message)"; return $res
+        }
+        $res.Moved = $true
+    } elseif ($state.Kind -ne 'none') {
+        if (-not (Remove-DcLinkOnly $state.Path)) { $res.Message = "could not remove the link $($state.Path)"; return $res }
+    }
+    if (-not (Test-Path -LiteralPath $dest)) {
+        New-Item -ItemType Directory -Path $dest -Force | Out-Null
+        $res.Created = $true
+    }
+    try { New-Item -ItemType Junction -Path $state.Path -Target $dest -ErrorAction Stop | Out-Null } catch {
+        $res.Message = "could not link $($state.Path) to ${dest}: $($_.Exception.Message)"; return $res
+    }
+    $res.Ok = $true
+    $res.Message = "sign-in folder now points at $Account"
+    return $res
+}

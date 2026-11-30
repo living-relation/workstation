@@ -40,7 +40,7 @@
     e.g. <clone>\workstation\). Writes %LOCALAPPDATA%\<StateFolder>\<ConfigFile> (projectsRoot) so the scripts find
     the Projects root; runtime files (worker logs and instance notes) also go under %LOCALAPPDATA%\<StateFolder>\,
     never into the clone. Then creates manual shortcuts (Health check, Start and Stop Cursor worker,
-    Start, Stop, and status for Desktop Commander, and the orphan tool) in this
+    Start per account (Personal, Work), Stop, and status for Desktop Commander, and the orphan tool) in this
     package's shortcuts\ folder. Those links are gitignored.
     An empty shortcuts\rc folder left by the old per-project links is removed. A folder that still has
     files, or that is a link, is left alone. No Startup item and no Run key.

@@ -125,4 +125,68 @@ Check 'module path drops PowerShell 7 folders' $clean 'C:\Users\A\Documents\Wind
 Check 'module path from nothing' (Get-DcRemoteCleanModulePath '' 'D:\Docs\' 'C:\Windows' '') 'D:\Docs\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules'
 Check 'store PowerShell 7 dropped' (Get-DcRemoteCleanModulePath 'C:\Program Files\WindowsApps\Microsoft.PowerShell_7.5.0.0_x64__8wekyb3d8bbwe\Modules' '' '' '') ''
 
+# Per-account sign-in folder (D-2026-11-30-dc-account-shortcuts). Runs in a temp home only.
+Check 'account personal ok' (Test-DcAccountName 'personal') True
+Check 'account work ok' (Test-DcAccountName 'work') True
+Check 'account upper refused' (Test-DcAccountName 'Work') False
+Check 'account path refused' (Test-DcAccountName '..\x') False
+Check 'account empty refused' (Test-DcAccountName '') False
+Check 'bad account not switched' (Switch-DcSignInAccount '..\x' (Join-Path ([IO.Path]::GetTempPath()) 'nope')).Ok False
+$env:WORKSTATION_DC_HOME = 'C:\fake-home'
+Check 'home override' (Get-DcDeviceHome) 'C:\fake-home'
+Remove-Item Env:WORKSTATION_DC_HOME
+if ($env:OS -eq 'Windows_NT') {
+    $h = Join-Path ([IO.Path]::GetTempPath()) ('dch-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $h -Force | Out-Null
+    $link = Join-Path $h '.desktop-commander-device'
+    $pers = Join-Path $h '.desktop-commander-device-personal'
+    $work = Join-Path $h '.desktop-commander-device-work'
+    Check 'empty home is none' (Get-DcSignInState $h).Kind 'none'
+
+    # First split: the real folder holds the default account, whichever account is asked for.
+    New-Item -ItemType Directory -Path $link -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $link 'device.json') 'P'
+    $st = Get-DcSignInState $h
+    Check 'real folder is not split' $st.Kind 'folder'
+    Check 'real folder counts as personal' $st.Account 'personal'
+    $r = Switch-DcSignInAccount 'work' $h
+    Check 'switch to work ok' $r.Ok True
+    Check 'old folder moved' $r.Moved True
+    Check 'work folder is new' $r.Created True
+    Check 'personal kept the old sign-in' (Get-Content -LiteralPath (Join-Path $pers 'device.json')) 'P'
+    $st = Get-DcSignInState $h
+    Check 'now a link' $st.Kind 'link'
+    Check 'link points at work' $st.Account 'work'
+    Set-Content -LiteralPath (Join-Path $link 'device.json') 'W'
+    Check 'write through the link lands in work' (Get-Content -LiteralPath (Join-Path $work 'device.json')) 'W'
+
+    # Switch back: the link is replaced, both account folders stay intact.
+    $r = Switch-DcSignInAccount 'personal' $h
+    Check 'switch back ok' $r.Ok True
+    Check 'personal not new' $r.Created False
+    Check 'link points at personal' (Get-DcSignInState $h).Account 'personal'
+    Check 'work folder intact after unlink' (Get-Content -LiteralPath (Join-Path $work 'device.json')) 'W'
+    Check 'personal read through link' (Get-Content -LiteralPath (Join-Path $link 'device.json')) 'P'
+    $r = Switch-DcSignInAccount 'personal' $h
+    Check 'same account is a no-op' $r.Message 'sign-in folder already points at personal'
+
+    # Remove-DcLinkOnly never removes a real folder.
+    $real = Join-Path $h 'real'
+    New-Item -ItemType Directory -Path $real -Force | Out-Null
+    Check 'real folder refused by link remover' (Remove-DcLinkOnly $real) False
+    Check 'real folder still there' (Test-Path -LiteralPath $real) True
+
+    # A real folder plus an existing personal folder: refuse and touch nothing.
+    [IO.Directory]::Delete($link, $false)
+    New-Item -ItemType Directory -Path $link -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $link 'device.json') 'X'
+    $r = Switch-DcSignInAccount 'work' $h
+    Check 'both exist is refused' $r.Ok False
+    Check 'real folder untouched' (Get-Content -LiteralPath (Join-Path $link 'device.json')) 'X'
+    Check 'personal untouched' (Get-Content -LiteralPath (Join-Path $pers 'device.json')) 'P'
+    Check 'real folder still not a link' (Get-DcSignInState $h).Kind 'folder'
+
+    Remove-Item -LiteralPath $h -Recurse -Force -ErrorAction SilentlyContinue
+} else { 'SKIP junction tests (Windows only)' }
+
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }
