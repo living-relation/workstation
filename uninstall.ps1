@@ -477,7 +477,25 @@ elseif (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
   try { $pt = Get-ScheduledTask -TaskName $PruneTask -ErrorAction Stop } catch { $pt = $null }
   if ($pt) {
     $act = (@($pt.Actions) | ForEach-Object { ("$($_.Execute) $($_.Arguments)").Trim() }) -join ' ; '
-    if ($act -match '(?i)prune-caches\.ps1') { Invoke-Change "remove scheduled task $PruneTask (install registered it)" { Unregister-ScheduledTask -TaskName $PruneTask -Confirm:$false -ErrorAction Stop } }
+    if ($act -match '(?i)prune-caches\.ps1') {
+      Invoke-Change "remove scheduled task $PruneTask (install registered it)" {
+        # Same as install: some PCs refuse to delete a scheduled task from a normal window; then ask once as admin (UAC).
+        # The helper sits next to the prune-caches.ps1 the task runs; fall back to this package's copy.
+        $helper = Join-Path $PkgRoot 'workstation\maintenance\register-prune-task.ps1'
+        if ($act -match '(?i)"([^"]*\\)prune-caches\.ps1"') { $near = Join-Path $Matches[1] 'register-prune-task.ps1'; if (Test-Path -LiteralPath $near) { $helper = $near } }
+        try { Unregister-ScheduledTask -TaskName $PruneTask -Confirm:$false -ErrorAction Stop }
+        catch {
+          if ($_.Exception.Message -notmatch '(?i)access is denied' -or -not (Test-Path -LiteralPath $helper)) { throw }
+          Note 'INFO' "removing $PruneTask needs admin rights on this PC; asking once (UAC). Click Yes."
+          $res = Join-Path ([IO.Path]::GetTempPath()) ('ws-prune-task-' + [guid]::NewGuid().ToString('N') + '.txt')
+          try {
+            try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$helper`"", '-Remove', '-ResultFile', "`"$res`"") -ErrorAction Stop } catch { }
+            $r = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL the admin prompt was declined or closed' }
+          } finally { Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue }
+          if ($r -notmatch '^(REMOVED|ABSENT)') { throw "$PruneTask not removed: $r" }
+        }
+      }
+    }
     else { Note 'WARN' "scheduled task $PruneTask does not run prune-caches.ps1 ('$act'); left alone" }
   } else { Note 'OK' "scheduled task $PruneTask is not registered" }
 } else { Note 'INFO' "scheduled tasks cannot be read in this PowerShell; $PruneTask not checked" }
