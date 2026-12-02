@@ -45,6 +45,12 @@ session_state_file() {
   run_py -c 'import sys; sys.path.insert(0, sys.argv[1]); import state_paths as p; i = p.resolve(sys.argv[2]); print(i["state_file"] if i["state_ready"] and i["state_file"] else "")' "$STATE_TOOLS" "$1" 2>/dev/null
 }
 
+# This repo's state folder (the worktree root, or its workstation.stateDir / WORKSTATION_STATE_DIR
+# subfolder). Prints nothing when it cannot be resolved.
+session_state_dir() {
+  run_py -c 'import sys; sys.path.insert(0, sys.argv[1]); import state_paths as p; i = p.resolve(sys.argv[2]); print(i["state_dir"] or "")' "$STATE_TOOLS" "$1" 2>/dev/null
+}
+
 git_common_hooks_dir() {
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
     common=$(git rev-parse --git-common-dir 2>/dev/null) || return 1

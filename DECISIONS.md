@@ -254,3 +254,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a separate rule block (it would repeat the questions:v1 rule); a list of which decisions count as small (too rigid; the test is "clear winner, fits the decisions, can be changed later").
 - **Supersedes:** none; widens the "only one choice" line of D-2026-11-25-question-ids.
 - **Reopen if:** an agent's one-line pick turns out to be a direction change Dan wanted to decide.
+
+## D-2026-12-02-state-subfolder: the state folder can be a subfolder of a shared repo
+- **Status:** accepted, 2026-12-02 (Dan, through the clear-winner rule D-2026-12-02-clear-winner-picks; the coordinator picked it for the IAP install)
+- **Source:** Spark Robotic Projects, 2026-12-02: O2a puts the SparkCAD module's state files under `docs/spark_cad_design/` in the shared internal-apps-platform repo, with the shared root `AGENTS.md` untouched. A check that day found every state tool, hook and the `state-files-gate` looked only at the repo root, so they would see nothing there.
+- **Context:** `state_paths.state_dir` was always `git rev-parse --show-toplevel`. A team repo's root belongs to its owners; putting our `STATE.md`, `BACKLOG.md` and `archives/` there is not ours to do.
+- **Decision:**
+  - The state folder is the worktree root, or the subfolder named by env `WORKSTATION_STATE_DIR`, else `git config workstation.stateDir` (a relative path inside the repo). An absolute path or one with `..` is ignored with a note.
+  - `state_paths.py` (`state_dir`, new `state_subdir`, `resolve`) is the one place that decides it, so `state_manager.py` (init, new-branch, archive-branch, branches, verify), `state_lint.py --repo`, the git hook pack and the Claude state hooks all follow it. `branches` reads `<branch>:<subfolder>/STATE-<slug>.md`.
+  - `state-files-gate.sh [<tree-ish> [<state folder>]]` (or `WORKSTATION_STATE_DIR`) checks that folder; a folder not in the tree yet passes.
+  - `VERIFIED.lock` and `.claude/sot.json` stay at the repo root. The state-init skill has a step for shared repos.
+- **Rejected:** a marker file at the repo root (it would touch the shared root); scanning the repo for `STATE.md` files (slow, and ambiguous with more than one).
+- **Supersedes:** none; the root stays the default.
+- **Reopen if:** a shared repo needs two state folders, or cloud sessions keep missing the env setting.
