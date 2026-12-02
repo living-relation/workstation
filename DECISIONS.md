@@ -242,3 +242,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** copying `device.json` in and out per account (a running copy refreshes it, so a copy goes stale); `--no-persist-session` (a sign-in on every start).
 - **Supersedes:** the "3 manual shortcuts" for Desktop Commander in D-2026-11-26-no-third-party-installs; they are now 4 (two Start, Stop, status).
 - **Reopen if:** Desktop Commander adds its own profile or config-folder option, or a junction there stops working.
+
+## D-2026-12-02-clear-winner-picks: agents pick common-sense choices with a clear winner and say why
+- **Status:** accepted, 2026-12-02 (Dan)
+- **Source:** Dan in the Spark Robotic Projects claude.ai project, 2026-12-02: "For architecture decisions that are common sense where your recommendation is the clear winner, you pick for me so we stop less. Update workstation repo to include that if it doesn't already, and follow it moving forward."
+- **Context:** D-2026-11-25-question-ids already said "when only one choice really moves the work forward, take it". Agents read that narrowly: a choice with two workable options but one obvious best (it fits the repo's decisions and earlier answers, and is easy to change) still went to Dan as a question, so work stopped more than needed.
+- **Decision:**
+  - When a common-sense architecture or design choice has a clear winner (it fits the repo's decisions, rules and earlier answers, and can be changed later), the agent picks its recommendation, says in one line which pick it made and why, and keeps going. No question is asked.
+  - Still asked: big project or design-direction changes, real tradeoffs only the owner can weigh, and steps that cannot be undone ("Never make big project or design decisions without asking me" stays).
+  - Stated in the question rule loaded every session (`memory/templates/questions.md`, `questions:v1`), coordinator-kit, and both paste files (Decisions section and end-of-turn line).
+- **Rejected:** a separate rule block (it would repeat the questions:v1 rule); a list of which decisions count as small (too rigid; the test is "clear winner, fits the decisions, can be changed later").
+- **Supersedes:** none; widens the "only one choice" line of D-2026-11-25-question-ids.
+- **Reopen if:** an agent's one-line pick turns out to be a direction change Dan wanted to decide.
