@@ -5,5 +5,6 @@
 - Each choice is one lower-case letter: a), b), c). No numbered choices.
 - Mark the recommended choice with ⭐ right after its letter and before its words (`a) ⭐ <words>`), every time, and only that choice. No other marker ("(rec)", "Recommended", bold) replaces it.
 - When only one choice really moves the work forward, take it, say so, and do not ask.
+- Same for a common-sense architecture or design choice where the recommendation is the clear winner: pick it and say so (D-2026-12-02-clear-winner).
 - Example: `- **A1 Default limits:** a) ⭐ each output's rating · b) leave 20 A`
 <!-- /questions:v1 -->

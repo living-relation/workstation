@@ -242,3 +242,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** copying `device.json` in and out per account (a running copy refreshes it, so a copy goes stale); `--no-persist-session` (a sign-in on every start).
 - **Supersedes:** the "3 manual shortcuts" for Desktop Commander in D-2026-11-26-no-third-party-installs; they are now 4 (two Start, Stop, status).
 - **Reopen if:** Desktop Commander adds its own profile or config-folder option, or a junction there stops working.
+
+## D-2026-12-02-clear-winner: agents pick clear-winner architecture choices instead of asking
+- **Status:** accepted, 2026-12-02 (Dan)
+- **Source:** Dan in a SparkCAD project chat, 2026-12-02: "For architecture decisions that are common sense where your recommendation is the clear winner, you pick for me so we stop less. Update workstation repo to include that if it doesn't already, and follow it moving forward."
+- **Context:** D-2026-11-25-question-ids already said to take the recommendation when only one choice moves the work forward, but agents still asked about architecture choices with one obvious answer (for example where a repo's state files go), and each question stalled the work until Dan answered.
+- **Decision:**
+  - A common-sense architecture or design choice where the agent's recommendation is the clear winner is decided by the agent, which says in one line what it picked and why, then keeps going.
+  - The agent still asks when the options are close, when the choice changes the goal or scope, or before anything destructive or outside the repo.
+  - Written into `instructions/instructions-for-claude.md`, `instructions/cursor-user-rules.md`, the injected `memory/templates/questions.md` and `coordinator-kit`.
+- **Rejected:** asking every architecture question (stalls work); deciding goal-level choices too (those stay Dan's).
+- **Reopen if:** an agent-picked choice has to be undone because Dan would have chosen otherwise.
+

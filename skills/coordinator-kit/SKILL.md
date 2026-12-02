@@ -54,6 +54,7 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 - Question IDs come from one counter, the root STATE Pointers line `- Question_Counter: <last ID>`. An ID is one capital letter and one digit (A1 to A9, then B1, ...), never longer; cite the date when an ID could repeat.
 - List questions by ID only, never as a numbered list, and never add a number to an ID. Choices are one lower-case letter (a, b, c); mark your recommended choice with ⭐ right after its letter, before its words (`a) ⭐ ...`), every time (D-2026-11-28-rec-marker).
 - When only one choice really moves the work forward, take it (your recommendation) and say so; do not ask.
+- A common-sense architecture or design choice where your recommendation is the clear winner: pick it and say so in one line; do not ask (D-2026-12-02-clear-winner).
 - Never ask what the repo or STATE already answers. Re-ask only questions the user has not answered.
 - After compaction or a restart: read the root STATE, then every STATE-<slug> (`state_manager.py branches --show`). Check PRs and worktrees, then continue. Resume stopped agents from their transcripts and STATE files; never restart a job without checking what it already did.
 - Only one agent at a time drives a shared desktop app. Use the app's lock if the project has one.
