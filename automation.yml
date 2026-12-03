@@ -424,3 +424,13 @@ automations:
     enabled: true
     run_cmd: python scripts/run_repo_tests.py
     check_cmd: python scripts/run_repo_tests.py
+  - id: git-safety-guard
+    script: hooks/git-safety-guard.ps1
+    helpers: [hooks/tests/test-git-safety-guard.ps1, hooks/hooks.json, hooks/cursor-hooks.json]
+    trigger: agent-hook:PreToolUse (Claude hooks/hooks.json; Cursor hooks/cursor-hooks.json)
+    reads: [tool payload on stdin, current git branch of the payload cwd]
+    writes: []
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-git-safety-guard.ps1

@@ -22,7 +22,9 @@ $in = if ($raw) { $raw | ConvertFrom-Json } else { [pscustomobject]@{} }
 if ($in.conversation_id) { exit 0 }
 $sid = if ($in.session_id) { $in.session_id } else { 'unknown' }
 $userSettings = $null
-try { $userSettings = Get-Content (Join-Path $env:USERPROFILE '.claude\settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
+# Claude Code's config folder: CLAUDE_CONFIG_DIR when set (a second account), else ~\.claude.
+$claudeDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $env:USERPROFILE '.claude' }
+try { $userSettings = Get-Content (Join-Path $claudeDir 'settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
 if ($FromPlugin -and $userSettings -and $userSettings.hooks) {
     $ev = if ($Mode -eq 'precompact') { 'PreCompact' } else { 'Stop' }
     foreach ($pp in $userSettings.hooks.PSObject.Properties) {
@@ -60,7 +62,7 @@ function Get-TranscriptUsage([string]$Path) {
     return $null
 }
 
-$root  = Join-Path $env:USERPROFILE '.claude\compaction-backups'
+$root  = Join-Path $claudeDir 'compaction-backups'
 $state = Join-Path $root '.state'
 New-Item -ItemType Directory -Force -Path $state | Out-Null
 $pctFile = Join-Path $state "$sid.pct"

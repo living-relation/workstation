@@ -41,6 +41,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | File | What it does |
 |---|---|
 | `hooks/agents-md-only-warn.ps1` | SessionStart hook. Warns when CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md |
+| `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |

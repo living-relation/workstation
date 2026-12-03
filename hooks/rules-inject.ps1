@@ -66,7 +66,8 @@ function Format-RulesInjection {
     $own = @(Get-ChildItem -LiteralPath (Join-Path (Join-Path $UserHome '.cursor') 'rules') -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
   } else {
     $memName = 'claude-global-memory-section.md'
-    $own = @((Join-Path (Join-Path $UserHome '.claude') 'CLAUDE.md'))
+    $cfgDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $UserHome '.claude' }
+    $own = @((Join-Path $cfgDir 'CLAUDE.md'))
   }
   $parts = New-Object 'System.Collections.Generic.List[string]'
   foreach ($pair in @(@($memName, 'shared-memory'), @('app-locks.md', 'app-locks'), @('questions.md', 'questions'))) {
