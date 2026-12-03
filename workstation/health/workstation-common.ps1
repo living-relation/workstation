@@ -11,6 +11,7 @@ $BridgeRoot = Split-Path -Parent $HealthDir
 $__cwLib = Join-Path (Join-Path $BridgeRoot 'cursor-worker') 'cursor-worker-lib.ps1'
 if (-not (Get-Command Get-CursorWorkerHealthLines -ErrorAction SilentlyContinue)) { . $__cwLib }
 . (Join-Path (Join-Path $BridgeRoot 'maintenance') 'prune-lib.ps1')
+. (Join-Path $HealthDir 'drift-lib.ps1')
 $BridgeProjects = $WsProjectsRoot
 
 function Write-Title([string]$t) {
@@ -321,6 +322,29 @@ function Show-Caches {
         $last = @(Get-Content -LiteralPath $P.LogFile -ErrorAction SilentlyContinue | Select-Object -Last 1)
         if ($last.Count -and $last[0]) { Write-Off "last prune: $($last[0])" }
     }
+}
+
+# Drift section (decision D-2026-12-03-drift-checks): runs the five read-only drift checks live. [ OK ] = no drift,
+# [WARN] = drift found, [ -- ] = could not check or nothing to compare. Writes nothing (drift.json is the weekly task's).
+function Show-Drift {
+    Write-Host ''
+    Write-Host 'Drift (read-only; also run weekly by the Workstation-PruneCaches task)' -ForegroundColor Cyan
+    $r = $null
+    try { $r = Invoke-DriftChecks -ProjectsRoot $BridgeProjects } catch { Write-Off "drift checks could not run: $($_.Exception.Message)"; return }
+    foreach ($c in $DriftChecks) {
+        $mine = @($r.Findings | Where-Object { $_.Check -eq $c.Id })
+        $warn = @($mine | Where-Object { $_.Level -eq 'WARN' })
+        foreach ($f in $warn) { Write-Warn "$($c.Label): $($f.Message)" }
+        foreach ($f in @($mine | Where-Object { $_.Level -eq 'INFO' })) { Write-Off "$($c.Label): $($f.Message)" }
+        if (-not $mine.Count) { Write-Ok "$($c.Label): no drift" }
+    }
+    $dj = Join-Path (Get-DriftStateDir) 'drift.json'
+    if (Test-Path -LiteralPath $dj) {
+        $age = $null
+        try { $age = [DateTimeOffset]::Now - [DateTimeOffset]::Parse([string]((Get-Content -LiteralPath $dj -Raw | ConvertFrom-Json).timestamp), [Globalization.CultureInfo]::InvariantCulture) } catch { }
+        if ($age -and $age.TotalDays -ge 8) { Write-Warn ("last scheduled drift result is {0} days old: the weekly task may not be running" -f [int]$age.TotalDays) }
+        elseif ($age) { Write-Off ("last scheduled drift result: {0:N1} days old" -f $age.TotalDays) }
+    } else { Write-Off 'no scheduled drift result yet (the Workstation-PruneCaches task writes drift.json weekly)' }
 }
 
 function Get-LockShell {

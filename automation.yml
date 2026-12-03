@@ -159,9 +159,9 @@ automations:
     enabled: true
   - id: health-check
     script: workstation/health/workstation-status.ps1
-    helpers: [workstation/health/workstation-common.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-app-locks.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
+    helpers: [workstation/health/workstation-common.ps1, workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-app-locks.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
     trigger: manual
-    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, app-lock rule files, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log]
+    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, app-lock rule files, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log, the drift-check inputs and LOCALAPPDATA Workstation drift.json]
     writes: []
     committed: no
     auto_commit: false
@@ -188,7 +188,7 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/cursor-worker/tests/test-cursor-worker.ps1
   - id: prune-caches
     script: workstation/maintenance/prune-caches.ps1
-    helpers: [workstation/maintenance/prune-lib.ps1, workstation/maintenance/register-prune-task.ps1, workstation/maintenance/tests/test-prune-caches.ps1]
+    helpers: [workstation/maintenance/prune-lib.ps1, workstation/maintenance/register-prune-task.ps1, workstation/maintenance/tests/test-prune-caches.ps1, workstation/health/drift-check.ps1]
     trigger: scheduled weekly and 15 min after sign-in via install (per-user task Workstation-PruneCaches); also manual
     reads: [UV_CACHE_DIR or LOCALAPPDATA uv cache, npm_config_cache or LOCALAPPDATA npm-cache, LOCALAPPDATA Claude Logs, USERPROFILE .claude compaction-backups]
     writes: [outside the repo - uv cache prune, npm cache verify, deletes rotated Claude Desktop logs and compaction-backups files older than -MaxAgeDays (default 30), appends one line to LOCALAPPDATA Workstation logs prune-caches.log]
@@ -197,6 +197,27 @@ automations:
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/maintenance/prune-caches.ps1 -WhatIf
     check_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/maintenance/tests/test-prune-caches.ps1
+  - id: drift-check
+    script: workstation/health/drift-check.ps1
+    helpers: [workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/paths.ps1]
+    trigger: called-by:prune-caches (weekly via the Workstation-PruneCaches task); also manual
+    reads: [USERPROFILE .claude and .claude-* config folders (settings.json, plugins installed_plugins.json, plugin hooks.json, projects memory links), USERPROFILE .desktop-commander-device* links, the Projects root top level and active entries, OneDrive folder names (folders only), claude --version on PATH, Claude Desktop data folders for the bundled claude-code version]
+    writes: [outside the repo - LOCALAPPDATA Workstation drift.json and one line in LOCALAPPDATA Workstation logs drift.log; the checks themselves change nothing]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/health/drift-check.ps1 -NoWrite
+    check_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/health/tests/test-drift.ps1
+  - id: drift-banner
+    script: hooks/drift-banner.ps1
+    helpers: [hooks/hooks.json, hooks/tests/test-drift-banner.ps1]
+    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-ps.sh; not wired in Cursor yet)
+    reads: [LOCALAPPDATA Workstation drift.json]
+    writes: []
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-drift-banner.ps1
   - id: cleanup-legacy
     script: cleanup-legacy.ps1
     trigger: manual
