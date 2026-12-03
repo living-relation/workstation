@@ -1,11 +1,12 @@
 # Shared rules for the Desktop Commander phone remote. Dot-source only.
-# One remote per PC. It serves every chat and project. Manual start only.
+# One remote per account; the accounts run side by side (D-2026-12-03-dc-accounts-side-by-side).
+# Each copy serves every chat and project of its account. Manual start only.
 # Windows PowerShell 5.1, ASCII only.
 # On Windows one copy is a chain: cmd -> npx node -> cmd -> node remote.
 # That chain is one copy. The wrappers are not extra copies.
 # A copy is healthy when the remote's parent is alive AND its console is alive.
 # Leave a working copy alone. Offer to stop a copy whose terminal is gone,
-# or an extra copy when more than one remote is running (keep the newest).
+# or an extra copy when an account has more than one remote running (keep its newest).
 # Stopping uses taskkill /T on that copy's own outer cmd, never on a wrapper
 # of the copy we are keeping. Claude's Desktop Commander plugin (no remote
 # argument) is not a copy.
@@ -149,43 +150,68 @@ function Get-DcChainRootId([int]$LeafId, $Index, [string[]]$LeafIds) {
     return [int]$root
 }
 
+# One row per copy. Account: from the WORKSTATION_DC_ACCOUNT marker on the copy's chain; a copy without it was
+# started outside the shortcuts (Outside) and signs in as -OutsideAccount (see Get-DcOutsideAccount).
+# Verdicts are per account: the newest healthy copy of each account is online, other healthy copies of that
+# account are duplicates, and copies with a dead parent or console are stale.
 function Get-DcRemoteRows {
-    param($Procs)
+    param($Procs, [string]$OutsideAccount = $null)
     if ($null -eq $Procs) { $Procs = @(Get-TrackedProcesses) }
+    $outsideKnown = $PSBoundParameters.ContainsKey('OutsideAccount')
     $index = Get-DcProcIndex $Procs
     $cands = @($Procs | Where-Object { Test-DcRemoteCommand "$($_.CommandLine)" })
     $leaves = @(Get-DcLeafProcs $cands $index)
     $leafIds = @($leaves | ForEach-Object { "$([int]$_.ProcessId)" })
     $ordered = @($leaves | Sort-Object @{ Expression = { Get-ProcStartTime $_ } }, @{ Expression = { [int]$_.ProcessId } })
-    $newestId = 0
-    if ($ordered.Count) { $newestId = [int]$ordered[-1].ProcessId }
     $rows = @()
     foreach ($p in $ordered) {
         $parentOk = Test-ParentAlive $p $Procs
         $consoleOk = Test-ConsoleAlive $p $Procs
         $healthy = $parentOk -and $consoleOk
         $leafPid = [int]$p.ProcessId
+        $stopPid = Get-DcChainRootId $leafPid $index $leafIds
+        $acct = ''
+        $cur = "$leafPid"
+        for ($n = 0; $n -lt 10 -and $cur; $n++) {
+            $proc = $index.ById[$cur]
+            if (-not $proc) { break }
+            $acct = Get-DcAccountFromCommand "$($proc.CommandLine)"
+            if ($acct -or $cur -eq "$stopPid") { break }
+            $cur = "$([int]$proc.ParentProcessId)"
+        }
+        $outside = -not $acct
+        if ($outside) {
+            if (-not $outsideKnown) { $OutsideAccount = Get-DcOutsideAccount; $outsideKnown = $true }
+            $acct = "$OutsideAccount"
+        }
         $rows += [pscustomobject]@{
             Pid          = $leafPid
-            StopPid      = (Get-DcChainRootId $leafPid $index $leafIds)
+            StopPid      = $stopPid
+            Account      = $acct
+            Outside      = [bool]$outside
             Name         = "$($p.Name)"
             CommandLine  = "$($p.CommandLine)"
             StartTime    = Get-ProcStartTime $p
             ParentAlive  = [bool]$parentOk
             ConsoleAlive = [bool]$consoleOk
             Healthy      = [bool]$healthy
-            Newest       = ($leafPid -eq $newestId)
         }
     }
-    $keepId = 0
-    $healthyRows = @($rows | Where-Object { $_.Healthy })
-    if ($healthyRows.Count) { $keepId = [int]$healthyRows[-1].Pid }
-    foreach ($r in $rows) {
-        $verdict = 'stale'
-        if ($keepId -and $r.Pid -eq $keepId) { $verdict = 'online' }
-        elseif ($r.Healthy) { $verdict = 'duplicate' }
-        $r | Add-Member -NotePropertyName Keep -NotePropertyValue ($verdict -eq 'online') -Force
-        $r | Add-Member -NotePropertyName Verdict -NotePropertyValue $verdict -Force
+    foreach ($grp in @($rows | Group-Object -Property Account)) {
+        $g = @($grp.Group)
+        $newestId = [int]$g[-1].Pid
+        $keepId = 0
+        $healthyRows = @($g | Where-Object { $_.Healthy })
+        if ($healthyRows.Count) { $keepId = [int]$healthyRows[-1].Pid }
+        foreach ($r in $g) {
+            $verdict = 'stale'
+            if ($keepId -and $r.Pid -eq $keepId) { $verdict = 'online' }
+            elseif ($r.Healthy) { $verdict = 'duplicate' }
+            $r | Add-Member -NotePropertyName Newest -NotePropertyValue ($r.Pid -eq $newestId) -Force
+            $r | Add-Member -NotePropertyName Copies -NotePropertyValue $g.Count -Force
+            $r | Add-Member -NotePropertyName Keep -NotePropertyValue ($verdict -eq 'online') -Force
+            $r | Add-Member -NotePropertyName Verdict -NotePropertyValue $verdict -Force
+        }
     }
     return @($rows)
 }
@@ -206,7 +232,7 @@ function Get-DcStopPid($Row) {
     try { return [int]$Row.Pid } catch { return 0 }
 }
 
-# Leftovers Start will stop: every copy except the one healthy newest copy.
+# Leftovers: every copy except the one healthy newest copy of each account.
 function Get-DcRemoteStopList($Rows) {
     return @($Rows | Where-Object { -not $_.Keep })
 }
@@ -251,30 +277,63 @@ function Set-DcRemoteLaunchEnv {
     }
 }
 
-# ---- Per-account sign-in folder (D-2026-11-30-dc-account-shortcuts) ----
-# The remote keeps its sign-in in <home>\.desktop-commander-device (a fixed path in the Desktop Commander package).
-# Each account gets <home>\.desktop-commander-device-<account>; the fixed path becomes a directory junction to it.
-# A junction is only ever removed as a link, never recursively, so the account folder behind it stays intact.
+
+# ---- Accounts side by side (D-2026-12-03-dc-accounts-side-by-side) ----
+# Each account's remote is its own copy with its own home. Desktop Commander reads its sign-in from
+# os.homedir()\.desktop-commander-device. start-dc-remote.ps1 starts the remote with NODE_OPTIONS=--require
+# dc-home-preload.cjs, which makes os.homedir() return the account home in the remote process only, and
+# then gives the tool server and every shell it opens the real home and environment back.
+# Account home: <state>\accounts\<account>\home (state = %LOCALAPPDATA%\Workstation\desktop-commander-remote).
+#   .desktop-commander-device  -> junction to <user home>\.desktop-commander-device-<account> (the real sign-in)
+#   .claude-server-commander, .claude-server-commander-logs, .desktop-commander -> junctions to the user's own
+#   folders, so both accounts keep the same tool settings.
+# The outer cmd of each copy carries WORKSTATION_DC_ACCOUNT=<account> on its command line; that names the copy.
+# A copy without it was started outside the shortcuts; it uses <user home>\.desktop-commander-device, which
+# stays as it is (a junction to the personal sign-in after D-2026-11-30-dc-account-shortcuts).
+# A junction is only ever removed as a link, never recursively. A real sign-in folder is never deleted.
 $script:DcSignInLeaf = '.desktop-commander-device'
 $script:DcDefaultAccount = 'personal'
+$script:DcSharedHomeItems = @('.claude-server-commander', '.claude-server-commander-logs', '.desktop-commander')
+$script:DcStartingSeconds = 180
 
-# Home folder that holds the sign-in folder. WORKSTATION_DC_HOME is a test override.
+# Real user home. WORKSTATION_DC_HOME is a test override.
 function Get-DcDeviceHome {
     if ($env:WORKSTATION_DC_HOME) { return $env:WORKSTATION_DC_HOME }
     if ($env:USERPROFILE) { return $env:USERPROFILE }
     return [Environment]::GetFolderPath('UserProfile')
 }
 
+# Runtime folder (logs, account homes, pid files, locks). WORKSTATION_DC_STATE is a test override.
+function Get-DcStateDir {
+    if ($env:WORKSTATION_DC_STATE) { return $env:WORKSTATION_DC_STATE }
+    return (Join-Path $env:LOCALAPPDATA 'Workstation\desktop-commander-remote')
+}
+
 function Test-DcAccountName([string]$Name) {
     return [bool]($Name -cmatch '^[a-z0-9][a-z0-9-]{0,31}$')
 }
 
+# The real sign-in folder of an account (unchanged since D-2026-11-30-dc-account-shortcuts).
 function Get-DcAccountFolder([string]$HomeDir, [string]$Account) {
     return (Join-Path $HomeDir ($script:DcSignInLeaf + '-' + $Account))
 }
 
-# Kind: none (no sign-in folder), folder (a real folder: not split yet, it holds the default account),
-# link (a junction to <home>\.desktop-commander-device-<account>), other (a link to anywhere else).
+function Get-DcAccountDir([string]$Account, [string]$StateDir = (Get-DcStateDir)) {
+    return (Join-Path (Join-Path $StateDir 'accounts') $Account)
+}
+
+function Get-DcAccountHome([string]$Account, [string]$StateDir = (Get-DcStateDir)) {
+    return (Join-Path (Get-DcAccountDir $Account $StateDir) 'home')
+}
+
+# The account named on a command line by the launcher's marker, or ''.
+function Get-DcAccountFromCommand([string]$Cmd) {
+    if ("$Cmd" -cmatch 'WORKSTATION_DC_ACCOUNT=([a-z0-9][a-z0-9-]{0,31})(?![a-z0-9-])') { return $Matches[1] }
+    return ''
+}
+
+# Kind: none, folder (a real folder: never split, it holds the default account),
+# link (a junction to <home>\.desktop-commander-device-<account>), other (a link anywhere else).
 function Get-DcSignInState([string]$HomeDir = (Get-DcDeviceHome)) {
     $path = Join-Path $HomeDir $script:DcSignInLeaf
     $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -293,6 +352,17 @@ function Get-DcSignInState([string]$HomeDir = (Get-DcDeviceHome)) {
     return [pscustomobject]@{ Kind = 'other'; Account = ''; Path = $path; Target = $target }
 }
 
+# Account a copy started outside the shortcuts signs in as: whatever <home>\.desktop-commander-device holds.
+# none: a plain remote would make a new real folder there, which counts as the default account. other: unknown ('').
+function Get-DcOutsideAccount([string]$HomeDir = (Get-DcDeviceHome)) {
+    $st = Get-DcSignInState $HomeDir
+    switch ($st.Kind) {
+        'link' { return $st.Account }
+        'other' { return '' }
+        default { return $script:DcDefaultAccount }
+    }
+}
+
 # Removes a junction or symlink itself. Refuses a real folder. Never recursive.
 function Remove-DcLinkOnly([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
@@ -302,38 +372,193 @@ function Remove-DcLinkOnly([string]$Path) {
     return -not (Test-Path -LiteralPath $Path)
 }
 
-# Points <home>\.desktop-commander-device at the account's folder. The remote must already be stopped.
-# First split on a PC: the real folder holds the default account's sign-in, so it is moved to that account's folder.
-# Returns Ok, Message, Moved (the real folder was moved), Created (the account folder is new: first sign-in).
-function Switch-DcSignInAccount([string]$Account, [string]$HomeDir = (Get-DcDeviceHome)) {
-    $res = [pscustomobject]@{ Ok = $false; Message = ''; Moved = $false; Created = $false }
-    if (-not (Test-DcAccountName $Account)) { $res.Message = "account name '$Account' is not allowed (a-z, 0-9 and '-', up to 32)"; return $res }
-    $state = Get-DcSignInState $HomeDir
-    $dest = Get-DcAccountFolder $HomeDir $Account
-    if ($state.Kind -eq 'link' -and $state.Account -eq $Account -and (Test-Path -LiteralPath $dest -PathType Container)) {
-        $res.Ok = $true; $res.Message = "sign-in folder already points at $Account"; return $res
+# Makes $Path a junction to $Target. A link elsewhere is replaced; a real folder or file is refused (never deleted).
+function Set-DcJunction([string]$Path, [string]$Target) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item) {
+        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return "$Path is a real folder or file; nothing was changed" }
+        $now = "$(@($item.Target)[0])"
+        if ($now -and ([IO.Path]::GetFullPath($now).TrimEnd('\') -ieq [IO.Path]::GetFullPath($Target).TrimEnd('\'))) { return '' }
+        if (-not (Remove-DcLinkOnly $Path)) { return "could not remove the link $Path" }
     }
-    if ($state.Kind -eq 'folder') {
-        $defDest = Get-DcAccountFolder $HomeDir $script:DcDefaultAccount
-        if (Test-Path -LiteralPath $defDest) {
-            $res.Message = "$($state.Path) is a real folder and $defDest already exists. Nothing was changed; move one of them by hand."
+    try { New-Item -ItemType Junction -Path $Path -Target $Target -ErrorAction Stop | Out-Null } catch {
+        return "could not link $Path to ${Target}: $($_.Exception.Message)"
+    }
+    return ''
+}
+
+# Builds the account home (see the header of this section). Safe to run on every Start.
+# One-time migration: a real, never-split <home>\.desktop-commander-device holds the default account; when the
+# default account is started it is moved to <home>\.desktop-commander-device-personal and the old path becomes
+# a junction to it (the caller makes sure no copy outside the shortcuts is using it).
+# Returns Ok, Message, Moved, Created (new sign-in folder), FirstSignIn (no device.json yet), Home.
+function Initialize-DcAccountHome([string]$Account, [string]$HomeDir = (Get-DcDeviceHome), [string]$StateDir = (Get-DcStateDir)) {
+    $res = [pscustomobject]@{ Ok = $false; Message = ''; Moved = $false; Created = $false; FirstSignIn = $false; Home = '' }
+    if (-not (Test-DcAccountName $Account)) { $res.Message = "account name '$Account' is not allowed (a-z, 0-9 and '-', up to 32)"; return $res }
+    $signIn = Get-DcAccountFolder $HomeDir $Account
+    $legacy = Get-DcSignInState $HomeDir
+    if ($legacy.Kind -eq 'folder' -and $Account -eq $script:DcDefaultAccount) {
+        if (Test-Path -LiteralPath $signIn) {
+            $res.Message = "$($legacy.Path) is a real folder and $signIn already exists. Nothing was changed; move one of them by hand."
             return $res
         }
-        try { Move-Item -LiteralPath $state.Path -Destination $defDest -ErrorAction Stop } catch {
-            $res.Message = "could not move $($state.Path) to ${defDest}: $($_.Exception.Message)"; return $res
+        try { Move-Item -LiteralPath $legacy.Path -Destination $signIn -ErrorAction Stop } catch {
+            $res.Message = "could not move $($legacy.Path) to ${signIn}: $($_.Exception.Message)"; return $res
         }
         $res.Moved = $true
-    } elseif ($state.Kind -ne 'none') {
-        if (-not (Remove-DcLinkOnly $state.Path)) { $res.Message = "could not remove the link $($state.Path)"; return $res }
+        $e = Set-DcJunction $legacy.Path $signIn
+        if ($e) { $res.Message = $e; return $res }
     }
-    if (-not (Test-Path -LiteralPath $dest)) {
-        New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $signIn)) {
+        New-Item -ItemType Directory -Path $signIn -Force | Out-Null
         $res.Created = $true
     }
-    try { New-Item -ItemType Junction -Path $state.Path -Target $dest -ErrorAction Stop | Out-Null } catch {
-        $res.Message = "could not link $($state.Path) to ${dest}: $($_.Exception.Message)"; return $res
+    $res.FirstSignIn = -not (Test-Path -LiteralPath (Join-Path $signIn 'device.json'))
+    $acctHome = Get-DcAccountHome $Account $StateDir
+    New-Item -ItemType Directory -Path $acctHome -Force | Out-Null
+    $e = Set-DcJunction (Join-Path $acctHome $script:DcSignInLeaf) $signIn
+    if ($e) { $res.Message = $e; return $res }
+    foreach ($leaf in $script:DcSharedHomeItems) {
+        $real = Join-Path $HomeDir $leaf
+        # The settings folder is made in the real home first, so both accounts share one.
+        if ($leaf -eq '.claude-server-commander' -and -not (Test-Path -LiteralPath $real)) { New-Item -ItemType Directory -Path $real -Force | Out-Null }
+        if (-not (Test-Path -LiteralPath $real -PathType Container)) { continue }
+        $e = Set-DcJunction (Join-Path $acctHome $leaf) $real
+        if ($e) { $res.Message = $e; return $res }
     }
     $res.Ok = $true
-    $res.Message = "sign-in folder now points at $Account"
+    $res.Home = $acctHome
+    $res.Message = "account home ready for $Account"
     return $res
+}
+
+# Every account with a sign-in folder, plus personal and work, plus any account seen running. Sorted, unique.
+function Get-DcKnownAccounts([string]$HomeDir = (Get-DcDeviceHome), $Rows = @()) {
+    $set = @{ 'personal' = $true; 'work' = $true }
+    $prefix = $script:DcSignInLeaf + '-'
+    foreach ($d in @(Get-ChildItem -LiteralPath $HomeDir -Directory -Force -Filter ($prefix + '*') -ErrorAction SilentlyContinue)) {
+        $a = $d.Name.Substring($prefix.Length)
+        if (Test-DcAccountName $a) { $set[$a] = $true }
+    }
+    foreach ($r in @($Rows)) { if ($r.Account) { $set[$r.Account] = $true } }
+    return @($set.Keys | Sort-Object)
+}
+
+# Device id and signed-in email of an account (email from the saved session token's payload). Read-only.
+function Get-DcSignInInfo([string]$Folder) {
+    $info = [pscustomobject]@{ SignedIn = $false; DeviceId = ''; Email = '' }
+    $f = Join-Path $Folder 'device.json'
+    if (-not (Test-Path -LiteralPath $f)) { return $info }
+    try { $j = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $info }
+    if ($j.deviceId) { $info.DeviceId = "$($j.deviceId)" }
+    $tok = ''
+    if ($j.session -and $j.session.access_token) { $tok = "$($j.session.access_token)" }
+    $info.SignedIn = [bool]$tok
+    $parts = $tok -split '\.'
+    if ($parts.Count -ge 2) {
+        $b = $parts[1].Replace('-', '+').Replace('_', '/')
+        switch ($b.Length % 4) { 2 { $b += '==' } 3 { $b += '=' } }
+        try {
+            $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)) | ConvertFrom-Json
+            if ($payload.email) { $info.Email = "$($payload.email)" }
+        } catch { }
+    }
+    return $info
+}
+
+# ---- Pid file and start lock (one copy per account) ----
+function Get-DcPidFile([string]$Account, [string]$StateDir = (Get-DcStateDir)) {
+    return (Join-Path (Get-DcAccountDir $Account $StateDir) 'remote.pid')
+}
+
+# The pid file counts only while that pid is still a remote copy marked for this account. A pid that is gone,
+# or was reused by another process, is Stale.
+function Get-DcPidState([string]$Account, $Procs, [string]$StateDir = (Get-DcStateDir)) {
+    $res = [pscustomobject]@{ Pid = 0; Valid = $false; Stale = $false; Started = [datetime]::MinValue }
+    $f = Get-DcPidFile $Account $StateDir
+    if (-not (Test-Path -LiteralPath $f)) { return $res }
+    $raw = "$(Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue)".Trim() -split '\s+'
+    $n = 0
+    if (-not [int]::TryParse($raw[0], [ref]$n) -or $n -le 0) { $res.Stale = $true; return $res }
+    $res.Pid = $n
+    if ($raw.Count -ge 2) { try { $res.Started = [datetime]::Parse($raw[1], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } catch { } }
+    if ($null -eq $Procs) { $Procs = @(Get-TrackedProcesses) }
+    $p = @($Procs | Where-Object { [int]$_.ProcessId -eq $n }) | Select-Object -First 1
+    if ($p -and (Test-DcRemoteCommand "$($p.CommandLine)") -and (Get-DcAccountFromCommand "$($p.CommandLine)") -eq $Account) { $res.Valid = $true }
+    else { $res.Stale = $true }
+    return $res
+}
+
+function Write-DcPidFile([string]$Account, [int]$ProcId, [string]$StateDir = (Get-DcStateDir)) {
+    $f = Get-DcPidFile $Account $StateDir
+    New-Item -ItemType Directory -Path (Split-Path $f -Parent) -Force | Out-Null
+    Set-Content -LiteralPath $f -Value ("{0} {1}" -f $ProcId, (Get-Date).ToString('o')) -Encoding ASCII
+}
+
+function Remove-DcPidFile([string]$Account, [string]$StateDir = (Get-DcStateDir)) {
+    Remove-Item -LiteralPath (Get-DcPidFile $Account $StateDir) -Force -ErrorAction SilentlyContinue
+}
+
+# Per-account start lock: an exclusive open of <account>\start.lock. Two Starts of the same account at the same
+# moment: the second waits here, then sees the first one's copy. Returns the open stream, or $null on time-out.
+function Enter-DcStartLock([string]$Account, [int]$TimeoutSeconds = 30, [string]$StateDir = (Get-DcStateDir)) {
+    $dir = Get-DcAccountDir $Account $StateDir
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $f = Join-Path $dir 'start.lock'
+    $until = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ($true) {
+        try { return [IO.File]::Open($f, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) } catch { }
+        if ((Get-Date) -ge $until) { return $null }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
+function Exit-DcStartLock($Lock) {
+    if ($Lock) { try { $Lock.Dispose() } catch { } }
+}
+
+# What Start does for -Account, given the rows. Pure, so the tests can drive it.
+# Action: refuse-outside (a copy started outside the shortcuts already uses this sign-in), online, starting
+# (launched less than DcStartingSeconds ago and not online yet), or start. Stop: this account's leftovers only.
+function Get-DcStartPlan([string]$Account, $Rows, [datetime]$Now = (Get-Date), [bool]$LogOnline = $false) {
+    $mine = @($Rows | Where-Object { $_.Account -eq $Account })
+    $plan = [pscustomobject]@{ Action = 'start'; Row = $null; Stop = @() }
+    $outside = @($mine | Where-Object { $_.Outside }) | Select-Object -Last 1
+    if ($outside) { $plan.Action = 'refuse-outside'; $plan.Row = $outside; return $plan }
+    $young = { param($r) ($r.StartTime -gt [datetime]::MinValue) -and (($Now - $r.StartTime).TotalSeconds -lt $script:DcStartingSeconds) }
+    $keep = @($mine | Where-Object { $_.Keep }) | Select-Object -First 1
+    # A copy that just started may not look healthy yet; never stop it, never start a second one.
+    $fresh = @($mine | Where-Object { & $young $_ }) | Select-Object -Last 1
+    if ($keep) {
+        $plan.Row = $keep
+        if ((& $young $keep) -and -not $LogOnline) { $plan.Action = 'starting' } else { $plan.Action = 'online' }
+    } elseif ($fresh) {
+        $plan.Row = $fresh; $plan.Action = 'starting'
+    }
+    $plan.Stop = @($mine | Where-Object { -not $_.Keep -and -not ($plan.Row -and $_.Pid -eq $plan.Row.Pid) })
+    return $plan
+}
+
+# Every process in a copy's tree (its outer cmd and everything under it, including the tool server the remote
+# starts). Stop kills the tree with taskkill /T, then stops any of these that are still there.
+function Get-DcTreeIds($Row, $Procs) {
+    $index = Get-DcProcIndex $Procs
+    $root = Get-DcStopPid $Row
+    $ids = @("$root") + @((Get-DcDescendantIds $root $index.Kids).Keys)
+    return @($ids | ForEach-Object { [int]$_ } | Sort-Object -Unique)
+}
+
+function Stop-DcCopy($Row, $Procs) {
+    if ($null -eq $Procs) { $Procs = @(Get-TrackedProcesses) }
+    $tree = @(Get-DcTreeIds $Row $Procs)
+    if ($env:WORKSTATION_FAKE_PROCS) { return $tree }
+    Stop-TrackedPid (Get-DcStopPid $Row) | Out-Null
+    # Anything left of the tree, only while the pid still has the same process name (a reused pid is left alone).
+    $names = @{}
+    foreach ($p in @($Procs)) { $names["$([int]$p.ProcessId)"] = ("$($p.Name)" -replace '\.exe$', '') }
+    foreach ($id in $tree) {
+        $live = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if ($live -and $live.ProcessName -ieq $names["$id"]) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
+    }
+    return $tree
 }

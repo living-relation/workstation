@@ -230,7 +230,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a PC refuses the task even as admin, or the remote needs a PowerShell 7 module.
 
 ## D-2026-11-30-dc-account-shortcuts: one Start Desktop Commander shortcut per account
-- **Status:** accepted, 2026-11-30 (Dan)
+- **Status:** accepted, 2026-11-30 (Dan); one-at-a-time part superseded 2026-12-03 by D-2026-12-03-dc-accounts-side-by-side
 - **Source:** Dan's Claude Code chat, 2026-11-30 ET: one shortcut per Desktop Commander account so either account can be put online at any time, replacing the single Start Desktop Commander shortcut in the workstation shortcuts.
 - **Context:** the remote keeps one sign-in per PC in `<home>\.desktop-commander-device` (a fixed path in the Desktop Commander package). Using a second account meant `remote --logout`, then a fresh sign-in, every time.
 - **Decision:**
@@ -305,6 +305,33 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a second scheduled task (the existing one already runs weekly); a phone alert (watcher retired, owner's choice); scanning inside the SessionStart hook (slow, can fail a session); auto-fixing any finding (the owner decides); flagging hand-wired plus plugin hooks only in `rules-inject.ps1` (a separate hook keeps rules and drift apart).
 - **Supersedes:** none. Adds to D-2026-11-28-maintenance-auto-prune: the scheduled task now also runs the read-only drift checks.
 - **Reopen if:** the weekly run is too slow or noisy on a PC, a finding keeps firing on something intended, or Cursor gains a way to show a session banner.
+
+## D-2026-12-03-hook-pass-through: the git hook pack passes every other client hook through
+- **Status:** accepted, 2026-12-03 (Dan's O3a: install the pack on the work PC IAP clone alongside Cursor's hooks, both working)
+- **Source:** Spark Robotic Projects, 2026-12-03. The IAP clone's old hooks folder has `commit-msg` and `prepare-commit-msg` (a co-author line). The pack only had `pre-commit`, `post-checkout` and `post-merge`, and chains only from those, so pointing `core.hooksPath` at it would have dropped the other two silently.
+- **Decision:**
+  - `hooks/git/` gets identical pass-through files for `applypatch-msg`, `pre-applypatch`, `post-applypatch`, `pre-merge-commit`, `prepare-commit-msg`, `commit-msg`, `post-commit`, `pre-rebase`, `post-rewrite`, `pre-push` and `pre-auto-gc`. Each only runs the repo's own hook of the same name (`chain_hook`, `workstation.chainHooksPath`, else `.git/hooks`) and returns its exit code.
+  - `reference-transaction` and other per-ref or tool-specific hooks are not passed through (cost on every ref update; none in use).
+  - `chain_hook` has a loop guard (`WORKSTATION_HOOK_CHAINING`): a chained hook that calls the pack back (a dispatcher such as Cursor's agent-hooks, if it records the pack as its original hooks path) does not chain again for the same hook.
+  - Test: `scripts/test_git_hook_passthrough.py` (commit-msg and prepare-commit-msg still run; a failing own hook still blocks; no loop).
+- **Rejected:** a per-repo list of hooks to chain (easy to forget); symlinks (do not work in every Windows clone).
+- **Reopen if:** a repo needs `reference-transaction` or another hook not listed.
+
+## D-2026-12-03-dc-accounts-side-by-side: Desktop Commander accounts run at the same time, one copy each
+- **Status:** accepted, 2026-12-03 (Dan)
+- **Source:** Dan via the coordinating Claude Code session, 2026-12-03 ET: the Personal and Work Desktop Commander remotes must run at the same time on one PC; no duplicate copies per account (Start twice, two Starts at once, stale pid files, a copy started by hand, Stop leaves no orphans).
+- **Context:** D-2026-11-30-dc-account-shortcuts switched one junction (`~\.desktop-commander-device`) between accounts, so starting one account stopped the other. The remote reads its sign-in from `os.homedir()\.desktop-commander-device` and hands its whole environment to the tool server and every shell it opens, so changing `USERPROFILE`/`HOME` for the remote would give every tool and shell a fake home (git, ssh, `~`, `.claude`).
+- **Decision:**
+  - Each account is its own copy with its own home: `%LOCALAPPDATA%\Workstation\desktop-commander-remote\accounts\<account>\home`. In it, `.desktop-commander-device` is a junction to the account's real sign-in folder `~\.desktop-commander-device-<account>` (unchanged, never moved or deleted), and `.claude-server-commander`, `.claude-server-commander-logs` and `.desktop-commander` are junctions to the user's own folders, so both accounts keep the same tool settings (`Initialize-DcAccountHome`).
+  - `start-dc-remote.ps1` starts the remote with `NODE_OPTIONS=--require dc-home-preload.cjs` and `WORKSTATION_DC_HOME_DIR=<account home>`. The preload changes `os.homedir()` in the remote process only (matched by `desktop-commander\dist\index.js remote`), then puts the environment back, so the tool server and its shells keep the real home and the user's own `NODE_OPTIONS`. `USERPROFILE`, `HOME`, `APPDATA` and `LOCALAPPDATA` are never changed (npm and npx caches stay shared).
+  - A copy is named by `WORKSTATION_DC_ACCOUNT=<account>` on its outer cmd's command line (`cmd /d /c set WORKSTATION_DC_ACCOUNT=<account>&& npx.cmd ... remote`). A copy without it was started outside the shortcuts and counts as the account `~\.desktop-commander-device` points at; Start of that account starts nothing and says so (Stop, then Start, to move it to the shortcuts). Verdicts (online, duplicate, stale) are per account.
+  - Start takes a per-account lock (an exclusive open of `accounts\<account>\start.lock`), stops only that account's leftovers, says "already online" (or "starting" while a copy launched in the last 3 minutes is not online in its log yet), and never stops or starts another account's copy. A pid file (`accounts\<account>\remote.pid`) counts only while that pid's command line still carries the account's marker; a stale one is removed.
+  - Stop stops all accounts (the one Stop shortcut) or `-Account <name>`: taskkill /T on each copy's outer cmd, then any process of that tree still running with the same name. Logs per account: `accounts\<account>\remote.out.log` / `remote.err.log`; the first start for an account still prints its sign-in link.
+  - DC remote status lists each account: running or stopped, pid, device id and the signed-in email (decoded from the saved session token), plus copies started outside the shortcuts. Health check and the orphan tool treat one copy per account as normal.
+  - `~\.desktop-commander-device` stays as it is (a junction to the personal sign-in); Start no longer switches it. A never-split real folder there is moved to `-personal` the first time Personal is started (as before), and the old path becomes a junction to it.
+- **Rejected:** setting `USERPROFILE`/`HOME` for the remote (leaks a fake home into every tool and shell it opens); moving the sign-in folders into the account homes (a running copy holds its log files open, and junctions keep the sign-ins where they were); a pid file alone to name a copy (pids are reused).
+- **Supersedes:** the one-at-a-time part of D-2026-11-30-dc-account-shortcuts (one junction switched per Start; starting one account stopped the other). The two Start shortcuts, Stop and status stay.
+- **Reopen if:** Desktop Commander adds its own profile or config-folder option, stops honoring `os.homedir()` for its sign-in, or no longer runs as `dist\index.js remote` under Node.
 
 ## D-2026-12-03-no-paste-header-check: the paste texts no longer ask for the rules-inject header
 - **Status:** accepted, 2026-12-03 (Dan)
