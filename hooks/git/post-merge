@@ -73,7 +73,12 @@ if [ -n "$ROOT" ] && on_trunk; then
     [ -n "$worktree" ] && remove_task_file "$worktree"
     remove_task_file "$ROOT"
   fi
-  [ -f "$ROOT/STATE.md" ] && warn_leftover_state "$ROOT"
+  folder=$ROOT
+  if state_ready; then
+    resolved=$(session_state_dir "$ROOT")
+    [ -n "$resolved" ] && folder=$resolved
+  fi
+  [ -f "$folder/STATE.md" ] && warn_leftover_state "$folder"
   remind_plugin_update "$ROOT"
 fi
 chain_hook post-merge "$@"

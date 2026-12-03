@@ -44,6 +44,13 @@ class Check(unittest.TestCase):
         guard_group = [g for g in self.claude["PreToolUse"] if any("memory-link-guard" in h["command"] for h in g["hooks"])]
         self.assertEqual(guard_group[0]["matcher"], "Write|Edit")
 
+    def test_drift_banner_hook(self):
+        # D-2026-12-03-drift-checks: Claude Code only; Cursor does not show the banner yet (BACKLOG).
+        cmd = self._has(self.claude, "SessionStart", "hooks/drift-banner.ps1", "${CLAUDE_PLUGIN_ROOT}", "run-ps.sh")
+        self.assertNotIn("-FromPlugin", cmd)
+        self.assertTrue((ROOT / "hooks" / "drift-banner.ps1").is_file())
+        self.assertNotIn("drift-banner", json.dumps(self.cursor))
+
     def test_cursor_plugin_hooks(self):
         for event in ("sessionStart", "preToolUse"):
             self._has(self.cursor, event, "memory/hooks/memory-link-guard.ps1", "-FromPlugin", "${CURSOR_PLUGIN_ROOT}")

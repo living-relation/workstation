@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Resolve the repo's live-state folder, the per-branch STATE file and the notes store. Stdlib only.
 
-Live state lives in the repo (decision 2026-11-22): the worktree root holds STATE.md (trunk),
+Live state lives in the repo (decision 2026-11-22): the state folder holds STATE.md (trunk),
 STATE-<branch slug>.md (a branch, committed on that branch), BACKLOG.md and archives/. A repo is
-migrated when its worktree root has STATE.md. The memory store keeps notes only (preferences, machine
+migrated when its state folder has STATE.md. The memory store keeps notes only (preferences, machine
 facts, gotchas); its project folder (<store>/<project>/INDEX.md) is the notes folder.
 
 Store root (notes), first match wins:
@@ -12,7 +12,10 @@ Store root (notes), first match wins:
   3. the target of the autoMemoryDirectory junction/link named in ~/.claude/settings.json
   4. ~/Projects/_claude/Claude Projects/Working Memory/memory
 Project = the main repo's folder name, slugged (a worktree uses its main repo).
-State folder = this worktree's root (git rev-parse --show-toplevel).
+State folder = this worktree's root (git rev-parse --show-toplevel), or a subfolder of it named by
+  env WORKSTATION_STATE_DIR, else git config workstation.stateDir (a relative path inside the repo,
+  e.g. docs/my_module, for a shared repo whose root belongs to someone else; D-2026-12-02-state-subfolder).
+  An absolute path or one with '..' is ignored with a note.
 Branch file = STATE.md on a trunk branch (or detached), else STATE-<branch slug>.md.
 
 Usage: state_paths.py [--repo DIR] [--branch B] [--json]
@@ -26,6 +29,8 @@ import sys
 from pathlib import Path
 
 ENV_STORE = "WORKSTATION_MEMORY_STORE"
+ENV_STATE_DIR = "WORKSTATION_STATE_DIR"
+GIT_STATE_DIR = "workstation.stateDir"
 TRUNK_BRANCHES = ("main", "master", "trunk")
 DEFAULT_STORE_PARTS = ("Projects", "_claude", "Claude Projects", "Working Memory", "memory")
 ROOT_STATE = "STATE.md"
@@ -167,10 +172,32 @@ def store_reachable(store):
     return Path(store).is_dir()
 
 
-def state_dir(repo):
-    """This worktree's root: where STATE.md, STATE-<slug>.md, BACKLOG.md and archives/ live."""
+def state_subdir(repo, env=None):
+    """The state folder relative to the worktree root, as a POSIX path ('' = the root itself).
+
+    env WORKSTATION_STATE_DIR wins, then git config workstation.stateDir. A value that is absolute or
+    leaves the repo ('..') is ignored with a note, so the root is used.
+    """
+    env = os.environ if env is None else env
+    raw = (env.get(ENV_STATE_DIR) or "").strip() or (_git(repo, "config", "--get", GIT_STATE_DIR) or "").strip()
+    if not raw:
+        return ""
+    text = raw.replace("\\", "/")
+    parts = [part for part in text.split("/") if part not in ("", ".")]
+    if text.startswith("/") or re.match(r"^[A-Za-z]:", text) or ".." in parts:
+        print("state_paths: NOTE: ignoring state folder %r (must be a relative path inside the repo)" % raw,
+              file=sys.stderr)
+        return ""
+    return "/".join(parts)
+
+
+def state_dir(repo, env=None):
+    """Where STATE.md, STATE-<slug>.md, BACKLOG.md and archives/ live: the worktree root or its state subfolder."""
     top = _git(repo, "rev-parse", "--show-toplevel")
-    return Path(top).resolve() if top else None
+    if not top:
+        return None
+    sub = state_subdir(repo, env=env)
+    return (Path(top) / sub).resolve() if sub else Path(top).resolve()
 
 
 def repo_migrated(folder):
@@ -181,7 +208,7 @@ def resolve(repo=".", branch=None, env=None, home=None):
     store = find_store(env=env, home=home)
     project = project_name(repo)
     branch = branch or current_branch(repo)
-    folder = state_dir(repo) if project else None
+    folder = state_dir(repo, env=env) if project else None
     notes = notes_dir(store, project) if project else None
     return {
         "store": str(store),
@@ -190,6 +217,7 @@ def resolve(repo=".", branch=None, env=None, home=None):
         "repo_root": str(main_repo_root(repo) or ""),
         "project": project,
         "state_dir": str(folder) if folder else None,
+        "state_subdir": state_subdir(repo, env=env) if project else "",
         "state_ready": repo_migrated(folder),
         "branch": branch,
         "slug": slugify(branch) if branch else None,
