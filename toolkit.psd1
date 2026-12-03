@@ -28,7 +28,9 @@
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1'; Icon = 137 }
     @{ Name = 'Stop Cursor worker';  Script = 'cursor-worker\stop-cursor-worker.ps1'; Icon = 131 }
-    # One Start per Desktop Commander account (D-2026-11-30-dc-account-shortcuts). Starting one stops the other.
+    # One Start per Desktop Commander account (D-2026-11-30-dc-account-shortcuts). The accounts run side by side,
+    # each its own copy with its own home; Start never touches the other account (D-2026-12-03-dc-accounts-side-by-side).
+    # Stop Desktop Commander stops all accounts.
     @{ Name = 'Start Desktop Commander - Personal'; Script = 'desktop-commander-remote\start-dc-remote.ps1'; Args = '-Show -Account personal'; Icon = 137 }
     @{ Name = 'Start Desktop Commander - Work';     Script = 'desktop-commander-remote\start-dc-remote.ps1'; Args = '-Show -Account work'; Icon = 137 }
     @{ Name = 'Stop Desktop Commander';  Script = 'desktop-commander-remote\stop-dc-remote.ps1'; Icon = 131 }
