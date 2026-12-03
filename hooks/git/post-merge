@@ -4,7 +4,9 @@
 # in that branch's worktree and at this checkout's root. After any merge or pull into the trunk, warns
 # when a top-level STATE-*.md (a branch's state file) is on the trunk: the PR should have archived the
 # state file as its last commit (pr-closeout), and CI blocks such a PR. It never edits or commits a
-# STATE file (no writes to the trunk). Never blocks. Then runs the repo's own post-merge.
+# STATE file (no writes to the trunk). In a Claude Code plugin repo (.claude-plugin/marketplace.json),
+# also reminds whoever merged to update the installed plugins on this PC and to keep a BACKLOG line for
+# every other PC (pr-closeout step 2). Never blocks. Then runs the repo's own post-merge.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$HOOK_DIR/state-hook-lib.sh"
 
@@ -55,6 +57,14 @@ warn_leftover_state() {
   done
 }
 
+remind_plugin_update() {
+  catalog_file="$1/.claude-plugin/marketplace.json"
+  [ -f "$catalog_file" ] || return 0
+  catalog=$(sed -n 's/^[[:space:]{]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$catalog_file" | head -n 1)
+  [ -n "$catalog" ] || catalog="<catalog>"
+  echo "post-merge: this repo is a Claude Code plugin catalog ($catalog). Update plugins on this PC now (the update-plugins skill, or claude plugin marketplace update $catalog then claude plugin update <plugin>@$catalog), then restart Claude Code. Every other PC with these plugins still needs \"update plugins\": keep a [BKLG] line for it (pr-closeout step 2)." >&2
+}
+
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
 if [ -n "$ROOT" ] && on_trunk; then
   branch=$(merged_branch)
@@ -69,6 +79,7 @@ if [ -n "$ROOT" ] && on_trunk; then
     [ -n "$resolved" ] && folder=$resolved
   fi
   [ -f "$folder/STATE.md" ] && warn_leftover_state "$folder"
+  remind_plugin_update "$ROOT"
 fi
 chain_hook post-merge "$@"
 exit 0

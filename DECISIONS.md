@@ -255,6 +255,30 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** none; widens the "only one choice" line of D-2026-11-25-question-ids.
 - **Reopen if:** an agent's one-line pick turns out to be a direction change Dan wanted to decide.
 
+## D-2026-12-02-git-safety-guard: a plugin hook blocks git commands that skip safety steps
+- **Status:** accepted, 2026-12-02 (Dan)
+- **Source:** Dan in a claude.ai chat, 2026-12-02: hooks that enforce the hard habits should live in workstation-core so every account gets them (answers A16a, C1a); non-ff pulls warn only (C2b).
+- **Context:** CONTRIBUTING.md and the shared rules say no `--no-verify`, no force-push, branch then PR, and `git pull --ff-only`, but no hook enforced them. With two Claude accounts working the same repos, the rules need to hold for both without per-account setup. Several shipped hooks also read `~\.claude` directly, so a second account's config folder (`CLAUDE_CONFIG_DIR`) was ignored.
+- **Decision:**
+  - New PreToolUse hook `hooks/git-safety-guard.ps1` (Claude `hooks/hooks.json`, Cursor `hooks/cursor-hooks.json`) for shell tools. It denies: `--no-verify`, `git commit -n`, `-c core.hooksPath=` overrides, force pushes (`--force`, `--force-with-lease`, `-f` in any flag group, `+refspec`), commits while on main/master, and pushes to main/master. It warns (does not block) on `git pull` without `--ff-only`.
+  - Quoted text is ignored, so commit messages that mention a flag are allowed. There is no bypass switch: a blocked command is run by the owner, outside the agent.
+  - Hooks that read Claude Code's config folder use `CLAUDE_CONFIG_DIR` when it is set, else `~\.claude`: `handoff/claude/context-guard.ps1`, `handoff/claude/pr-closeout-nudge.ps1`, `memory/hooks/memory-link-guard.ps1`, `hooks/rules-inject.ps1`.
+- **Rejected:** blocking non-ff pulls (Dan chose warn); an environment-variable bypass (an agent could set it); per-account hand-wired hooks in `settings.json` (drift between accounts).
+- **Supersedes:** none.
+- **Reopen if:** the guard blocks a command the owner needs agents to run, or a git form slips past it.
+
+## D-2026-12-02-plugin-update-after-merge: whoever merges a plugin repo PR updates the installed plugins
+- **Status:** accepted, 2026-12-02 (the user)
+- **Source:** the user, Claude Code chat on DansPC, 2026-12-02 ET: after a merge to a Claude Code plugin repo, update the installed plugins on both computers.
+- **Context:** Claude Code installs workstation-core (and handbuilt-cad) from the repo catalogs (D-2026-11-23-claude-code-catalog). Those copies do not refresh by themselves, so a merged change did not reach Claude Code until someone ran the update by hand, and the second PC was easy to forget.
+- **Decision:**
+  - In any plugin repo (one with `.claude-plugin/marketplace.json`), whoever merges a PR, after the local `git pull --ff-only`, runs the update-plugins skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>` for each installed plugin from it) on the PC they are on, then restarts Claude Code.
+  - Every other PC with the plugins installed gets a `[BKLG]` "update plugins" line on the PR branch before the merge (or in the PR body when the PR is already merged), since an agent cannot reach that PC.
+  - Stated in `AGENTS.md`, pr-closeout step 2, and as a printed reminder in the state pack's `post-merge` hook (never blocks, never runs the update itself).
+- **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
+- **Supersedes:** none.
+- **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
+
 ## D-2026-12-02-state-subfolder: the state folder can be a subfolder of a shared repo
 - **Status:** accepted, 2026-12-02 (Dan, through the clear-winner rule D-2026-12-02-clear-winner-picks; the coordinator picked it for the IAP install)
 - **Source:** Spark Robotic Projects, 2026-12-02: O2a puts the SparkCAD module's state files under `docs/spark_cad_design/` in the shared internal-apps-platform repo, with the shared root `AGENTS.md` untouched. A check that day found every state tool, hook and the `state-files-gate` looked only at the repo root, so they would see nothing there.

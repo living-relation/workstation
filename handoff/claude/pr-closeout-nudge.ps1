@@ -16,7 +16,8 @@ if ($FromPlugin) {
   $wired = $false
   try {
     $h = $env:USERPROFILE; if (-not $h) { $h = $HOME }
-    $us = Get-Content -LiteralPath (Join-Path (Join-Path $h '.claude') 'settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+    $cd = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $h '.claude' }
+    $us = Get-Content -LiteralPath (Join-Path $cd 'settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json
     if ($us.hooks) {
       foreach ($pp in $us.hooks.PSObject.Properties) {
         if ($pp.Name -ieq 'PostToolUse' -and (($pp.Value | ConvertTo-Json -Depth 20 -Compress) -match 'pr-closeout-nudge\.ps1')) { $wired = $true }

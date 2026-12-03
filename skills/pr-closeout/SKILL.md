@@ -40,6 +40,12 @@ hygiene, and reports in a few lines. Any repo.
    the effects from step 1 as input. Commit the repo homes it changed (DECISIONS, `.claude/rules/`
    plus the generated Cursor copies, SPEC or data after a yes) on the PR branch and push.
    After-merge steps become `[TASK]` or `[BKLG]` lines, never PR-only text.
+   **Plugin repo** (it has `.claude-plugin/marketplace.json`): the after-merge step is always
+   "update plugins". Whoever merges, after the local `git pull --ff-only`, runs the update-plugins
+   skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>`
+   for each installed plugin from it) on the PC they are on, then restarts Claude Code. Every other PC
+   with the plugins installed gets a `[BKLG]` "update plugins" line on this branch, since an agent
+   cannot reach that PC. The state pack's `post-merge` hook prints this reminder too.
 3. **`State:` line.** Add one line to the PR body (`gh pr edit <n> --body-file <file>`), e.g.
    `State: STATE-<slug>.md -> 1 ADR (<id>), 1 RULE (<file>), 2 BKLG; NEXT updated` or
    `State: no change`. A router line that names another PR-body field stays. A line that puts a handoff file or a `CLAUDE.md` in the repo does not.

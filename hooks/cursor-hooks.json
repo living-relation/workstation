@@ -22,6 +22,10 @@
         "matcher": "Write|Edit|Delete|NotebookEdit|Bash|PowerShell|Shell"
       },
       {
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/hooks/git-safety-guard.ps1\"",
+        "matcher": "Bash|PowerShell|Shell"
+      },
+      {
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/memory/hooks/memory-link-guard.ps1\" -FromPlugin",
         "matcher": "Write|Edit"
       }
