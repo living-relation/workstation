@@ -254,3 +254,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a separate rule block (it would repeat the questions:v1 rule); a list of which decisions count as small (too rigid; the test is "clear winner, fits the decisions, can be changed later").
 - **Supersedes:** none; widens the "only one choice" line of D-2026-11-25-question-ids.
 - **Reopen if:** an agent's one-line pick turns out to be a direction change Dan wanted to decide.
+
+## D-2026-12-02-git-safety-guard: a plugin hook blocks git commands that skip safety steps
+- **Status:** accepted, 2026-12-02 (Dan)
+- **Source:** Dan in a claude.ai chat, 2026-12-02: hooks that enforce the hard habits should live in workstation-core so every account gets them (answers A16a, C1a); non-ff pulls warn only (C2b).
+- **Context:** CONTRIBUTING.md and the shared rules say no `--no-verify`, no force-push, branch then PR, and `git pull --ff-only`, but no hook enforced them. With two Claude accounts working the same repos, the rules need to hold for both without per-account setup. Several shipped hooks also read `~\.claude` directly, so a second account's config folder (`CLAUDE_CONFIG_DIR`) was ignored.
+- **Decision:**
+  - New PreToolUse hook `hooks/git-safety-guard.ps1` (Claude `hooks/hooks.json`, Cursor `hooks/cursor-hooks.json`) for shell tools. It denies: `--no-verify`, `git commit -n`, `-c core.hooksPath=` overrides, force pushes (`--force`, `--force-with-lease`, `-f` in any flag group, `+refspec`), commits while on main/master, and pushes to main/master. It warns (does not block) on `git pull` without `--ff-only`.
+  - Quoted text is ignored, so commit messages that mention a flag are allowed. There is no bypass switch: a blocked command is run by the owner, outside the agent.
+  - Hooks that read Claude Code's config folder use `CLAUDE_CONFIG_DIR` when it is set, else `~\.claude`: `handoff/claude/context-guard.ps1`, `handoff/claude/pr-closeout-nudge.ps1`, `memory/hooks/memory-link-guard.ps1`, `hooks/rules-inject.ps1`.
+- **Rejected:** blocking non-ff pulls (Dan chose warn); an environment-variable bypass (an agent could set it); per-account hand-wired hooks in `settings.json` (drift between accounts).
+- **Supersedes:** none.
+- **Reopen if:** the guard blocks a command the owner needs agents to run, or a git form slips past it.

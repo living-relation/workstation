@@ -27,6 +27,8 @@ param([switch]$FromPlugin)
 $ErrorActionPreference = 'SilentlyContinue'
 $userHome = $env:USERPROFILE
 if (-not $userHome) { $userHome = $HOME }
+# Claude Code's config folder: CLAUDE_CONFIG_DIR when set (a second account), else ~\.claude.
+$claudeDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $userHome '.claude' }
 function Expand-UserPath([string]$p) {
   if (-not $p) { return $null }
   $sep = [IO.Path]::DirectorySeparatorChar
@@ -99,7 +101,7 @@ function Test-ProgressNote([string]$NotePath, [string]$Text) {
 # Link: the folder Claude Code reads for auto memory.
 $link = $null
 $userSettings = $null
-try { $userSettings = Get-Content -LiteralPath (Join-Path $userHome '.claude\settings.json') -Raw | ConvertFrom-Json } catch { }
+try { $userSettings = Get-Content -LiteralPath (Join-Path $claudeDir 'settings.json') -Raw | ConvertFrom-Json } catch { }
 if ($userSettings) { try { $link = Expand-UserPath ([string]$userSettings.autoMemoryDirectory) } catch { } }
 
 # Plugin copy: stay out of the way of an older wired copy, and stay silent on a PC with no memory setup.
@@ -112,7 +114,7 @@ if ($FromPlugin) {
     if ($evHooks) { $wired = (($evHooks | ConvertTo-Json -Depth 20 -Compress) -match 'memory-link-guard\.ps1') }
   }
   if ($wired) { Exit-Hook }
-  $hasSetup = [bool]("$env:WORKSTATION_MEMORY_STORE".Trim() -or $link -or (Test-Path -LiteralPath (Join-Path $userHome '.claude\hooks\memory-link-guard.config.json')))
+  $hasSetup = [bool]("$env:WORKSTATION_MEMORY_STORE".Trim() -or $link -or (Test-Path -LiteralPath (Join-Path $claudeDir 'hooks\memory-link-guard.config.json')))
   if (-not $hasSetup) { Exit-Hook }
 }
 
@@ -120,7 +122,7 @@ if ($FromPlugin) {
 $home_ = $null
 $storeOverride = $false
 if ("$env:WORKSTATION_MEMORY_STORE".Trim()) { $home_ = Expand-UserPath $env:WORKSTATION_MEMORY_STORE; $storeOverride = $true }
-$cfg = Join-Path $userHome '.claude\hooks\memory-link-guard.config.json'
+$cfg = Join-Path $claudeDir 'hooks\memory-link-guard.config.json'
 if (-not $home_ -and (Test-Path -LiteralPath $cfg)) { try { $home_ = Expand-UserPath ((Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json).storePath) } catch { } }
 if (-not $home_ -and $link) {
   $li = Get-Item -LiteralPath $link -Force
@@ -138,7 +140,7 @@ while ($d) {
 if (-not $projRoot) { $projRoot = Join-Path $userHome 'Projects' }
 
 # No autoMemoryDirectory in settings: use Claude Code's own folder name for the Projects root.
-if (-not $link) { $link = Join-Path $userHome ('.claude\projects\' + ($projRoot -replace '[^A-Za-z0-9]', '-') + '\memory') }
+if (-not $link) { $link = Join-Path $claudeDir ('projects\' + ($projRoot -replace '[^A-Za-z0-9]', '-') + '\memory') }
 
 if (-not (Test-Path -LiteralPath $home_)) { Write-Output "MEMORY WARNING: shared memory folder is missing: $home_. Tell the user before saving any memory."; Exit-Hook }
 
