@@ -110,6 +110,7 @@ try {
   Check 'post-merge: archived branch merges with no warning' ($m.Code -eq 0 -and $m.Out -notmatch 'branch state file on the trunk')
   Check 'post-merge: root STATE.md is not written' ([IO.File]::ReadAllText($rootState) -ceq $rootBefore)
   Check 'post-merge: TASK.md removed' (-not (Test-Path -LiteralPath (Join-Path $repo 'TASK.md')))
+  Check 'post-merge: no plugin reminder outside a plugin repo' ($m.Out -notmatch 'Update plugins on this PC')
 
   [void](Invoke-Git $repo checkout -q -b feat/leftover)
   [void](Invoke-Git $repo add STATE-feat-leftover.md)
@@ -145,6 +146,16 @@ try {
   Check 'post-merge into a feature branch: TASK.md kept' (Test-Path -LiteralPath (Join-Path $repo 'TASK.md'))
   Remove-Item -LiteralPath (Join-Path $repo 'TASK.md') -Force
   [void](Invoke-Git $repo checkout -q main)
+
+  [void](Invoke-Git $repo checkout -q -b feat/plugin)
+  Write-TestFile (Join-Path $repo '.claude-plugin/marketplace.json') "{`"name`": `"demo-plugins`", `"plugins`": []}`n"
+  [void](Invoke-Git $repo add .claude-plugin/marketplace.json)
+  [void](Invoke-Git $repo commit -q -m plugin)
+  [void](Invoke-Git $repo checkout -q main)
+  $m = Invoke-Git $repo merge --no-ff -q -m 'merge feat/plugin' feat/plugin
+  Check 'post-merge: a plugin repo merge reminds to update plugins here and log the other PCs' ($m.Code -eq 0 -and $m.Out -match 'Update plugins on this PC' -and $m.Out -match 'marketplace update demo-plugins' -and $m.Out -match '\[BKLG\]')
+  [void](Invoke-Git $repo rm -q -r .claude-plugin)
+  [void](Invoke-Git $repo commit -q -m 'test cleanup')
 
   Get-ChildItem -LiteralPath $repo -Filter 'STATE-*.md' | Remove-Item -Force
   $plain = New-TestRepo $t 'unmigrated-repo' $pack

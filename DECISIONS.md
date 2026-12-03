@@ -254,3 +254,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a separate rule block (it would repeat the questions:v1 rule); a list of which decisions count as small (too rigid; the test is "clear winner, fits the decisions, can be changed later").
 - **Supersedes:** none; widens the "only one choice" line of D-2026-11-25-question-ids.
 - **Reopen if:** an agent's one-line pick turns out to be a direction change Dan wanted to decide.
+
+## D-2026-12-02-plugin-update-after-merge: whoever merges a plugin repo PR updates the installed plugins
+- **Status:** accepted, 2026-12-02 (the user)
+- **Source:** the user, Claude Code chat on DansPC, 2026-12-02 ET: after a merge to a Claude Code plugin repo, update the installed plugins on both computers.
+- **Context:** Claude Code installs workstation-core (and handbuilt-cad) from the repo catalogs (D-2026-11-23-claude-code-catalog). Those copies do not refresh by themselves, so a merged change did not reach Claude Code until someone ran the update by hand, and the second PC was easy to forget.
+- **Decision:**
+  - In any plugin repo (one with `.claude-plugin/marketplace.json`), whoever merges a PR, after the local `git pull --ff-only`, runs the update-plugins skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>` for each installed plugin from it) on the PC they are on, then restarts Claude Code.
+  - Every other PC with the plugins installed gets a `[BKLG]` "update plugins" line on the PR branch before the merge (or in the PR body when the PR is already merged), since an agent cannot reach that PC.
+  - Stated in `AGENTS.md`, pr-closeout step 2, and as a printed reminder in the state pack's `post-merge` hook (never blocks, never runs the update itself).
+- **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
+- **Supersedes:** none.
+- **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
