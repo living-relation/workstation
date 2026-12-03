@@ -15,7 +15,7 @@ function New-File([string]$Path, [int]$AgeDays) {
 }
 
 $saved = @{}
-foreach ($k in 'USERPROFILE', 'LOCALAPPDATA', 'UV_CACHE_DIR', 'npm_config_cache', 'PATH', 'FAKE_TOOL_LOG', 'FAKE_UV_EXIT') { $saved[$k] = [Environment]::GetEnvironmentVariable($k) }
+foreach ($k in 'USERPROFILE', 'LOCALAPPDATA', 'UV_CACHE_DIR', 'npm_config_cache', 'PATH', 'FAKE_TOOL_LOG', 'FAKE_UV_EXIT', 'WORKSTATION_SKIP_DRIFT', 'APPDATA', 'OneDrive', 'OneDriveConsumer', 'OneDriveCommercial', 'CLAUDE_CONFIG_DIR') { $saved[$k] = [Environment]::GetEnvironmentVariable($k) }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('prune-test-' + [guid]::NewGuid().ToString('N'))
 try {
     $home_ = J $tmp 'home'; $local = J $home_ 'AppData' 'Local'; $bin = J $tmp 'bin'
@@ -33,6 +33,7 @@ try {
     $env:UV_CACHE_DIR = J $tmp 'uvcache'; $env:npm_config_cache = J $tmp 'npmcache'
     $env:PATH = $bin + [IO.Path]::PathSeparator + $saved['PATH']
     $env:FAKE_TOOL_LOG = $toolLog
+    $env:WORKSTATION_SKIP_DRIFT = '1'   # drift runs are tested in workstation/health/tests/test-drift.ps1
 
     $logs = J $local 'Claude' 'Logs'
     $cb = J $home_ '.claude' 'compaction-backups'
@@ -99,6 +100,28 @@ try {
     Check 'uv failure exits 0' $LASTEXITCODE 0
     Check 'uv failure logged' (@(Get-Content -LiteralPath $pruneLog)[-1] -match 'uv: exit 3') True
     Remove-Item Env:FAKE_UV_EXIT
+
+    # Drift checks run after pruning (all env in the temp tree; no OneDrive; the projects root is a temp folder).
+    $env:LOCALAPPDATA = $local
+    $env:APPDATA = J $home_ 'AppData' 'Roaming'
+    foreach ($k in 'OneDrive', 'OneDriveConsumer', 'OneDriveCommercial', 'CLAUDE_CONFIG_DIR') { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
+    $projRoot = J $tmp 'projects'
+    New-Item -ItemType Directory -Path (J $projRoot 'active') -Force | Out-Null
+    New-Item -ItemType Directory -Path (J $local 'Workstation') -Force | Out-Null
+    [IO.File]::WriteAllText((J $local 'Workstation' 'workstation.json'), ('{"projectsRoot": ' + (ConvertTo-Json $projRoot) + '}'))
+    Remove-Item Env:WORKSTATION_SKIP_DRIFT
+    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -WhatIf 2>&1
+    Check 'whatif says it would run drift' (($o -join "`n") -match 'WOULD run: drift checks') True
+    Check 'whatif writes no drift.json' (Test-Path (J $local 'Workstation' 'drift.json')) False
+    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    Check 'run with drift exits 0' $LASTEXITCODE 0
+    Check 'drift.json written' (Test-Path (J $local 'Workstation' 'drift.json')) True
+    Check 'drift.log written' (Test-Path (J $local 'Workstation' 'logs' 'drift.log')) True
+    Check 'drift summary line printed' (($o -join "`n") -match 'drift: \d+ warning\(s\)') True
+    $env:WORKSTATION_SKIP_DRIFT = '1'
+    Remove-Item (J $local 'Workstation' 'drift.json')
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    Check 'skip env var skips drift' (Test-Path (J $local 'Workstation' 'drift.json')) False
 
     # The log folder cannot be made (LOCALAPPDATA is a file): still exits 0.
     $blocker = J $tmp 'blocker'
