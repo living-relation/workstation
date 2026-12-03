@@ -1,0 +1,8 @@
+#!/bin/sh
+# State pack pass-through. The pack has no steps of its own for this hook: it only runs the repo's own
+# hook of the same name (workstation.chainHooksPath, else .git/hooks), so pointing core.hooksPath at the
+# pack never drops a hook the repo already had (for example a commit-msg co-author hook). Its exit code
+# is this hook's exit code. All pass-through hooks are identical; the hook name comes from the file name.
+HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
+. "$HOOK_DIR/state-hook-lib.sh"
+chain_hook "$(basename "$0")" "$@"

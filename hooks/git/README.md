@@ -9,6 +9,8 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 | `post-checkout` | On a branch checkout, creates `STATE-<branch-slug>.md` if it is missing (`state_manager.py new-branch`). |
 | `post-merge` | After `git merge <branch>` into the trunk (`main`, `master`, `trunk`, or the default named by `origin/HEAD`), removes the branch's untracked `TASK.md`, and warns (never edits) when a top-level `STATE-*.md` is on the trunk. In a Claude Code plugin repo (`.claude-plugin/marketplace.json`) it also prints the update-plugins reminder (this PC now, a `[BKLG]` line for every other PC). A merge into a stacking or feature branch does nothing. |
 
+| `applypatch-msg`, `pre-applypatch`, `post-applypatch`, `pre-merge-commit`, `prepare-commit-msg`, `commit-msg`, `post-commit`, `pre-rebase`, `post-rewrite`, `pre-push`, `pre-auto-gc` | Pass-through only (identical files): run the repo's own hook of the same name and return its exit code, so moving `core.hooksPath` to the pack never drops a hook the repo already had (for example a `commit-msg` co-author line). `reference-transaction` and other per-ref or tool-specific hooks are not passed through. |
+
 `pre-commit` also runs `sot_guard.py check` when the repo has `.claude/sot.json`: a changed source of truth must pass every check its entry lists, and a generated (derived) file may change only with its source.
 
 No hook writes the root `STATE.md`: it has one writer, the coordinator, and its `Branch_States` line

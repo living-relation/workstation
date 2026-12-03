@@ -291,3 +291,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a marker file at the repo root (it would touch the shared root); scanning the repo for `STATE.md` files (slow, and ambiguous with more than one).
 - **Supersedes:** none; the root stays the default.
 - **Reopen if:** a shared repo needs two state folders, or cloud sessions keep missing the env setting.
+
+## D-2026-12-03-hook-pass-through: the git hook pack passes every other client hook through
+- **Status:** accepted, 2026-12-03 (Dan's O3a: install the pack on the work PC IAP clone alongside Cursor's hooks, both working)
+- **Source:** Spark Robotic Projects, 2026-12-03. The IAP clone's old hooks folder has `commit-msg` and `prepare-commit-msg` (a co-author line). The pack only had `pre-commit`, `post-checkout` and `post-merge`, and chains only from those, so pointing `core.hooksPath` at it would have dropped the other two silently.
+- **Decision:**
+  - `hooks/git/` gets identical pass-through files for `applypatch-msg`, `pre-applypatch`, `post-applypatch`, `pre-merge-commit`, `prepare-commit-msg`, `commit-msg`, `post-commit`, `pre-rebase`, `post-rewrite`, `pre-push` and `pre-auto-gc`. Each only runs the repo's own hook of the same name (`chain_hook`, `workstation.chainHooksPath`, else `.git/hooks`) and returns its exit code.
+  - `reference-transaction` and other per-ref or tool-specific hooks are not passed through (cost on every ref update; none in use).
+  - Test: `scripts/test_git_hook_passthrough.py` (commit-msg and prepare-commit-msg still run; a failing own hook still blocks).
+- **Rejected:** a per-repo list of hooks to chain (easy to forget); symlinks (do not work in every Windows clone).
+- **Reopen if:** a repo needs `reference-transaction` or another hook not listed.
