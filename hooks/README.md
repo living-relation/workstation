@@ -25,6 +25,15 @@ Chat on claude.ai runs no hooks and reads no local files; `<Projects>\AGENTS.md`
 without hooks. The paste texts `instructions/instructions-for-claude.md` and
 `instructions/cowork-global-instructions.md` say to speak first if the `rules-inject:` header is missing.
 
+## Drift banner (`drift-banner.ps1`)
+
+Decision D-2026-12-03-drift-checks. Claude Code `SessionStart` only (Cursor does not show it yet; BACKLOG). It reads one file,
+`%LOCALAPPDATA%\Workstation\drift.json`, which the weekly `Workstation-PruneCaches` task writes (`workstation\health\drift-check.ps1`).
+When that file has WARN findings and is under 8 days old it prints a `systemMessage` banner (one line per finding, at most 8,
+plus the re-check command) and the same text as `additionalContext`. It is silent when the file is missing, unreadable, older, or
+clean. It scans nothing, writes nothing and always exits 0, so it cannot fail or slow a session. `run-ps.sh` prints nothing for it
+where PowerShell is missing.
+
 ## Subagent rules (`subagent-rules.ps1`)
 
 Claude Code `SessionStart` context does not reach a Task-tool subagent. `hooks/hooks.json` runs this script on

@@ -6,14 +6,17 @@
 #   npm cache           `npm cache verify` when npm is on PATH (cache dir npm_config_cache, else %LOCALAPPDATA%\npm-cache)
 #   Claude Desktop logs %LOCALAPPDATA%\Claude\Logs: rotated *.log copies older than -MaxAgeDays (never a current <name>.log)
 #   compaction backups  %USERPROFILE%\.claude\compaction-backups: files older than -MaxAgeDays, then empty folders
+# After pruning it runs the read-only drift checks (health\drift-check.ps1, decision D-2026-12-03-drift-checks); -SkipDrift or
+# WORKSTATION_SKIP_DRIFT=1 skips them. A drift failure never changes the exit code.
 # Never deletes outside those folders, never follows a junction or symlink, never touches ~\.claude\plugins\.trash.
 # -WhatIf lists what it would delete and runs nothing. A real run appends one summary line to
 # %LOCALAPPDATA%\Workstation\logs\prune-caches.log (last 200 lines kept). Always exits 0.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-caches.ps1 [-MaxAgeDays 30] [-WhatIf]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-caches.ps1 [-MaxAgeDays 30] [-WhatIf] [-SkipDrift]
 [CmdletBinding()]
 param(
     [int]$MaxAgeDays = 30,
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$SkipDrift
 )
 $ErrorActionPreference = 'Continue'
 $errors = New-Object System.Collections.Generic.List[string]
@@ -106,4 +109,18 @@ try {
         }
     }
 } catch { Write-Output "prune-caches: could not write the summary: $($_.Exception.Message)" }
+
+# Drift checks (read-only; decision D-2026-12-03-drift-checks). Run in a child process so nothing it does can change this exit code.
+try {
+    $driftScript = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'health') 'drift-check.ps1'
+    if ($SkipDrift -or $env:WORKSTATION_SKIP_DRIFT) { }
+    elseif (-not (Test-Path -LiteralPath $driftScript -PathType Leaf)) { Write-Output "drift: not run (not found: $driftScript)" }
+    elseif ($WhatIf) { Write-Output "WOULD run: drift checks ($driftScript)" }
+    else {
+        $shell = (Get-Process -Id $PID).Path
+        if (-not $shell) { $shell = 'powershell' }
+        $driftOut = @(& $shell -NoProfile -ExecutionPolicy Bypass -File $driftScript 2>&1)
+        Write-Output (($driftOut | Select-Object -Last 1) -as [string])
+    }
+} catch { Write-Output "drift: could not run: $($_.Exception.Message)" }
 exit 0

@@ -35,7 +35,7 @@ try {
   $logon.Delay = 'PT15M'
   $principal = New-ScheduledTaskPrincipal -UserId $UserId -LogonType Interactive -RunLevel Limited
   $taskSet = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-  $desc = 'Workstation: prunes the uv and npm caches and old Claude logs by age (workstation\maintenance\prune-caches.ps1). Made by install.ps1; uninstall.ps1 removes it.'
+  $desc = 'Workstation: prunes the uv and npm caches and old Claude logs by age, then runs the read-only drift checks (workstation\maintenance\prune-caches.ps1). Made by install.ps1; uninstall.ps1 removes it.'
   try {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($weekly, $logon) -Principal $principal -Settings $taskSet -Description $desc -Force -ErrorAction Stop | Out-Null
     Write-Result 'OK'
