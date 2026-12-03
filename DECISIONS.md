@@ -332,3 +332,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** setting `USERPROFILE`/`HOME` for the remote (leaks a fake home into every tool and shell it opens); moving the sign-in folders into the account homes (a running copy holds its log files open, and junctions keep the sign-ins where they were); a pid file alone to name a copy (pids are reused).
 - **Supersedes:** the one-at-a-time part of D-2026-11-30-dc-account-shortcuts (one junction switched per Start; starting one account stopped the other). The two Start shortcuts, Stop and status stay.
 - **Reopen if:** Desktop Commander adds its own profile or config-folder option, stops honoring `os.homedir()` for its sign-in, or no longer runs as `dist\index.js remote` under Node.
+
+## D-2026-12-03-no-paste-header-check: the paste texts no longer ask for the rules-inject header
+- **Status:** accepted, 2026-12-03 (Dan)
+- **Source:** Dan removed the line from his live Claude instructions and from both paste files on RESEARCH-SPARK-ENGR (uncommitted edit, 2026-12-03 07:29 ET), then asked in the sparkCAD project chat (P2) to check it and update if safe.
+- **Context:** the line "If you don't see a 'rules-inject:' header at the start, say so first." sat at the top of `instructions/instructions-for-claude.md` and `instructions/cowork-global-instructions.md`. Cloud sessions, claude.ai chat and phone sessions run no local hook, so the header is never there and every such reply opened with a false alarm.
+- **Decision:**
+  - Both paste texts drop that line. Nothing else in them changes.
+  - The hooks keep their loud fail (D-2026-11-24-hook-loud-fail): a hook that errors still tells the agent to open with `WORKSTATION RULES NOT LOADED: <reason>`.
+  - The repo tests now check that the paste texts carry no header check.
+- **Rejected:** keeping the line only in the Claude Code paste text (the same account text reaches cloud and phone sessions).
+- **Supersedes:** the paste-text bullet of D-2026-11-24-hook-loud-fail.
+- **Reopen if:** a session that does run the hooks starts without the rules and nothing says so.

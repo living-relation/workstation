@@ -145,10 +145,9 @@ def test_subagent_rules_hook_is_claude_only():
     cursor = (ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8")
     assert "subagentStart" not in cursor
     assert "subagent-rules.ps1" not in cursor
-    paste = "If you don't see a 'rules-inject:' header at the start, say so first."
     for name in ("instructions-for-claude.md", "cowork-global-instructions.md"):
         text = (ROOT / "instructions" / name).read_text(encoding="utf-8")
-        assert paste in text
+        assert "'rules-inject:' header" not in text
 
 
 @needs_sh
