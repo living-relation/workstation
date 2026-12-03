@@ -306,9 +306,9 @@ automations:
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-state-protected-files-guard.ps1
   - id: state-git-hooks
-    script: [hooks/git/pre-commit, hooks/git/post-checkout, hooks/git/post-merge]
-    helpers: [hooks/git/state-hook-lib.sh, hooks/git/README.md, hooks/tests/test-state-git-hooks.ps1, hooks/tests/test-state-sot-hooks.ps1]
-    trigger: git-hook:pre-commit+post-checkout+post-merge (installed per repo with git config core.hooksPath; chains to workstation.chainHooksPath)
+    script: [hooks/git/pre-commit, hooks/git/post-checkout, hooks/git/post-merge, hooks/git/applypatch-msg, hooks/git/pre-applypatch, hooks/git/post-applypatch, hooks/git/pre-merge-commit, hooks/git/prepare-commit-msg, hooks/git/commit-msg, hooks/git/post-commit, hooks/git/pre-rebase, hooks/git/post-rewrite, hooks/git/pre-push, hooks/git/pre-auto-gc]
+    helpers: [hooks/git/state-hook-lib.sh, hooks/git/README.md, hooks/tests/test-state-git-hooks.ps1, hooks/tests/test-state-sot-hooks.ps1, scripts/test_git_hook_passthrough.py]
+    trigger: git-hook:pre-commit+post-checkout+post-merge, plus pass-through for the other client hooks (installed per repo with git config core.hooksPath; chains to workstation.chainHooksPath)
     reads: [git config workstation.stateTools workstation.chainHooksPath workstation.stateLint, WORKSTATION_STATE_TOOLS, VERIFIED.lock, .claude/sot.json and the checks it lists, STATE.md and STATE-*.md at the worktree root; calls scripts/state state_lint, state_manager, deliverable_lock and sot_guard]
     writes: [an untracked STATE-<slug>.md at the worktree root on a new branch checkout (post-checkout; never the root STATE.md), removes untracked TASK.md after a merge; post-merge only warns about a STATE-*.md left on the trunk]
     committed: no
