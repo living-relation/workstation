@@ -83,6 +83,16 @@ class PassThroughRunTests(unittest.TestCase):
         self.assertIn("own-commit-msg-refused", result.stderr)
         self.assertEqual(git(self.repo, "rev-list", "--all", "--count", check=False).stdout.strip() or "0", "0")
 
+    def test_a_dispatcher_that_calls_the_pack_back_does_not_loop(self):
+        self.own_hook("commit-msg", '"%s/commit-msg" "$@"\necho dispatched >> "$(git rev-parse --show-toplevel)/.count"\n'
+                      % PACK.as_posix())
+        (self.repo / "a.txt").write_text("x\n", encoding="utf-8")
+        git(self.repo, "add", "a.txt")
+        result = subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                 "commit", "-q", "-m", "first"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.repo / ".count").read_text(encoding="utf-8").count("dispatched"), 1)
+
     def test_no_own_hook_is_a_quiet_pass(self):
         (self.repo / "a.txt").write_text("x\n", encoding="utf-8")
         git(self.repo, "add", "a.txt")

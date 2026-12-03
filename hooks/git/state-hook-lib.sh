@@ -87,9 +87,16 @@ chain_dir() {
 
 # Runs the repo's own hook of the same name from chain_dir, so this pack adds to a repo's hooks
 # instead of replacing them. An executable hook runs directly (its own shebang); otherwise with sh.
+# Loop guard: a chained hook that calls this pack again (for example a dispatcher that records the pack
+# as its "original" hooks path) does not chain a second time for the same hook name.
 chain_hook() {
   hook_name=$1
   shift
+  case " ${WORKSTATION_HOOK_CHAINING:-} " in
+    *" $hook_name "*) return 0 ;;
+  esac
+  WORKSTATION_HOOK_CHAINING="${WORKSTATION_HOOK_CHAINING:-} $hook_name"
+  export WORKSTATION_HOOK_CHAINING
   chain=$(chain_dir) || return 0
   [ -f "$chain/$hook_name" ] || return 0
   if [ "$(cd "$chain" 2>/dev/null && pwd -P)" = "$(cd "$HOOK_DIR" && pwd -P)" ]; then
