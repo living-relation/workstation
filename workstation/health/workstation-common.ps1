@@ -216,15 +216,18 @@ function Show-DcRemote {
     Write-Host ''
     Write-Host 'Desktop Commander remote' -ForegroundColor Cyan
     $rows = @(Get-DcRemoteRows)
-    if ($rows.Count -eq 0) { Write-Stop 'Desktop Commander remote STOPPED (manual Start only; one copy serves all chats)' }
-    elseif ($rows.Count -eq 1) {
-        if ($rows[0].Verdict -eq 'online') { Write-Run "Desktop Commander remote RUNNING: one copy, pid $($rows[0].Pid) (one copy serves all chats)" }
-        else { Write-Warn "Desktop Commander remote: one copy, pid $($rows[0].Pid), is $($rows[0].Verdict) (its window or parent is gone). Use Stop Desktop Commander, then Start" }
-    }
-    else {
-        $keep = Get-DcRemoteKeep $rows
-        if ($keep) { Write-Warn "Desktop Commander remote RUNNING pid $($keep.Pid), plus $($rows.Count - 1) extra copy(ies). a Start Desktop Commander shortcut stops the extras" }
-        else { Write-Warn "Desktop Commander remote: $($rows.Count) copies, none healthy. Use Stop Desktop Commander, then Start" }
+    if ($rows.Count -eq 0) { Write-Stop 'Desktop Commander remote STOPPED (manual Start only; one copy per account serves all its chats)' }
+    # One copy per account is normal (D-2026-12-03-dc-accounts-side-by-side).
+    foreach ($grp in @($rows | Group-Object -Property Account)) {
+        $g = @($grp.Group)
+        $acct = if ($grp.Name) { $grp.Name } else { 'unknown account' }
+        $keep = Get-DcRemoteKeep $g
+        if ($g.Count -eq 1) {
+            if ($keep) { Write-Run "Desktop Commander remote RUNNING ($acct): one copy, pid $($g[0].Pid)" }
+            else { Write-Warn "Desktop Commander remote ($acct): one copy, pid $($g[0].Pid), is $($g[0].Verdict) (its window or parent is gone). Use Stop Desktop Commander, then Start" }
+        }
+        elseif ($keep) { Write-Warn "Desktop Commander remote RUNNING ($acct) pid $($keep.Pid), plus $($g.Count - 1) extra copy(ies). Stop Desktop Commander, then Start that account" }
+        else { Write-Warn "Desktop Commander remote ($acct): $($g.Count) copies, none healthy. Use Stop Desktop Commander, then Start" }
     }
 }
 

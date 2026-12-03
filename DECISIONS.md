@@ -230,7 +230,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a PC refuses the task even as admin, or the remote needs a PowerShell 7 module.
 
 ## D-2026-11-30-dc-account-shortcuts: one Start Desktop Commander shortcut per account
-- **Status:** accepted, 2026-11-30 (Dan)
+- **Status:** accepted, 2026-11-30 (Dan); one-at-a-time part superseded 2026-12-03 by D-2026-12-03-dc-accounts-side-by-side
 - **Source:** Dan's Claude Code chat, 2026-11-30 ET: one shortcut per Desktop Commander account so either account can be put online at any time, replacing the single Start Desktop Commander shortcut in the workstation shortcuts.
 - **Context:** the remote keeps one sign-in per PC in `<home>\.desktop-commander-device` (a fixed path in the Desktop Commander package). Using a second account meant `remote --logout`, then a fresh sign-in, every time.
 - **Decision:**
@@ -278,3 +278,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
 - **Supersedes:** none.
 - **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
+
+## D-2026-12-03-dc-accounts-side-by-side: Desktop Commander accounts run at the same time, one copy each
+- **Status:** accepted, 2026-12-03 (Dan)
+- **Source:** Dan via the coordinating Claude Code session, 2026-12-03 ET: the Personal and Work Desktop Commander remotes must run at the same time on one PC; no duplicate copies per account (Start twice, two Starts at once, stale pid files, a copy started by hand, Stop leaves no orphans).
+- **Context:** D-2026-11-30-dc-account-shortcuts switched one junction (`~\.desktop-commander-device`) between accounts, so starting one account stopped the other. The remote reads its sign-in from `os.homedir()\.desktop-commander-device` and hands its whole environment to the tool server and every shell it opens, so changing `USERPROFILE`/`HOME` for the remote would give every tool and shell a fake home (git, ssh, `~`, `.claude`).
+- **Decision:**
+  - Each account is its own copy with its own home: `%LOCALAPPDATA%\Workstation\desktop-commander-remote\accounts\<account>\home`. In it, `.desktop-commander-device` is a junction to the account's real sign-in folder `~\.desktop-commander-device-<account>` (unchanged, never moved or deleted), and `.claude-server-commander`, `.claude-server-commander-logs` and `.desktop-commander` are junctions to the user's own folders, so both accounts keep the same tool settings (`Initialize-DcAccountHome`).
+  - `start-dc-remote.ps1` starts the remote with `NODE_OPTIONS=--require dc-home-preload.cjs` and `WORKSTATION_DC_HOME_DIR=<account home>`. The preload changes `os.homedir()` in the remote process only (matched by `desktop-commander\dist\index.js remote`), then puts the environment back, so the tool server and its shells keep the real home and the user's own `NODE_OPTIONS`. `USERPROFILE`, `HOME`, `APPDATA` and `LOCALAPPDATA` are never changed (npm and npx caches stay shared).
+  - A copy is named by `WORKSTATION_DC_ACCOUNT=<account>` on its outer cmd's command line (`cmd /d /c set WORKSTATION_DC_ACCOUNT=<account>&& npx.cmd ... remote`). A copy without it was started outside the shortcuts and counts as the account `~\.desktop-commander-device` points at; Start of that account starts nothing and says so (Stop, then Start, to move it to the shortcuts). Verdicts (online, duplicate, stale) are per account.
+  - Start takes a per-account lock (an exclusive open of `accounts\<account>\start.lock`), stops only that account's leftovers, says "already online" (or "starting" while a copy launched in the last 3 minutes is not online in its log yet), and never stops or starts another account's copy. A pid file (`accounts\<account>\remote.pid`) counts only while that pid's command line still carries the account's marker; a stale one is removed.
+  - Stop stops all accounts (the one Stop shortcut) or `-Account <name>`: taskkill /T on each copy's outer cmd, then any process of that tree still running with the same name. Logs per account: `accounts\<account>\remote.out.log` / `remote.err.log`; the first start for an account still prints its sign-in link.
+  - DC remote status lists each account: running or stopped, pid, device id and the signed-in email (decoded from the saved session token), plus copies started outside the shortcuts. Health check and the orphan tool treat one copy per account as normal.
+  - `~\.desktop-commander-device` stays as it is (a junction to the personal sign-in); Start no longer switches it. A never-split real folder there is moved to `-personal` the first time Personal is started (as before), and the old path becomes a junction to it.
+- **Rejected:** setting `USERPROFILE`/`HOME` for the remote (leaks a fake home into every tool and shell it opens); moving the sign-in folders into the account homes (a running copy holds its log files open, and junctions keep the sign-ins where they were); a pid file alone to name a copy (pids are reused).
+- **Supersedes:** the one-at-a-time part of D-2026-11-30-dc-account-shortcuts (one junction switched per Start; starting one account stopped the other). The two Start shortcuts, Stop and status stay.
+- **Reopen if:** Desktop Commander adds its own profile or config-folder option, stops honoring `os.homedir()` for its sign-in, or no longer runs as `dist\index.js remote` under Node.

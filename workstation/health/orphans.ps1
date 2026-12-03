@@ -2,8 +2,8 @@
 # ASCII only. Does not stop anything.
 # Desktop Commander remote leftovers come from dc-remote-lib.ps1.
 # One cmd -> npx node -> cmd -> node chain is one copy. A working copy is never
-# listed. A copy whose terminal is gone is listed. When more than one copy is
-# running, the newest healthy copy stays and the extras are listed.
+# listed. A copy whose terminal is gone is listed. When an account has more than one
+# copy running, its newest healthy copy stays and the extras are listed.
 # Claude's Desktop Commander plugin is not listed.
 # A Cursor worker this tool started is not listed. Stop that with Stop Cursor worker.
 # Other targets: the old local web server, the old watcher, and a Claude
@@ -21,17 +21,15 @@ function Get-OrphanCandidates {
     if ($null -eq $Procs) { $Procs = @(Get-TrackedProcesses) }
     $out = @()
     $rows = @(Get-DcRemoteRows $Procs)
-    $newestId = 0
-    $newest = @($rows | Where-Object { $_.Newest }) | Select-Object -First 1
-    if ($newest) { $newestId = [int]$newest.Pid }
     foreach ($r in @(Get-DcRemoteStopList $rows)) {
-        $why = "Desktop Commander remote $($r.Verdict)"
+        $acctName = if ($r.Account) { $r.Account } else { 'unknown account' }
+        $why = "Desktop Commander remote ($acctName) $($r.Verdict)"
         if (-not $r.ParentAlive) { $why += ', parent gone' }
         if (-not $r.ConsoleAlive) { $why += ', console gone' }
         $stopAt = Get-DcStopPid $r
         $out += [pscustomobject]@{
             Pid = [int]$r.Pid; StopPid = [int]$stopAt; Name = $r.Name; CommandLine = $r.CommandLine
-            Kind = 'dc-remote'; Why = $why; IsNewest = ($r.Pid -eq $newestId)
+            Kind = 'dc-remote'; Why = $why; IsNewest = [bool]$r.Newest; Account = $r.Account; Copies = [int]$r.Copies
         }
     }
     foreach ($p in @($Procs)) {
@@ -55,12 +53,10 @@ function Get-OrphanCandidates {
     return @($out)
 }
 
-# Health check warnings. A single Desktop Commander remote is never a warning.
+# Health check warnings. A single Desktop Commander remote of an account is never a warning (one per account is normal).
 function Get-HealthOrphanWarnings {
     param($Procs)
     if ($null -eq $Procs) { $Procs = @(Get-TrackedProcesses) }
-    $rows = @(Get-DcRemoteRows $Procs)
     $cands = @(Get-OrphanCandidates $Procs)
-    if ($rows.Count -eq 1) { return @($cands | Where-Object { $_.Kind -ne 'dc-remote' }) }
-    return @($cands | Where-Object { $_.Kind -ne 'dc-remote' -or -not $_.IsNewest })
+    return @($cands | Where-Object { $_.Kind -ne 'dc-remote' -or ($_.Copies -gt 1 -and -not $_.IsNewest) })
 }

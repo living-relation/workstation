@@ -4,6 +4,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'dc-remote-lib.ps1')
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'health\orphans.ps1')
 $fail = 0
+# Copies without an account marker count as the account of the home's sign-in folder: use an empty temp home.
+$env:WORKSTATION_DC_HOME = Join-Path ([IO.Path]::GetTempPath()) ('dch-none-' + [guid]::NewGuid().ToString('N'))
 function Check([string]$What, $Got, $Want) { if ("$Got" -eq "$Want") { "PASS $What" } else { "FAIL $What (got '$Got', want '$Want')"; $script:fail++ } }
 function P($Id, $Parent, $Name, $Cmd, $Start, $Console) {
     [pscustomobject]@{ ProcessId = $Id; ParentProcessId = $Parent; Name = $Name; CommandLine = $Cmd; CreationDate = $Start; HasConsole = $Console }
@@ -125,68 +127,239 @@ Check 'module path drops PowerShell 7 folders' $clean 'C:\Users\A\Documents\Wind
 Check 'module path from nothing' (Get-DcRemoteCleanModulePath '' 'D:\Docs\' 'C:\Windows' '') 'D:\Docs\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules'
 Check 'store PowerShell 7 dropped' (Get-DcRemoteCleanModulePath 'C:\Program Files\WindowsApps\Microsoft.PowerShell_7.5.0.0_x64__8wekyb3d8bbwe\Modules' '' '' '') ''
 
-# Per-account sign-in folder (D-2026-11-30-dc-account-shortcuts). Runs in a temp home only.
+# ---- Accounts side by side (D-2026-12-03-dc-accounts-side-by-side) ----
 Check 'account personal ok' (Test-DcAccountName 'personal') True
 Check 'account work ok' (Test-DcAccountName 'work') True
 Check 'account upper refused' (Test-DcAccountName 'Work') False
 Check 'account path refused' (Test-DcAccountName '..\x') False
 Check 'account empty refused' (Test-DcAccountName '') False
-Check 'bad account not switched' (Switch-DcSignInAccount '..\x' (Join-Path ([IO.Path]::GetTempPath()) 'nope')).Ok False
-$env:WORKSTATION_DC_HOME = 'C:\fake-home'
-Check 'home override' (Get-DcDeviceHome) 'C:\fake-home'
-Remove-Item Env:WORKSTATION_DC_HOME
-if ($env:OS -eq 'Windows_NT') {
-    $h = Join-Path ([IO.Path]::GetTempPath()) ('dch-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $h -Force | Out-Null
-    $link = Join-Path $h '.desktop-commander-device'
-    $pers = Join-Path $h '.desktop-commander-device-personal'
-    $work = Join-Path $h '.desktop-commander-device-work'
-    Check 'empty home is none' (Get-DcSignInState $h).Kind 'none'
+Check 'bad account not prepared' (Initialize-DcAccountHome '..\x' 'C:\nope' 'C:\nope').Ok False
+Check 'marker read' (Get-DcAccountFromCommand 'cmd /d /c set WORKSTATION_DC_ACCOUNT=work&& npx.cmd remote') 'work'
+Check 'no marker' (Get-DcAccountFromCommand 'cmd /c npx.cmd remote') ''
+Check 'upper marker ignored' (Get-DcAccountFromCommand 'set WORKSTATION_DC_ACCOUNT=Work&&') ''
 
-    # First split: the real folder holds the default account, whichever account is asked for.
+# A marked launch: cmd (with marker) -> npx node -> cmd -> node remote -> node tool server.
+function MChain($Base, $Parent, $Start, $Console, $Acct) {
+    @(
+        (P $Base $Parent 'cmd.exe' "C:\Windows\System32\cmd.exe /d /c set WORKSTATION_DC_ACCOUNT=$Acct&& npx.cmd --yes @wonderwhy-er/desktop-commander@latest remote" $Start $Console),
+        (P ($Base + 1) $Base 'node.exe' 'node C:\Program Files\nodejs\node_modules\npm\bin\npx-cli.js --yes @wonderwhy-er/desktop-commander@latest remote' $Start $Console),
+        (P ($Base + 2) ($Base + 1) 'cmd.exe' 'C:\Windows\System32\cmd.exe /d /s /c desktop-commander remote' $Start $Console),
+        (P ($Base + 3) ($Base + 2) 'node.exe' 'node C:\pkg\@wonderwhy-er\desktop-commander\dist\index.js remote' $Start $Console),
+        (P ($Base + 4) ($Base + 3) 'node.exe' 'node C:\pkg\@wonderwhy-er\desktop-commander\dist\index.js' $Start $Console)
+    )
+}
+$t0 = '2026-01-02T00:00:00Z'
+$pers = MChain 200 1 $t0 $true 'personal'
+$work = MChain 300 1 '2026-01-02T01:00:00Z' $true 'work'
+$both = @($term) + @($pers) + @($work)
+$rowsB = @(Get-DcRemoteRows $both 'personal')
+Check 'two accounts are two copies' $rowsB.Count 2
+Check 'both accounts online' @($rowsB | Where-Object { $_.Verdict -eq 'online' }).Count 2
+Check 'personal copy found' @($rowsB | Where-Object { $_.Account -eq 'personal' -and $_.Pid -eq 203 }).Count 1
+Check 'work copy found' @($rowsB | Where-Object { $_.Account -eq 'work' -and $_.Pid -eq 303 }).Count 1
+Check 'marked copies are not outside' @($rowsB | Where-Object { $_.Outside }).Count 0
+Check 'side by side is not a leftover' @(Get-DcRemoteStopList $rowsB).Count 0
+Check 'side by side is not a health warning' @(Get-HealthOrphanWarnings $both).Count 0
+Check 'side by side kill list empty' @($(Get-OrphanCandidates $both) | Where-Object { $_.Kind -eq 'dc-remote' }).Count 0
+
+# (1) Start twice for the same account: the second says online, starts nothing, stops nothing (the other account neither).
+$late = [datetime]'2026-01-03T00:00:00Z'
+$plan = Get-DcStartPlan 'work' $rowsB $late
+Check 'second start is online' $plan.Action 'online'
+Check 'second start keeps the work copy' $plan.Row.Pid 303
+Check 'second start stops nothing' @($plan.Stop).Count 0
+$plan = Get-DcStartPlan 'personal' $rowsB $late
+Check 'personal start online too' $plan.Action 'online'
+# Within the start window and not online in its log yet: starting.
+$plan = Get-DcStartPlan 'work' $rowsB ([datetime]'2026-01-02T01:01:00Z') $false
+Check 'young copy is starting' $plan.Action 'starting'
+$plan = Get-DcStartPlan 'work' $rowsB ([datetime]'2026-01-02T01:01:00Z') $true
+Check 'young copy online in its log is online' $plan.Action 'online'
+# A copy just launched that does not look healthy yet is never stopped and never doubled.
+$youngSick = MChain 400 99 '2026-01-02T01:00:00Z' $false 'work'
+$rowsY = @(Get-DcRemoteRows (@($term) + @($pers) + @($youngSick)) 'personal')
+$plan = Get-DcStartPlan 'work' $rowsY ([datetime]'2026-01-02T01:00:30Z')
+Check 'young unhealthy copy is starting' $plan.Action 'starting'
+Check 'young unhealthy copy not stopped' @($plan.Stop).Count 0
+$plan = Get-DcStartPlan 'work' $rowsY $late
+Check 'old unhealthy copy means start' $plan.Action 'start'
+Check 'old unhealthy copy is stopped' @($plan.Stop).Count 1
+Check 'only the work copy is stopped' $plan.Stop[0].Account 'work'
+# Duplicates of one account: the newest healthy stays; the other account is untouched.
+$pers2 = MChain 500 1 '2026-01-02T02:00:00Z' $true 'personal'
+$rowsD = @(Get-DcRemoteRows (@($term) + @($pers) + @($pers2) + @($work)) 'personal')
+$plan = Get-DcStartPlan 'personal' $rowsD $late
+Check 'duplicate: newest personal kept' $plan.Row.Pid 503
+Check 'duplicate: older personal stopped' (@($plan.Stop | ForEach-Object { $_.Pid }) -join ',') '203'
+Check 'duplicate: health warns once' @(Get-HealthOrphanWarnings (@($term) + @($pers) + @($pers2) + @($work))).Count 1
+$plan = Get-DcStartPlan 'work' $rowsD $late
+Check 'work start does not stop personal duplicates' @($plan.Stop).Count 0
+
+# (4) A copy started outside the shortcuts uses the home's sign-in folder: Start of that account starts nothing.
+$plain = Chain 600 1 '2026-01-01T00:00:00Z' $true
+$rowsO = @(Get-DcRemoteRows (@($term) + @($plain) + @($work)) 'personal')
+$o = @($rowsO | Where-Object { $_.Pid -eq 603 })[0]
+Check 'outside copy flagged' $o.Outside True
+Check 'outside copy is the sign-in account' $o.Account 'personal'
+Check 'outside copy refuses a second personal' (Get-DcStartPlan 'personal' $rowsO $late).Action 'refuse-outside'
+Check 'outside personal does not block work' (Get-DcStartPlan 'work' $rowsO $late).Action 'online'
+Check 'outside copy goes with the junction' (@(Get-DcRemoteRows (@($term) + @($plain)) 'work')[0]).Account 'work'
+
+# (5) Stop takes the whole tree: outer cmd, npx node, inner cmd, node remote, tool server.
+$tree = @(Get-DcTreeIds (@($rowsB | Where-Object { $_.Account -eq 'work' })[0]) $both)
+Check 'stop tree is the whole chain' ($tree -join ',') '300,301,302,303,304'
+Check 'stop tree leaves personal' @($tree | Where-Object { $_ -ge 200 -and $_ -lt 300 }).Count 0
+
+# (3) Pid file: valid only while that pid is a remote marked for this account.
+$st = Join-Path ([IO.Path]::GetTempPath()) ('dcs-' + [guid]::NewGuid().ToString('N'))
+Write-DcPidFile 'work' 300 $st
+Check 'pid file valid' (Get-DcPidState 'work' $both $st).Valid True
+Check 'pid file gone process is stale' (Get-DcPidState 'work' @($term) $st).Stale True
+$reused = @($term, (P 300 1 'notepad.exe' 'notepad.exe' $t0 $true))
+Check 'pid file reused pid is stale' (Get-DcPidState 'work' $reused $st).Stale True
+Write-DcPidFile 'personal' 300 $st
+Check 'pid file of another account is stale' (Get-DcPidState 'personal' $both $st).Stale True
+Remove-DcPidFile 'personal' $st
+Check 'no pid file is neither' "$((Get-DcPidState 'personal' $both $st).Valid)$((Get-DcPidState 'personal' $both $st).Stale)" 'FalseFalse'
+
+# (2) The start lock is exclusive per account.
+$l1 = Enter-DcStartLock 'work' 5 $st
+Check 'first lock taken' ([bool]$l1) True
+$l2 = Enter-DcStartLock 'work' 1 $st
+Check 'second lock on the same account waits and fails' ([bool]$l2) False
+$l3 = Enter-DcStartLock 'personal' 1 $st
+Check 'other account has its own lock' ([bool]$l3) True
+Exit-DcStartLock $l1; Exit-DcStartLock $l3
+$l4 = Enter-DcStartLock 'work' 1 $st
+Check 'lock free after release' ([bool]$l4) True
+Exit-DcStartLock $l4
+# A second process sees the held lock too.
+$l1 = Enter-DcStartLock 'work' 5 $st
+$lib = Join-Path (Split-Path -Parent $PSScriptRoot) 'dc-remote-lib.ps1'
+$other = & pwsh -NoProfile -Command ". '$lib'; [bool](Enter-DcStartLock 'work' 1 '$st')"
+Check 'other process cannot take a held lock' "$other" 'False'
+Exit-DcStartLock $l1
+
+# Sign-in info: device id and the email from the session token payload.
+$sf = Join-Path $st 'signin'
+New-Item -ItemType Directory -Path $sf -Force | Out-Null
+$payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"email":"someone@example.com","sub":"x"}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+Set-Content -LiteralPath (Join-Path $sf 'device.json') ('{"deviceId":"dev-1","session":{"access_token":"h.' + $payload + '.s","refresh_token":"r"}}')
+$si = Get-DcSignInInfo $sf
+Check 'device id read' $si.DeviceId 'dev-1'
+Check 'email decoded' $si.Email 'someone@example.com'
+Check 'no sign-in yet' (Get-DcSignInInfo (Join-Path $st 'none')).SignedIn False
+
+# Start script in a test run: second Start of an online account says so; outside copy is refused.
+$start = Join-Path (Split-Path -Parent $PSScriptRoot) 'start-dc-remote.ps1'
+$env:WORKSTATION_FAKE_PROCS = (ConvertTo-Json -Compress -Depth 3 @(@($term) + @($pers) + @($work) | ForEach-Object { $_ | Select-Object ProcessId, ParentProcessId, Name, CommandLine, @{ n = 'CreationDate'; e = { '2020-01-01T00:00:00Z' } }, HasConsole }))
+$txt = (& pwsh -NoProfile -File $start -Show -NoPause -Account work 6>&1 | Out-String)
+Check 'start script: work already online' ($txt -match 'already online for work \(pid 303\)') True
+Check 'start script: personal left alone' ($txt -match 'left alone: personal copy pid 203') True
+$env:WORKSTATION_FAKE_PROCS = (ConvertTo-Json -Compress -Depth 3 @(@($term) + @($plain) | ForEach-Object { $_ | Select-Object ProcessId, ParentProcessId, Name, CommandLine, @{ n = 'CreationDate'; e = { '2020-01-01T00:00:00Z' } }, HasConsole }))
+$txt = (& pwsh -NoProfile -File $start -Show -NoPause -Account personal 6>&1 | Out-String)
+Check 'start script: outside copy, no second copy' ($txt -match 'Not starting a second copy') True
+$env:WORKSTATION_FAKE_PROCS = 'none'
+$txt = (& pwsh -NoProfile -File $start -Show -NoPause -Account work 6>&1 | Out-String)
+Check 'start script: nothing running would start' ($txt -match 'would start a copy for work') True
+$stop = Join-Path (Split-Path -Parent $PSScriptRoot) 'stop-dc-remote.ps1'
+$env:WORKSTATION_FAKE_PROCS = (ConvertTo-Json -Compress -Depth 3 @(@($term) + @($pers) + @($work) | ForEach-Object { $_ | Select-Object ProcessId, ParentProcessId, Name, CommandLine, CreationDate, HasConsole }))
+$txt = (& pwsh -NoProfile -File $stop -NoPause -Account work 6>&1 | Out-String)
+Check 'stop -Account work: only work' (($txt -match 'would stop pid 303 \(work\), tree 300,301,302,303,304') -and ($txt -notmatch 'pid 203')) True
+$txt = (& pwsh -NoProfile -File $stop -NoPause 6>&1 | Out-String)
+Check 'stop all: both accounts' (($txt -match 'pid 203') -and ($txt -match 'pid 303')) True
+Remove-Item Env:WORKSTATION_FAKE_PROCS
+
+# Account home: junctions to the real sign-in folder and the shared settings. Windows only.
+if ($env:OS -eq 'Windows_NT') {
+    $h = Join-Path $st 'home'
+    $s2 = Join-Path $st 'state'
+    New-Item -ItemType Directory -Path (Join-Path $h '.claude-server-commander') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $h '.claude-server-commander\config.json') '{"allowedDirectories":[]}'
+    $link = Join-Path $h '.desktop-commander-device'
+    $persF = Join-Path $h '.desktop-commander-device-personal'
+    $workF = Join-Path $h '.desktop-commander-device-work'
+
+    # One-time migration: a never-split real folder holds personal. Work does not move it.
     New-Item -ItemType Directory -Path $link -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $link 'device.json') 'P'
-    $st = Get-DcSignInState $h
-    Check 'real folder is not split' $st.Kind 'folder'
-    Check 'real folder counts as personal' $st.Account 'personal'
-    $r = Switch-DcSignInAccount 'work' $h
-    Check 'switch to work ok' $r.Ok True
-    Check 'old folder moved' $r.Moved True
-    Check 'work folder is new' $r.Created True
-    Check 'personal kept the old sign-in' (Get-Content -LiteralPath (Join-Path $pers 'device.json')) 'P'
-    $st = Get-DcSignInState $h
-    Check 'now a link' $st.Kind 'link'
-    Check 'link points at work' $st.Account 'work'
-    Set-Content -LiteralPath (Join-Path $link 'device.json') 'W'
-    Check 'write through the link lands in work' (Get-Content -LiteralPath (Join-Path $work 'device.json')) 'W'
+    $r = Initialize-DcAccountHome 'work' $h $s2
+    Check 'work home ok' $r.Ok True
+    Check 'work does not move the real folder' $r.Moved False
+    Check 'work sign-in is new' $r.FirstSignIn True
+    Check 'real folder untouched by work' (Get-DcSignInState $h).Kind 'folder'
+    $r = Initialize-DcAccountHome 'personal' $h $s2
+    Check 'personal home ok' $r.Ok True
+    Check 'personal moved the real folder' $r.Moved True
+    Check 'personal not a first sign-in' $r.FirstSignIn False
+    Check 'old path now links personal' (Get-DcSignInState $h).Account 'personal'
+    Check 'personal sign-in kept' (Get-Content -LiteralPath (Join-Path $persF 'device.json')) 'P'
+    $ph = Get-DcAccountHome 'personal' $s2
+    $wh = Get-DcAccountHome 'work' $s2
+    Check 'personal home sees its sign-in' (Get-Content -LiteralPath (Join-Path $ph '.desktop-commander-device\device.json')) 'P'
+    Set-Content -LiteralPath (Join-Path $wh '.desktop-commander-device\device.json') 'W'
+    Check 'work sign-in lands in its real folder' (Get-Content -LiteralPath (Join-Path $workF 'device.json')) 'W'
+    Check 'personal untouched by work' (Get-Content -LiteralPath (Join-Path $persF 'device.json')) 'P'
+    Check 'work sees the shared settings' (Test-Path -LiteralPath (Join-Path $wh '.claude-server-commander\config.json')) True
+    Check 'personal sees the shared settings' (Test-Path -LiteralPath (Join-Path $ph '.claude-server-commander\config.json')) True
+    Check 'missing optional folder not linked' (Test-Path -LiteralPath (Join-Path $wh '.desktop-commander')) False
+    # Again: nothing changes, nothing is lost.
+    $r = Initialize-DcAccountHome 'personal' $h $s2
+    Check 'second run ok' $r.Ok True
+    Check 'second run moves nothing' $r.Moved False
+    Check 'old junction still personal' (Get-DcSignInState $h).Account 'personal'
+    Check 'known accounts' ((Get-DcKnownAccounts $h) -join ',') 'personal,work'
 
-    # Switch back: the link is replaced, both account folders stay intact.
-    $r = Switch-DcSignInAccount 'personal' $h
-    Check 'switch back ok' $r.Ok True
-    Check 'personal not new' $r.Created False
-    Check 'link points at personal' (Get-DcSignInState $h).Account 'personal'
-    Check 'work folder intact after unlink' (Get-Content -LiteralPath (Join-Path $work 'device.json')) 'W'
-    Check 'personal read through link' (Get-Content -LiteralPath (Join-Path $link 'device.json')) 'P'
-    $r = Switch-DcSignInAccount 'personal' $h
-    Check 'same account is a no-op' $r.Message 'sign-in folder already points at personal'
-
-    # Remove-DcLinkOnly never removes a real folder.
-    $real = Join-Path $h 'real'
+    # A real folder at a link's place is refused, never deleted.
+    $real = Join-Path $st 'realdir'
     New-Item -ItemType Directory -Path $real -Force | Out-Null
     Check 'real folder refused by link remover' (Remove-DcLinkOnly $real) False
+    Check 'real folder kept by junction setter' ([bool](Set-DcJunction $real $persF)) True
     Check 'real folder still there' (Test-Path -LiteralPath $real) True
 
-    # A real folder plus an existing personal folder: refuse and touch nothing.
-    [IO.Directory]::Delete($link, $false)
-    New-Item -ItemType Directory -Path $link -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $link 'device.json') 'X'
-    $r = Switch-DcSignInAccount 'work' $h
+    # Never-split real folder plus an existing personal folder: refuse and touch nothing.
+    $h2 = Join-Path $st 'home2'
+    New-Item -ItemType Directory -Path (Join-Path $h2 '.desktop-commander-device'), (Join-Path $h2 '.desktop-commander-device-personal') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $h2 '.desktop-commander-device\device.json') 'X'
+    $r = Initialize-DcAccountHome 'personal' $h2 (Join-Path $st 'state2')
     Check 'both exist is refused' $r.Ok False
-    Check 'real folder untouched' (Get-Content -LiteralPath (Join-Path $link 'device.json')) 'X'
-    Check 'personal untouched' (Get-Content -LiteralPath (Join-Path $pers 'device.json')) 'P'
-    Check 'real folder still not a link' (Get-DcSignInState $h).Kind 'folder'
-
-    Remove-Item -LiteralPath $h -Recurse -Force -ErrorAction SilentlyContinue
+    Check 'real folder untouched' (Get-Content -LiteralPath (Join-Path $h2 '.desktop-commander-device\device.json')) 'X'
 } else { 'SKIP junction tests (Windows only)' }
 
+# The preload changes the home of the remote process only; its children get the real home back.
+$node = Get-Command node -ErrorAction SilentlyContinue
+if ($node) {
+    $pkg = Join-Path $st 'pkg\desktop-commander\dist'
+    New-Item -ItemType Directory -Path $pkg -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $st 'pkg\desktop-commander\package.json') '{"type":"module"}'
+    Set-Content -LiteralPath (Join-Path $pkg 'index.js') @"
+import os from 'os';
+import { homedir } from 'os';
+import { spawnSync } from 'child_process';
+const me = os.homedir() + '|' + homedir() + '|' + (process.env.NODE_OPTIONS ?? '') + '|' + (process.env.WORKSTATION_DC_HOME_DIR ?? '');
+if (process.argv.includes('remote')) {
+  const r = spawnSync(process.execPath, [process.argv[1]], { env: process.env, encoding: 'utf8' });
+  console.log(me + '#' + r.stdout.trim());
+} else { console.log(me); }
+"@
+    $pre = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dc-home-preload.cjs') -replace '\\', '/'
+    $env:WORKSTATION_DC_HOME_DIR = 'X:\acct-home'
+    $env:WORKSTATION_DC_NODE_OPTIONS_ORIG = ''
+    $env:NODE_OPTIONS = "--require `"$pre`""
+    $outR = (& $node.Source (Join-Path $pkg 'index.js') remote | Out-String).Trim()
+    $outN = (& $node.Source (Join-Path $pkg 'index.js') | Out-String).Trim()
+    Remove-Item Env:WORKSTATION_DC_HOME_DIR, Env:NODE_OPTIONS -ErrorAction SilentlyContinue
+    $real = [Environment]::GetFolderPath('UserProfile')
+    if (-not $real) { $real = $HOME }
+    $parts = $outR -split '#'
+    Check 'preload: remote gets the account home' ($parts[0] -split '\|')[0] 'X:\acct-home'
+    Check 'preload: named import too' ($parts[0] -split '\|')[1] 'X:\acct-home'
+    Check 'preload: remote env cleaned' (($parts[0] -split '\|')[2..3] -join '') ''
+    Check 'preload: child gets the real home' (($parts[1] -split '\|')[0] -ne 'X:\acct-home') True
+    Check 'preload: child has no preload' ($parts[1] -match 'dc-home-preload') False
+    Check 'preload: not the remote, home unchanged' (($outN -split '\|')[0] -ne 'X:\acct-home') True
+} else { 'SKIP preload test (no node)' }
+
+Remove-Item -LiteralPath $st -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item Env:WORKSTATION_DC_HOME -ErrorAction SilentlyContinue
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }

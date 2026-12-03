@@ -27,6 +27,8 @@ foreach ($acct in @('Personal', 'Work')) {
     Check "DC start $acct script" $row[0].Script 'desktop-commander-remote\start-dc-remote.ps1'
     Check "DC start $acct args" $row[0].Args ('-Show -Account ' + $acct.ToLower())
 }
+Check 'accounts run side by side (no one-at-a-time note)' ((Get-Content -LiteralPath (Join-Path $repo 'toolkit.psd1') -Raw) -match 'Starting one stops the other') False
+Check 'one Stop shortcut for all accounts' @($tk.Shortcuts | Where-Object { $_.Name -eq 'Stop Desktop Commander' -and $_.Script -eq 'desktop-commander-remote\stop-dc-remote.ps1' -and -not $_.Args }).Count 1
 Check 'old DC start not made' @($tk.Shortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' }).Count 0
 Check 'old DC start retired' @($tk.RetiredShortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' -and $_.Script -eq 'start-dc-remote.ps1' }).Count 1
 

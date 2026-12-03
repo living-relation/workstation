@@ -110,9 +110,9 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/cursor-worker/start-cursor-worker.ps1` | Manual Start. Lists folders in <Projects>\active and starts one Cursor worker |
 | `workstation/cursor-worker/stop-cursor-worker.ps1` | Manual Stop. Lists Cursor workers this tool started and stops the one you pick, or all. |
 | `workstation/desktop-commander-remote/dc-remote-lib.ps1` | Shared rules for the Desktop Commander phone remote. Dot-source only. |
-| `workstation/desktop-commander-remote/dc-remote-status.ps1` | DC remote status. Read-only. One copy per PC serves every chat and project. |
+| `workstation/desktop-commander-remote/dc-remote-status.ps1` | DC remote status. Read-only. Accounts run side by side, one copy each. |
 | `workstation/desktop-commander-remote/start-dc-remote.ps1` | Manual Start. One shortcut per account, no sign-in item. Does not launch or remove the desktop app. |
-| `workstation/desktop-commander-remote/stop-dc-remote.ps1` | Manual Stop. Stops every Desktop Commander remote copy. Does not add a sign-in item. |
+| `workstation/desktop-commander-remote/stop-dc-remote.ps1` | Manual Stop. Stops every Desktop Commander remote copy, all accounts (the Stop shortcut), or only -Account <name>. |
 | `workstation/health/claude-ai-plugin.ps1` | Shared check: the workstation-core copy synced from claude.ai, and the copy Claude Code installed |
 | `workstation/health/claude-auth-status.ps1` | Parse helpers for `claude auth status`. Windows PowerShell 5.1 compatible. ASCII-only. |
 | `workstation/health/orphans.ps1` | Leftover-process list shared by Health check and kill-orphans.ps1. Dot-source only. |
