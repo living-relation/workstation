@@ -22,8 +22,8 @@ Cursor `sessionStart` cannot show a user message (`https://cursor.com/docs/hooks
 in `additional_context` only. The instruction tells the agent to open its reply with
 `WORKSTATION RULES NOT LOADED: <reason>`. `state-inject.ps1` uses the same loud fail.
 Chat on claude.ai runs no hooks and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
-without hooks. The paste texts `instructions/instructions-for-claude.md` and
-`instructions/cowork-global-instructions.md` say to speak first if the `rules-inject:` header is missing.
+without hooks. The paste texts carry no header check (D-2026-12-03-no-paste-header-check): sessions with no hook
+(cloud, claude.ai chat) have no header to look for.
 
 ## Subagent rules (`subagent-rules.ps1`)
 

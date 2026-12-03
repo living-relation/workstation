@@ -278,3 +278,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
 - **Supersedes:** none.
 - **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
+
+## D-2026-12-03-no-paste-header-check: the paste texts no longer ask for the rules-inject header
+- **Status:** accepted, 2026-12-03 (Dan)
+- **Source:** Dan removed the line from his live Claude instructions and from both paste files on RESEARCH-SPARK-ENGR (uncommitted edit, 2026-12-03 07:29 ET), then asked in the sparkCAD project chat (P2) to check it and update if safe.
+- **Context:** the line "If you don't see a 'rules-inject:' header at the start, say so first." sat at the top of `instructions/instructions-for-claude.md` and `instructions/cowork-global-instructions.md`. Cloud sessions, claude.ai chat and phone sessions run no local hook, so the header is never there and every such reply opened with a false alarm.
+- **Decision:**
+  - Both paste texts drop that line. Nothing else in them changes.
+  - The hooks keep their loud fail (D-2026-11-24-hook-loud-fail): a hook that errors still tells the agent to open with `WORKSTATION RULES NOT LOADED: <reason>`.
+  - The repo tests now check that the paste texts carry no header check.
+- **Rejected:** keeping the line only in the Claude Code paste text (the same account text reaches cloud and phone sessions).
+- **Supersedes:** the paste-text bullet of D-2026-11-24-hook-loud-fail.
+- **Reopen if:** a session that does run the hooks starts without the rules and nothing says so.

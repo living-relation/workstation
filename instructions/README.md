@@ -50,4 +50,4 @@ cannot check them.
 
 The harness.design and Fusion Desktop locks are in `cowork-global-instructions.md`, `instructions-for-claude.md`, `cursor-user-rules.md` (inside the paste block), and `repo-rules.mdc`. Re-paste or re-copy those after pulling. On-disk copies are checked by `workstation\health\workstation-status.ps1 -Locks`.
 
-`instructions-for-claude.md` and `cowork-global-instructions.md` also say to speak first if the session does not start with a `rules-inject:` header.
+The paste texts do not ask the agent to check for a `rules-inject:` header (D-2026-12-03-no-paste-header-check). A failed hook still says so itself (D-2026-11-24-hook-loud-fail).

@@ -1,4 +1,3 @@
-If you don't see a 'rules-inject:' header at the start, say so first.
 
 ## Memory
 Two stores, different jobs. Local Working Memory on each PC holds preference and fact notes (Claude Code, Cowork and Cursor); live project state lives in each repo. Account Memory (Settings > Your Claude > Memory) is allowed for general facts about me. Duplicates are OK. Never sync the two. Never treat account Memory as the project source of truth.
