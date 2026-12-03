@@ -14,6 +14,8 @@ Usage: state_manager.py init|verify|branches|new-branch|archive-branch [--repo D
                   unpushed work from each 'git worktree list' path. --no-fetch skips the fetch;
                   --show also prints each file (a new coordinator session reads its workers this way)
   new-branch      create STATE-<slug>.md at the worktree root (never writes the root STATE.md)
+State folder: the worktree root by default, or the subfolder named by env WORKSTATION_STATE_DIR or
+git config workstation.stateDir (state_paths.py; D-2026-12-02-state-subfolder). Every command uses it.
   archive-branch  archive the state file: 'git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md'
                   (never writes STATE.md). pr-closeout commits it as the PR's last commit before merge.
 The root STATE.md has one writer, the coordinator. Its Branch_States line reads 'generated' (the
@@ -134,12 +136,14 @@ def _git_show(repo, spec):
 def discover_branch_states(repo, fetch=True, remote="origin"):
     """Map STATE-<slug>.md -> (branch, source) for every non-trunk branch that has one.
 
-    Pushed work: refs/remotes/<remote>/<branch>:STATE-<slug>.md (after 'git fetch --prune').
-    Unpushed work: <worktree>/STATE-<slug>.md; a worktree copy wins over the pushed one.
+    Pushed work: refs/remotes/<remote>/<branch>:[<state subfolder>/]STATE-<slug>.md (after 'git fetch --prune').
+    Unpushed work: <worktree>/[<state subfolder>/]STATE-<slug>.md; a worktree copy wins over the pushed one.
     """
     if fetch and state_paths._git(repo, "remote") and state_paths._git(repo, "fetch", "--prune", "--quiet", remote) is None:
         _note("git fetch --prune %s failed; using the refs already here" % remote)
     trunk = default_branch(repo)
+    sub = state_paths.state_subdir(repo)
+    prefix_path = sub + "/" if sub else ""
     found = {}
     refs = state_paths._git(repo, "for-each-ref", "--format=%(refname:short)", "refs/remotes/%s" % remote) or ""
     prefix = remote + "/"
@@ -151,14 +155,14 @@ def discover_branch_states(repo, fetch=True, remote="origin"):
         if state_paths.is_trunk(branch) or branch == trunk:
             continue
         name = state_paths.branch_state_name(branch)
-        spec = "%s:%s" % (ref, name)
+        spec = "%s:%s%s" % (ref, prefix_path, name)
         if state_paths._git(repo, "cat-file", "-e", spec) is not None:
             found[name] = (branch, spec)
     for path, branch in _worktrees(repo):
         if state_paths.is_trunk(branch) or branch == trunk:
             continue
         name = state_paths.branch_state_name(branch)
-        candidate = path / name
+        candidate = path / sub / name if sub else path / name
         if candidate.is_file():
             found[name] = (branch, str(candidate))
     return found

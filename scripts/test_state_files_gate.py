@@ -37,11 +37,11 @@ class GateTests(unittest.TestCase):
         git(self.repo, "add", rel)
         git(self.repo, "commit", "-q", "-m", rel)
 
-    def run_gate(self):
+    def run_gate(self, *extra):
         if not BASH:
             self.fail(NOT_FOUND)
         return subprocess.run(
-            [str(BASH), str(GATE), "HEAD"],
+            [str(BASH), str(GATE), "HEAD", *extra],
             cwd=self.repo,
             capture_output=True,
             text=True,
@@ -67,6 +67,28 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("STATE-feat-a.md", result.stdout)
         self.assertIn("archive-branch", result.stdout)
+
+    @unittest.skipUnless(BASH, NOT_FOUND)
+    def test_state_subfolder_branch_state_fails_and_archived_passes(self):
+        self.commit("docs/mod/STATE.md")
+        self.commit("STATE-unrelated.md")
+        self.assertEqual(self.run_gate("docs/mod").returncode, 0)
+        self.commit("docs/mod/STATE-feat-a.md")
+        result = self.run_gate("docs/mod/")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("STATE-feat-a.md", result.stdout)
+        self.assertIn("docs/mod", result.stdout)
+        (self.repo / "docs" / "mod" / "archives").mkdir()
+        git(self.repo, "mv", "docs/mod/STATE-feat-a.md", "docs/mod/archives/STATE-feat-a-20261202.md")
+        git(self.repo, "commit", "-q", "-m", "archive")
+        self.assertEqual(self.run_gate("docs/mod").returncode, 0)
+
+    @unittest.skipUnless(BASH, NOT_FOUND)
+    def test_state_subfolder_missing_passes_and_outside_path_errors(self):
+        self.commit("README.md")
+        self.assertEqual(self.run_gate("docs/none").returncode, 0)
+        self.assertEqual(self.run_gate("../x").returncode, 2)
+        self.assertEqual(self.run_gate("/abs").returncode, 2)
 
 
 if __name__ == "__main__":

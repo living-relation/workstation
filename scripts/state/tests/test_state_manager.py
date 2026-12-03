@@ -218,6 +218,81 @@ class StateManagerTests(TempDirCase):
         self.assertTrue(re.search(r"Updated: \d{4}-\d{2}-\d{2} -- ", state_manager.render("r", "main")))
 
 
+class StateSubfolderTests(TempDirCase):
+    """D-2026-12-02-state-subfolder: state lives in a configured subfolder, never at the root."""
+
+    SUB = "docs/my_module"
+
+    def setUp(self):
+        super().setUp()
+        self.repo = make_repo(self.tmp, "Shared_Repo")
+        commit_file(self.repo, "README.md", "x\n")
+        git(self.repo, "config", "workstation.stateDir", self.SUB)
+        self.folder = self.repo / self.SUB
+
+    def run_manager(self, *args, cwd=None, env=None):
+        return run_tool("state_manager.py", *args, cwd=cwd or self.repo, env=env)
+
+    def test_init_new_branch_and_archive_stay_in_the_subfolder(self):
+        self.assertEqual(self.run_manager("init").returncode, 0)
+        self.assertTrue((self.folder / "STATE.md").is_file())
+        self.assertTrue((self.folder / "BACKLOG.md").is_file())
+        self.assertFalse((self.repo / "STATE.md").exists())
+        self.assertFalse((self.repo / "BACKLOG.md").exists())
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "state")
+        git(self.repo, "checkout", "-q", "-b", "feature/a")
+        self.assertEqual(self.run_manager("new-branch").returncode, 0)
+        self.assertTrue((self.folder / "STATE-feature-a.md").is_file())
+        self.assertFalse((self.repo / "STATE-feature-a.md").exists())
+        self.assertEqual(run_tool("state_lint.py", "--repo", self.repo).returncode, 0)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "branch state")
+        result = self.run_manager("archive-branch")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.folder / "STATE-feature-a.md").exists())
+        staged = git(self.repo, "diff", "--cached", "--name-status", "-M")
+        self.assertRegex(staged, r"R\d*\tdocs/my_module/STATE-feature-a.md\tdocs/my_module/archives/STATE-feature-a-\d{8}\.md")
+
+    def test_branches_reads_pushed_and_worktree_files_in_the_subfolder(self):
+        self.assertEqual(self.run_manager("init").returncode, 0)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "state")
+        remote = self.tmp / "remote.git"
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", str(remote))
+        git(self.repo, "remote", "add", "origin", str(remote))
+        git(self.repo, "push", "-q", "origin", "main")
+        other = self.tmp / "other"
+        git(self.tmp, "clone", "-q", str(remote), str(other))
+        for key, value in (("user.name", "T"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false"),
+                           ("core.hooksPath", str(self.tmp / "no-hooks"))):
+            git(other, "config", key, value)
+        git(other, "checkout", "-q", "-b", "team/w1")
+        env = {"WORKSTATION_STATE_DIR": self.SUB}
+        self.assertEqual(run_tool("state_manager.py", "new-branch", cwd=other, env=env).returncode, 0)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", "worker state")
+        git(other, "push", "-q", "origin", "team/w1")
+        worktree = self.tmp / "wt"
+        git(self.repo, "worktree", "add", "-q", "-b", "feature/b", str(worktree))
+        self.assertEqual(self.run_manager("new-branch", cwd=worktree).returncode, 0)
+        self.assertTrue((worktree / self.SUB / "STATE-feature-b.md").is_file())
+        result = self.run_manager("branches", "--show")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- Branch_States: STATE-feature-b.md, STATE-team-w1.md", result.stdout)
+        self.assertIn("origin/team/w1:docs/my_module/STATE-team-w1.md", result.stdout)
+
+    def test_env_beats_git_config_and_bad_values_fall_back_to_root(self):
+        import state_paths
+        self.assertEqual(state_paths.state_subdir(self.repo, env={}), self.SUB)
+        self.assertEqual(state_paths.state_subdir(self.repo, env={"WORKSTATION_STATE_DIR": "a\\b/"}), "a/b")
+        for bad in ("../outside", "/abs", "C:/abs", "docs/../../x"):
+            self.assertEqual(state_paths.state_subdir(self.repo, env={"WORKSTATION_STATE_DIR": bad}), "", bad)
+        info = state_paths.resolve(self.repo, branch="feature/x", env={"WORKSTATION_MEMORY_STORE": str(self.tmp)})
+        self.assertEqual(info["state_subdir"], self.SUB)
+        self.assertEqual(info["state_file"], str(self.folder.resolve() / "STATE-feature-x.md"))
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

@@ -47,6 +47,7 @@ hooks of the same name; otherwise use the chain setup above. Never bypass a hook
 
 ## Settings
 
+- `git config workstation.stateDir <relative path>` (or env `WORKSTATION_STATE_DIR`) puts the state folder in a subfolder of the repo, for a shared repo whose root belongs to someone else (D-2026-12-02-state-subfolder). Every hook and state tool then reads and writes `STATE.md`, `STATE-<slug>.md`, `BACKLOG.md` and `archives/` there. `VERIFIED.lock` and `.claude/sot.json` stay at the repo root.
 - `git config workstation.stateLint warn` lets a commit through with a bad STATE file (problems are still printed). The default blocks.
 - `WORKSTATION_STATE_TOOLS` overrides `workstation.stateTools`; `WORKSTATION_MEMORY_STORE` overrides the store (both used by the tests).
 
