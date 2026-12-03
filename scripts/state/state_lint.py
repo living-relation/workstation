@@ -3,7 +3,8 @@
 
 Usage: state_lint.py FILE | --repo DIR
   FILE       lint one file
-  --repo     lint STATE.md and STATE-*.md at the root of the repo (or worktree) DIR (archives/ is skipped)
+  --repo     lint STATE.md and STATE-*.md in the state folder of the repo (or worktree) DIR: its root, or its
+             workstation.stateDir / WORKSTATION_STATE_DIR subfolder (archives/ is skipped)
 Exit: 0 = OK (also when DIR is not a git repo or has no STATE.md yet: note on stderr), 2 = violation.
 """
 import argparse
