@@ -7,7 +7,7 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 |---|---|
 | `pre-commit` | Blocks the commit when this branch's STATE file breaks STATE schema v1 (`state_lint.py`), or when `VERIFIED.lock` exists and a locked file changed (`deliverable_lock.py verify`). |
 | `post-checkout` | On a branch checkout, creates `STATE-<branch-slug>.md` if it is missing (`state_manager.py new-branch`). |
-| `post-merge` | After `git merge <branch>` into the trunk (`main`, `master`, `trunk`, or the default named by `origin/HEAD`), removes the branch's untracked `TASK.md`, and warns (never edits) when a top-level `STATE-*.md` is on the trunk. A merge into a stacking or feature branch does nothing. |
+| `post-merge` | After `git merge <branch>` into the trunk (`main`, `master`, `trunk`, or the default named by `origin/HEAD`), removes the branch's untracked `TASK.md`, and warns (never edits) when a top-level `STATE-*.md` is on the trunk. In a Claude Code plugin repo (`.claude-plugin/marketplace.json`) it also prints the update-plugins reminder (this PC now, a `[BKLG]` line for every other PC). A merge into a stacking or feature branch does nothing. |
 
 `pre-commit` also runs `sot_guard.py check` when the repo has `.claude/sot.json`: a changed source of truth must pass every check its entry lists, and a generated (derived) file may change only with its source.
 

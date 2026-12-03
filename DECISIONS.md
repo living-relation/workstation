@@ -266,3 +266,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** blocking non-ff pulls (Dan chose warn); an environment-variable bypass (an agent could set it); per-account hand-wired hooks in `settings.json` (drift between accounts).
 - **Supersedes:** none.
 - **Reopen if:** the guard blocks a command the owner needs agents to run, or a git form slips past it.
+
+## D-2026-12-02-plugin-update-after-merge: whoever merges a plugin repo PR updates the installed plugins
+- **Status:** accepted, 2026-12-02 (the user)
+- **Source:** the user, Claude Code chat on DansPC, 2026-12-02 ET: after a merge to a Claude Code plugin repo, update the installed plugins on both computers.
+- **Context:** Claude Code installs workstation-core (and handbuilt-cad) from the repo catalogs (D-2026-11-23-claude-code-catalog). Those copies do not refresh by themselves, so a merged change did not reach Claude Code until someone ran the update by hand, and the second PC was easy to forget.
+- **Decision:**
+  - In any plugin repo (one with `.claude-plugin/marketplace.json`), whoever merges a PR, after the local `git pull --ff-only`, runs the update-plugins skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>` for each installed plugin from it) on the PC they are on, then restarts Claude Code.
+  - Every other PC with the plugins installed gets a `[BKLG]` "update plugins" line on the PR branch before the merge (or in the PR body when the PR is already merged), since an agent cannot reach that PC.
+  - Stated in `AGENTS.md`, pr-closeout step 2, and as a printed reminder in the state pack's `post-merge` hook (never blocks, never runs the update itself).
+- **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
+- **Supersedes:** none.
+- **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
