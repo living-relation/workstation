@@ -94,6 +94,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/memory/hooks/memory-link-guard.ps1\" -FromPlugin",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/drift-banner.ps1\"",
+            "timeout": 10
           }
         ]
       }

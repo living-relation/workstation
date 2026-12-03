@@ -162,5 +162,5 @@ If you use Claude, do the Claude section at the top of this file. If you use Cur
 - Does not install other plugins or MCP servers. `install.ps1` installs only workstation-core items (D-2026-11-26-no-third-party-installs).
 - Does not copy skills into `~\.claude\skills`.
 - Does not upload skill zips.
-- `install-plugins.ps1` does not add a scheduled task, a Startup item, or a Run key. (`install.ps1` registers one maintenance task, Workstation-PruneCaches, that prunes caches by age; decision D-2026-11-28-maintenance-auto-prune.)
+- `install-plugins.ps1` does not add a scheduled task, a Startup item, or a Run key. (`install.ps1` registers one maintenance task, Workstation-PruneCaches, that prunes caches by age and then runs the read-only drift checks; decisions D-2026-11-28-maintenance-auto-prune and D-2026-12-03-drift-checks.)
 - Does not edit Claude memory files.
