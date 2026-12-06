@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: f30e405
-Updated: 2026-11-22 -- Grok Bot (state-in-repo PR)
+Updated: 2026-11-22 (state-in-repo PR)
 
 ## Current Goal
 - Objective: Live state lives in each repo (STATE.md, STATE-<slug>.md, BACKLOG.md, archives/); the memory store keeps notes only. Roll it out to workstation first, then the other project repos.
