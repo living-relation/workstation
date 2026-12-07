@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: dan_cursor/prune-uv-wsl-755d
-Last_Verified_SHA: none
+Last_Verified_SHA: c325fe243e9453e6eafbc566175c3fa9b17110e3
 Updated: 2026-12-07 -- Cursor
 
 ## Current Goal
