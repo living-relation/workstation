@@ -1,5 +1,5 @@
 # Health check Caches section: sizes of the uv cache, npm cache and Claude Desktop logs, and the
-# Workstation-PruneCaches task (WARN when missing or disabled). Temp folders and a faked task only.
+# Workstation-PruneCaches task (OK when missing, WARN when present). Temp folders and a faked task only.
 # Usage: pwsh -NoProfile -File workstation/health/tests/test-health-caches.ps1
 $ErrorActionPreference = 'Stop'
 $common = Join-Path (Split-Path -Parent $PSScriptRoot) 'workstation-common.ps1'
@@ -26,21 +26,21 @@ try {
     Check 'uv size shown' ($out -match 'uv cache: 2 KB') True
     Check 'npm missing shown' ($out -match 'npm cache: none') True
     Check 'Claude logs size shown' ($out -match 'Claude Desktop logs: 3 KB') True
-    Check 'missing task warns' ($out -match '\[WARN\] scheduled task Workstation-PruneCaches is missing') True
+    Check 'missing task is ok' ($out -match '\[ OK \] scheduled task Workstation-PruneCaches is not registered \(cache pruning is manual\)') True
+    Check 'missing task does not warn' ($out -match '\[WARN\]') False
 
     $env:WORKSTATION_FAKE_PRUNE_TASK = '{"State":"Ready","LastRunTime":"2026-11-22T12:00:00","LastTaskResult":0,"Action":"powershell.exe -File C:\\w\\prune-caches.ps1"}'
     $out = Run-Caches
-    Check 'present task ok' ($out -match '\[ OK \] scheduled task Workstation-PruneCaches: Ready, last run 2026-11-22 12:00') True
-    Check 'present task no warn' ($out -match '\[WARN\]') False
+    Check 'present task warns' ($out -match '\[WARN\] scheduled task Workstation-PruneCaches is present \(state Ready, last run 2026-11-22 12:00\)') True
 
     $env:WORKSTATION_FAKE_PRUNE_TASK = '{"State":"Ready","LastRunTime":"1999-11-30T00:00:00","Action":"powershell.exe -File prune-caches.ps1"}'
-    Check 'never run' ((Run-Caches) -match 'last run never') True
+    Check 'never run still warns' ((Run-Caches) -match '\[WARN\] scheduled task Workstation-PruneCaches is present \(state Ready, last run never\)') True
 
     $env:WORKSTATION_FAKE_PRUNE_TASK = '{"State":"Disabled","LastRunTime":null,"Action":"powershell.exe -File prune-caches.ps1"}'
-    Check 'disabled task warns' ((Run-Caches) -match '\[WARN\] scheduled task Workstation-PruneCaches is disabled') True
+    Check 'disabled task warns' ((Run-Caches) -match '\[WARN\] scheduled task Workstation-PruneCaches is present \(state Disabled, last run never\)') True
 
     $env:WORKSTATION_FAKE_PRUNE_TASK = '{"State":"Ready","Action":"cmd.exe /c other.bat"}'
-    Check 'foreign task warns' ((Run-Caches) -match '\[WARN\] scheduled task Workstation-PruneCaches does not run prune-caches') True
+    Check 'foreign task warns' ((Run-Caches) -match '\[WARN\] scheduled task Workstation-PruneCaches is present' -and (Run-Caches) -match 'other\.bat') True
 
     $logDir = Join-Path (Join-Path $local 'Workstation') 'logs'
     New-Item -ItemType Directory -Path $logDir -Force | Out-Null

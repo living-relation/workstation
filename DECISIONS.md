@@ -357,3 +357,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** committing `.lnk` files (they embed one PC's user path); copying one PC's Desktop links to another (the Desktop is not in OneDrive, and the path would still be wrong).
 - **Supersedes:** none. Narrows D-2026-11-28-maintenance-auto-prune only for these hand-made Desktop links.
 - **Reopen if:** the Desktop is redirected to a shared folder, or Claude Code grows a per-account switch that does not need `CLAUDE_CONFIG_DIR`.
+
+## D-2026-12-07-prune-caches-manual: cache cleanup is manual and asks how many days to keep
+- **Status:** accepted, 2026-12-07 (the user)
+- **Source:** the user, 2026-12-07: the cache cleanup (`maintenance/prune-caches.ps1`, the Workstation-PruneCaches scheduled task) must be manual only and must ask how many days of data to keep before it cleans.
+- **Context:** D-2026-11-28-maintenance-auto-prune registered a per-user task, Workstation-PruneCaches, with a Sunday weekly trigger and a trigger 15 minutes after sign-in. It pruned with a silent 30-day default and always exited 0. The health check warned when that task was missing.
+- **Decision:**
+  - Cache pruning is manual only. Nothing registers Workstation-PruneCaches. `register-prune-task.ps1` only removes that task. `install.ps1` unregisters it when one is found and reports that as a remove; `-WhatIf` only reports the remove and does not unregister it.
+  - Health check and preflight do not warn when the task is missing. They warn when it is present.
+  - `prune-caches.ps1` takes `-KeepDays`. When it is omitted, the script asks `How many days of data to keep?` with no silent default, accepts only a non-negative whole number, and asks again on a bad answer. It uses that number for rotated Claude Desktop logs and for `~\.claude\compaction-backups` (the same paths as before; this script does not switch folders for `CLAUDE_CONFIG_DIR`). Before it deletes, it shows the counts and size and asks for y/N unless `-Yes` is passed. `uv cache prune` and `npm cache verify` stay as they are, and the output says they have no age option. It still never follows a junction or symlink and never touches `~\.claude\plugins\.trash`. A failed prune step exits non-zero. A drift failure still does not change the exit code.
+  - `toolkit.psd1` has a `Prune caches` shortcut. `make-shortcuts.ps1` writes it in the clone's `shortcuts\` folder, not on the Desktop.
+- **Rejected:** keeping the weekly or sign-in trigger; a silent 30-day default; always exiting 0 when a prune step fails.
+- **Supersedes:** the scheduled-task parts of D-2026-11-28-maintenance-auto-prune (the no-backups part stays) and the "the weekly task runs the drift checks" part of D-2026-12-03-drift-checks. Drift checks still run at the end of a manual prune, and the session banner still reads `drift.json`.
+- **Reopen if:** the owner wants cache pruning on a schedule again.

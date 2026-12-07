@@ -278,7 +278,8 @@ function Show-Orphans {
     else { Write-Ok 'no leftover processes (workstation\kill-orphans.ps1)' }
 }
 
-# The Workstation-PruneCaches scheduled task (D-2026-11-28-maintenance-auto-prune). Tests set
+# The Workstation-PruneCaches scheduled task. Cache pruning is manual (D-2026-12-07-prune-caches-manual),
+# so a missing task is fine and a task that is still there is a warning. Tests set
 # WORKSTATION_FAKE_PRUNE_TASK to 'none' or to JSON {"State","LastRunTime","LastTaskResult","Action"}.
 function Get-WsPruneTaskInfo {
     $fake = $env:WORKSTATION_FAKE_PRUNE_TASK
@@ -300,10 +301,10 @@ function Get-WsPruneTaskInfo {
     return [pscustomobject]@{ Readable = $true; Exists = $true; State = [string]$t.State; LastRunTime = $lr; LastTaskResult = $res; Action = $act }
 }
 
-# Cache sizes and the pruning task. Sizes are info only; caches are pruned by age by the weekly task.
+# Cache sizes and the old pruning task. Sizes are info only. Prune by hand (maintenance\prune-caches.ps1).
 function Show-Caches {
     Write-Host ''
-    Write-Host 'Caches (pruned by age by the Workstation-PruneCaches task)' -ForegroundColor Cyan
+    Write-Host 'Caches (prune by hand: maintenance\prune-caches.ps1)' -ForegroundColor Cyan
     $P = Get-WsPrunePaths
     foreach ($c in @(@('uv cache', $P.UvCache), @('npm cache', $P.NpmCache), @('Claude Desktop logs', $P.ClaudeLogs))) {
         $b = Get-WsFolderBytes $c[1]
@@ -312,14 +313,13 @@ function Show-Caches {
     }
     $t = Get-WsPruneTaskInfo
     if (-not $t.Readable) { Write-Off "scheduled task $WsPruneTaskName`: not checked (scheduled tasks cannot be read in this PowerShell)" }
-    elseif (-not $t.Exists) { Write-Warn "scheduled task $WsPruneTaskName is missing: run install.ps1 to register it (weekly cache pruning)" }
+    elseif (-not $t.Exists) { Write-Ok "scheduled task $WsPruneTaskName is not registered (cache pruning is manual)" }
     else {
         $when = 'never'
         if ($t.LastRunTime -and ([datetime]$t.LastRunTime).Year -ge 2000) { $when = ([datetime]$t.LastRunTime).ToString('yyyy-MM-dd HH:mm') }
-        $res = ''; if ($when -ne 'never' -and $null -ne $t.LastTaskResult -and "$($t.LastTaskResult)" -ne '') { $res = " (result $($t.LastTaskResult))" }
-        if ($t.Action -and $t.Action -notmatch '(?i)prune-caches\.ps1') { Write-Warn "scheduled task $WsPruneTaskName does not run prune-caches.ps1 ('$($t.Action)'): re-run install.ps1" }
-        elseif ($t.State -eq 'Disabled') { Write-Warn "scheduled task $WsPruneTaskName is disabled (last run $when): re-run install.ps1" }
-        else { Write-Ok "scheduled task $WsPruneTaskName`: $($t.State), last run $when$res" }
+        $extra = ''
+        if ($t.Action -and $t.Action -notmatch '(?i)prune-caches\.ps1') { $extra = " It runs '$($t.Action)'." }
+        Write-Warn "scheduled task $WsPruneTaskName is present (state $($t.State), last run $when): cache pruning is manual. Run install.ps1 to remove it.$extra"
     }
     if (Test-Path -LiteralPath $P.LogFile) {
         $last = @(Get-Content -LiteralPath $P.LogFile -ErrorAction SilentlyContinue | Select-Object -Last 1)
@@ -328,10 +328,10 @@ function Show-Caches {
 }
 
 # Drift section (decision D-2026-12-03-drift-checks): runs the six read-only drift checks live. [ OK ] = no drift,
-# [WARN] = drift found, [ -- ] = could not check or nothing to compare. Writes nothing (drift.json is the weekly task's).
+# [WARN] = drift found, [ -- ] = could not check or nothing to compare. Writes nothing (prune-caches.ps1 writes drift.json).
 function Show-Drift {
     Write-Host ''
-    Write-Host 'Drift (read-only; also run weekly by the Workstation-PruneCaches task)' -ForegroundColor Cyan
+    Write-Host 'Drift (read-only; also run at the end of maintenance\prune-caches.ps1)' -ForegroundColor Cyan
     $r = $null
     try { $r = Invoke-DriftChecks -ProjectsRoot $BridgeProjects } catch { Write-Off "drift checks could not run: $($_.Exception.Message)"; return }
     foreach ($c in $DriftChecks) {
@@ -345,9 +345,8 @@ function Show-Drift {
     if (Test-Path -LiteralPath $dj) {
         $age = $null
         try { $age = [DateTimeOffset]::Now - [DateTimeOffset]::Parse([string]((Get-Content -LiteralPath $dj -Raw | ConvertFrom-Json).timestamp), [Globalization.CultureInfo]::InvariantCulture) } catch { }
-        if ($age -and $age.TotalDays -ge 8) { Write-Warn ("last scheduled drift result is {0} days old: the weekly task may not be running" -f [int]$age.TotalDays) }
-        elseif ($age) { Write-Off ("last scheduled drift result: {0:N1} days old" -f $age.TotalDays) }
-    } else { Write-Off 'no scheduled drift result yet (the Workstation-PruneCaches task writes drift.json weekly)' }
+        if ($age) { Write-Off ("last drift result: {0:N1} days old (prune-caches.ps1 writes it when you run it)" -f $age.TotalDays) }
+    } else { Write-Off 'no drift result yet (prune-caches.ps1 writes drift.json when you run it)' }
 }
 
 function Get-LockShell {

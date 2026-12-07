@@ -248,14 +248,16 @@ try {
     $out = Run-Drift
     Check 'health: plugin drift is a WARN line' ($out -match '\[WARN\] plugin versions per Claude config folder: plugin x@mk differs') True
     Check 'health: clean checks are OK lines' ($out -match '\[ OK \] hooks wired twice: no drift') True
-    Check 'health: no scheduled result yet is info' ($out -match '\[ -- \] no scheduled drift result yet') True
+    Check 'health: no drift result yet is info' ($out -match '\[ -- \] no drift result yet') True
     Write-Installed $cfgB @{ 'x@mk' = (New-Entry '1.0.0' 'aaaaaaa1111' (J $cfgB 'p' 'x')) }
     $out = Run-Drift
     Check 'health: no WARN for plugins once versions match' ($out -match '\[ OK \] plugin versions per Claude config folder: no drift') True
     Write-Utf8 (J $local 'Workstation' 'drift.json') ('{"timestamp":"' + (Get-Date).AddDays(-9).ToString('o') + '","warnCount":0,"findings":[]}')
-    Check 'health: a 9-day-old drift.json warns the task may not run' ((Run-Drift) -match '\[WARN\] last scheduled drift result is 9 days old') True
+    $oldDrift = Run-Drift
+    Check 'health: a 9-day-old drift.json is info, not a missing-task warning' ($oldDrift -match '\[ -- \] last drift result: 9\.0 days old') True
+    Check 'health: a 9-day-old drift.json does not warn about the task' ($oldDrift -match '\[WARN\] last') False
     Write-Utf8 (J $local 'Workstation' 'drift.json') ('{"timestamp":"' + (Get-Date).AddDays(-1).ToString('o') + '","warnCount":0,"findings":[]}')
-    Check 'health: a fresh drift.json shows its age' ((Run-Drift) -match 'last scheduled drift result: 1\.0 days old') True
+    Check 'health: a fresh drift.json shows its age' ((Run-Drift) -match 'last drift result: 1\.0 days old') True
 } finally {
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     try { Remove-TestLinks $tmp } catch { }

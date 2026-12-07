@@ -23,12 +23,12 @@
   # Desktop = $true also writes that link on this PC's Desktop. The Desktop is not a shared folder, so the
   # .lnk is generated here from this PC's projectsRoot (D-2026-12-07-claude-code-shortcuts). It is never committed.
   # A link whose Args contain -Wsl is created only when `wsl -l -q` lists a distro.
-  # Nothing in this list starts at sign-in. No Startup item and no Run key.
-  # No scheduled task for any of them. The only scheduled task is install.ps1's maintenance task
-  # Workstation-PruneCaches (maintenance\prune-caches.ps1; D-2026-11-28-maintenance-auto-prune).
+  # Nothing in this list starts at sign-in. No Startup item, no Run key, and no scheduled task.
+  # Prune caches is manual (maintenance\prune-caches.ps1; D-2026-12-07-prune-caches-manual). It is not on the Desktop.
   ShortcutFolder     = 'shortcuts'
   Shortcuts          = @(
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
+    @{ Name = 'Prune caches'; Script = 'maintenance\prune-caches.ps1'; Icon = 32 }
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1'; Icon = 137 }
     @{ Name = 'Stop Cursor worker';  Script = 'cursor-worker\stop-cursor-worker.ps1'; Icon = 131 }
     # One Start per Desktop Commander account (D-2026-11-30-dc-account-shortcuts). The accounts run side by side,
