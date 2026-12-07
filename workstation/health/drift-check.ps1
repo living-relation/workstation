@@ -1,4 +1,4 @@
-# Runs the read-only drift checks and saves the result; run weekly by the Workstation-PruneCaches task (prune-caches.ps1).
+# Runs the read-only drift checks and saves the result; also run at the end of a manual prune-caches.ps1.
 # Decision D-2026-12-03-drift-checks. Also safe to run by hand. Checks report only: they never fix, delete or change anything.
 # Windows PowerShell 5.1 compatible (also runs under pwsh), ASCII only.
 #   1 plugin versions per Claude config folder   2 hooks wired twice   3 broken junctions and symlinks

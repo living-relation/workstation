@@ -1,4 +1,4 @@
-# SessionStart hook (Claude Code): banner of the weekly drift check's WARN findings; reads only drift.json.
+# SessionStart hook (Claude Code): banner of the drift check's WARN findings; reads only drift.json.
 # It lists one line per WARN finding in %LOCALAPPDATA%\Workstation\drift.json, plus the command that re-checks. Decision D-2026-12-03-drift-checks.
 # Only reads that one file: no scanning, no other files, no git. Silent exit 0 when the file is missing, unreadable, older
 # than 8 days, or has no WARN findings. Never fails the session: any error is swallowed and the exit code is always 0.

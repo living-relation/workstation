@@ -219,19 +219,28 @@ else { Add-Finding 'OK' 'prereq' 'elevation' 'normal window (right for install.p
 
 # ---------------------------------------------------------------- 2. scheduled tasks
 # No memory sync task any more (Claude-Memory-To-Cursor-Sync is retired; see $RetiredNameRx).
-# install.ps1 registers one task, Workstation-PruneCaches (cache pruning; D-2026-11-28-maintenance-auto-prune).
+# Cache pruning is manual (D-2026-12-07-prune-caches-manual). Workstation-PruneCaches is not registered.
+# A task of that name is a WARN (install.ps1 removes it). Missing is OK, not a warning.
 # Workstation-UpdateFusionAddins came from an older install; that updater
 # was removed on 2026-11-22, so a task of that name is a WARN with the command to remove it by hand.
-$knownTasks = @{
-  'Workstation-PruneCaches' = @('maintenance\prune-caches.ps1')
+# Tests set WORKSTATION_FAKE_SCHEDULED_TASKS to 'none' or to a JSON array of task objects.
+$manualOnlyTasks = @{
+  'Workstation-PruneCaches' = $true
 }
 $oldOwnTasks = @{
   'Workstation-UpdateFusionAddins' = @('update-fusion-addins.ps1')
 }
 $tasks = $null
-try { $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' }) }
-catch { Add-Finding 'WARN' 'tasks' 'scheduled tasks' "could not list them: $($_.Exception.Message)" }
+$fakeTasks = $env:WORKSTATION_FAKE_SCHEDULED_TASKS
+if ($fakeTasks) {
+  if ($fakeTasks -eq 'none') { $tasks = @() }
+  else { try { $tasks = @($fakeTasks | ConvertFrom-Json) } catch { Add-Finding 'WARN' 'tasks' 'scheduled tasks' "could not read the test task list: $($_.Exception.Message)" } }
+} else {
+  try { $tasks = @(Get-ScheduledTask -ErrorAction Stop) }
+  catch { Add-Finding 'WARN' 'tasks' 'scheduled tasks' "could not list them: $($_.Exception.Message)" }
+}
 if ($null -ne $tasks) {
+  $tasks = @($tasks | Where-Object { "$($_.TaskPath)" -notlike '\Microsoft\*' })
   $seen = @{}
   foreach ($t in $tasks) {
     $name = $t.TaskName
@@ -243,14 +252,9 @@ if ($null -ne $tasks) {
       $own = @($oldOwnTasks[$name] | Where-Object { $actX.Contains($_.ToLower()) }).Count -gt 0
       if ($own) { Add-Finding 'WARN' 'tasks' $label "starts on its own (state $($t.State)); that old updater was removed. Remove this task in a normal PowerShell window (no admin): Unregister-ScheduledTask -TaskName '$name' -Confirm:`$false" }
       else { Add-Finding 'WARN' 'tasks' $label "runs '$act', not this package's updater; left alone." }
-    } elseif ($knownTasks.ContainsKey($name)) {
+    } elseif ($manualOnlyTasks.ContainsKey($name)) {
       $seen[$name] = $true
-      $want = $knownTasks[$name]
-      $hit = $false
-      $actX = ([Environment]::ExpandEnvironmentVariables($act) -replace '/', '\').ToLower()
-      foreach ($w in $want) { if ($actX.Contains($w.ToLower())) { $hit = $true } }
-      if ($hit) { Add-Finding 'ALREADY-INSTALLED' 'tasks' $label "state $($t.State); runs $act" }
-      else { Add-Finding 'WARN' 'tasks' $label "runs '$act', not the expected command ($($want -join ' or '))." }
+      Add-Finding 'WARN' 'tasks' $label "cache pruning is manual, so this scheduled task should not be here (state $($t.State); runs '$act'). install.ps1 removes it."
     } elseif ($name -eq 'Claude-Memory-To-Cursor-Sync' -and "$($t.State)" -eq 'Disabled') {
       Add-Finding 'OK' 'tasks' $label "retired memory sync task, disabled (fine; nothing to do). Optional cleanup in an admin PowerShell: Unregister-ScheduledTask -TaskName '$name' -Confirm:`$false"
     } elseif ($name -eq 'Claude-Memory-To-Cursor-Sync') {
@@ -263,7 +267,7 @@ if ($null -ne $tasks) {
       Add-Finding 'WARN' 'tasks' $label "similar name or purpose; check it is not a duplicate: '$act'"
     }
   }
-  foreach ($k in $knownTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered yet (install.ps1 registers it)' } }
+  foreach ($k in $manualOnlyTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered (cache pruning is manual)' } }
   foreach ($k in $oldOwnTasks.Keys) { if (-not $seen[$k]) { Add-Finding 'OK' 'tasks' $k 'not registered (that old updater was removed)' } }
 }
 

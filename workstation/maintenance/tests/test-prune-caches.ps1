@@ -50,21 +50,41 @@ try {
     New-File (J $env:UV_CACHE_DIR 'old.bin') 40          # only uv prunes its cache
     $pruneLog = J $local 'Workstation' 'logs' 'prune-caches.log'
 
-    # -WhatIf: lists, deletes nothing, runs no tool, writes no log.
-    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -WhatIf 2>&1
+    # -WhatIf: lists counts and size, deletes nothing, runs no tool, writes no log. -KeepDays skips the question.
+    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -WhatIf 2>&1
     $out = $o -join "`n"
     Check 'whatif exits 0' $LASTEXITCODE 0
     Check 'whatif lists main.old.log' ($out -match 'WOULD delete .*main\.old\.log') True
     Check 'whatif lists uv' ($out -match 'WOULD run: uv cache prune') True
+    Check 'whatif says uv has no age option' ($out -match 'uv cache prune \(no age option') True
+    Check 'whatif says npm has no age option' ($out -match 'npm cache verify \(no age option') True
+    Check 'whatif shows a log count' ($out -match 'Claude Desktop logs: \d+ file\(s\), .+ older than 30 day') True
     Check 'whatif does not list main.log' ($out -match 'main\.log(\s|$)') False
     Check 'whatif keeps main.old.log' (Test-Path (J $logs 'main.old.log')) True
     Check 'whatif keeps old transcript' (Test-Path (J $cb '20260101-aaaa-auto' 'transcript.jsonl')) True
     Check 'whatif runs no tool' (Test-Path $toolLog) False
     Check 'whatif writes no log' (Test-Path $pruneLog) False
 
-    # Real run.
-    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    # No means nothing is cleaned. The days question is not asked when -KeepDays is passed.
+    $o = 'n' | & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 2>&1
     $out = $o -join "`n"
+    Check 'decline exits 0' $LASTEXITCODE 0
+    Check 'decline says nothing changed' ($out -match 'Nothing was changed') True
+    Check 'decline asks y/N' ($out -match 'Clean these\? \[y/N\]') True
+    Check 'decline does not ask days' ($out -match 'How many days of data to keep\?') False
+    Check 'decline keeps main.old.log' (Test-Path (J $logs 'main.old.log')) True
+    Check 'decline runs no tool' (Test-Path $toolLog) False
+
+    # A negative -KeepDays is refused and deletes nothing.
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays -1 -Yes 2>&1
+    Check 'negative keepdays exits 1' $LASTEXITCODE 1
+    Check 'negative keepdays deletes nothing' (Test-Path (J $logs 'main.old.log')) True
+
+    # No -KeepDays: bad answers are asked again, then y cleans. This is the real delete.
+    $o = @('nope', '-4', '30', 'y') | & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    $out = $o -join "`n"
+    Check 'prompt asks the days question' ($out -match 'How many days of data to keep\?') True
+    Check 'prompt rejects a bad answer' ($out -match 'Enter a whole number, 0 or more') True
     Check 'run exits 0' $LASTEXITCODE 0
     Check 'current main.log kept' (Test-Path (J $logs 'main.log')) True
     Check 'main.old.log deleted' (Test-Path (J $logs 'main.old.log')) False
@@ -87,17 +107,24 @@ try {
     Check 'summary counts 4 files' ($ll[0] -match 'deleted 4 file\(s\)') True
     Check 'summary uv ok' ($ll[0] -match 'uv: ok') True
 
-    # -MaxAgeDays larger than every file's age: nothing more is deleted; log grows by one line.
-    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -MaxAgeDays 1000 2>&1
-    Check 'maxage exits 0' $LASTEXITCODE 0
-    Check 'maxage keeps main.log' (Test-Path (J $logs 'main.log')) True
+    # -KeepDays larger than every file's age: nothing more is deleted; log grows by one line.
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 1000 -Yes 2>&1
+    Check 'keepdays exits 0' $LASTEXITCODE 0
+    Check 'keepdays keeps main.log' (Test-Path (J $logs 'main.log')) True
     Check 'second summary line' @(Get-Content -LiteralPath $pruneLog).Count 2
     Check 'second run deleted 0' (@(Get-Content -LiteralPath $pruneLog)[1] -match 'deleted 0 file') True
 
-    # A failing tool is reported but the script still exits 0.
+    # KeepDays 0 deletes every rotated log and old backup, and still keeps the current log.
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 0 -Yes 2>&1
+    Check 'keep 0 exits 0' $LASTEXITCODE 0
+    Check 'keep 0 deletes the young rotated log' (Test-Path (J $logs 'mcp.log.1')) False
+    Check 'keep 0 keeps the current log' (Test-Path (J $logs 'main.log')) True
+    Check 'keep 0 keeps plugins .trash' (Test-Path (J $home_ '.claude' 'plugins' '.trash' 'old.txt')) True
+
+    # A failing tool is reported and the script exits non-zero.
     $env:FAKE_UV_EXIT = '3'
-    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
-    Check 'uv failure exits 0' $LASTEXITCODE 0
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -Yes 2>&1
+    Check 'uv failure exits 1' $LASTEXITCODE 1
     Check 'uv failure logged' (@(Get-Content -LiteralPath $pruneLog)[-1] -match 'uv: exit 3') True
     Remove-Item Env:FAKE_UV_EXIT
 
@@ -110,25 +137,25 @@ try {
     New-Item -ItemType Directory -Path (J $local 'Workstation') -Force | Out-Null
     [IO.File]::WriteAllText((J $local 'Workstation' 'workstation.json'), ('{"projectsRoot": ' + (ConvertTo-Json $projRoot) + '}'))
     Remove-Item Env:WORKSTATION_SKIP_DRIFT
-    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -WhatIf 2>&1
+    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -WhatIf 2>&1
     Check 'whatif says it would run drift' (($o -join "`n") -match 'WOULD run: drift checks') True
     Check 'whatif writes no drift.json' (Test-Path (J $local 'Workstation' 'drift.json')) False
-    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -Yes 2>&1
     Check 'run with drift exits 0' $LASTEXITCODE 0
     Check 'drift.json written' (Test-Path (J $local 'Workstation' 'drift.json')) True
     Check 'drift.log written' (Test-Path (J $local 'Workstation' 'logs' 'drift.log')) True
     Check 'drift summary line printed' (($o -join "`n") -match 'drift: \d+ warning\(s\)') True
     $env:WORKSTATION_SKIP_DRIFT = '1'
     Remove-Item (J $local 'Workstation' 'drift.json')
-    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -Yes 2>&1
     Check 'skip env var skips drift' (Test-Path (J $local 'Workstation' 'drift.json')) False
 
-    # The log folder cannot be made (LOCALAPPDATA is a file): still exits 0.
+    # The log folder cannot be made (LOCALAPPDATA is a file): that step fails, so the exit code is not 0.
     $blocker = J $tmp 'blocker'
     Set-Content -LiteralPath $blocker -Value 'x'
     $env:LOCALAPPDATA = $blocker
-    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script 2>&1
-    Check 'unwritable log exits 0' $LASTEXITCODE 0
+    $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -Yes 2>&1
+    Check 'unwritable log exits 1' $LASTEXITCODE 1
 } finally {
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

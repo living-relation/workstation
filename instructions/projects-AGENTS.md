@@ -36,7 +36,7 @@ blocker or a reason to stop.
 ## 2. Git
 - Branch -> PR -> review. No commits on `main`, never force-push.
 - One repo at a time: no batch pull/push/merge scripts or shortcuts.
-- Nothing starts a worker or a remote on its own. Scheduled maintenance is allowed: cache pruning by age (the `Workstation-PruneCaches` task that `install.ps1` registers). Decision D-2026-11-28-maintenance-auto-prune.
+- Nothing starts a worker or a remote on its own, and cache pruning is manual. `workstation\maintenance\prune-caches.ps1` asks how many days to keep. `install.ps1` does not register a scheduled task; it removes a leftover `Workstation-PruneCaches` task. Decision D-2026-12-07-prune-caches-manual.
 - After a merge, update local copies with `git pull --ff-only`, never over uncommitted changes.
 - Commits use the GitHub noreply address; no personal email in commit metadata.
 

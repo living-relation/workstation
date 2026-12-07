@@ -4,7 +4,7 @@
 #   uv cache            UV_CACHE_DIR, else %LOCALAPPDATA%\uv\cache            (pruned by `uv cache prune`)
 #   npm cache           npm_config_cache, else %LOCALAPPDATA%\npm-cache        (checked by `npm cache verify`)
 #   Claude Desktop logs %LOCALAPPDATA%\Claude\Logs                             (rotated *.log copies only)
-#   compaction backups  %USERPROFILE%\.claude\compaction-backups               (files older than -MaxAgeDays)
+#   compaction backups  %USERPROFILE%\.claude\compaction-backups               (files older than -KeepDays)
 # %USERPROFILE%\.claude\plugins\.trash is never touched (Claude Code cleans it).
 $WsPruneTaskName = 'Workstation-PruneCaches'
 

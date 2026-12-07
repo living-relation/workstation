@@ -37,7 +37,7 @@
   folder. A JSON write is checked; if the written file does not parse, the original is put back from a temporary
   copy in %TEMP%, and that copy is deleted either way. An older manifest that lists a backup does not stop uninstall.
   Keeps: the memory store, Cursor's copy, all notes, the Projects layout folders, all projects.
-  - the Workstation-PruneCaches scheduled task (install registers it; removed only while it runs prune-caches.ps1).
+  - the Workstation-PruneCaches scheduled task (an older install registered it; removed only while it runs prune-caches.ps1).
   Install registers no other task. A Workstation-UpdateFusionAddins task left by an older install is only
   reported by preflight.ps1 (that updater was removed on 2026-11-22). The older Claude-Memory-To-Cursor-Sync task still needs an admin PowerShell;
   that command is printed.
@@ -468,7 +468,7 @@ if (-not $testMode) {
   }
 }
 
-# 6b. Scheduled maintenance task install registers (D-2026-11-28-maintenance-auto-prune). Removed only while its action
+# 6b. Older Workstation-PruneCaches task (cache pruning is manual now). Removed only while its action
 #     still runs prune-caches.ps1; a task of that name that runs something else is left alone.
 $PruneTask = 'Workstation-PruneCaches'
 if ($testMode) { Note 'SKIP' "test mode (-UserHome): scheduled task $PruneTask not checked" }

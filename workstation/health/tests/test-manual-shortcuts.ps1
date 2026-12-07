@@ -11,6 +11,11 @@ $hc = @($tk.Shortcuts | Where-Object { $_.Name -eq 'Health check' })
 Check 'one health shortcut' $hc.Count 1
 Check 'health script path' $hc[0].Script 'health\workstation-status.ps1'
 Check 'health script exists' (Test-Path -LiteralPath (Join-Path $repo ('workstation\' + $hc[0].Script))) True
+$prune = @($tk.Shortcuts | Where-Object { $_.Name -eq 'Prune caches' })
+Check 'one prune shortcut' $prune.Count 1
+Check 'prune script path' $prune[0].Script 'maintenance\prune-caches.ps1'
+Check 'prune script exists' (Test-Path -LiteralPath (Join-Path $repo ('workstation\' + $prune[0].Script))) True
+Check 'prune shortcut is not a desktop link' ($prune[0].Desktop -eq $true) False
 foreach ($pair in @(
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1' },
     @{ Name = 'Stop Cursor worker'; Script = 'cursor-worker\stop-cursor-worker.ps1' }
@@ -57,6 +62,8 @@ if ($wsh) {
     & pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
     Check 'retired DC start removed' (Test-Path -LiteralPath $oldLnk) False
     Check 'personal DC start made' (Test-Path -LiteralPath (Join-Path $tmp 'Start Desktop Commander - Personal.lnk')) True
+    Check 'prune shortcut made in the shortcuts folder' (Test-Path -LiteralPath (Join-Path $tmp 'Prune caches.lnk')) True
+    Check 'prune shortcut not on the Desktop' (Test-Path -LiteralPath (Join-Path $desk 'Prune caches.lnk')) False
     $wl = $wsh.CreateShortcut((Join-Path $tmp 'Start Desktop Commander - Work.lnk'))
     Check 'work DC start args' ($wl.Arguments -match 'start-dc-remote\.ps1" -Show -Account work$') True
     $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c my-own-script.cmd'; $s.Save()

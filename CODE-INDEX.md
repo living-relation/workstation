@@ -41,7 +41,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | File | What it does |
 |---|---|
 | `hooks/agents-md-only-warn.ps1` | SessionStart hook. Warns when CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md |
-| `hooks/drift-banner.ps1` | SessionStart hook (Claude Code): banner of the weekly drift check's WARN findings; reads only drift.json. |
+| `hooks/drift-banner.ps1` | SessionStart hook (Claude Code): banner of the drift check's WARN findings; reads only drift.json. |
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
@@ -118,15 +118,15 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/desktop-commander-remote/stop-dc-remote.ps1` | Manual Stop. Stops every Desktop Commander remote copy, all accounts (the Stop shortcut), or only -Account <name>. |
 | `workstation/health/claude-ai-plugin.ps1` | Shared check: the workstation-core copy synced from claude.ai, and the copy Claude Code installed |
 | `workstation/health/claude-auth-status.ps1` | Parse helpers for `claude auth status`. Windows PowerShell 5.1 compatible. ASCII-only. |
-| `workstation/health/drift-check.ps1` | Runs the read-only drift checks and saves the result; run weekly by the Workstation-PruneCaches task (prune-caches.ps1). |
+| `workstation/health/drift-check.ps1` | Runs the read-only drift checks and saves the result; also run at the end of a manual prune-caches.ps1. |
 | `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names). |
 | `workstation/health/orphans.ps1` | Leftover-process list shared by Health check and kill-orphans.ps1. Dot-source only. |
 | `workstation/health/workstation-common.ps1` | Health check helpers. Dot-sourced by workstation-status.ps1. |
 | `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, app locks, the phone remote, |
 | `workstation/kill-orphans.ps1` | Manual tool. Lists leftover processes and asks once per item before stopping any. |
-| `workstation/maintenance/prune-caches.ps1` | Prunes the uv and npm caches and old Claude logs by age; run weekly by the Workstation-PruneCaches task. |
+| `workstation/maintenance/prune-caches.ps1` | Prunes the uv and npm caches and old Claude logs by age. Manual only: it asks how many days to keep. |
 | `workstation/maintenance/prune-lib.ps1` | Shared paths and size helpers for cache pruning (prune-caches.ps1 and the Health check). Read-only. |
-| `workstation/maintenance/register-prune-task.ps1` | Registers (or with -Remove, removes) the Workstation-PruneCaches scheduled task for the signed-in user. |
+| `workstation/maintenance/register-prune-task.ps1` | Removes the Workstation-PruneCaches scheduled task. It does not register one. |
 | `workstation/make-shortcuts.ps1` | Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task. |
 | `workstation/paths.ps1` | Shared paths for the Workstation toolkit. Dot-sourced by health\workstation-common.ps1 |
 | `workstation/repo-branch.ps1` | Shared git branch helpers for the status shortcuts. Dot-sourced. Read-only: |

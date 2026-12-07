@@ -2,8 +2,9 @@
 .SYNOPSIS
   Workstation setup: shared Claude / Cursor memory, the Bridge toolkit and the 80% handoff hooks, for the CURRENT
   Windows user. Nothing it adds starts a worker or a remote on its own: no Startup item, no Run key, and no batch
-  git pull, push or merge job. The one scheduled task is maintenance: Workstation-PruneCaches (weekly and at sign-in,
-  workstation\maintenance\prune-caches.ps1), which prunes caches by age (decision D-2026-11-28-maintenance-auto-prune).
+  git pull, push or merge job, and no scheduled task. Cache pruning is manual
+  (workstation\maintenance\prune-caches.ps1 asks how many days to keep; decision D-2026-12-07-prune-caches-manual).
+  If an older Workstation-PruneCaches task is still registered, install removes it.
 
 .DESCRIPTION
   Run as a normal user (not elevated) from the workstation repo clone (normally <Projects>\active\workstation; the
@@ -42,7 +43,7 @@
   - Does NOT copy the toolkit anywhere: it runs from this package's toolkit folder (PackageFolder in toolkit.psd1,
     e.g. <clone>\workstation\). Writes %LOCALAPPDATA%\<StateFolder>\<ConfigFile> (projectsRoot) so the scripts find
     the Projects root; runtime files (worker logs and instance notes) also go under %LOCALAPPDATA%\<StateFolder>\,
-    never into the clone. Then creates manual shortcuts (Health check, Start and Stop Cursor worker,
+    never into the clone. Then creates manual shortcuts (Health check, Prune caches, Start and Stop Cursor worker,
     Start per account (Personal, Work), Stop, and status for Desktop Commander, the orphan tool, and
     Claude Code Personal and Work, plus the WSL pair when a distro is installed) in this
     package's shortcuts\ folder. The Claude Code links are also written on this PC's Desktop. Those links are gitignored.
@@ -66,8 +67,8 @@
     `claude plugin install workstation-core@workstation-plugins` (skipped if the claude CLI is missing;
     it never uninstalls or disables a plugin). This script does not
     copy skills into ~\.claude\skills. No zip upload. On a real run it opens the Plugins page and prints the clicks.
-    Nothing reinstalls in the background. The only scheduled task is Workstation-PruneCaches (cache pruning);
-    re-running install replaces it, uninstall.ps1 removes it, and -WhatIf only reports it.
+    Nothing reinstalls in the background and nothing is scheduled. If an older Workstation-PruneCaches
+    task is still registered, install removes it; -WhatIf only reports that remove.
     An existing Cursor sign-in entry is only reported (WARN), never added or removed.
     Desktop Commander is a manual shortcut only.
   - Everything it adds is listed in <Projects>\_claude\automation-installed-files.txt for uninstall.ps1.
@@ -751,39 +752,41 @@ try {
   }
 } catch { Note 'ERROR' ("ownership notes -- " + $_.Exception.Message) }
 
-# 9e. Scheduled maintenance (decision D-2026-11-28-maintenance-auto-prune). One per-user task, Workstation-PruneCaches,
-#     runs workstation\maintenance\prune-caches.ps1 weekly and 15 minutes after sign-in. It only prunes caches and old
-#     logs by age; it never pulls, pushes or merges and never starts a worker or a remote. Re-running install replaces
-#     the task (Register-ScheduledTask -Force); uninstall.ps1 removes it. -WhatIf and -UserHome only report it.
+# 9e. Cache pruning is manual (decision D-2026-12-07-prune-caches-manual). Install does not register a task.
+#     An older Workstation-PruneCaches task is removed. -WhatIf only reports that remove and does not unregister it.
+#     -UserHome (test mode) does not look at the real task list. WORKSTATION_FAKE_PRUNE_TASK is a test hook
+#     ('none', or any other value meaning the task is present) and is never a reason to touch a real task by itself:
+#     -WhatIf still only reports the remove.
 $PruneTask = 'Workstation-PruneCaches'
 $pruneScript = Join-Path $BridgeDir 'maintenance\prune-caches.ps1'
-$pruneArgs = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$pruneScript`""
-$pruneWhat = "scheduled task $PruneTask (weekly, and 15 min after sign-in; current user): powershell.exe $pruneArgs"
+$prunePresent = $null
+$fakePrune = $env:WORKSTATION_FAKE_PRUNE_TASK
 if (-not (Test-Path -LiteralPath $pruneScript)) { Note 'ERROR' "not found: $pruneScript" }
-elseif ($WhatIf) { Note 'WOULD' "register $pruneWhat" }
-elseif ($testMode) { Note 'SKIP' "test mode (-UserHome): not registering $pruneWhat" }
-elseif (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { Note 'WARN' "Register-ScheduledTask is not available in this PowerShell; $PruneTask not registered" }
+elseif ($fakePrune) { $prunePresent = ($fakePrune -ne 'none') }
+elseif ($testMode) { Note 'SKIP' "test mode (-UserHome): scheduled task $PruneTask not checked" }
+elseif (-not (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue)) { Note 'INFO' "scheduled tasks cannot be read in this PowerShell; $PruneTask not checked" }
 else {
-  Invoke-Change "register $pruneWhat" {
-    # register-prune-task.ps1 holds the task definition. Some PCs refuse to create any scheduled task from a normal
-    # window ("Access is denied"); then it runs once more as admin (one UAC prompt). The task still runs without admin.
-    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $helper = Join-Path $BridgeDir 'maintenance\register-prune-task.ps1'
-    $res = Join-Path ([IO.Path]::GetTempPath()) ('ws-prune-task-' + [guid]::NewGuid().ToString('N') + '.txt')
-    try {
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper -Script $pruneScript -WorkingDirectory $BridgeDir -UserId $user -ResultFile $res | Out-Null
-      $r = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL no result' }
-      if ($r -match '(?i)^FAIL .*access is denied') {
-        Note 'INFO' "$PruneTask needs admin rights on this PC to be created; asking once (UAC). Click Yes."
-        Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue
-        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$helper`"", '-Script', "`"$pruneScript`"", '-WorkingDirectory', "`"$BridgeDir`"", '-UserId', "`"$user`"", '-ResultFile', "`"$res`"")
-        try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList $argList -ErrorAction Stop } catch { }
-        $r = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL the admin prompt was declined or closed' }
+  $prunePresent = $false
+  try { if (Get-ScheduledTask -TaskName $PruneTask -ErrorAction Stop) { $prunePresent = $true } } catch { $prunePresent = $false }
+}
+if ($null -ne $prunePresent) {
+  if (-not $prunePresent) { Note 'OK' "scheduled task $PruneTask is not registered (cache pruning is manual)" }
+  else {
+    Invoke-Change "remove scheduled task $PruneTask" {
+      # Some PCs refuse to delete a scheduled task from a normal window; then ask once as admin (UAC).
+      $helper = Join-Path $BridgeDir 'maintenance\register-prune-task.ps1'
+      try { Unregister-ScheduledTask -TaskName $PruneTask -Confirm:$false -ErrorAction Stop }
+      catch {
+        if ($_.Exception.Message -notmatch '(?i)access is denied' -or -not (Test-Path -LiteralPath $helper)) { throw }
+        Note 'INFO' "removing $PruneTask needs admin rights on this PC; asking once (UAC). Click Yes."
+        $res = Join-Path ([IO.Path]::GetTempPath()) ('ws-prune-task-' + [guid]::NewGuid().ToString('N') + '.txt')
+        try {
+          try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$helper`"", '-Remove', '-ResultFile', "`"$res`"") -ErrorAction Stop } catch { }
+          $rr = if (Test-Path -LiteralPath $res) { [IO.File]::ReadAllText($res).Trim() } else { 'FAIL the admin prompt was declined or closed' }
+        } finally { Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue }
+        if ($rr -notmatch '^(REMOVED|ABSENT)') { throw "$PruneTask not removed: $rr" }
       }
-    } finally { Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue }
-    if ($r -match '^OK-WEEKLY-ONLY') { Note 'WARN' "$PruneTask registered weekly only; the sign-in trigger was refused: $($r.Substring(15))" }
-    elseif ($r -notmatch '^OK') { throw "$PruneTask not registered: $r" }
-    Add-ManifestJson @{ kind = 'scheduled-task'; name = $PruneTask; script = $pruneScript }
+    }
   }
 }
 
