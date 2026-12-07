@@ -223,7 +223,7 @@ Always:
 - Never force-push.
 - Never copy, ship, or print secrets (keys, credentials, .env files, anything that looks like an API key).
 - Never delete, overwrite, or move anything without approval. Check a settings file still parses after you change it; install keeps no backup copies.
-- No startup task and no batch git pull, push or merge job. Cache pruning is manual (the Prune caches shortcut asks how many days to keep). Install removes a leftover Workstation-PruneCaches task.
+- No startup task and no batch git pull, push or merge job. Cache pruning is manual (the Prune caches shortcut asks how many days to keep, runs uv --no-config cache prune, and cleans the default WSL user's caches when a distro is installed). Install removes a leftover Workstation-PruneCaches task.
 """
 
 

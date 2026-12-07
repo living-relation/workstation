@@ -124,8 +124,8 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/health/workstation-common.ps1` | Health check helpers. Dot-sourced by workstation-status.ps1. |
 | `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, app locks, the phone remote, |
 | `workstation/kill-orphans.ps1` | Manual tool. Lists leftover processes and asks once per item before stopping any. |
-| `workstation/maintenance/prune-caches.ps1` | Prunes the uv and npm caches and old Claude logs by age. Manual only: it asks how many days to keep. |
-| `workstation/maintenance/prune-lib.ps1` | Shared paths and size helpers for cache pruning (prune-caches.ps1 and the Health check). Read-only. |
+| `workstation/maintenance/prune-caches.ps1` | Prunes uv and npm caches and old Claude logs by age, including WSL user caches. Manual only: it asks how many days to keep. |
+| `workstation/maintenance/prune-lib.ps1` | Shared paths, size helpers, and the WSL prune command for cache pruning. Read-only. |
 | `workstation/maintenance/register-prune-task.ps1` | Removes the Workstation-PruneCaches scheduled task. It does not register one. |
 | `workstation/make-shortcuts.ps1` | Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task. |
 | `workstation/paths.ps1` | Shared paths for the Workstation toolkit. Dot-sourced by health\workstation-common.ps1 |

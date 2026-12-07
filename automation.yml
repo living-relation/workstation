@@ -190,8 +190,8 @@ automations:
     script: workstation/maintenance/prune-caches.ps1
     helpers: [workstation/maintenance/prune-lib.ps1, workstation/maintenance/register-prune-task.ps1, workstation/maintenance/tests/test-prune-caches.ps1, workstation/maintenance/tests/test-prune-task-manual.ps1, workstation/health/drift-check.ps1]
     trigger: manual (Prune caches shortcut in the clone shortcuts folder; asks for -KeepDays when it is not passed)
-    reads: [UV_CACHE_DIR or LOCALAPPDATA uv cache, npm_config_cache or LOCALAPPDATA npm-cache, LOCALAPPDATA Claude Logs, USERPROFILE .claude compaction-backups]
-    writes: [outside the repo - uv cache prune, npm cache verify (neither command takes an age), deletes rotated Claude Desktop logs and compaction-backups files older than -KeepDays, appends one line to LOCALAPPDATA Workstation logs prune-caches.log]
+    reads: [UV_CACHE_DIR or LOCALAPPDATA uv cache, npm_config_cache or LOCALAPPDATA npm-cache, LOCALAPPDATA Claude Logs, USERPROFILE .claude compaction-backups, wsl -l -q when WORKSTATION_WSL_DISTROS is unset, and inside the default WSL distro the user home caches below]
+    writes: [outside the repo - uv --no-config cache prune from an empty temp directory (does not update uv), npm cache verify (neither command takes an age), deletes rotated Claude Desktop logs and compaction-backups files older than -KeepDays, and when a WSL distro is listed the same clean for that default user's uv, npm, ~/.claude/compaction-backups, ~/.claude-personal/compaction-backups, and ~/.cache/pip, appends one line to LOCALAPPDATA Workstation logs prune-caches.log]
     committed: no
     auto_commit: false
     enabled: true
