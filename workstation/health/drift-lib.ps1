@@ -1,4 +1,4 @@
-# Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions).
+# Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names).
 # Dot-sourced by drift-check.ps1 (runner), health\workstation-common.ps1 and the tests. Decision D-2026-12-03-drift-checks.
 # Every Test-Drift* function only reads; none fixes, deletes or changes anything. Each returns findings:
 #   [pscustomobject]@{ Check = <id>; Level = 'WARN' | 'INFO'; Message = <text> }
@@ -10,7 +10,8 @@ $DriftChecks = @(
     @{ Id = 'hooks';    Label = 'hooks wired twice' },
     @{ Id = 'links';    Label = 'junctions and symlinks' },
     @{ Id = 'onedrive'; Label = 'git repos inside OneDrive' },
-    @{ Id = 'claude';   Label = 'terminal vs Claude Desktop Claude Code version' }
+    @{ Id = 'claude';   Label = 'terminal vs Claude Desktop Claude Code version' },
+    @{ Id = 'skills';   Label = 'plain skills and skillOverrides' }
 )
 
 function New-DriftFinding([string]$Check, [string]$Level, [string]$Message) {
@@ -363,7 +364,69 @@ function Test-DriftClaudeVersions([string]$TerminalVersion, $Bundled) {
     return $findings.ToArray()
 }
 
-# Runs all five checks. Returns @{ Findings = @(...); Checks = @(ids run) }. A check that throws becomes an INFO finding.
+# Skill folder names under one installed workstation-core plugin copy (a directory that holds SKILL.md).
+function Get-DriftPluginSkillNames([string]$InstallPath) {
+    $names = @{}
+    if (-not $InstallPath) { return $names }
+    $root = Join-Path $InstallPath 'skills'
+    foreach ($d in @(Get-ChildItem -LiteralPath $root -Directory -Force -ErrorAction SilentlyContinue)) {
+        if (-not $d) { continue }
+        if (Test-Path -LiteralPath (Join-Path $d.FullName 'SKILL.md') -PathType Leaf) { $names[$d.Name.ToLowerInvariant()] = $d.Name }
+    }
+    # A bare hashtable return is unrolled into entries. Keep it one object.
+    return ,$names
+}
+
+# 6. A plain skill in a Claude config skills folder (CLAUDE_CONFIG_DIR, ~\.claude, and the other config folders)
+# has the same name as a skill in an installed workstation-core plugin, or a skillOverrides key names one of those
+# plugin skills. skillOverrides only affects plain skills in ~\.claude\skills or .claude\skills, so a key that names
+# a plugin skill does nothing. Report only: this never deletes or changes a skill or a settings file.
+function Test-DriftSkillShadow([string[]]$ConfigDirs) {
+    $findings = New-Object System.Collections.Generic.List[object]
+    $pluginSkills = @{}
+    foreach ($cfg in @($ConfigDirs)) {
+        if (-not $cfg) { continue }
+        $plugins = Get-DriftInstalledPlugins $cfg
+        foreach ($key in @($plugins.Keys)) {
+            if ($key -notmatch '(?i)^workstation-core@') { continue }
+            $entry = @($plugins[$key])[0]
+            if (-not $entry -or -not $entry.PSObject.Properties['installPath'] -or -not $entry.installPath) { continue }
+            foreach ($n in (Get-DriftPluginSkillNames ([string]$entry.installPath)).GetEnumerator()) {
+                if (-not $pluginSkills.ContainsKey($n.Key)) { $pluginSkills[$n.Key] = $n.Value }
+            }
+        }
+    }
+    if ($pluginSkills.Count -eq 0) { return $findings.ToArray() }
+    foreach ($cfg in @($ConfigDirs)) {
+        if (-not $cfg) { continue }
+        $label = Get-DriftConfigLabel $cfg
+        $skillsRoot = Join-Path $cfg 'skills'
+        foreach ($d in @(Get-ChildItem -LiteralPath $skillsRoot -Directory -Force -ErrorAction SilentlyContinue)) {
+            if (-not $d) { continue }
+            if (-not (Test-Path -LiteralPath (Join-Path $d.FullName 'SKILL.md') -PathType Leaf)) { continue }
+            $k = $d.Name.ToLowerInvariant()
+            if (-not $pluginSkills.ContainsKey($k)) { continue }
+            [void]$findings.Add((New-DriftFinding 'skills' 'WARN' "plain skill '$($d.Name)' in $label/skills has the same name as a skill in the installed workstation-core plugin"))
+        }
+        foreach ($settingsName in @('settings.json', 'settings.local.json')) {
+            $settings = Read-DriftJson (Join-Path $cfg $settingsName)
+            if (-not $settings -or -not $settings.PSObject.Properties['skillOverrides'] -or -not $settings.skillOverrides) { continue }
+            foreach ($prop in @($settings.skillOverrides.PSObject.Properties)) {
+                if (-not $prop) { continue }
+                $keyName = [string]$prop.Name
+                $bare = $keyName
+                $colon = $bare.LastIndexOf(':')
+                if ($colon -ge 0) { $bare = $bare.Substring($colon + 1) }
+                $id = $bare.ToLowerInvariant()
+                if (-not $pluginSkills.ContainsKey($id)) { continue }
+                [void]$findings.Add((New-DriftFinding 'skills' 'WARN' "skillOverrides key '$keyName' in $label $settingsName names a workstation-core plugin skill; skillOverrides only affects plain skills in ~/.claude/skills or .claude/skills, so this key does nothing"))
+            }
+        }
+    }
+    return $findings.ToArray()
+}
+
+# Runs all six checks. Returns @{ Findings = @(...); Checks = @(ids run) }. A check that throws becomes an INFO finding.
 function Invoke-DriftChecks([string]$ProjectsRoot, [string]$UserHome) {
     if (-not $UserHome) { $UserHome = Get-DriftHome }
     $findings = New-Object System.Collections.Generic.List[object]
@@ -374,6 +437,7 @@ function Invoke-DriftChecks([string]$ProjectsRoot, [string]$UserHome) {
         links    = { Test-DriftBrokenLinks $cfgs $UserHome $ProjectsRoot }
         onedrive = { Test-DriftGitInOneDrive @(Get-DriftOneDriveRoots) }
         claude   = { Test-DriftClaudeVersions (Get-DriftTerminalClaudeVersion) (Get-DriftBundledClaudeVersion @(Get-DriftDesktopRoots)) }
+        skills   = { Test-DriftSkillShadow $cfgs }
     }
     foreach ($id in $steps.Keys) {
         try { foreach ($f in @(& $steps[$id])) { if ($f) { [void]$findings.Add($f) } } }

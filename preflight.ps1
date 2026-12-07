@@ -38,6 +38,8 @@ $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $ToolkitDef = Join-Path $PkgRoot 'toolkit.psd1'
 if (-not (Test-Path -LiteralPath $ToolkitDef)) { Write-Host "toolkit.psd1 not found next to this script: $ToolkitDef" -ForegroundColor Red; exit 1 }
 $TK = Import-PowerShellDataFile -LiteralPath $ToolkitDef
+$LaunchLib = Join-Path $PkgRoot 'workstation\claude-launch\claude-launch-lib.ps1'
+if (Test-Path -LiteralPath $LaunchLib) { . $LaunchLib }
 
 # ---------------------------------------------------------------- paths (same rules as install.ps1)
 $realHome = $env:USERPROFILE
@@ -634,6 +636,18 @@ foreach ($dk in @($desks | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
     $ours = ($sp -and ($ourShortcutDirs -contains (Split-Path $sp -Parent).ToLower() -or (Test-Under $sp $BridgeDir)))
     $legacy = ($sp -and (@($LegacyDirs | Where-Object { Test-Under $sp $_ }).Count -or $legacyLeaves -contains (Split-Path $sp -Leaf)))
     $isNew = ($newNames -contains $base)
+    $onUserDesktop = ($DesktopDir -and $l.DirectoryName -and ($l.DirectoryName.TrimEnd('\') -ieq $DesktopDir.TrimEnd('\')))
+    $desktopEntry = $null
+    if ($onUserDesktop) { $desktopEntry = @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true -and $_.Name -eq $base }) | Select-Object -First 1 }
+    if ($desktopEntry) {
+      $generated = $false
+      if ($script:Wsh -and (Get-Command Test-GeneratedDesktopLink -ErrorAction SilentlyContinue)) {
+        $generated = Test-GeneratedDesktopLink -Shell $script:Wsh -LnkPath $l.FullName -ScriptPath (Join-Path $BridgeDir ([string]$desktopEntry.Script))
+      }
+      if ($generated -or ($ours -and $isNew)) { Add-Finding 'ALREADY-INSTALLED' 'shortcuts' $l.FullName $(if ($sp) { "runs $sp" } else { 'generated shortcut' }) }
+      else { Add-Finding 'WARN' 'shortcuts' $l.FullName 'replace: hand-made Desktop link with the same name; install backs it up, then the shortcuts installer replaces it' }
+      continue
+    }
     if ($ours -and $isNew -and $l.DirectoryName -ieq $ScDir) { Add-Finding 'ALREADY-INSTALLED' 'shortcuts' $l.FullName "runs $sp" }
     elseif ($legacy) { Add-Finding 'WARN' 'shortcuts' $l.FullName "legacy shortcut (old toolkit folder or old script name: $sp); the shortcuts installer re-creates the set for $BridgeDir" }
     elseif ($ours -or (-not $isNew -and $oldNames -contains $base)) { Add-Finding 'WARN' 'shortcuts' $l.FullName "old-name or loose shortcut ($runs); the shortcuts installer replaces it" }

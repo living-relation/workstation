@@ -20,6 +20,9 @@
   ShortcutsInstaller = 'make-shortcuts.ps1'
 
   # Manual shortcuts only. make-shortcuts.ps1 writes them in ShortcutFolder (gitignored .lnk files).
+  # Desktop = $true also writes that link on this PC's Desktop. The Desktop is not a shared folder, so the
+  # .lnk is generated here from this PC's projectsRoot (D-2026-12-07-claude-code-shortcuts). It is never committed.
+  # A link whose Args contain -Wsl is created only when `wsl -l -q` lists a distro.
   # Nothing in this list starts at sign-in. No Startup item and no Run key.
   # No scheduled task for any of them. The only scheduled task is install.ps1's maintenance task
   # Workstation-PruneCaches (maintenance\prune-caches.ps1; D-2026-11-28-maintenance-auto-prune).
@@ -36,6 +39,11 @@
     @{ Name = 'Stop Desktop Commander';  Script = 'desktop-commander-remote\stop-dc-remote.ps1'; Icon = 131 }
     @{ Name = 'DC remote status';        Script = 'desktop-commander-remote\dc-remote-status.ps1'; Icon = 23 }
     @{ Name = 'Kill orphaned remote processes'; Script = 'kill-orphans.ps1'; Icon = 131 }
+    # Generated per PC (D-2026-12-07-claude-code-shortcuts). Icon is claude.exe when that file is present.
+    @{ Name = 'Claude Code (Personal)'; Script = 'claude-launch\start-claude-code.ps1'; Args = '-Account personal'; Icon = '$HOME\.local\bin\claude.exe'; Desktop = $true }
+    @{ Name = 'Claude Code (Work)'; Script = 'claude-launch\start-claude-code.ps1'; Args = '-Account work'; Icon = '$HOME\.local\bin\claude.exe'; Desktop = $true }
+    @{ Name = 'Claude Code WSL (Personal)'; Script = 'claude-launch\start-claude-code.ps1'; Args = '-Account personal -Wsl'; Icon = '$HOME\.local\bin\claude.exe'; Desktop = $true }
+    @{ Name = 'Claude Code WSL (Work)'; Script = 'claude-launch\start-claude-code.ps1'; Args = '-Account work -Wsl'; Icon = '$HOME\.local\bin\claude.exe'; Desktop = $true }
   )
 
   # No sign-in links. An old Startup link that still runs the start script is removed (no backup kept).

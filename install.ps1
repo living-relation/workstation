@@ -28,7 +28,10 @@
     uninstall removes only a block this install added.
   - Keeps no backups (decision D-2026-11-28-maintenance-auto-prune): no .bak files and no <Projects>\_archive
     backup folder. A JSON write is checked: if the written file does not parse, the original is put back from a
-    temporary copy in %TEMP%, and that copy is deleted either way.
+    temporary copy in %TEMP%, and that copy is deleted either way. The one exception
+    (D-2026-12-07-claude-code-shortcuts): a hand-made Desktop link with the same name as a generated shortcut is
+    copied into %LOCALAPPDATA%\Workstation\backups\desktop-shortcuts-<time> (SHA256 in HASHES.txt) before it is
+    replaced. -WhatIf only reports that.
   - Installs nothing third-party (decision D-2026-11-26-no-third-party-installs): no MCP servers in ~\.claude.json,
     no other Claude Code plugins, and no pluginConfigs in ~\.claude\settings.json. Which
     plugins and MCP servers a PC has is the user's choice. Anything an older install added stays as it is.
@@ -40,8 +43,9 @@
     e.g. <clone>\workstation\). Writes %LOCALAPPDATA%\<StateFolder>\<ConfigFile> (projectsRoot) so the scripts find
     the Projects root; runtime files (worker logs and instance notes) also go under %LOCALAPPDATA%\<StateFolder>\,
     never into the clone. Then creates manual shortcuts (Health check, Start and Stop Cursor worker,
-    Start per account (Personal, Work), Stop, and status for Desktop Commander, and the orphan tool) in this
-    package's shortcuts\ folder. Those links are gitignored.
+    Start per account (Personal, Work), Stop, and status for Desktop Commander, the orphan tool, and
+    Claude Code Personal and Work, plus the WSL pair when a distro is installed) in this
+    package's shortcuts\ folder. The Claude Code links are also written on this PC's Desktop. Those links are gitignored.
     An empty shortcuts\rc folder left by the old per-project links is removed. A folder that still has
     files, or that is a link, is left alone. No Startup item and no Run key.
     An old installed copy (<Projects>\_workstation or _bridge, LegacyFolders) is only reported, never moved.
@@ -649,9 +653,28 @@ if ($rcState -eq 'empty') {
   else { Remove-Item -LiteralPath $rcDir -Force -ErrorAction SilentlyContinue; Note 'DONE' "removed empty folder $rcDir" }
 } elseif ($rcState -eq 'link') { Note 'WARN' "left $rcDir alone (it is a link)" }
 elseif ($rcState -eq 'busy') { Note 'OK' "left $rcDir alone (it still has files)" }
-$shortcutPlan = "create manual links in '$scDir': " + (($TK.Shortcuts | ForEach-Object { $_.Name }) -join ', ') + '. No sign-in link.'
+if ($testMode) { $DesktopDir = Join-Path $UserHome 'Desktop' }
+else {
+  $DesktopDir = [Environment]::GetFolderPath('Desktop')
+  if (-not $DesktopDir) { $DesktopDir = Join-Path $UserHome 'Desktop' }
+}
+if ($DesktopDir) { $DesktopDir = [IO.Path]::GetFullPath($DesktopDir).TrimEnd('\') }
+$launchLib = Join-Path $BridgeDir 'claude-launch\claude-launch-lib.ps1'
+if (Test-Path -LiteralPath $launchLib) { . $launchLib }
+$deskNames = @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true } | ForEach-Object { $_.Name })
+$deskNote = ''
+if ($deskNames -and $DesktopDir) { $deskNote = " Desktop links ($($deskNames -join ', ')) also go in '$DesktopDir'." }
+$shortcutPlan = "create manual links in '$scDir': " + (($TK.Shortcuts | ForEach-Object { $_.Name }) -join ', ') + '.' + $deskNote + ' No sign-in link. WSL links only when wsl -l -q lists a distro.'
+if ((Test-Path -LiteralPath $launchLib) -and $DesktopDir) {
+  $handMade = Get-HandMadeDesktopLinks -DesktopDir $DesktopDir -Shortcuts $TK.Shortcuts -ToolkitDir $BridgeDir
+  foreach ($lp in $handMade) {
+    if (-not $lp) { continue }
+    if ($WhatIf -or $testMode) { Note 'WOULD' "back up hand-made Desktop link $lp then replace it" }
+    else { Note 'INFO' "hand-made Desktop link will be backed up and replaced: $lp" }
+  }
+}
 if ($testMode) { Note 'SKIP' "test mode (-UserHome): not running $(Split-Path $shortcutScript -Leaf). It would $shortcutPlan" }
-elseif ($WhatIf) { Note 'WOULD' "run $shortcutScript -LinkDir `"$scDir`" -NoPause: $shortcutPlan" }
+elseif ($WhatIf) { Note 'WOULD' "run $shortcutScript -LinkDir `"$scDir`" -DesktopDir `"$DesktopDir`" -NoPause: $shortcutPlan" }
 elseif (-not (Test-Path -LiteralPath $shortcutScript)) { Note 'ERROR' "not found: $shortcutScript" }
 else {
   $scDirPre = Test-Path -LiteralPath $scDir
@@ -664,7 +687,7 @@ else {
   }
   $hostExe = 'powershell.exe'
   if ($env:OS -ne 'Windows_NT') { $hostExe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName }
-  & $hostExe -NoProfile -ExecutionPolicy Bypass -File $shortcutScript -LinkDir $scDir -StartupDir $StartupFolder -NoPause
+  & $hostExe -NoProfile -ExecutionPolicy Bypass -File $shortcutScript -LinkDir $scDir -StartupDir $StartupFolder -DesktopDir $DesktopDir -NoPause
   $scExit = $LASTEXITCODE
   if (-not $scDirPre -and (Test-Path -LiteralPath $scDir)) { Add-ManifestJson @{ kind = 'shortcut-dir'; path = $scDir } }
   foreach ($sc in $TK.Shortcuts) {
@@ -672,6 +695,16 @@ else {
     $want = Join-Path $BridgeDir $sc.Script
     $rec = @($scRecorded | Where-Object { [string]$_.path -ieq $lp })
     if ((Test-Path -LiteralPath $lp) -and (-not $scPre[$sc.Name] -or ($rec.Count -and -not @($rec | Where-Object { [string]$_.script -ieq $want }).Count))) { Add-ManifestJson @{ kind = 'shortcut'; path = $lp; script = $want } }
+  }
+  if ($DesktopDir) {
+    foreach ($sc in @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true })) {
+      if (-not $sc) { continue }
+      $lp = Join-Path $DesktopDir "$($sc.Name).lnk"
+      $want = Join-Path $BridgeDir $sc.Script
+      if (-not (Test-Path -LiteralPath $lp)) { continue }
+      $rec = @($scRecorded | Where-Object { [string]$_.path -ieq $lp })
+      if (-not @($rec | Where-Object { [string]$_.script -ieq $want }).Count) { Add-ManifestJson @{ kind = 'shortcut'; path = $lp; script = $want } }
+    }
   }
   if ($scExit -eq 0) { Note 'DONE' "manual shortcuts in $scDir (they do not start at sign-in)" }
   else { Note 'WARN' "$(Split-Path $shortcutScript -Leaf) reported failures (exit $scExit). See its output above." }

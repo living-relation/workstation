@@ -177,6 +177,40 @@ try {
     Check 'claude: newest bundled version wins (2.1.10 beats 2.1.9 and 2.0.1)' $b.Version '2.1.10'
     Check 'claude: none installed gives $null' ($null -eq (Get-DriftBundledClaudeVersion @((J $tmp 'empty-root')))) True
 
+    # ---- 6. plain skills and skillOverrides (report only; nothing is deleted)
+    $pluginRoot = J $tmp 'ws-core-plugin'
+    Write-Utf8 (J $pluginRoot 'skills' 'concise' 'SKILL.md') "---\nname: concise\n---\n"
+    Write-Utf8 (J $pluginRoot 'skills' 'other-skill' 'SKILL.md') "---\nname: other-skill\n---\n"
+    Write-Utf8 (J $pluginRoot 'skills' 'not-a-skill' 'readme.txt') 'no'
+    Write-Installed $cfgA @{ 'workstation-core@workstation-plugins' = (New-Entry '1.0.0' 'aaaaaaa1111' $pluginRoot) }
+    Write-Utf8 (J $cfgA 'skills' 'concise' 'SKILL.md') "---\nname: concise\n---\n"
+    Write-Utf8 (J $cfgA 'skills' 'concise' 'keep.txt') 'keep-me'
+    Write-Utf8 (J $cfgA 'skills' 'local-only' 'SKILL.md') "---\nname: local-only\n---\n"
+    Write-Utf8 (J $cfgA 'skills' 'notes-only' 'readme.txt') 'not a skill'
+    $settings = [ordered]@{ skillOverrides = [ordered]@{ concise = 'off'; 'local-only' = 'off'; 'workstation-core:other-skill' = 'off'; 'other-plugin:unrelated' = 'off' } }
+    Write-Utf8 (J $cfgA 'settings.json') ($settings | ConvertTo-Json -Depth 6)
+    $kept = J $cfgA 'skills' 'concise' 'keep.txt'
+    $f = @(Test-DriftSkillShadow @($cfgA))
+    Check 'skills: plain skill with the same name warns' (@($f | Where-Object { $_.Level -eq 'WARN' -and $_.Message -match "plain skill 'concise'" }).Count) 1
+    Check 'skills: a different plain skill is not a clash' (@($f | Where-Object { $_.Message -match 'local-only' -and $_.Message -match 'plain skill' }).Count) 0
+    Check 'skills: a folder without SKILL.md is not a skill' (@($f | Where-Object { $_.Message -match 'notes-only|not-a-skill' }).Count) 0
+    Check 'skills: skillOverrides key that names a plugin skill warns' (@($f | Where-Object { $_.Message -match "skillOverrides key 'concise'" -and $_.Message -match 'does nothing' }).Count) 1
+    Check 'skills: namespaced plugin skill key warns' (@($f | Where-Object { $_.Message -match 'workstation-core:other-skill' }).Count) 1
+    Check 'skills: a plain-skill override is not flagged' (@($f | Where-Object { $_.Message -match "skillOverrides key 'local-only'" }).Count) 0
+    Check 'skills: an unrelated key is not flagged' (@($f | Where-Object { $_.Message -match 'unrelated' }).Count) 0
+    Check 'skills: the check does not delete the plain skill' (Test-Path -LiteralPath $kept) True
+    Check 'skills: the check does not change settings.json' ((Get-Content -LiteralPath (J $cfgA 'settings.json') -Raw) -match 'local-only') True
+    $extraSkills = J $tmp 'claude-extra'
+    Write-Utf8 (J $extraSkills 'skills' 'other-skill' 'SKILL.md') "---\nname: other-skill\n---\n"
+    $env:CLAUDE_CONFIG_DIR = $extraSkills
+    $f = @(Test-DriftSkillShadow @(Get-DriftConfigDirs $home_))
+    Check 'skills: CLAUDE_CONFIG_DIR plain skill is checked' (@($f | Where-Object { $_.Message -match "plain skill 'other-skill'" }).Count) 1
+    Remove-Item Env:CLAUDE_CONFIG_DIR
+    Remove-Item -LiteralPath (J $cfgA 'skills') -Recurse -Force
+    Remove-Item -LiteralPath (J $cfgA 'settings.json') -Force
+    Write-Installed $cfgA @{ 'x@mk' = (New-Entry '1.0.0' 'aaaaaaa1111' (J $cfgA 'p' 'x')) }
+    Check 'skills: no workstation-core plugin means no findings' (@(Test-DriftSkillShadow @($cfgA)).Count) 0
+
     # ---- runner: drift-check.ps1 in a child process, all env in the temp tree
     $pwsh = @(Get-Command powershell, pwsh -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $pwsh) { 'FAIL powershell not found'; $fail++ }

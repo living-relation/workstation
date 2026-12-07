@@ -92,10 +92,10 @@ automations:
     check_cmd: python3 scripts/test_gen_code_index.py
   - id: install
     script: install.ps1
-    helpers: [preflight.ps1, ownership-notes.ps1, link-skills.ps1, workstation/make-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
+    helpers: [preflight.ps1, ownership-notes.ps1, link-skills.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
     trigger: manual
     reads: [toolkit.psd1, memory/templates/**, instructions/**, handoff/**, memory/hooks/**, skills/**, claude/**]
-    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, per-user scheduled task Workstation-PruneCaches (no backups, no .bak files)]
+    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, a copy of a replaced hand-made Desktop link under LOCALAPPDATA Workstation backups, per-user scheduled task Workstation-PruneCaches (no .bak files)]
     committed: no
     auto_commit: false
     enabled: true
@@ -201,7 +201,7 @@ automations:
     script: workstation/health/drift-check.ps1
     helpers: [workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/paths.ps1]
     trigger: called-by:prune-caches (weekly via the Workstation-PruneCaches task); also manual
-    reads: [USERPROFILE .claude and .claude-* config folders (settings.json, plugins installed_plugins.json, plugin hooks.json, projects memory links), USERPROFILE .desktop-commander-device* links, the Projects root top level and active entries, OneDrive folder names (folders only), claude --version on PATH, Claude Desktop data folders for the bundled claude-code version]
+    reads: [USERPROFILE .claude and .claude-* config folders (settings.json, settings.local.json skillOverrides, plugins installed_plugins.json, plugin hooks.json, skills folders, projects memory links), USERPROFILE .desktop-commander-device* links, the Projects root top level and active entries, OneDrive folder names (folders only), claude --version on PATH, Claude Desktop data folders for the bundled claude-code version]
     writes: [outside the repo - LOCALAPPDATA Workstation drift.json and one line in LOCALAPPDATA Workstation logs drift.log; the checks themselves change nothing]
     committed: no
     auto_commit: false
