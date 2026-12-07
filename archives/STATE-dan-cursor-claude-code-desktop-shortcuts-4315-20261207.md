@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: dan_cursor/claude-code-desktop-shortcuts-4315
-Last_Verified_SHA: none
+Last_Verified_SHA: a9243f7
 Updated: 2026-12-07 -- Cursor
 
 ## Current Goal
