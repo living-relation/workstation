@@ -327,7 +327,7 @@ function Show-Caches {
     }
 }
 
-# Drift section (decision D-2026-12-03-drift-checks): runs the five read-only drift checks live. [ OK ] = no drift,
+# Drift section (decision D-2026-12-03-drift-checks): runs the six read-only drift checks live. [ OK ] = no drift,
 # [WARN] = drift found, [ -- ] = could not check or nothing to compare. Writes nothing (drift.json is the weekly task's).
 function Show-Drift {
     Write-Host ''

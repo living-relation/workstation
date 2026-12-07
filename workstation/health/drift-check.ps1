@@ -3,6 +3,7 @@
 # Windows PowerShell 5.1 compatible (also runs under pwsh), ASCII only.
 #   1 plugin versions per Claude config folder   2 hooks wired twice   3 broken junctions and symlinks
 #   4 git repos inside OneDrive                  5 terminal vs Claude Desktop Claude Code version
+#   6 plain skills that share a name with a workstation-core plugin skill, and skillOverrides keys that name one
 # Writes the latest result to %LOCALAPPDATA%\Workstation\drift.json (timestamp, recheck command, findings) and appends
 # one summary line to %LOCALAPPDATA%\Workstation\logs\drift.log (last 200 lines kept). The workstation-core SessionStart
 # hook (hooks\drift-banner.ps1) only reads drift.json. -NoWrite prints the findings and writes nothing. Always exits 0.

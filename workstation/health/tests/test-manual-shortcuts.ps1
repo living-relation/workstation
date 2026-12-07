@@ -37,14 +37,16 @@ if ($tk.StartupLinks) { $startup = @($tk.StartupLinks).Count }
 Check 'no startup links' $startup 0
 Check 'no scheduled task in maker' ((Get-Content -LiteralPath $maker -Raw) -match 'Register-ScheduledTask|schtasks') False
 
+$env:WORKSTATION_WSL_DISTROS = ''
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("sc-" + [guid]::NewGuid().ToString('N'))
+$desk = Join-Path $tmp 'desk'
 New-Item -ItemType Directory -Path (Join-Path $tmp 'rc') -Force | Out-Null
-& pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+& pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
 Check 'empty rc removed' (Test-Path -LiteralPath (Join-Path $tmp 'rc')) False
 
 New-Item -ItemType Directory -Path (Join-Path $tmp 'rc') -Force | Out-Null
 Set-Content (Join-Path $tmp 'rc\keep.txt') 'x'
-& pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+& pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
 Check 'rc with a file stays' (Test-Path -LiteralPath (Join-Path $tmp 'rc\keep.txt')) True
 
 # Retired shortcut: removed only while it still runs start-dc-remote.ps1. Needs WScript.Shell (Windows).
@@ -52,13 +54,13 @@ $wsh = $null; try { $wsh = New-Object -ComObject WScript.Shell } catch { }
 if ($wsh) {
     $oldLnk = Join-Path $tmp 'Start Desktop Commander.lnk'
     $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c start-dc-remote.ps1 -Show'; $s.Save()
-    & pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+    & pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
     Check 'retired DC start removed' (Test-Path -LiteralPath $oldLnk) False
     Check 'personal DC start made' (Test-Path -LiteralPath (Join-Path $tmp 'Start Desktop Commander - Personal.lnk')) True
     $wl = $wsh.CreateShortcut((Join-Path $tmp 'Start Desktop Commander - Work.lnk'))
     Check 'work DC start args' ($wl.Arguments -match 'start-dc-remote\.ps1" -Show -Account work$') True
     $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c my-own-script.cmd'; $s.Save()
-    & pwsh -NoProfile -File $maker -LinkDir $tmp -NoPause | Out-Null
+    & pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
     Check 'changed old link stays' (Test-Path -LiteralPath $oldLnk) True
 } else { 'SKIP retired shortcut test (Windows only)' }
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
