@@ -22,3 +22,6 @@ state/
 *.f3d
 # Workstation shortcuts that install.ps1 generates in shortcuts/ (per PC, never committed)
 *.lnk
+
+# Branch checklist (workstation-core template; never committed)
+TASK.md
