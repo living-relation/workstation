@@ -82,8 +82,10 @@ try {
         Set-Content -LiteralPath (J $bin 'uv.cmd') -Value "@echo off`r`necho uv %*>> `"%FAKE_TOOL_LOG%`"`r`necho uv 0.12.5 (fake)`r`nexit /b 0" -Encoding ascii
         Set-Content -LiteralPath (J $bin 'npm.cmd') -Value "@echo off`r`necho npm %*>> `"%FAKE_TOOL_LOG%`"`r`nexit /b 0" -Encoding ascii
         # A real exe. wsl.cmd would re-parse the -lc argument and never start.
+        # pwsh Add-Type cannot emit a console exe, so use the .NET Framework compiler.
         $wslExe = J $bin 'wslfake.exe'
-        $fakeSrc = @'
+        $fakeCs = J $bin 'FakeWsl.cs'
+        Set-Content -LiteralPath $fakeCs -Encoding ascii -Value @'
 using System;
 using System.IO;
 public class FakeWslMain {
@@ -107,7 +109,11 @@ public class FakeWslMain {
     }
 }
 '@
-        Add-Type -TypeDefinition $fakeSrc -OutputAssembly $wslExe -OutputType ConsoleApplication -Language CSharp -ErrorAction Stop
+        $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+        if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+        if (-not (Test-Path -LiteralPath $csc)) { 'FAIL csc.exe not found'; exit 1 }
+        & $csc /nologo /target:exe ('/out:' + $wslExe) $fakeCs
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $wslExe)) { 'FAIL could not compile the wsl fake'; exit 1 }
     } else {
         $wslSh = @'
 #!/bin/sh
