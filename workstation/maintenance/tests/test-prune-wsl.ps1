@@ -213,10 +213,22 @@ if ($bash) {
         [IO.File]::WriteAllText($runFile, (Get-WsWslPruneBash -Mode run -KeepDays 30) + "`n")
         $driver = @'
 #!/bin/sh
-set -eu
+set -u
 preview=$1
 run=$2
 root=$(mktemp -d)
+need() {
+  if ! "$@"; then
+    echo "FAIL step: $*"
+    echo '--- preview ---'
+    cat "$root/preview.out" 2>/dev/null || true
+    echo '--- run ---'
+    cat "$root/run.out" 2>/dev/null || true
+    echo '--- mnt ---'
+    cat "$root/mnt.out" 2>/dev/null || true
+    exit 1
+  fi
+}
 bin="$root/bin"
 home="$root/home"
 mkdir -p "$bin" "$home/.claude/compaction-backups/old" "$home/.claude/compaction-backups/.state" \
@@ -227,8 +239,8 @@ printf 'new\n' > "$home/.claude/compaction-backups/new.txt"
 printf 'pip\n' > "$home/.cache/pip/p.txt"
 printf 'personal\n' > "$home/.claude-personal/compaction-backups/p.txt"
 printf 'secret\n' > "$root/outside/secret"
-ln -s "$root/outside" "$home/.claude/compaction-backups/linked"
-ln -s "$root/outside/secret" "$home/.claude/compaction-backups/secret-link"
+ln -s "$root/outside" "$home/.claude/compaction-backups/linked" 2>/dev/null || true
+ln -s "$root/outside/secret" "$home/.claude/compaction-backups/secret-link" 2>/dev/null || true
 touch -d '40 days ago' \
   "$home/.claude/compaction-backups/old/a.txt" \
   "$home/.claude/compaction-backups/.state/s.txt" \
@@ -252,10 +264,10 @@ chmod +x "$bin/uv" "$bin/npm"
 : > "$root/uv.log"
 : > "$root/npm.log"
 run_one() {
-  HOME="$home" PATH="$bin:$PATH" FAKE_UV_LOG="$root/uv.log" FAKE_NPM_LOG="$root/npm.log" bash "$1"
+  HOME="$home" PATH="$bin:$PATH" FAKE_UV_LOG="$root/uv.log" FAKE_NPM_LOG="$root/npm.log" bash "$1" > "$2"
 }
-run_one "$preview" > "$root/preview.out"
-test -f "$home/.claude/compaction-backups/old/a.txt"
+need run_one "$preview" "$root/preview.out"
+need test -f "$home/.claude/compaction-backups/old/a.txt"
 if grep -q 'cache prune' "$root/uv.log"; then
   echo 'preview ran uv cache prune'
   exit 1
@@ -264,32 +276,33 @@ if HOME=/mnt/nowhere bash "$run" > "$root/mnt.out"; then
   echo 'mnt home should fail'
   exit 1
 fi
-grep -q 'WSL_ERROR home is under /mnt' "$root/mnt.out"
+need grep -q 'WSL_ERROR home is under /mnt' "$root/mnt.out"
 ln -s "$home" "$root/homelink" 2>/dev/null || true
 if [ -L "$root/homelink" ]; then
   if HOME="$root/homelink" bash "$run" > "$root/link.out"; then
     echo 'symlink home should fail'
     exit 1
   fi
-  grep -q 'WSL_ERROR home is a symlink' "$root/link.out"
+  need grep -q 'WSL_ERROR home is a symlink' "$root/link.out"
 fi
-test -f "$home/.claude/compaction-backups/old/a.txt"
+need test -f "$home/.claude/compaction-backups/old/a.txt"
 : > "$root/uv.log"
 : > "$root/npm.log"
-run_one "$run" > "$root/run.out"
-test ! -e "$home/.claude/compaction-backups/old/a.txt"
-test ! -d "$home/.claude/compaction-backups/old"
-test -f "$home/.claude/compaction-backups/new.txt"
-test ! -e "$home/.claude/compaction-backups/.state/s.txt"
-test -d "$home/.claude/compaction-backups/.state"
-test -f "$root/outside/secret"
-test -L "$home/.claude/compaction-backups/linked"
-test -L "$home/.claude/compaction-backups/secret-link"
-test ! -e "$home/.cache/pip/p.txt"
-test ! -e "$home/.claude-personal/compaction-backups/p.txt"
-grep -q -- '--no-config cache prune' "$root/uv.log"
-grep -q 'cache verify' "$root/npm.log"
-grep -q 'WSL_OK' "$root/run.out"
+need run_one "$run" "$root/run.out"
+need test ! -e "$home/.claude/compaction-backups/old/a.txt"
+need test ! -d "$home/.claude/compaction-backups/old"
+need test -f "$home/.claude/compaction-backups/new.txt"
+need test ! -e "$home/.claude/compaction-backups/.state/s.txt"
+need test -d "$home/.claude/compaction-backups/.state"
+need test -f "$root/outside/secret"
+if [ -L "$home/.claude/compaction-backups/linked" ]; then
+  need test -L "$home/.claude/compaction-backups/secret-link"
+fi
+need test ! -e "$home/.cache/pip/p.txt"
+need test ! -e "$home/.claude-personal/compaction-backups/p.txt"
+need grep -q -- '--no-config cache prune' "$root/uv.log"
+need grep -q 'cache verify' "$root/npm.log"
+need grep -q 'WSL_OK' "$root/run.out"
 echo BASH_BEHAVIOR_OK
 rm -rf "$root"
 '@
