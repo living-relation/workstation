@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: dan_cursor/manual-prune-caches-4449
-Last_Verified_SHA: none
+Last_Verified_SHA: 9b5a4f512a0478d9fd7085548e8e52b64421fb12
 Updated: 2026-12-07 -- Cursor
 
 ## Current Goal
