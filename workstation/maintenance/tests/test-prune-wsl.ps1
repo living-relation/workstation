@@ -42,6 +42,9 @@ Check 'keep days 0' ($runBash -match 'DAYS=0') True
 $threw = $false
 try { Get-WsWslPruneBash -Mode 'delete' -KeepDays 1 | Out-Null } catch { $threw = $true }
 Check 'bad mode is refused' $threw True
+$only = @(Select-WsWslDistroNames "Ubuntu`nWindows Subsystem for Linux has no installed distributions.`n-")
+Check 'error sentence is not a distro' (($only -join ',') -eq 'Ubuntu') True
+Check 'dash means no distro' (@(Select-WsWslDistroNames '-')).Count 0
 
 $sample = @"
 WSL_TOOL name=uv present=1
@@ -78,23 +81,33 @@ try {
     if ($env:OS -eq 'Windows_NT') {
         Set-Content -LiteralPath (J $bin 'uv.cmd') -Value "@echo off`r`necho uv %*>> `"%FAKE_TOOL_LOG%`"`r`necho uv 0.12.5 (fake)`r`nexit /b 0" -Encoding ascii
         Set-Content -LiteralPath (J $bin 'npm.cmd') -Value "@echo off`r`necho npm %*>> `"%FAKE_TOOL_LOG%`"`r`nexit /b 0" -Encoding ascii
-        Set-Content -LiteralPath (J $bin 'wsl.cmd') -Value @"
-@echo off
-echo called>>"%FAKE_WSL_LOG%"
-if defined FAKE_WSL_EXIT exit /b %FAKE_WSL_EXIT%
-echo WSL_TOOL name=uv present=1
-echo WSL_TOOL_PATH uv=/usr/bin/uv
-echo WSL_TOOL_VERSION uv=uv 0.12.0
-echo WSL_TOOL name=npm present=0
-echo WSL_FILES label=claude count=2 bytes=100
-echo WSL_FILES label=personal count=0 bytes=0 skipped=missing
-echo WSL_FILES label=pip count=1 bytes=40
-echo WSL_STEP name=uv status=ok
-echo WSL_STEP name=npm status=absent
-echo WSL_OK
-exit /b 0
-"@ -Encoding ascii
-        $wslExe = J $bin 'wsl.cmd'
+        # A real exe. wsl.cmd would re-parse the -lc argument and never start.
+        $wslExe = J $bin 'wslfake.exe'
+        $fakeSrc = @'
+using System;
+using System.IO;
+public class FakeWslMain {
+    public static int Main(string[] args) {
+        string log = Environment.GetEnvironmentVariable("FAKE_WSL_LOG");
+        string payload = (args != null && args.Length >= 4) ? args[3] : "called";
+        if (!string.IsNullOrEmpty(log)) File.AppendAllText(log, payload + Environment.NewLine);
+        string exitCode = Environment.GetEnvironmentVariable("FAKE_WSL_EXIT");
+        if (!string.IsNullOrEmpty(exitCode)) return int.Parse(exitCode);
+        Console.WriteLine("WSL_TOOL name=uv present=1");
+        Console.WriteLine("WSL_TOOL_PATH uv=/usr/bin/uv");
+        Console.WriteLine("WSL_TOOL_VERSION uv=uv 0.12.0");
+        Console.WriteLine("WSL_TOOL name=npm present=0");
+        Console.WriteLine("WSL_FILES label=claude count=2 bytes=100");
+        Console.WriteLine("WSL_FILES label=personal count=0 bytes=0 skipped=missing");
+        Console.WriteLine("WSL_FILES label=pip count=1 bytes=40");
+        Console.WriteLine("WSL_STEP name=uv status=ok");
+        Console.WriteLine("WSL_STEP name=npm status=absent");
+        Console.WriteLine("WSL_OK");
+        return 0;
+    }
+}
+'@
+        Add-Type -TypeDefinition $fakeSrc -OutputAssembly $wslExe -OutputType ConsoleApplication -Language CSharp -ErrorAction Stop
     } else {
         $wslSh = @'
 #!/bin/sh
@@ -133,8 +146,8 @@ exit 0
     $env:WORKSTATION_WSL_EXE = $wslExe
     Remove-Item Env:FAKE_WSL_EXIT -ErrorAction SilentlyContinue
 
-    # No distro: the fake must not start.
-    $env:WORKSTATION_WSL_DISTROS = ''
+    # No distro: the fake must not start. '-' survives into a child process on Windows; '' does not.
+    $env:WORKSTATION_WSL_DISTROS = '-'
     $o = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $script -KeepDays 30 -Yes 2>&1
     $out = $o -join "`n"
     Check 'no distro exits 0' $LASTEXITCODE 0
@@ -152,8 +165,8 @@ exit 0
     $calls = @()
     if (Test-Path $wslLog) { $calls = @(Get-Content -LiteralPath $wslLog) }
     Check 'decline calls wsl once' $calls.Count 1
-    if ($env:OS -ne 'Windows_NT' -and $calls.Count -ge 1) {
-        $got = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($calls[0], "base64 -d <<< '([^']+)'")).Groups[1].Value))
+    if ($calls.Count -ge 1) {
+        $got = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match([string]$calls[0], "base64 -d <<< '([^']+)'")).Groups[1].Value))
         Check 'decline payload is the preview bash' ($got -match "MODE='preview'" -and $got -match 'DAYS=30') True
     }
 
@@ -163,10 +176,11 @@ exit 0
     $out = $o -join "`n"
     Check 'yes with distro exits 0' $LASTEXITCODE 0
     Check 'yes summary counts wsl files' ($out -match 'wsl: ok \(3 file\(s\)\)') True
-    $calls = @(Get-Content -LiteralPath $wslLog)
+    $calls = @()
+    if (Test-Path -LiteralPath $wslLog) { $calls = @(Get-Content -LiteralPath $wslLog) }
     Check 'yes calls wsl twice' $calls.Count 2
-    if ($env:OS -ne 'Windows_NT') {
-        $got = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($calls[1], "base64 -d <<< '([^']+)'")).Groups[1].Value))
+    if ($calls.Count -ge 2) {
+        $got = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match([string]$calls[1], "base64 -d <<< '([^']+)'")).Groups[1].Value))
         Check 'run payload is the run bash' ($got -match "MODE='run'" -and $got -match '--no-config cache prune') True
     }
 

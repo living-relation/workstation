@@ -97,7 +97,8 @@ exit 0
     $env:PATH = $bin + [IO.Path]::PathSeparator + $saved['PATH']
     $env:FAKE_TOOL_LOG = $toolLog
     $env:WORKSTATION_SKIP_DRIFT = '1'   # drift runs are tested in workstation/health/tests/test-drift.ps1
-    $env:WORKSTATION_WSL_DISTROS = ''   # do not call a real wsl, even when this machine has a distro
+    # '-' means no distro. An empty value does not reach a child process on Windows.
+    $env:WORKSTATION_WSL_DISTROS = '-'
     Remove-Item Env:WORKSTATION_WSL_EXE -ErrorAction SilentlyContinue
 
     $logs = J $local 'Claude' 'Logs'

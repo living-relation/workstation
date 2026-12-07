@@ -133,21 +133,16 @@ try {
         }
     }
 
-    # WORKSTATION_WSL_DISTROS, when set (even empty), is the distro list and wsl -l -q is not run.
-    # WORKSTATION_WSL_EXE, when set, is the program to run instead of wsl.exe (tests).
+    # WORKSTATION_WSL_DISTROS, when set, is the distro list and wsl -l -q is not run.
+    # '-' (or empty) means none. WORKSTATION_WSL_EXE, when set, is the program to run instead of wsl.exe.
     function Get-WsPruneWslDistros {
         if (Test-Path Env:WORKSTATION_WSL_DISTROS) {
-            $out = New-Object System.Collections.Generic.List[string]
-            foreach ($line in @($env:WORKSTATION_WSL_DISTROS -split "`r?`n")) {
-                $n = ([string]$line).Trim()
-                if ($n) { [void]$out.Add($n) }
-            }
-            return ,$out.ToArray()
+            return Select-WsWslDistroNames $env:WORKSTATION_WSL_DISTROS
         }
         $lib = Join-Path (Split-Path -Parent $PSScriptRoot) 'claude-launch\claude-launch-lib.ps1'
-        if (-not (Test-Path -LiteralPath $lib -PathType Leaf)) { return ,@() }
+        if (-not (Test-Path -LiteralPath $lib -PathType Leaf)) { return }
         . $lib
-        return ,@(Get-WslDistroNames)
+        return Select-WsWslDistroNames (Get-WslDistroNames)
     }
 
     function Get-WsWslExePath {

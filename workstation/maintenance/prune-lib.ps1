@@ -73,6 +73,29 @@ function Get-WsFolderBytes([string]$Dir) {
     return $sum
 }
 
+# Quiet-list names are one token (Ubuntu, Ubuntu-22.04). wsl -l -q prints a sentence when nothing
+# is installed; that sentence is not a distro. '-' means none: an empty value does not reach a
+# child process on Windows, so tests pass '-' instead.
+function Select-WsWslDistroNames($Names) {
+    $out = New-Object System.Collections.Generic.List[string]
+    $pending = New-Object System.Collections.Generic.List[object]
+    foreach ($item in @($Names)) {
+        if ($null -eq $item) { continue }
+        if ($item -is [System.Array]) { foreach ($inner in @($item)) { [void]$pending.Add($inner) } }
+        else { [void]$pending.Add($item) }
+    }
+    foreach ($item in $pending) {
+        if ($null -eq $item) { continue }
+        foreach ($line in @(([string]$item) -split "`r?`n")) {
+            $n = $line.Trim()
+            if (-not $n -or $n -eq '-') { continue }
+            if ($n -match '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$') { [void]$out.Add($n) }
+        }
+    }
+    # One name per pipeline object. Nothing is written when the list is empty, so @() has count 0.
+    if ($out.Count -gt 0) { return $out.ToArray() }
+}
+
 function Format-WsBytes($Bytes) {
     if ($null -eq $Bytes) { return 'missing' }
     $b = [double]$Bytes
