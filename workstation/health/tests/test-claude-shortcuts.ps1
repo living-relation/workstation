@@ -25,11 +25,17 @@ $wslW = Get-ClaudeShellCommand 'work' $true
 Check 'wsl personal creates the config dir then runs claude' ($wslP -match 'mkdir -p "\$HOME/.claude-personal"' -and $wslP -match 'export CLAUDE_CONFIG_DIR="\$HOME/.claude-personal"' -and $wslP -match 'claude; exec bash') True
 Check 'wsl work unsets CLAUDE_CONFIG_DIR then runs claude' ($wslW -match 'unset CLAUDE_CONFIG_DIR' -and $wslW -match 'claude; exec bash' -and $wslW -notmatch 'export CLAUDE_CONFIG_DIR') True
 
+function Test-WtSemicolonsEscaped([string]$Text) { return -not [regex]::IsMatch($Text, '(?<!\\);') }
+function Expand-WtSemicolon([string]$Text) { return ($Text -replace '\\;', ';') }
+
 $plan = Get-ClaudeLaunchPlan -Account personal -ProjectsRoot 'C:\Projects'
 Check 'personal title' $plan.Title 'Claude Code (Personal)'
 Check 'personal plan is ready' $plan.Ok True
 $wt = Format-ClaudeWindowsTerminalArgs $plan
-Check 'windows terminal runs powershell -NoExit' ($wt -match '--title "Claude Code \(Personal\)"' -and $wt -match '-d "C:\\Projects"' -and $wt -match 'powershell.exe -NoExit -Command' -and $wt -match [regex]::Escape($personal)) True
+Check 'windows terminal runs powershell -NoExit' ($wt -match '--title "Claude Code \(Personal\)"' -and $wt -match '-d "C:\\Projects"' -and $wt -match 'powershell.exe -NoExit -Command') True
+Check 'personal wt has no bare semicolon' (Test-WtSemicolonsEscaped $wt) True
+Check 'personal wt keeps claude after the config dir' ((Expand-WtSemicolon $wt) -match "\.claude-personal'; claude") True
+Check 'personal wt leaves `$HOME for the child PowerShell' ($wt.Contains('$HOME')) True
 
 $none = Get-ClaudeLaunchPlan -Account work -Wsl -ProjectsRoot 'C:\Projects' -WslDistros @()
 Check 'no distro does not start' $none.Ok False
@@ -39,7 +45,21 @@ Check 'default distro is the first' $wslPlan.Distro 'Ubuntu'
 Check 'wsl title' $wslPlan.Title 'Claude Code WSL (Personal)'
 Check 'wsl cd path' $wslPlan.WslPath '/mnt/d/Work'
 $wslArgs = Format-ClaudeWindowsTerminalArgs $wslPlan
-Check 'wsl args use --cd and bash' ($wslArgs -match 'wsl.exe -d "Ubuntu" --cd "/mnt/d/Work"' -and $wslArgs -match 'bash -lc' -and $wslArgs -match 'claude; exec bash') True
+Check 'wsl args use --cd and bash' ($wslArgs -match 'wsl.exe -d "Ubuntu" --cd "/mnt/d/Work"' -and $wslArgs -match 'bash -lc' -and $wslArgs -match 'claude\\; exec bash') True
+Check 'wsl personal wt has no bare semicolon' (Test-WtSemicolonsEscaped $wslArgs) True
+Check 'wsl personal full command survives' ((Expand-WtSemicolon $wslArgs).Contains('mkdir -p \"$HOME/.claude-personal\" && export CLAUDE_CONFIG_DIR=\"$HOME/.claude-personal\"; claude; exec bash')) True
+Check 'wsl personal leaves literal $HOME for bash' ($wslArgs.Contains('$HOME/.claude-personal')) True
+Check 'wsl personal is not this process home' ($wslArgs.Contains([string]$HOME)) False
+
+$workPlan = Get-ClaudeLaunchPlan -Account work -ProjectsRoot 'C:\Projects'
+$workWt = Format-ClaudeWindowsTerminalArgs $workPlan
+Check 'work wt has no bare semicolon' (Test-WtSemicolonsEscaped $workWt) True
+Check 'work wt keeps claude after the clear' ((Expand-WtSemicolon $workWt) -match 'SilentlyContinue; claude') True
+$workWsl = Get-ClaudeLaunchPlan -Account work -Wsl -ProjectsRoot 'D:\Work' -WslDistros @('Ubuntu')
+$workWslWt = Format-ClaudeWindowsTerminalArgs $workWsl
+Check 'wsl work wt has no bare semicolon' (Test-WtSemicolonsEscaped $workWslWt) True
+Check 'wsl work full command survives' ((Expand-WtSemicolon $workWslWt) -match 'unset CLAUDE_CONFIG_DIR; claude; exec bash') True
+Check 'wsl work does not export the personal config dir' ($workWslWt -notmatch 'export CLAUDE_CONFIG_DIR') True
 
 $tk = Import-PowerShellDataFile -LiteralPath (Join-Path $repo 'toolkit.psd1')
 $picked = Select-ToolkitShortcuts $tk.Shortcuts @()

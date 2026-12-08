@@ -53,6 +53,7 @@ if ($plan.Wsl) {
         Write-Host 'wsl.exe was not found. Claude Code was not started.'
         exit 0
     }
+    # Single-quoted -f so $HOME in the bash command is not expanded before WSL.
     $bash = ([string]$plan.ShellCommand) -replace '"', '\"'
     $arg = '-d "{0}" --cd "{1}" -- bash -lc "{2}"' -f $plan.Distro, $plan.WslPath, $bash
     Start-Process -FilePath $wsl -ArgumentList $arg

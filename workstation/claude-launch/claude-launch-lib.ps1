@@ -166,6 +166,8 @@ function Resolve-ShortcutIconLocation($Icon, [string]$Shell32, [string]$UserProf
 }
 
 function Get-ClaudeShellCommand([string]$Account, [bool]$Wsl) {
+    # Single-quoted on purpose. $HOME here is for bash (the WSL home, ~/.claude-personal), not this process.
+    # Do not move these strings into double quotes: PowerShell would expand $HOME before WSL sees it.
     if ($Wsl) {
         if ($Account -eq 'personal') {
             return 'mkdir -p "$HOME/.claude-personal" && export CLAUDE_CONFIG_DIR="$HOME/.claude-personal"; claude; exec bash'
@@ -222,14 +224,18 @@ function Get-ClaudeLaunchPlan {
 function Format-ClaudeWindowsTerminalArgs($Plan) {
     $title = ([string]$Plan.Title) -replace '"', ''
     if ($Plan.Wsl) {
+        # Keep $HOME literal (single-quoted -f). Bash expands it to the WSL home.
         $bash = ([string]$Plan.ShellCommand) -replace '"', '\"'
         $distro = ([string]$Plan.Distro) -replace '"', ''
         $path = ([string]$Plan.WslPath) -replace '"', ''
-        return ('--title "{0}" wsl.exe -d "{1}" --cd "{2}" -- bash -lc "{3}"' -f $title, $distro, $path, $bash)
+        $line = '--title "{0}" wsl.exe -d "{1}" --cd "{2}" -- bash -lc "{3}"' -f $title, $distro, $path, $bash
+    } else {
+        $root = ([string]$Plan.ProjectsRoot) -replace '"', ''
+        $cmd = [string]$Plan.ShellCommand
+        $line = '--title "{0}" -d "{1}" powershell.exe -NoExit -Command "{2}"' -f $title, $root, $cmd
     }
-    $root = ([string]$Plan.ProjectsRoot) -replace '"', ''
-    $cmd = [string]$Plan.ShellCommand
-    return ('--title "{0}" -d "{1}" powershell.exe -NoExit -Command "{2}"' -f $title, $root, $cmd)
+    # Windows Terminal splits on ';' even inside quotes, and drops the rest. Its escape is '\;'.
+    return ([regex]::Replace([string]$line, '(?<!\\);', '\;'))
 }
 
 function Find-WindowsTerminal {
