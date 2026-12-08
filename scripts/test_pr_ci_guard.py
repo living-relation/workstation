@@ -1,0 +1,355 @@
+"""Tests for hooks/pr-ci-guard.py and the pr-base-watch workflow template (D-2026-12-08-pr-ci-guard).
+
+GitHub is faked: a small gh stand-in answers `gh api <path>` from a JSON fixture and logs every call. Temp git
+repos only; nothing reaches the network.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / "hooks" / "pr-ci-guard.py"
+LAUNCHER = ROOT / "hooks" / "run-py.sh"
+TEMPLATE = ROOT / "skills" / "git-checker" / "hooks" / "pr-base-watch.yml"
+OWN_COPY = ROOT / ".github" / "workflows" / "pr-base-watch.yml"
+
+FAKE_GH = textwrap.dedent('''
+    import json, os, subprocess, sys
+    args = sys.argv[1:]
+    assert args and args[0] == "api", args
+    method, path, jq, fields, i = "GET", None, None, [], 1
+    while i < len(args):
+        a = args[i]
+        if a in ("-H", "-X", "--jq", "-f", "-F", "--method"):
+            v = args[i + 1]
+            if a in ("-X", "--method"): method = v
+            elif a == "--jq": jq = v
+            elif a in ("-f", "-F"): fields.append(v)
+            i += 2
+            continue
+        path = a
+        i += 1
+    with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"method": method, "path": path, "fields": fields}) + "\\n")
+    fixture = json.load(open(os.environ["FAKE_GH_FIXTURE"], encoding="utf-8"))
+    key = path if method == "GET" else method + " " + path
+    if key not in fixture:
+        sys.stderr.write("gh: Not Found (HTTP 404)\\n")
+        sys.exit(1)
+    body = json.dumps(fixture[key])
+    if jq:
+        out = subprocess.run(["jq", "-r", jq], input=body, capture_output=True, text=True)
+        sys.stdout.write(out.stdout)
+        sys.exit(out.returncode)
+    sys.stdout.write(body)
+''')
+
+O, R, N, SHA, BR = "acme", "widget", 7, "a" * 40, "feat/x"
+
+
+def pr_fixture(*, checks=(("test", "completed", "success"),), statuses=(), mergeable=True, behind=0,
+               base="main", state="open"):
+    pre = f"repos/{O}/{R}"
+    return {
+        f"{pre}/pulls?state=open&head={O}:feat%2Fx&per_page=5": [{"number": N}] if state == "open" else [],
+        f"{pre}/pulls/{N}": {
+            "state": state, "number": N, "mergeable": mergeable,
+            "mergeable_state": "dirty" if mergeable is False else "clean",
+            "html_url": f"https://github.com/{O}/{R}/pull/{N}",
+            "head": {"sha": SHA, "ref": BR}, "base": {"ref": base},
+        },
+        f"{pre}/commits/{SHA}/check-runs?per_page=100": {"check_runs": [
+            {"name": n, "status": s, "conclusion": c if s == "completed" else None} for n, s, c in checks]},
+        f"{pre}/commits/{SHA}/status": {"statuses": [{"context": n, "state": s} for n, s in statuses]},
+        f"{pre}/compare/{base}...{SHA}": {"behind_by": behind},
+    }
+
+
+class GuardBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="prguard-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.fake = self.tmp / "fake_gh.py"
+        self.fake.write_text(FAKE_GH, encoding="utf-8")
+        self.log = self.tmp / "gh.log"
+        self.fixture = self.tmp / "fixture.json"
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        self._git("init", "-q", "-b", "main")
+        self._git("config", "user.email", "t@example.com")
+        self._git("config", "user.name", "t")
+        self._git("commit", "-q", "--allow-empty", "-m", "init")
+        self._git("remote", "add", "origin", f"https://github.com/{O}/{R}.git")
+        self._git("checkout", "-q", "-b", BR)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("WORKSTATION_PR_GUARD", "CURSOR_"))}
+        self.env.update({
+            "WORKSTATION_PR_GUARD_GH": str(self.fake), "FAKE_GH_LOG": str(self.log),
+            "FAKE_GH_FIXTURE": str(self.fixture), "WORKSTATION_PR_GUARD_STATE_DIR": str(self.tmp / "state"),
+            "WORKSTATION_PR_GUARD_RETRY_SECONDS": "0",
+        })
+
+    def _git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+
+    def set_fixture(self, data):
+        self.fixture.write_text(json.dumps(data), encoding="utf-8")
+
+    def calls(self):
+        if not self.log.exists():
+            return []
+        return [json.loads(x) for x in self.log.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+    def run_hook(self, mode, payload, env=None):
+        e = dict(self.env, **(env or {}))
+        p = subprocess.run([sys.executable, str(HOOK), mode], input=json.dumps(payload), capture_output=True,
+                           text=True, env=e, timeout=60)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+    def stop(self, session="s1", **extra):
+        payload = {"session_id": session, "cwd": str(self.repo), "hook_event_name": "Stop", **extra}
+        return self.run_hook("stop", payload)
+
+
+class StopMode(GuardBase):
+    def test_green_up_to_date_pr_stops_quietly(self):
+        self.set_fixture(pr_fixture())
+        self.assertEqual(self.stop(), (0, "", ""))
+
+    def test_failing_check_blocks_with_its_name(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"), ("lint", "completed", "success"))))
+        code, out, _ = self.stop()
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual(data["decision"], "block")
+        self.assertIn("unit (failure)", data["reason"])
+        self.assertNotIn("lint", data["reason"])
+
+    def test_timed_out_check_and_failed_status_block(self):
+        self.set_fixture(pr_fixture(checks=(("pdf", "completed", "timed_out"),), statuses=(("ci/legacy", "error"),)))
+        reason = json.loads(self.stop()[1])["reason"]
+        self.assertIn("pdf (timed_out)", reason)
+        self.assertIn("ci/legacy (error)", reason)
+
+    def test_conflict_blocks_with_merge_steps(self):
+        self.set_fixture(pr_fixture(mergeable=False, behind=2))
+        reason = json.loads(self.stop()[1])["reason"]
+        self.assertIn("Merge conflict with main", reason)
+        self.assertNotIn("update-branch", reason)
+
+    def test_base_moved_blocks_green_pr(self):
+        self.set_fixture(pr_fixture(behind=3))
+        reason = json.loads(self.stop()[1])["reason"]
+        self.assertIn("main moved 3 commit(s)", reason)
+        self.assertIn(f"pulls/{N}/update-branch", reason)
+
+    def test_pending_checks_do_not_block(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),), statuses=(("ci", "pending"),)))
+        self.assertEqual(self.stop(), (0, "", ""))
+
+    def test_block_limit_then_one_notice_then_quiet(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        for _ in range(3):
+            self.assertEqual(json.loads(self.stop()[1])["decision"], "block")
+        notice = json.loads(self.stop()[1])
+        self.assertNotIn("decision", notice)
+        self.assertIn("after 3 tries", notice["systemMessage"])
+        self.assertEqual(self.stop(), (0, "", ""))
+        # another session gets its own count
+        self.assertEqual(json.loads(self.stop(session="s2")[1])["decision"], "block")
+
+    def test_new_head_or_new_base_move_resets_the_limit(self):
+        self.set_fixture(pr_fixture(behind=1))
+        for _ in range(3):
+            self.stop()
+        self.set_fixture(pr_fixture(behind=2))
+        self.assertEqual(json.loads(self.stop()[1])["decision"], "block")
+
+    def test_no_open_pr_or_unreachable_repo_is_quiet(self):
+        self.set_fixture(pr_fixture(state="closed"))
+        self.assertEqual(self.stop(), (0, "", ""))
+        self.set_fixture({})  # every gh call fails (404)
+        self.assertEqual(self.stop(), (0, "", ""))
+
+    def test_trunk_branch_makes_no_github_calls(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        self._git("checkout", "-q", "main")
+        self.assertEqual(self.stop(), (0, "", ""))
+        self.assertEqual(self.calls(), [])
+
+    def test_cwd_above_repos_scans_child_repos(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        self.assertEqual(json.loads(self.run_hook("stop", payload)[1])["decision"], "block")
+
+    def test_cursor_gets_followup_message(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        payload = {"conversation_id": "c1", "cwd": str(self.repo), "loop_count": 0}
+        data = json.loads(self.run_hook("stop", payload)[1])
+        self.assertIn("unit (failure)", data["followup_message"])
+
+    def test_off_switch(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        code, out, _ = self.run_hook("stop", {"session_id": "s", "cwd": str(self.repo)},
+                                     env={"WORKSTATION_PR_GUARD": "off"})
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(self.calls(), [])
+
+    def test_missing_gh_is_quiet(self):
+        code, out, _ = self.run_hook("stop", {"cwd": str(self.repo)},
+                                     env={"WORKSTATION_PR_GUARD_GH": str(self.tmp / "no-such-gh")})
+        self.assertEqual((code, out), (0, ""))
+
+
+class MergeMode(GuardBase):
+    def merge(self, command=None, tool="Bash", tool_input=None):
+        payload = {"cwd": str(self.repo), "hook_event_name": "PreToolUse", "tool_name": tool,
+                   "tool_input": tool_input if tool_input is not None else {"command": command}}
+        return self.run_hook("merge", payload)
+
+    def test_api_merge_of_green_current_pr_passes(self):
+        self.set_fixture(pr_fixture())
+        code, _, err = self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge -f merge_method=squash")
+        self.assertEqual((code, err), (0, ""))
+
+    def test_api_merge_blocked_when_base_moved(self):
+        self.set_fixture(pr_fixture(behind=1))
+        code, _, err = self.merge(f"gh api --method PUT repos/{O}/{R}/pulls/{N}/merge -f sha={SHA}")
+        self.assertEqual(code, 2)
+        self.assertIn("merge blocked", err)
+        self.assertIn("update-branch", err)
+
+    def test_merge_blocked_while_checks_pending(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "queued", None),)))
+        code, _, err = self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge")
+        self.assertEqual(code, 2)
+        self.assertIn("Checks still running: unit", err)
+
+    def test_read_only_merge_endpoint_is_not_checked(self):
+        self.set_fixture(pr_fixture(behind=1))
+        self.assertEqual(self.merge(f"gh api repos/{O}/{R}/pulls/{N}/merge")[0], 0)
+        self.assertEqual(self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/update-branch")[0], 0)
+        self.assertEqual(self.calls(), [])
+
+    def test_gh_pr_merge_uses_cwd_repo_and_branch(self):
+        self.set_fixture(pr_fixture(mergeable=False))
+        code, _, err = self.merge("gh pr merge --squash")
+        self.assertEqual(code, 2)
+        self.assertIn("Merge conflict", err)
+        code, _, _ = self.merge(f"gh pr merge {N} -R {O}/{R} --squash")
+        self.assertEqual(code, 2)
+
+    def test_github_mcp_merge_tool(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        code, _, err = self.merge(tool="mcp__github__merge_pull_request",
+                                  tool_input={"owner": O, "repo": R, "pullNumber": N})
+        self.assertEqual(code, 2)
+        self.assertIn("unit (failure)", err)
+
+    def test_other_commands_make_no_calls(self):
+        self.set_fixture(pr_fixture(behind=1))
+        self.assertEqual(self.merge("git merge origin/main")[0], 0)
+        self.assertEqual(self.calls(), [])
+
+
+@unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs a POSIX sh")
+class Launcher(GuardBase):
+    def test_launcher_passes_stdin_stdout(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        payload = json.dumps({"session_id": "L", "cwd": str(self.repo)})
+        p = subprocess.run(["sh", str(LAUNCHER), str(HOOK), "stop"], input=payload, capture_output=True,
+                           text=True, env=self.env, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["decision"], "block")
+
+    def test_launcher_without_python_is_silent(self):
+        empty = self.tmp / "emptybin"
+        empty.mkdir()
+        sh = shutil.which("sh")
+        p = subprocess.run([sh, str(LAUNCHER), str(HOOK), "stop"], input="{}", capture_output=True, text=True,
+                           env={"PATH": str(empty)}, timeout=30)
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+
+class Wiring(unittest.TestCase):
+    def test_hooks_json_runs_guard_on_stop_and_merge(self):
+        claude = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        stop = [h["command"] for g in claude["Stop"] for h in g["hooks"] if "pr-ci-guard.py" in h["command"]]
+        self.assertEqual(len(stop), 1)
+        self.assertIn("run-py.sh", stop[0])
+        self.assertTrue(stop[0].endswith(" stop"))
+        pre = [(g.get("matcher"), h["command"]) for g in claude["PreToolUse"] for h in g["hooks"]
+               if "pr-ci-guard.py" in h["command"]]
+        self.assertEqual(len(pre), 1)
+        self.assertIn("Bash", pre[0][0])
+        self.assertTrue(pre[0][1].endswith(" merge"))
+        cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
+        cstop = [h for h in cursor["stop"] if "pr-ci-guard.py" in h["command"]]
+        self.assertEqual(len(cstop), 1)
+        self.assertTrue(cstop[0]["command"].endswith(" stop"))
+
+    def test_workflow_copy_matches_template(self):
+        self.assertEqual(OWN_COPY.read_bytes(), TEMPLATE.read_bytes())
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("jq") and os.name != "nt", "needs bash and jq")
+class BaseWatchWorkflow(GuardBase):
+    """Runs the template's shell step against the fake gh (sleep removed)."""
+
+    def run_step(self, fixture, head_pattern=""):
+        import yaml  # dev dependency (pyproject); CI has it
+        step = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))["jobs"]["watch"]["steps"][0]
+        script = step["run"].replace("sleep 20", "true").replace("sleep 10", "true")
+        bindir = self.tmp / "bin"
+        bindir.mkdir(exist_ok=True)
+        gh = bindir / "gh"
+        gh.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{self.fake}" "$@"\n', encoding="utf-8")
+        gh.chmod(0o755)
+        self.set_fixture(fixture)
+        env = dict(self.env, PATH=f"{bindir}{os.pathsep}{os.environ['PATH']}", REPO=f"{O}/{R}", BASE="main",
+                   NEW_SHA="b" * 40, HEAD_PATTERN=head_pattern)
+        work = self.tmp / "work"
+        work.mkdir(exist_ok=True)
+        p = subprocess.run(["bash", "-c", script], cwd=work, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return [c for c in self.calls() if c["method"] == "POST"]
+
+    def base_fixture(self, **kw):
+        fx = pr_fixture(**kw)
+        fx[f"repos/{O}/{R}/pulls?state=open&base=main&per_page=100"] = [{"number": N, "head": {"ref": BR}}]
+        fx[f"repos/{O}/{R}/issues/{N}/comments?per_page=100"] = []
+        fx[f"POST repos/{O}/{R}/issues/{N}/comments"] = {"id": 1}
+        return fx
+
+    def test_behind_pr_gets_one_comment(self):
+        posts = self.run_step(self.base_fixture(behind=2))
+        self.assertEqual(len(posts), 1)
+        body = posts[0]["fields"][0]
+        self.assertIn(f"<!-- pr-base-watch:behind:{SHA} -->", body)
+        self.assertIn("update-branch", body)
+
+    def test_conflict_comment(self):
+        posts = self.run_step(self.base_fixture(mergeable=False, behind=1))
+        self.assertIn(f"pr-base-watch:conflict:{SHA}", posts[0]["fields"][0])
+
+    def test_up_to_date_pr_gets_nothing(self):
+        self.assertEqual(self.run_step(self.base_fixture()), [])
+
+    def test_existing_marker_is_not_repeated(self):
+        fx = self.base_fixture(behind=2)
+        fx[f"repos/{O}/{R}/issues/{N}/comments?per_page=100"] = [{"body": f"<!-- pr-base-watch:behind:{SHA} -->"}]
+        self.assertEqual(self.run_step(fx), [])
+
+    def test_head_pattern_skips_other_branches(self):
+        self.assertEqual(self.run_step(self.base_fixture(behind=2), head_pattern="^claude/"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

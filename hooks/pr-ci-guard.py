@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard).
+
+Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly.
+
+    python hooks/pr-ci-guard.py stop    < Stop payload        (Claude Stop, Cursor stop)
+    python hooks/pr-ci-guard.py merge   < PreToolUse payload  (Claude PreToolUse on Bash and the GitHub MCP merge tool)
+
+stop: for each git repo at the session's cwd (or, when the cwd is not a repo, each repo one folder below it),
+  finds the open PR whose head branch is the checked-out branch, and blocks the turn from ending when:
+  - a check run or commit status on the PR head failed (failure, timed_out, cancelled, startup_failure,
+    action_required, error),
+  - the PR has a merge conflict with its base,
+  - the base branch moved since the PR head was tested (compare behind_by > 0): the green checks ran on an
+    older base, so another PR merging first can hide a failure.
+  Pending checks never block (the PR subscription or a check-in wakes the agent when they finish).
+  Loop limit: each problem (repo, PR, head sha, problem, behind count) blocks at most
+  WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
+  with one systemMessage, so a problem the agent cannot fix (needs the owner) never loops the session.
+merge: blocks (exit 2) a PR merge call while that PR has failing or pending checks, a conflict, or a base
+  that moved since its checks ran. Recognised: `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge`, and the
+  GitHub MCP merge_pull_request tool.
+
+GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only: it never pushes,
+comments or re-runs anything. Fails open: no gh, no network, an unreachable repo (for example a repo the
+session's token cannot see) or any error means exit 0 with no output.
+Off switch for the owner only: WORKSTATION_PR_GUARD=off. Test seam: WORKSTATION_PR_GUARD_GH (a gh
+command; a path ending in .py runs with this Python).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+BAD_CONCLUSIONS = {"failure", "timed_out", "cancelled", "startup_failure", "action_required"}
+BAD_STATUSES = {"failure", "error"}
+TRUNKS = {"main", "master"}
+GH_TIMEOUT = 15
+
+
+def _gh_cmd() -> list[str] | None:
+    seam = os.environ.get("WORKSTATION_PR_GUARD_GH", "").strip()
+    if seam:
+        return [sys.executable, seam] if seam.lower().endswith(".py") else [seam]
+    found = shutil.which("gh")
+    return [found] if found else None
+
+
+def gh_api(path: str):
+    cmd = _gh_cmd()
+    if not cmd:
+        return None
+    try:
+        proc = subprocess.run(
+            cmd + ["api", "-H", "Accept: application/vnd.github+json", path],
+            capture_output=True, text=True, timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    try:
+        return json.loads(proc.stdout or "null")
+    except ValueError:
+        return None
+
+
+def git(cwd: Path, *args: str) -> str | None:
+    try:
+        proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=10,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def parse_slug(url: str | None) -> tuple[str, str] | None:
+    """owner/repo from a remote URL: https, ssh (git@host:owner/repo) or a proxy URL ending in /owner/repo."""
+    if not url:
+        return None
+    url = url.strip()
+    if url.endswith(".git"):
+        url = url[:-4]
+    m = re.match(r"^[\w.-]+@[\w.-]+:(.+)$", url)
+    path = m.group(1) if m else re.sub(r"^[a-zA-Z][\w+.-]*://[^/]*/", "", url)
+    parts = [p for p in path.split("/") if p]
+    if len(parts) < 2:
+        return None
+    owner, repo = parts[-2], parts[-1]
+    ok = re.compile(r"^[A-Za-z0-9_.-]+$")
+    return (owner, repo) if ok.match(owner) and ok.match(repo) else None
+
+
+def find_repos(cwd: Path) -> list[Path]:
+    top = git(cwd, "rev-parse", "--show-toplevel")
+    if top:
+        return [Path(top)]
+    out = []
+    try:
+        for child in sorted(cwd.iterdir()):
+            if child.is_dir() and (child / ".git").exists():
+                out.append(child)
+            if len(out) >= 10:
+                break
+    except OSError:
+        pass
+    return out
+
+
+def check_state(owner: str, repo: str, sha: str) -> tuple[list[str], list[str]]:
+    failing, pending = [], []
+    runs = gh_api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100")
+    for run in (runs or {}).get("check_runs", []) or []:
+        name = run.get("name") or "check"
+        if run.get("status") != "completed":
+            pending.append(name)
+        elif (run.get("conclusion") or "") in BAD_CONCLUSIONS:
+            failing.append(f"{name} ({run.get('conclusion')})")
+    status = gh_api(f"repos/{owner}/{repo}/commits/{sha}/status")
+    for st in (status or {}).get("statuses", []) or []:
+        name = st.get("context") or "status"
+        if st.get("state") in BAD_STATUSES:
+            failing.append(f"{name} ({st.get('state')})")
+        elif st.get("state") == "pending":
+            pending.append(name)
+    return failing, pending
+
+
+def inspect_pr(owner: str, repo: str, number: int) -> dict | None:
+    pr = gh_api(f"repos/{owner}/{repo}/pulls/{number}")
+    if not isinstance(pr, dict) or pr.get("state") != "open":
+        return None
+    if pr.get("mergeable") is None:  # GitHub computes it on first read
+        time.sleep(float(os.environ.get("WORKSTATION_PR_GUARD_RETRY_SECONDS", "2")))
+        pr = gh_api(f"repos/{owner}/{repo}/pulls/{number}") or pr
+    head = (pr.get("head") or {}).get("sha") or ""
+    base = (pr.get("base") or {}).get("ref") or ""
+    if not head or not base:
+        return None
+    failing, pending = check_state(owner, repo, head)
+    cmp = gh_api(f"repos/{owner}/{repo}/compare/{quote(base, safe='/')}...{head}")
+    behind = int((cmp or {}).get("behind_by") or 0)
+    conflict = pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty"
+    return {
+        "owner": owner, "repo": repo, "number": number, "url": pr.get("html_url") or "",
+        "head_sha": head, "head_ref": (pr.get("head") or {}).get("ref") or "", "base": base,
+        "failing": failing, "pending": pending, "conflict": conflict, "behind": behind,
+    }
+
+
+def open_pr_for_branch(owner: str, repo: str, branch: str) -> int | None:
+    prs = gh_api(f"repos/{owner}/{repo}/pulls?state=open&head={owner}:{quote(branch, safe='')}&per_page=5")
+    if isinstance(prs, list) and prs:
+        return int(prs[0].get("number"))
+    return None
+
+
+def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
+    o, r, n, base = info["owner"], info["repo"], info["number"], info["base"]
+    where = f"{o}/{r} PR #{n} ({info['head_ref']} -> {base}) {info['url']}".rstrip()
+    lines = [f"- {where}"]
+    if info["failing"]:
+        lines.append(f"  * Failing checks: {', '.join(info['failing'])}. Read the failed job's log "
+                     f"(gh api repos/{o}/{r}/commits/{info['head_sha']}/check-runs, then the run's jobs and logs), "
+                     "fix the cause and push. A slow or flaky test is a bug to fix (for example a time limit "
+                     "that is too tight), not a reason to re-run until green. Re-run alone only when the log "
+                     "shows a GitHub or network outage.")
+    if info["conflict"]:
+        lines.append(f"  * Merge conflict with {base}: git fetch origin {base} && git merge origin/{base}, "
+                     "resolve, run the tests, push.")
+    elif info["behind"] > 0:
+        lines.append(f"  * {base} moved {info['behind']} commit(s) since this PR was tested, so its green checks "
+                     f"ran on an older base. Update it: gh api -X PUT repos/{o}/{r}/pulls/{n}/update-branch "
+                     f"(then git pull --ff-only), or git fetch origin {base} && git merge origin/{base} and push. "
+                     "CI re-runs on the new result; fix anything it finds.")
+    if for_merge and info["pending"] and not info["failing"]:
+        lines.append(f"  * Checks still running: {', '.join(info['pending'][:8])}. Wait for them to finish green.")
+    return lines
+
+
+def blocking(info: dict) -> bool:
+    return bool(info["failing"] or info["conflict"] or info["behind"] > 0)
+
+
+def problem_key(info: dict) -> str:
+    kinds = "+".join(k for k, on in (("failing", info["failing"]), ("conflict", info["conflict"]),
+                                       ("behind", info["behind"] > 0)) if on)
+    return f"{info['owner']}/{info['repo']}#{info['number']}@{info['head_sha']}:{kinds}:{info['behind']}"
+
+
+def counts_path(session: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session or "nosession")[:80]
+    root = Path(os.environ.get("WORKSTATION_PR_GUARD_STATE_DIR") or Path(tempfile.gettempdir()) / "workstation-pr-guard")
+    return root / f"{safe}.json"
+
+
+def load_counts(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_counts(path: Path, data: dict) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def is_cursor(payload: dict) -> bool:
+    return bool(os.environ.get("CURSOR_VERSION") or "cursor_version" in payload or "conversation_id" in payload)
+
+
+def disabled() -> bool:
+    return os.environ.get("WORKSTATION_PR_GUARD", "").strip().lower() in {"off", "0", "false", "no"}
+
+
+def run_stop(payload: dict) -> int:
+    cwd = Path(payload.get("cwd") or os.getcwd())
+    found = []
+    for repo_dir in find_repos(cwd):
+        branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
+        if not branch or branch == "HEAD" or branch in TRUNKS:
+            continue
+        slug = parse_slug(git(repo_dir, "remote", "get-url", "origin"))
+        if not slug:
+            continue
+        number = open_pr_for_branch(slug[0], slug[1], branch)
+        if number is None:
+            continue
+        info = inspect_pr(slug[0], slug[1], number)
+        if info and blocking(info):
+            found.append(info)
+    if not found:
+        return 0
+    max_blocks = int(os.environ.get("WORKSTATION_PR_GUARD_MAX_BLOCKS", "3") or 3)
+    path = counts_path(str(payload.get("session_id") or payload.get("conversation_id") or ""))
+    counts = load_counts(path)
+    block, spent = [], []
+    for info in found:
+        key = problem_key(info)
+        if counts.get(key, 0) < max_blocks:
+            counts[key] = counts.get(key, 0) + 1
+            block.append(info)
+        elif not counts.get(key + ":warned"):
+            counts[key + ":warned"] = 1
+            spent.append(info)
+    save_counts(path, counts)
+    if block:
+        lines = ["pr-ci-guard: you own this open PR until it merges, and it is not mergeable as it stands. "
+                 "Fix it before you end your turn (D-2026-12-08-pr-ci-guard):"]
+        for info in block:
+            lines.extend(fix_lines(info))
+        lines.append("If you truly cannot fix it now (it needs the owner's decision or access you lack), say so "
+                     f"plainly in your reply with the PR link; this guard stops asking after {max_blocks} tries "
+                     "per problem.")
+        msg = "\n".join(lines)
+        out = {"followup_message": msg} if is_cursor(payload) else {"decision": "block", "reason": msg}
+        print(json.dumps(out))
+        return 0
+    if not spent:
+        return 0
+    names = ", ".join(f"{i['owner']}/{i['repo']} #{i['number']}" for i in spent)
+    if not is_cursor(payload):
+        print(json.dumps({"systemMessage": f"pr-ci-guard: {names} still has failing checks, a conflict or a stale "
+                                           f"base after {max_blocks} tries. The agent should say why in its reply."}))
+    return 0
+
+
+MERGE_API = re.compile(r"repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pulls/(\d+)/merge(?![\w/-])")
+PUT_FLAG = re.compile(r"(?:-X\s*|--method[=\s]+)['\"]?PUT\b", re.IGNORECASE)
+GH_PR_MERGE = re.compile(r"\bgh\s+pr\s+merge\b([^;&|\n]*)")
+
+
+def merge_targets(payload: dict) -> list[tuple[str, str, int | None]]:
+    tool = str(payload.get("tool_name") or "")
+    ti = payload.get("tool_input") or {}
+    if tool.endswith("merge_pull_request"):
+        try:
+            return [(str(ti["owner"]), str(ti["repo"]), int(ti.get("pullNumber") or ti.get("pull_number")))]
+        except (KeyError, TypeError, ValueError):
+            return []
+    cmd = str(ti.get("command") or "")
+    out: list[tuple[str, str, int | None]] = []
+    if PUT_FLAG.search(cmd):
+        out.extend((m.group(1), m.group(2), int(m.group(3))) for m in MERGE_API.finditer(cmd))
+    for m in GH_PR_MERGE.finditer(cmd):
+        args = m.group(1)
+        rm = re.search(r"(?:-R|--repo)[=\s]+['\"]?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", args)
+        nm = re.search(r"(?:^|\s)#?(\d+)(?=\s|$)", args)
+        if rm:
+            out.append((rm.group(1), rm.group(2), int(nm.group(1)) if nm else None))
+        else:
+            out.append(("", "", int(nm.group(1)) if nm else None))
+    return out
+
+
+def run_merge(payload: dict) -> int:
+    targets = merge_targets(payload)
+    if not targets:
+        return 0
+    cwd = Path(payload.get("cwd") or os.getcwd())
+    problems = []
+    for owner, repo, number in targets:
+        if not owner:
+            slug = parse_slug(git(cwd, "remote", "get-url", "origin"))
+            if not slug:
+                continue
+            owner, repo = slug
+        if number is None:
+            branch = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+            number = open_pr_for_branch(owner, repo, branch) if branch and branch != "HEAD" else None
+            if number is None:
+                continue
+        info = inspect_pr(owner, repo, number)
+        if info and (blocking(info) or info["pending"]):
+            problems.append(info)
+    if not problems:
+        return 0
+    lines = ["pr-ci-guard: merge blocked. Merge only when every check on the PR head passed, there is no "
+             "conflict, and the checks ran on the current base (D-2026-12-08-pr-ci-guard):"]
+    for info in problems:
+        lines.extend(fix_lines(info, for_merge=True))
+    sys.stderr.write("\n".join(lines) + "\n")
+    return 2
+
+
+def main(argv: list[str]) -> int:
+    mode = argv[1] if len(argv) > 1 else "stop"
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        if not isinstance(payload, dict):
+            payload = {}
+    except (OSError, ValueError):
+        payload = {}
+    if disabled() or not _gh_cmd():
+        return 0
+    try:
+        if mode == "merge":
+            return run_merge(payload)
+        return run_stop(payload)
+    except Exception:  # fail open: a guard bug must never trap a session
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

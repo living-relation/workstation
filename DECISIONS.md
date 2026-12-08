@@ -392,3 +392,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** dropping the semicolons by encoding the command (the argument would no longer show the command it runs); leaving the separator unescaped.
 - **Supersedes:** the Windows Terminal command-line shape in D-2026-12-07-claude-code-shortcuts. The shortcuts, accounts, and WSL behavior stay.
 - **Reopen if:** Windows Terminal stops treating `;` as a separator, or a quoted semicolon starts reaching the shell unchanged.
+
+## D-2026-12-08-pr-ci-guard: the agent that opens a PR fixes its CI failures and conflicts, also after a base move
+- **Status:** accepted, 2026-12-08 (the user)
+- **Source:** the user, 2026-12-08, Spark Robotic Projects thread: "Can you create a hook that forces a ci failure to be fixed? Even if it only appears after an earlier pr gets merged before it?" and "build it so that it's something that can go into the workstation repo". The user had found four red or conflicted PRs by hand that day, one with a PDF test over its 5 s limit.
+- **Context:** agents opened PRs and moved on. A red check, or a conflict or hidden failure that appeared only after another PR merged into the base, sat until the user noticed. The PowerShell hooks print nothing in Linux cloud sessions (D-2026-11-24-no-powershell-quiet), where most PR work happens. A hook runs only when its session acts, so a base move needs a wake-up from outside.
+- **Decision:**
+  - `hooks/pr-ci-guard.py` (Python, through `hooks/run-py.sh`; Cursor runs it with python): on Stop it blocks the turn from ending while the session's own open PR (matched by the checked-out branch) has a failed check or status, a merge conflict, or a base that moved since it was tested. On PreToolUse it blocks a merge call while the PR has failing or pending checks, a conflict, or a moved base. REST `gh api` only; read-only; fails open.
+  - Loop limit: each problem (PR, head commit, problem, behind count) blocks at most 3 times per session, then one notice goes to the user and the stop goes through. A new push or a new base move starts a new count.
+  - Wake-up: `instructions/projects-AGENTS.md` says to watch every PR one opens (PR activity subscription, else a check-in schedule). The optional workflow template `skills/git-checker/hooks/pr-base-watch.yml` comments once per PR head and problem when the trunk moves, so the subscribed session wakes. This repo runs its own copy; other repos get it through state-init on the owner's yes.
+  - Off switch for the owner only: `WORKSTATION_PR_GUARD=off`.
+- **Rejected:** blocking on pending checks (it would loop while CI runs); blocking without a limit (a fix that needs the owner would trap the session); re-running checks or pushing `update-branch` from the workflow (re-runs test the old merge commit, and pushes made with the workflow token start no CI); GitHub merge queue (not available for user-owned repos); a PowerShell hook (silent in cloud sessions).
+- **Reopen if:** Claude Code adds a base-branch event to PR subscriptions, cloud sessions ship PowerShell, or the 3-try limit lets real failures slip through.

@@ -455,3 +455,23 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-git-safety-guard.ps1
+  - id: pr-ci-guard
+    script: hooks/pr-ci-guard.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, scripts/test_pr_ci_guard.py]
+    trigger: agent-hook:Stop+PreToolUse (Claude hooks/hooks.json via hooks/run-py.sh, Stop and PreToolUse Bash|mcp__github__merge_pull_request; Cursor hooks/cursor-hooks.json stop)
+    reads: [hook payload on stdin, the checked-out branch and origin remote of the repo at the payload cwd (or of each repo one folder below it), GitHub REST through gh api (PR, check runs, commit status, compare)]
+    writes: [a per-session block counter in the temp folder (workstation-pr-guard/<session>.json)]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_pr_ci_guard.py
+  - id: pr-base-watch
+    script: .github/workflows/pr-base-watch.yml
+    helpers: [skills/git-checker/hooks/pr-base-watch.yml, scripts/test_pr_ci_guard.py]
+    trigger: push to main (this repo); the template goes to other repos through state-init on the owner's yes
+    reads: [open PRs into the pushed branch, their mergeability and compare behind_by, their comments]
+    writes: [PR comment only, one per PR head commit and problem]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_pr_ci_guard.py -k BaseWatch

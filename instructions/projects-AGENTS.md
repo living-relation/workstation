@@ -38,6 +38,7 @@ blocker or a reason to stop.
 - One repo at a time: no batch pull/push/merge scripts or shortcuts.
 - Nothing starts a worker or a remote on its own, and cache pruning is manual. `workstation\maintenance\prune-caches.ps1` asks how many days to keep. It runs `uv --no-config cache prune` so an older uv on PATH is not stopped by this repo's pin, and when `wsl -l -q` lists a distro it also cleans that default user's caches. `install.ps1` does not register a scheduled task; it removes a leftover `Workstation-PruneCaches` task. Decisions D-2026-12-07-prune-caches-manual and D-2026-12-07-prune-uv-and-wsl.
 - After a merge, update local copies with `git pull --ff-only`, never over uncommitted changes.
+- You own the PRs you open until they merge (D-2026-12-08-pr-ci-guard). A failing check, a merge conflict, or a base that moved after your checks ran (another PR merged first) is yours to fix: read the log, fix the cause (a flaky or slow test is a bug, not a reason to re-run), update the branch, let CI re-run. Merge only when every check on the current head passed on the current base. The `pr-ci-guard` hook enforces this on Stop and on merge. After opening a PR, watch it: subscribe to its activity where the session can; where it cannot (a repo reached only through another PC), schedule a check-in every few hours until it merges.
 - Commits use the GitHub noreply address; no personal email in commit metadata.
 
 ## 3. Safety
