@@ -118,6 +118,9 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
 - Fails open: no gh, no network, a repo the token cannot see, or any error is exit 0 with no output. A repo the session
   cannot reach (for example a company repo worked through another PC) is not guarded by the hook there; see the
   check-in rule in `instructions/projects-AGENTS.md` section 2.
+- Branch mode (D-2026-12-08-branch-modes, `repo-profile.json` at the repo root or in the `workstation.stateDir` folder):
+  in integration mode Stop also checks the batched PR of the integration branch from any branch, and merge blocks a
+  squash or rebase merge of it.
 - Off switch, for the owner only: `WORKSTATION_PR_GUARD=off`.
 - Wake-up after a base move: a hook runs only when a session acts. The optional workflow
   `skills/git-checker/hooks/pr-base-watch.yml` (this repo runs its own copy) comments once per PR head and problem when

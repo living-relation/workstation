@@ -404,3 +404,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Off switch for the owner only: `WORKSTATION_PR_GUARD=off`.
 - **Rejected:** blocking on pending checks (it would loop while CI runs); blocking without a limit (a fix that needs the owner would trap the session); re-running checks or pushing `update-branch` from the workflow (re-runs test the old merge commit, and pushes made with the workflow token start no CI); GitHub merge queue (not available for user-owned repos); a PowerShell hook (silent in cloud sessions).
 - **Reopen if:** Claude Code adds a base-branch event to PR subscriptions, cloud sessions ship PowerShell, or the 3-try limit lets real failures slip through.
+
+## D-2026-12-08-branch-modes: each repo picks integration-branch or short-lived-branch mode once
+- **Status:** accepted, 2026-12-08 (the user)
+- **Source:** the user, 2026-12-08, Spark Robotic Projects: "More merge conflicts after 213. Can we do less merges, more commits into a single PR to reduce the number of merge and branches i have to delete?" and "Let's put that language into workstation, with two modes the user sets at the beginning of a project, or as soon as workstation gets installed or initialized in a project".
+- **Context:** many agent threads each opened a short-lived branch and PR. Each merge into the base left the others conflicted or tested on an old base, and every merged branch had to be deleted. One project moved to one long-lived integration branch to stop that.
+- **Decision:**
+  - `repo-profile.json` holds `branch_mode` (`integration` or `short-lived`), and for integration `integration_branch` and `base_branch`. `scripts/repo_profile.py branch-mode` shows and saves it; saving the stores keeps it. Where state lives in a subfolder (a module of a shared repo), the file sits in that state folder.
+  - The owner picks once: state-init step 1c asks a lettered question with ⭐ (on integration when several agents work the repo at once); session-start asks when it is missing. Until then agents work as short-lived.
+  - Integration mode: every agent commits to the integration branch (own worktree, ff-only pull first); one batched PR into the base; it merges with a merge commit, never squash or rebase; the branch is never deleted and is refreshed from the base by a merge after each batch merges and whenever the base moves. pr-closeout archives the state file only right before the batch merges.
+  - Short-lived mode: one branch and PR per change, deleted after merge (the earlier behaviour).
+  - pr-ci-guard follows the mode: in integration mode it checks the batched PR from any branch in that repo, and blocks a squash or rebase merge of it. The plain-word glossary is in `instructions/projects-AGENTS.md` section 2; safe-repo-preflight, pr-closeout and session-start follow the mode.
+- **Rejected:** one mode for every repo (projects differ); a squash-merged integration PR (the branch could then only be refreshed by a reset and force-push); asking at the PC-level `install.ps1` (it sets up a PC, not a project; the per-project setup is state-init).
+- **Reopen if:** a repo needs both modes at once (for example several integration branches), or GitHub merge queues become available for these repos.

@@ -28,7 +28,8 @@ hygiene, and reports in a few lines. Any repo.
   machine facts, gotchas and external pointers.
 - **SPEC and data change only after the owner's yes.**
 - **Sign every memory note and index line** `-- <agent>, YYYY-MM-DD` (ET dates).
-- **Never force-push, never skip hooks, never merge.** The user merges.
+- **Never force-push, never skip hooks, never merge.** The user merges (unless a repo rule such as merge-when-green says otherwise).
+- **Branch mode** (`repo_profile.py branch-mode`, D-2026-12-08-branch-modes). In integration mode the PR is the one batched PR: run this closeout each time a batch of work lands on it, keep its `State:` line current, and archive the state file only right before the batch merges (step 6). After the merge, refresh the integration branch from the base and start a new `STATE-<slug>.md` on it for the next batch. The batch merges with a merge commit, and the branch is never deleted.
 - **Skip what doesn't apply.** A PR that changes no state (a typo fix, a bot regen) needs no
   graduation. Write `State: no change` and move on.
 
@@ -87,7 +88,7 @@ above is the trigger: run it as soon as you open a PR, or when the user says "ru
 "close out".
 
 ## Not this skill's job
-Merging, deleting branches before the merge, CI babysitting (the app's Auto-fix does that), and
+Merging, deleting branches before the merge, CI fixing (the opening agent owns that until merge; the `pr-ci-guard` hook enforces it), and
 new docs, scripts or gates in a frozen repo. A local `post-merge` hook never archives or edits a
 STATE file on the trunk (it only warns about one left there); archiving the state file is step 6,
 on the PR branch.

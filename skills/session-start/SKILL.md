@@ -44,6 +44,8 @@ Skip: `node_modules`, build output, caches, archive/`old` folders, other worktre
 
 **Orientation cost.** Count auto-loaded files (`AGENTS.md`, rules with no `paths:`, the first 200 lines of the memory index) and every "read X" step in read-first lists. Flag any that load lookup-only content.
 
+7. **Branch mode:** `python <workstation>/scripts/repo_profile.py branch-mode --repo <state folder>`. Work in that mode (D-2026-12-08-branch-modes). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR.
+
 ### 1b. Confirm in 3 lines
 Before anything else, print:
 ```

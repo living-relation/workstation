@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Scan a repo and save what it stores: code, CAD, docs, harness.
+"""Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode.
 
 A clear scan is a proposal. Unclear items are questions; this script does not guess them.
 Answers go in repo-profile.json. A later scan does not overwrite that file, so a rerun matches.
 
   python3 scripts/repo_profile.py scan --repo <dir>
   python3 scripts/repo_profile.py save --repo <dir> --stores code,docs
+  python3 scripts/repo_profile.py branch-mode --repo <dir>        (show; exit 2 when not chosen yet)
+  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
+  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
+
+Branch mode (D-2026-12-08-branch-modes) is the owner's answer, asked once per repo (or per module when the
+state lives in a subfolder: then repo-profile.json sits in that state folder):
+- integration: one long-lived integration branch, one batched PR into the base, merged with a merge commit,
+  refreshed from the base after each merge, never deleted.
+- short-lived: one branch and one PR per change, deleted after merge.
 """
 import argparse
 import json
@@ -32,6 +41,7 @@ CAD_EXT = {
 CAD_DIR_NAMES = {"cad", "drawings"}
 HARNESS_DIR_NAMES = {"harness", "harnesses"}
 PROFILE_NAME = "repo-profile.json"
+BRANCH_MODES = ("integration", "short-lived")
 
 
 def _is_harness_file(name):
@@ -109,11 +119,83 @@ def read_profile(root):
     return [str(item) for item in stores]
 
 
+def read_raw(root):
+    path = profile_path(root)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def write_profile(root, stores):
     path = profile_path(root)
-    payload = {"version": 1, "stores": list(stores)}
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    payload = read_raw(root)  # keep other answers (branch mode)
+    payload["version"] = 1
+    payload["stores"] = list(stores)
+    _write(path, payload)
     return path
+
+
+def _write(path, payload):
+    order = ["version", "stores", "branch_mode", "integration_branch", "base_branch"]
+    ordered = {k: payload[k] for k in order if k in payload}
+    ordered.update({k: v for k, v in payload.items() if k not in ordered})
+    path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
+
+
+def read_branch_mode(root):
+    """(mode, integration_branch, base_branch) from the saved profile, or (None, None, None)."""
+    data = read_raw(root)
+    mode = data.get("branch_mode")
+    if mode not in BRANCH_MODES:
+        return None, None, None
+    return mode, data.get("integration_branch") or None, data.get("base_branch") or None
+
+
+def cmd_branch_mode(root, mode, branch, base, replace):
+    saved = read_branch_mode(root)
+    if mode is None:
+        if saved[0] is None:
+            print("branch mode: not chosen yet; ask the owner once (state-init step 1c), then save it")
+            return 2
+        line = "branch mode: %s" % saved[0]
+        if saved[0] == "integration":
+            line += " (integration branch %s)" % saved[1]
+        if saved[2]:
+            line += ", base %s" % saved[2]
+        print(line)
+        return 0
+    if mode not in BRANCH_MODES:
+        print("unknown mode %s (use %s)" % (mode, ", ".join(BRANCH_MODES)), file=sys.stderr)
+        return 2
+    if mode == "integration" and not branch:
+        print("integration mode needs --branch <integration branch name>", file=sys.stderr)
+        return 2
+    if mode == "short-lived" and branch:
+        print("short-lived mode takes no --branch", file=sys.stderr)
+        return 2
+    wanted = (mode, branch or None, base or None)
+    if saved[0] is not None and saved != wanted and not replace:
+        print("saved branch mode stays (%s); pass --replace to change it" % saved[0], file=sys.stderr)
+        return 3
+    if saved == wanted:
+        print("saved branch mode already matches")
+        return 0
+    data = read_raw(root)
+    data.setdefault("version", 1)
+    for key in ("branch_mode", "integration_branch", "base_branch"):
+        data.pop(key, None)
+    data["branch_mode"] = mode
+    if branch:
+        data["integration_branch"] = branch
+    if base:
+        data["base_branch"] = base
+    _write(profile_path(root), data)
+    print("wrote %s branch mode %s" % (PROFILE_NAME, mode))
+    return 0
 
 
 def parse_stores(text):
@@ -139,6 +221,8 @@ def cmd_scan(root):
             print("  ask: %s — %s" % (name, found["reasons"].get(name, "unclear")))
     else:
         print("unclear: none")
+    mode = read_branch_mode(root)[0]
+    print("branch mode: %s" % (mode or "not chosen yet (ask once, state-init step 1c)"))
     if saved is not None:
         print("saved: %s stores %s" % (PROFILE_NAME, ", ".join(saved) or "(none)"))
         print("rerun uses the saved profile; scan does not overwrite it")
@@ -170,10 +254,13 @@ def cmd_save(root, stores, replace):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Propose and save what a repo stores.")
-    parser.add_argument("command", choices=("scan", "save"))
+    parser.add_argument("command", choices=("scan", "save", "branch-mode"))
     parser.add_argument("--repo", default=".", help="repo root (default: the current directory)")
     parser.add_argument("--stores", help="comma list: code,cad,docs,harness")
     parser.add_argument("--replace", action="store_true", help="overwrite a saved profile")
+    parser.add_argument("--mode", help="branch-mode: integration or short-lived")
+    parser.add_argument("--branch", help="branch-mode integration: the integration branch name")
+    parser.add_argument("--base", help="branch-mode: the base (trunk) branch PRs go into")
     args = parser.parse_args(argv)
     root = Path(args.repo)
     if not root.is_dir():
@@ -181,6 +268,8 @@ def main(argv=None):
         return 2
     if args.command == "scan":
         return cmd_scan(root)
+    if args.command == "branch-mode":
+        return cmd_branch_mode(root, args.mode, args.branch, args.base, args.replace)
     if not args.stores and args.stores != "":
         print("save needs --stores", file=sys.stderr)
         return 2

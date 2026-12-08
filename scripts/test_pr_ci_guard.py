@@ -351,5 +351,52 @@ class BaseWatchWorkflow(GuardBase):
         self.assertEqual(self.run_step(self.base_fixture(behind=2), head_pattern="^claude/"), [])
 
 
+class IntegrationMode(GuardBase):
+    def profile(self, where=None):
+        folder = self.repo / where if where else self.repo
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "repo-profile.json").write_text(json.dumps({
+            "version": 1, "stores": ["code"], "branch_mode": "integration",
+            "integration_branch": BR, "base_branch": "main"}), encoding="utf-8")
+
+    def test_stop_checks_the_shared_pr_from_any_branch(self):
+        self.profile()
+        self._git("checkout", "-q", "main")
+        self.set_fixture(pr_fixture(behind=2))
+        reason = json.loads(self.stop()[1])["reason"]
+        self.assertIn("integration PR", reason)
+        self.assertIn("never a rebase", reason)
+
+    def test_profile_in_state_subfolder(self):
+        self.profile("docs/module")
+        self._git("config", "workstation.stateDir", "docs/module")
+        self._git("checkout", "-q", "main")
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        self.assertEqual(json.loads(self.stop()[1])["decision"], "block")
+
+    def test_short_lived_profile_keeps_trunk_quiet(self):
+        (self.repo / "repo-profile.json").write_text(json.dumps({"branch_mode": "short-lived"}), encoding="utf-8")
+        self._git("checkout", "-q", "main")
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        self.assertEqual(self.stop(), (0, "", ""))
+
+    def test_squash_merge_of_integration_pr_is_blocked(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        cmd = f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge -f merge_method=squash"
+        payload = {"cwd": str(self.repo), "tool_name": "Bash", "tool_input": {"command": cmd}}
+        code, _, err = self.run_hook("merge", payload)
+        self.assertEqual(code, 2)
+        self.assertIn("merge commit", err)
+        payload["tool_input"]["command"] = cmd.replace("squash", "merge")
+        self.assertEqual(self.run_hook("merge", payload)[0], 0)
+
+    def test_squash_of_a_normal_pr_is_fine(self):
+        self.set_fixture(pr_fixture())
+        payload = {"cwd": str(self.repo), "tool_name": "Bash",
+                   "tool_input": {"command": f"gh pr merge {N} --squash"}}
+        self.assertEqual(self.run_hook("merge", payload)[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

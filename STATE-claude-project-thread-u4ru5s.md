@@ -5,7 +5,7 @@ Last_Verified_SHA: 5cf095d
 Updated: 2026-12-08 -- Claude Code
 
 ## Current Goal
-- Objective: pr-ci-guard hook (Stop + merge) and optional pr-base-watch workflow, so the agent that opens a PR fixes its CI failures and conflicts, also after another PR merges first.
+- Objective: pr-ci-guard hook (Stop + merge) and optional pr-base-watch workflow; branch modes (integration vs short-lived) in repo-profile.json, asked once at state-init.
 - Spec_Ref: DECISIONS.md#d-2026-12-08-pr-ci-guard
 
 ## Active Blocker
@@ -18,6 +18,6 @@ Updated: 2026-12-08 -- Claude Code
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-08-pr-ci-guard
+- Latest_ADR: D-2026-12-08-branch-modes
 - Kept_Branches: none
 - Last_Cleanup: 2026-11-17 @ unknown

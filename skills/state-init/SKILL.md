@@ -23,6 +23,10 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
 1b. **Repo profile.** Run `python <workstation>/scripts/repo_profile.py scan --repo <dir>`. It proposes which of code, CAD, docs, and harness this repo stores. If `repo-profile.json` is already committed, use it and do not ask again (a rerun must match). If the scan is clear, put that proposal in the plan and, after the yes, save it on the branch (`repo_profile.py save --stores ...`). If it lists unclear items, ask only those, then save. Do not guess an unclear item.
 2. **Plan.** For each role, list `exists` (already at the template home; point at it), `migrate` (an older agent doc conflicts with the template layout; its content moves into the template home), `create`, or `skip` (not in this profile). Never create a second file for the same role. A conflict with an older `AGENTS.md`, `CLAUDE.md`, decision log, or state, plan, or handoff file is not a blocker and not a reason to stop.
 3. **Ask.** Show the plan and wait for the yes.
+1c. **Branch mode (ask once).** Run `python <workstation>/scripts/repo_profile.py branch-mode --repo <dir>` (exit 2 = not chosen; use the state folder as `--repo` when state lives in a subfolder). If it is not chosen, ask the owner once as a lettered question with ⭐ on your pick, in plain words (glossary: `instructions/projects-AGENTS.md` section 2, D-2026-12-08-branch-modes):
+   - a) integration branch: every agent commits to one long-lived branch; one batched PR into the base, merged with a merge commit, refreshed from the base after each merge, never deleted. Fewer merges, fewer conflicts, no branch clean-up.
+   - b) short-lived branches: one branch and PR per change, deleted after merge. Each change lands on its own, but parallel PRs conflict more.
+   Put ⭐ on a) when several agents or threads work the repo at the same time, else on b). On a) also ask the branch name if no obvious one exists (`feat/<project>` style) and the base. Save the answer on the branch: `repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <base>` (or `--mode short-lived --base <base>`). A rerun uses the saved answer.
 4. **Repo files** (on a branch):
    - **Router (`AGENTS.md`):** if missing, write a short one (read order, map, commands). If it already matches the router, add only what is missing: the role table below, the store pointer line (notes only) from `<workstation>/memory/templates/project-pointer-line.txt`, and the line "No HANDOFF or handoffs/ files; STATE-<slug>.md is the handoff." If it conflicts with that layout, migrate it in the plan. Fold any `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` into it (keep every rule, drop exact duplicates), then delete the CLAUDE file in this PR. That fold is pre-approved.
    - **DECISIONS:** a header and the entry format: ID, Status, Context, Decision, Rejected, Supersedes, Reopen if. Append only.
@@ -51,7 +55,7 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
 | Backlog | `BACKLOG.md` at the repo root | picking the next task, or recording an after-merge step |
 | Notes | store `<project>/INDEX.md` (preferences, machine facts, gotchas; no status) | before asking the maintainer anything |
 | Branch checklist | `TASK.md` at the worktree root, git-ignored | while working the branch |
-| Repo profile | `repo-profile.json` (code / CAD / docs / harness; committed; a rerun uses it) | when rerunning state-init |
+| Repo profile | `repo-profile.json` (code / CAD / docs / harness, and the branch mode; committed; a rerun uses it) | when rerunning state-init |
 | Code map (optional) | `CODE-INDEX.md`, generated; never edited by hand | to find which file does what before searching |
 
 ## Hard rules

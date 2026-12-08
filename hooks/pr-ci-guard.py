@@ -21,6 +21,11 @@ merge: blocks (exit 2) a PR merge call while that PR has failing or pending chec
   that moved since its checks ran. Recognised: `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge`, and the
   GitHub MCP merge_pull_request tool.
 
+Branch mode (repo-profile.json at the repo root, or in the state folder named by git config workstation.stateDir /
+env WORKSTATION_STATE_DIR; D-2026-12-08-branch-modes): in integration mode every session in that repo shares the
+one batched PR from the integration branch, so stop also checks that PR whatever branch is checked out, and merge
+blocks a squash or rebase merge of it (it must be a merge commit, so the branch can be refreshed by fast-forward).
+
 GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only: it never pushes,
 comments or re-runs anything. Fails open: no gh, no network, an unreachable repo (for example a repo the
 session's token cannot see) or any error means exit 0 with no output.
@@ -115,6 +120,23 @@ def find_repos(cwd: Path) -> list[Path]:
     return out
 
 
+def branch_profile(repo_dir: Path) -> dict:
+    """The saved branch mode: {"mode", "integration_branch", "base_branch"} or {}."""
+    places = [repo_dir]
+    sub = os.environ.get("WORKSTATION_STATE_DIR") or git(repo_dir, "config", "--get", "workstation.stateDir")
+    if sub:
+        places.insert(0, repo_dir / sub)
+    for place in places:
+        try:
+            data = json.loads((place / "repo-profile.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("branch_mode") in ("integration", "short-lived"):
+            return {"mode": data["branch_mode"], "integration_branch": data.get("integration_branch") or "",
+                    "base_branch": data.get("base_branch") or ""}
+    return {}
+
+
 def check_state(owner: str, repo: str, sha: str) -> tuple[list[str], list[str]]:
     failing, pending = [], []
     runs = gh_api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100")
@@ -176,6 +198,10 @@ def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
     if info["conflict"]:
         lines.append(f"  * Merge conflict with {base}: git fetch origin {base} && git merge origin/{base}, "
                      "resolve, run the tests, push.")
+    elif info["behind"] > 0 and info.get("integration"):
+        lines.append(f"  * {base} moved {info['behind']} commit(s) since this integration PR was tested. Refresh the "
+                     f"integration branch: git fetch origin {base} && git merge origin/{base} (a merge, never a rebase "
+                     "or force-push), run the tests, push. CI re-runs; fix anything it finds.")
     elif info["behind"] > 0:
         lines.append(f"  * {base} moved {info['behind']} commit(s) since this PR was tested, so its green checks "
                      f"ran on an older base. Update it: gh api -X PUT repos/{o}/{r}/pulls/{n}/update-branch "
@@ -229,18 +255,26 @@ def run_stop(payload: dict) -> int:
     cwd = Path(payload.get("cwd") or os.getcwd())
     found = []
     for repo_dir in find_repos(cwd):
-        branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
-        if not branch or branch == "HEAD" or branch in TRUNKS:
-            continue
         slug = parse_slug(git(repo_dir, "remote", "get-url", "origin"))
         if not slug:
             continue
-        number = open_pr_for_branch(slug[0], slug[1], branch)
-        if number is None:
-            continue
-        info = inspect_pr(slug[0], slug[1], number)
-        if info and blocking(info):
-            found.append(info)
+        heads = []
+        branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
+        if branch and branch != "HEAD" and branch not in TRUNKS:
+            heads.append(branch)
+        prof = branch_profile(repo_dir)
+        if prof.get("mode") == "integration" and prof.get("integration_branch") not in ("", None, *heads):
+            heads.append(prof["integration_branch"])  # the shared batched PR is every session's to keep green
+        seen = set()
+        for head in heads:
+            number = open_pr_for_branch(slug[0], slug[1], head)
+            if number is None or number in seen:
+                continue
+            seen.add(number)
+            info = inspect_pr(slug[0], slug[1], number)
+            if info and blocking(info):
+                info["integration"] = head == prof.get("integration_branch")
+                found.append(info)
     if not found:
         return 0
     max_blocks = int(os.environ.get("WORKSTATION_PR_GUARD_MAX_BLOCKS", "3") or 3)
@@ -282,6 +316,17 @@ PUT_FLAG = re.compile(r"(?:-X\s*|--method[=\s]+)['\"]?PUT\b", re.IGNORECASE)
 GH_PR_MERGE = re.compile(r"\bgh\s+pr\s+merge\b([^;&|\n]*)")
 
 
+SQUASH_OR_REBASE = re.compile(r"merge_method[=\s'\"]+(squash|rebase)|--(squash|rebase)\b", re.IGNORECASE)
+
+
+def merge_style(payload: dict) -> str:
+    ti = payload.get("tool_input") or {}
+    if str(payload.get("tool_name") or "").endswith("merge_pull_request"):
+        return str(ti.get("merge_method") or ti.get("mergeMethod") or "merge").lower()
+    m = SQUASH_OR_REBASE.search(str(ti.get("command") or ""))
+    return (m.group(1) or m.group(2)).lower() if m else "merge"
+
+
 def merge_targets(payload: dict) -> list[tuple[str, str, int | None]]:
     tool = str(payload.get("tool_name") or "")
     ti = payload.get("tool_input") or {}
@@ -310,7 +355,7 @@ def run_merge(payload: dict) -> int:
     if not targets:
         return 0
     cwd = Path(payload.get("cwd") or os.getcwd())
-    problems = []
+    problems, styles = [], []
     for owner, repo, number in targets:
         if not owner:
             slug = parse_slug(git(cwd, "remote", "get-url", "origin"))
@@ -323,14 +368,26 @@ def run_merge(payload: dict) -> int:
             if number is None:
                 continue
         info = inspect_pr(owner, repo, number)
-        if info and (blocking(info) or info["pending"]):
+        if not info:
+            continue
+        prof = branch_profile(cwd) if parse_slug(git(cwd, "remote", "get-url", "origin")) == (owner, repo) else {}
+        integration = prof.get("mode") == "integration" and info["head_ref"] == prof.get("integration_branch")
+        info["integration"] = integration
+        style = merge_style(payload)
+        if integration and style in ("squash", "rebase"):
+            styles.append(f"- {owner}/{repo} PR #{number} is the integration PR (branch {info['head_ref']}). Merge it "
+                          f"with a merge commit (merge_method=merge), not {style}, so the integration branch can be "
+                          f"refreshed from {info['base']} by fast-forward and is never deleted (D-2026-12-08-branch-modes).")
+        if blocking(info) or info["pending"]:
             problems.append(info)
-    if not problems:
+    if not problems and not styles:
         return 0
     lines = ["pr-ci-guard: merge blocked. Merge only when every check on the PR head passed, there is no "
-             "conflict, and the checks ran on the current base (D-2026-12-08-pr-ci-guard):"]
+             "conflict, and the checks ran on the current base (D-2026-12-08-pr-ci-guard):"] if problems else [
+             "pr-ci-guard: merge blocked:"]
     for info in problems:
         lines.extend(fix_lines(info, for_merge=True))
+    lines.extend(styles)
     sys.stderr.write("\n".join(lines) + "\n")
     return 2
 
