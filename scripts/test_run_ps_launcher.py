@@ -178,7 +178,11 @@ def test_every_claude_hook_command_goes_through_the_launcher():
     ]
     assert commands
     for command in commands:
-        assert command.startswith('sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh" '), command
+        # PowerShell hooks go through run-ps.sh; Python hooks (pr-ci-guard) through run-py.sh.
+        if ".py\"" in command:
+            assert command.startswith('sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh" '), command
+        else:
+            assert command.startswith('sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh" '), command
         assert "powershell" not in command and "pwsh" not in command, command
 
 

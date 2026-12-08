@@ -100,3 +100,29 @@ pre-commit pack runs `sot_guard.py check`: there a failure blocks the commit.
 Tests: `powershell -NoProfile -File hooks/tests/test-state-protected-files-guard.ps1`,
 `powershell -NoProfile -File hooks/tests/test-state-sot-hooks.ps1`,
 `python -m pytest -q scripts/test_run_ps_launcher.py`.
+
+## PR CI guard (`pr-ci-guard.py`, `run-py.sh`)
+
+Decision D-2026-12-08-pr-ci-guard: the agent that opened a PR owns it until it merges. Python, not PowerShell, so it
+runs in Linux cloud sessions too; `run-py.sh` picks python3, else python, else `py -3`, and exits 0 quietly when none
+works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only.
+- **Stop** (Claude `Stop`, Cursor `stop` with `loop_limit` 1, one follow-up per stop): for the repo at the session's cwd (or each repo one
+  folder below it), the open PR of the checked-out branch blocks the turn from ending while a check or status on its
+  head failed, it has a merge conflict, or its base moved since it was tested (`behind_by` > 0: green checks on an
+  older base can hide a failure that another PR's merge caused). Pending checks never block. Each problem blocks at
+  most `WORKSTATION_PR_GUARD_MAX_BLOCKS` (default 3) times per session; then one `systemMessage` tells the user and
+  the stop goes through, so a problem only the owner can solve never loops the session.
+- **Merge** (Claude `PreToolUse` on `Bash` and `mcp__github__merge_pull_request`): exit 2 blocks
+  `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
+  checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).
+- Fails open: no gh, no network, a repo the token cannot see, or any error is exit 0 with no output. A repo the session
+  cannot reach (for example a company repo worked through another PC) is not guarded by the hook there; see the
+  check-in rule in `instructions/projects-AGENTS.md` section 2.
+- Branch mode (D-2026-12-08-branch-modes, `repo-profile.json` at the repo root or in the `workstation.stateDir` folder):
+  in integration mode Stop also checks the batched PR of the integration branch from any branch, and merge blocks a
+  squash or rebase merge of it.
+- Off switch, for the owner only: `WORKSTATION_PR_GUARD=off`.
+- Wake-up after a base move: a hook runs only when a session acts. The optional workflow
+  `skills/git-checker/hooks/pr-base-watch.yml` (this repo runs its own copy) comments once per PR head and problem when
+  the trunk moves and leaves an open PR conflicted or tested on an older base; the comment is a PR event that wakes
+  the subscribed session.

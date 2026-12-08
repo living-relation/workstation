@@ -58,6 +58,11 @@
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/cursor/run-handoff-at-80.ps1\"",
         "timeout": 10,
         "loop_limit": 1
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" stop",
+        "timeout": 60,
+        "loop_limit": 1
       }
     ],
     "preCompact": [
