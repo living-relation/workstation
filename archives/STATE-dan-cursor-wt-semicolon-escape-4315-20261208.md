@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: dan_cursor/wt-semicolon-escape-4315
-Last_Verified_SHA: none
+Last_Verified_SHA: 85001e8
 Updated: 2026-12-08 -- Cursor
 
 ## Current Goal
