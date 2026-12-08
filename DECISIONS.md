@@ -381,3 +381,14 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** switching to the uv that `setup.ps1` downloads under `.tools` (that would ignore the uv that is actually first on PATH); running `uv self update` (that would change a uv that belongs to another tool).
 - **Supersedes:** the "uv cache prune and npm cache verify stay as they are" sentence of D-2026-12-07-prune-caches-manual, only for how uv is launched and for the added WSL clean. The rest of that decision stays.
 - **Reopen if:** uv stops treating `--no-config` as "do not read pyproject.toml", or a distro we care about has no bash.
+
+## D-2026-12-08-wt-semicolon: Windows Terminal arguments escape semicolons
+- **Status:** accepted, 2026-12-08 (the user)
+- **Source:** the user, after the generated shortcuts failed: Windows Terminal 1.25 treats `;` as its own command separator even inside quotes, so the text after the first `;` never reaches PowerShell or bash.
+- **Context:** `Format-ClaudeWindowsTerminalArgs` put the whole launch command in one quoted `wt.exe` argument. Personal then ran only the `CLAUDE_CONFIG_DIR` assignment. `claude` never started. WSL tabs exited, and the window title became the leftover text. The WSL personal command uses `$HOME` so bash sets `CLAUDE_CONFIG_DIR` to the WSL home (`~/.claude-personal`). That `$HOME` must stay literal: the command is built in single quotes and passed through `-f`, so PowerShell does not expand `$` or `~` before WSL sees it.
+- **Decision:**
+  - `Format-ClaudeWindowsTerminalArgs` escapes every `;` as `\;`, the escape Windows Terminal documents. The shell command itself is unchanged. A direct PowerShell or `wsl.exe` launch (when `wt.exe` is missing) is not escaped, because those programs do not split on `;`.
+  - Tests require the `wt` argument to have no unescaped `;`, and require the full command (including `claude`, and the literal `$HOME/.claude-personal` for Personal WSL) to be present once `\;` is read back as `;`.
+- **Rejected:** dropping the semicolons by encoding the command (the argument would no longer show the command it runs); leaving the separator unescaped.
+- **Supersedes:** the Windows Terminal command-line shape in D-2026-12-07-claude-code-shortcuts. The shortcuts, accounts, and WSL behavior stay.
+- **Reopen if:** Windows Terminal stops treating `;` as a separator, or a quoted semicolon starts reaching the shell unchanged.
