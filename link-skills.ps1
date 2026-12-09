@@ -11,7 +11,7 @@
 # plus a junction for a skill that now has a claude.ai synced copy (the link only).
 # -Retire: skill names that were merged or removed; a same-name link in -Targets is removed (the link only) and a
 # same-name real folder (an old copy of a workstation skill) is deleted. -Unlink: folders (default ~\.cursor\skills) where an old junction into -From
-# is removed (the link only, never its target); anything else there is never touched. Stops if a skill name is in two sources. Output: one object per link (Path, Target, Action). install.ps1 runs it.
+# is removed (the link only, never its target); anything else there is never touched. Stops if a skill name is in two sources. Output: one object per link (Path, Target, Action).
 [CmdletBinding(SupportsShouldProcess = $true)]
 param([string[]]$From = @((Join-Path $PSScriptRoot 'skills')),
       [string[]]$Targets = @("$env:USERPROFILE\.claude\skills"),

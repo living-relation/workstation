@@ -26,4 +26,5 @@ Claude Code reaches that folder through its project junction (`autoMemoryDirecto
 - Store unreachable (PC offline, cloud session): live state is still in the repo; only notes are missing.
 - Memory and note files are local only. Never commit them to git.
 - Project-specific rules stay in each repo's own files. Cursor keeps its own memory.
+- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need the owner's yes.
 <!-- /shared-memory:v1 -->

@@ -521,3 +521,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The `handoff/` hook folder keeps its name for now; the rename is a BACKLOG item (it touches manifests and tests).
 - **Rejected:** appending a `[closed]` line per item (doubles a file that is already mostly history); deleting the records outright (the archive keeps them searchable).
 - **Reopen if:** a PC needs a step the catch-up line does not cover.
+
+## D-2026-12-09-no-backups-dedupe: last backup wording removed; one home for each universal rule
+- **Status:** accepted, 2026-12-09 (the user's audit of both plugin repos; ⭐ picks A1 a to A4 a taken under the user's delegation)
+- **Decision:**
+  - The no-backups rule is one line in every paste-in instruction file and in the injected shared-memory block, so every session sees it.
+  - MIGRATION and REORGANIZE keep no copy of anything they retire (`_bridge`, `_workstation` are deleted after the user's yes, not moved to `_archive` or `_scratch`). The Desktop-shortcut copy in D-2026-12-07-claude-code-shortcuts is superseded: the link is replaced with no copy kept (what `install.ps1` already does).
+  - The question format lives only in `memory/templates/questions.md` (injected each session). The concise and coordinator-kit skills point to it; the paste-in texts keep their own one-line version because they are pasted, not read from the repo.
+  - `skills/EXCLUDE.txt` lives only here, beside its one reader `link-skills.ps1` (install does not run it; it has its own automation entry).
+  - `git-safety-guard` warns (never blocks) on `git branch -D` and `git worktree remove --force`: bulk cleanup commands such as the third-party `/clean_gone` go against D-2026-12-09-agent-cleanup-scope. A warn, not a deny, so an agent can still remove its own squash-merged branch.
+  - The Cursor copy skips the PC-only items `.tools` and `local.toml`.
+- **Rejected:** blocking `branch -D` outright (squash merges leave branches git calls unmerged, so an agent could not clean its own); keeping `EXCLUDE.txt` in handbuilt-cad (nothing there reads it).
+- **Reopen if:** a session copies files aside again, or a second reader of `EXCLUDE.txt` appears.

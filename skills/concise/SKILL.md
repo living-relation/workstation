@@ -27,9 +27,7 @@ One reply per turn, sent only once the information is in hand: never several rep
 - **Next**: what Claude will do next, one line each, or one bullet with the items joined by " · ".
 - **❓ Open**: every unanswered question (earlier ones too), at the very end. One line each, in this exact shape:
   `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
-  - **ID:** exactly two characters, one capital letter and one digit 1-9 (A1 to A9, then B1 ...; decision D-2026-11-25-question-ids). Never longer, never a bare number, never a number added to it (no `1. A1`, no `A10`, no numbered list).
-  - **Choices:** one lower-case letter each, a) b) c), on the same line, separated by " · ".
-  - **Recommendation:** ⭐ right after the recommended choice's letter and before its words (`a) ⭐ <option>`), every time and only there (decision D-2026-11-28-rec-marker), plus a 2-4 word reason in brackets only when it helps decide. No "(rec)", "Recommended" or bold instead.
+  - IDs, choices and the ⭐ follow the question rule (`memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
 
 Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
 

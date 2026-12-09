@@ -140,5 +140,5 @@ Claude Code projects keep their per-project pointer line from step d.
 
 ## Done
 
-Tell the user: what was backed up (and where), what was merged, what was skipped, transcript-only
+Tell the user: what was merged, what was skipped, transcript-only
 findings waiting for them, and which originals can be cleaned up once they OK it.

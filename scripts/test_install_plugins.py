@@ -26,8 +26,8 @@ OPEN = 'Start-Process "https://claude.ai/customize/plugins"'
 CURSOR = (
     'New-Item -ItemType Directory -Force -Path '
     '"$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core" | Out-Null; '
-    "Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -ne '.git' "
-    "-and $_.Name -ne '.venv' } | ForEach-Object { Copy-Item -LiteralPath "
+    "Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', "
+    "'.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath "
     '$_.FullName -Destination '
     '"$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core" '
     "-Recurse -Force }"
@@ -127,7 +127,7 @@ class InstallPluginsDocs(unittest.TestCase):
         agent = (
             "Install the workstation-core Cursor plugin from "
             "https://github.com/living-relation/workstation: if it is not cloned yet, "
-            "clone it into my projects folder; then copy the repo (without .git and .venv) "
+            "clone it into my projects folder; then copy the repo (without .git, .venv, .tools and local.toml) "
             "to ~/.cursor/plugins/local/workstation-core, replacing any old copy. "
             "Tell me when done so I can fully quit and reopen Cursor."
         )

@@ -6,7 +6,7 @@ Goal: make the Projects root match this layout. Projects root = the `-ProjectsRo
     active\     live AND finished projects (anything the user may still use or look at), including the
                 workstation repo clone: the Workstation toolkit runs straight from it
     _archive\   layout folder only (this cleanup adds nothing to it)
-    _scratch\   temporary files (stays empty after setup, except retire records like bridge-retired-*)
+    _scratch\   temporary files (stays empty after setup)
     _claude\    shared memory, Cursor's copy, sync scripts
     _refs\      optional: reference material, vendor docs, third-party clones (only if the user wants it)
     .cursor\    Cursor project settings at the Projects root (if present)
@@ -90,13 +90,13 @@ deletes a project or repo; the user decides.
 
 Do this only after old automations are off and Start Cursor workers works from the workstation repo clone
 (`active\workstation\shortcuts\`). For `_workstation`, first run Stop Cursor workers so no worker runs from it, and
-re-point anything that still names it (Health check and preflight list what is left). The steps below use
-`_bridge`; for `_workstation` move it to `_archive\<yyyy-MM-dd>\_workstation` instead (the user's yes first).
+re-point anything that still names it (Health check and preflight list what is left). The same steps apply to
+both folders. No copy is kept (D-2026-12-08-no-backups), the same as `cleanup-legacy.ps1` for the old runtime folders.
 
-1. Copy the live `_bridge` folder to `_scratch\bridge-retired-<yyyyMMdd>` as a record only.
-2. Then delete the live `_bridge` folder.
-3. If a Workstation shortcut fails afterward, do NOT restore `_bridge`, do NOT copy that scratch
-   folder back, and do NOT point shortcuts at it. Fix the new setup and report what failed.
+1. Show the user the folder and ask for their yes.
+2. Delete the live folder. Nothing is copied aside first.
+3. If a Workstation shortcut fails afterward, do NOT recreate the old folder or point shortcuts at it.
+   Fix the new setup and report what failed.
 
 ## Step 4: update memory names and other pointers to match
 
@@ -119,8 +119,8 @@ are not a letter or digit becomes `-` (for example `My Project.v2` -> `my-projec
    - any scheduled task whose action still points at the old path.
    List each path you changed.
 4. Old paths inside Cursor or Claude settings (recent folders, workspaces) may break; list them for the user.
-5. Tell the user what moved, which empty organizational folders were removed, that `_bridge` was
-   retired to `_scratch\bridge-retired-<yyyyMMdd>`, and anything left for them to choose.
+5. Tell the user what moved, which empty organizational folders were removed, that `_bridge` and
+   `_workstation` were deleted, and anything left for them to choose.
    Confirm the Projects root matches the end-state list above.
 
 ## Step 5: one AGENTS.md (CLAUDE.md merged into it)

@@ -1,7 +1,8 @@
 # PreToolUse guard for shell commands: blocks git commands that skip safety steps.
 # Deny: --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes
 # (--force, --force-with-lease, -f, +refspec), commits while on main/master, and pushes to main/master.
-# Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only.
+# Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only, and `git branch -D` /
+# `git worktree remove --force` (merged-branch cleanup is left to GitHub/Claude; only your own merged leftovers).
 # Quoted text is ignored, so a commit message that mentions --no-verify is allowed.
 # Only the owner can run a blocked command, outside the agent. There is no bypass switch.
 # Usage (tests): pipe a hook payload JSON on stdin.
@@ -91,6 +92,9 @@ function Find-GitSafetyIssue {
     }
     if ($isCommit -and $Branch -match '^(main|master)$') {
       $deny = "the current branch is $Branch; make a feature branch first (git switch -c <name>)"; break
+    }
+    if ($git -cmatch '\sbranch\s(.*\s)?(-D|--delete\s+--force|--force\s+--delete)\s' -or $git -match '(?i)\sworktree\s+remove\s(.*\s)?(--force|-f)\s') {
+      $warn = 'force-deleting a branch or worktree loses unmerged work; delete only a branch or worktree you made whose PR merged, never in bulk (no /clean_gone)'
     }
     if ($isPull -and $git -notmatch '(?i)\s--ff-only(\s|=)') {
       $warn = 'git pull without --ff-only can create a merge commit or rewrite local work; the workstation rule is git pull --ff-only'

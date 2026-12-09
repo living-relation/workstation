@@ -68,6 +68,10 @@ Check 'warn pull without --ff-only' ((Warn 'git pull') -match 'ff-only')
 Check 'warn pull --rebase' ((Warn 'git pull --rebase origin main') -match 'ff-only')
 Check 'no warn pull --ff-only' (-not (Warn 'git pull --ff-only'))
 Check 'warn is not a deny' (-not (Deny 'git pull'))
+Check 'warn branch -D' ((Warn 'git branch -D old') -match 'clean_gone')
+Check 'warn worktree remove --force' ((Warn 'git worktree remove --force ../wt') -match 'clean_gone')
+Check 'no warn branch -d' (-not (Warn 'git branch -d old'))
+Check 'branch -D is not a deny' (-not (Deny 'git branch -D old'))
 
 # --- process: real branch detection, output shapes ---
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("git-guard-" + [guid]::NewGuid().ToString('N').Substring(0, 8))

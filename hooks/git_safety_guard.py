@@ -5,7 +5,7 @@ run-ps.sh runs it for the git-safety-guard PreToolUse hook when powershell and p
 Same rules as the PowerShell guard (decision D-2026-12-02-git-safety-guard):
 deny --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes (--force,
 --force-with-lease, --force-if-includes, -f, +refspec), commits while on main/master and pushes to main/master;
-warn only on `git pull` without --ff-only. Quoted text is ignored. Any error allows (exit 0, no output).
+warn only on `git pull` without --ff-only, and on `git branch -D` / `git worktree remove --force`. Quoted text is ignored. Any error allows (exit 0, no output).
 Stdlib only. Usage (tests): pipe a hook payload JSON on stdin.
 """
 import json
@@ -64,6 +64,9 @@ def find_git_safety_issue(command, branch):
                 return 'the current branch is %s; push a feature branch and open a pull request' % branch, warn
         if is_commit and re.match(r'^(main|master)$', branch):
             return 'the current branch is %s; make a feature branch first (git switch -c <name>)' % branch, warn
+        if (re.search(r'\sbranch\s(.*\s)?(-D|--delete\s+--force|--force\s+--delete)\s', git)
+                or re.search(r'(?i)\sworktree\s+remove\s(.*\s)?(--force|-f)\s', git)):
+            warn = ('force-deleting a branch or worktree loses unmerged work; delete only a branch or worktree you made whose PR merged, never in bulk (no /clean_gone)')
         if is_pull and not re.search(r'(?i)\s--ff-only(\s|=)', git):
             warn = ('git pull without --ff-only can create a merge commit or rewrite local work; '
                     'the workstation rule is git pull --ff-only')
