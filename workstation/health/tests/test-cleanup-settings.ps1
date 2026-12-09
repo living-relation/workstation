@@ -62,9 +62,7 @@ New-Item -ItemType Directory -Path $dash | Out-Null
 Set-Content (Join-Path $dash 'keep.txt') 'ok'
 $locked = Join-Path $dash 'server.log'
 Set-Content $locked 'log'
-# Hold an exclusive lock so Get-FileHash in the child process fails ("file in use")
-# on both Windows and Linux. chmod a-r is not available on Windows and does not
-# model a file-in-use skip.
+# Hold an exclusive lock: a file in use must not stop the -WhatIf run (it no longer hashes anything).
 $lockStream = [IO.File]::Open($locked, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
 try {
   $what = & pwsh -NoProfile -File $script -UserHome $w.User -StateDir $w.State -CloneRoot $w.Root -WhatIf 2>&1
@@ -72,7 +70,7 @@ try {
   Check 'whatif exits 0' $LASTEXITCODE 0
   Check 'whatif says not running' ($whatText -match 'not running') True
   Check 'whatif does not invent a stop' ($whatText -match 'WOULD stop') False
-  Check 'whatif skips locked log' ($whatText -match 'skipped hash') True
+  Check 'whatif lists the old folder for delete (no hashing, no backup)' ($whatText -match 'WOULD delete' -and $whatText -notmatch 'hash') True
   Check 'whatif leaves dashboard' (Test-Path $dash) True
 } finally {
   $lockStream.Close()
