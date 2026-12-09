@@ -1,6 +1,6 @@
 ---
 name: "concise"
-description: "Use when the user asks for short, plain answers or turns on concise mode: simple words, scannable summaries with Done / Found / Next / Open headers, no filler, one screen max. On once per session until turned off; new chats start off unless the project prefers it on."
+description: "Use when the user asks for short, plain answers or turns on concise mode: simple words, scannable summaries with Done / Found / Next / Open headers, no filler, one screen max, plus the work-habit principles (prove it works, smallest change, model the domain). On once per session until turned off; new chats start off unless the project prefers it on."
 ---
 
 # Concise
@@ -17,7 +17,7 @@ A plain "be concise" or "shorter" about one answer applies to that reply only; i
 - **"More detail on this":** expand that one reply; the mode stays on.
 - **Long sessions:** if the history or a summary shows it on, it stays on. Don't ask or re-announce.
 - Never carry it into a new chat, and never save it as a standing preference unless the user asks (when they ask to make it persistent for a project, save that in the project's preferences / memory).
-- Applies to chat replies only, not to files, code, commits or documents being written.
+- The reply shape applies to chat replies only, not to files, code, commits or documents being written. The work habits below apply to the work itself.
 
 ## Reply shape (every reply while on)
 One reply per turn, sent only once the information is in hand: never several replies in a row. Use these four bold headers, in this order, each a short bulleted list; leave out a section that has nothing:
@@ -30,6 +30,8 @@ One reply per turn, sent only once the information is in hand: never several rep
   - **ID:** exactly two characters, one capital letter and one digit 1-9 (A1 to A9, then B1 ...; decision D-2026-11-25-question-ids). Never longer, never a bare number, never a number added to it (no `1. A1`, no `A10`, no numbered list).
   - **Choices:** one lower-case letter each, a) b) c), on the same line, separated by " · ".
   - **Recommendation:** ⭐ right after the recommended choice's letter and before its words (`a) ⭐ <option>`), every time and only there (decision D-2026-11-28-rec-marker), plus a 2-4 word reason in brackets only when it helps decide. No "(rec)", "Recommended" or bold instead.
+
+Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
 
 No intro, no TL;DR line, no closing summary, no status footer beyond these sections (this replaces any end-of-turn checklist or emoji footer the user's other preferences ask for, while concise mode is on). Aim for 15 bullets or fewer in the whole reply. A short answer to a direct question can skip the headers.
 
@@ -53,3 +55,18 @@ Example:
 - No filler, no wordiness, and no repeating what a recent reply already said.
 - One screen max: the user should never have to scroll.
 - Keep jargon to a minimum. Give long technical explanations only when the user asks for more detail.
+
+## Work habits (on with concise mode)
+Read `principles/INDEX.md` (next to this file) once when the mode turns on, and read a principle's file in
+full before you apply it. Copied from pstack (MIT, `principles/LICENSE-pstack.txt`) with the clashing lines
+changed. The repo's `AGENTS.md`, its DECISIONS and the workstation rules always win over a principle.
+
+Habits that apply all the time while the mode is on:
+- **Prove it works:** check the real result (run it, read the value, open the file) before saying done.
+- **Smallest change first:** delete before you add; no new layers without a reason.
+- **Name the data shape** before writing logic.
+- **Fix root causes**, not symptoms.
+- **Keep going** on obvious, reversible steps; ask (lettered, ⭐ on your pick) only for big design choices, tradeoffs only the owner can weigh, or steps that cannot be undone.
+- **Small, ordered, tested commits** as you go; no rebasing, no force-push.
+- **No backups** (D-2026-12-08-no-backups).
+- **Plain, unslopped writing**: if an `unslop` skill is installed, use it for replies, docs and PR text.

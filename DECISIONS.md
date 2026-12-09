@@ -499,3 +499,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the "Back up before config changes" rule in `instructions/projects-AGENTS.md`, and the Desktop-link backup exception in D-2026-12-07-claude-code-shortcuts. The no-backups part of D-2026-11-28-maintenance-auto-prune stays and now covers everything.
 - **Rejected:** a capped number of backups; backups only for files outside git.
 - **Reopen if:** a change loses data that is not in git and that a dry-run and the owner's yes would not have caught.
+
+## D-2026-12-09-concise-principles: concise mode also turns on the pstack work-habit principles
+- **Status:** accepted, 2026-12-09 (the user)
+- **Source:** the user, Claude chat on pstack and concise mode, 2026-12-08/09 ET: wants "habits and skills that I normally want applied all the time" from pstack, activated with concise mode by one command (answer C2a: keep `/concise`, add work habits); conflict table notes: pstack's small ordered commits, its stricter merge check and a principles line at the bottom win; the owner's rules win on asking for design decisions, messages, the reply format and STATE handoffs.
+- **Decision:**
+  - The 24 `principle-*` texts from pstack v0.15.51 (Lauren Tan, MIT, github.com/cursor/plugins commit 848dd7c) live in `skills/concise/principles/` as reference files with `INDEX.md` and the license. They are not separate skills.
+  - Changed on copy: never-block-on-the-human (owner still decides big design choices, messages, deletes; no force-push), guard-the-context-window (subagents only when allowed), explain-the-number (no link to a skill not copied), sequence-verifiable-units in the index (commit as you go, never rebase).
+  - Concise mode reads the index once and applies the always-on habits; a reply ends with a `🧭 Principles:` line after Open when a principle changed a choice.
+  - Merging in both branch modes: checks must have run on the current base (D-2026-12-08-pr-ci-guard), not just be green.
+  - Not copied: the poteto-mode router, its playbooks, worker.md, subagent model rules, and pstack's `unslop` (the owner has one installed).
+- **Rejected:** installing all of pstack (its playbooks clash with workstation rules and need Cursor); a separate `/focus` command.
+- **Reopen if:** upstream pstack changes a principle in a way worth taking, or the habits make replies longer than one screen.
