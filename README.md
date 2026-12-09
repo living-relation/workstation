@@ -184,8 +184,8 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
   sign-in item. The same check can be started by hand from Actions: workflow **check-upstream**
   (`workflow_dispatch` only, no cron).
 - Ownership notes: `install.ps1` runs `ownership-notes.ps1`, which adds a README.md/AGENTS.md ("owned by the workstation repo")
-  to each folder it creates (`%LOCALAPPDATA%\Workstation` and its subfolders, `<Projects>\_claude`). In the shared
-  skill folders it adds only `README-workstation.md`, which lists the links this repo owns. Existing files are never changed.
+  to each folder it creates (`%LOCALAPPDATA%\Workstation` and its subfolders, `<Projects>\_claude`). It adds
+  nothing to the shared `~\.claude\skills` folder. Existing files are never changed.
 - Third-party installs: none (decision D-2026-11-26-no-third-party-installs). `install.ps1` installs only workstation-core
   items. It adds no MCP servers to `~/.claude.json`, installs no other Claude plugins and does not set
   `pluginConfigs`; which plugins and MCP servers a PC has is the user's choice. The manual Desktop Commander
