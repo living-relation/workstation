@@ -8,28 +8,6 @@ non-CAD agent skills, and a single pin file (`workstation.lock.yaml`) that says 
 upstream tools to fetch, at which versions. It holds **no CAD code and no models** - those come
 from the repos listed in the pin file.
 
-## Starting work
-
-**Pick up existing work:** open a chat (Grok, Claude Code or Cursor) in the repo's folder and say `run session-start`. It reads AGENTS.md, DECISIONS, SPEC if the repo has one, and STATE, confirms in 3 lines, spots a cut-off last session, and asks before each follow-up.
-
-**Start new work:** create the repo or pick the folder, say `run state-init`, and pick a profile. Full (milestones) gets AGENTS.md, SPEC, DECISIONS, rules, data, and the git hook pack only if you say yes. Full and Toolkit also get STATE, BACKLOG and archives in the repo, plus the `state-files-gate` CI check. Toolkit (shared tools, no milestone) gets AGENTS.md, DECISIONS and rules. Light (small repos) gets AGENTS.md only, and STATE in the repo when work starts. A SoT registry entry is added for each data file the repo treats as a source of truth. It shows a plan before any overwrite, waits for yes, and opens a PR. A file already at its template home stays. An older agent doc that conflicts with the template is migrated into that layout. That conflict is not a blocker and not a reason to stop. Then use session-start each session.
-
-**Bring an existing repo in line with the new agent docs:** 1) `run session-start` (folds any CLAUDE.md into AGENTS.md and deletes it in that PR on the task branch; reports drift), 2) `run state-init` (migrates an older agent doc that conflicts with the template into that layout, and adds only what's missing; a file already at its template home stays; the conflict is not a reason to stop), 3) `repo-cleanup` only if agent, decision, plan, handoff or state files have sprawled or duplicated (asks before deleting superseded docs; git history is the backup). One line: `run session-start, then state-init`.
-
-**During and after a session:**
-
-| Skill | When |
-|---|---|
-| state-closeout | At 80% context, a pivot, a blocker, a milestone, or a PR |
-| agent-handoff-pack | The job moves to a new chat. It forwards to state-closeout handoff, which prints a paste block. The record is the branch's `STATE-<slug>.md` in the repo |
-| coordinator-kit | One chat coordinates a repo's agent work |
-| safe-repo-preflight | Before a change, commit or push |
-| pr-closeout | After a PR opens |
-| debug-root-cause | A bug or a failing test, before a fix |
-| review-feedback | Pull-request review comments, including GitHub Copilot's |
-
-Note: ask for skills by name in plain words. Whether Claude lists them under / with a workstation-core: prefix is unverified. Progress goes only in the repo's STATE file (`STATE.md` on main, `STATE-<slug>.md` committed on a branch and archived as the PR's last commit), never in memory (decision D-2026-11-22-state-in-repo in `DECISIONS.md`).
-
 ## Setup
 ```powershell
 git clone <repo-url> <Projects>\active\workstation
