@@ -2,8 +2,8 @@
 # Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task.
 # Desktop = $true entries are also written to -DesktopDir (default: the real Desktop folder).
 # A WSL entry (Args contains -Wsl) is created only when wsl -l -q lists a distro.
-# A hand-made Desktop link with the same name is copied into %LOCALAPPDATA%\Workstation\backups
-# (SHA256 in HASHES.txt) before it is replaced. -WhatIf changes nothing.
+# A hand-made Desktop link with the same name is replaced; no backup is kept (D-2026-12-08-no-backups).
+# -WhatIf changes nothing.
 # Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1 (no backup kept),
 # and each RetiredShortcuts link in -LinkDir that still runs its listed script (no backup kept).
 param(
@@ -59,29 +59,6 @@ $shell32 = $null
 if ($env:SystemRoot) { $shell32 = Join-Path $env:SystemRoot 'System32\shell32.dll' }
 $userProfile = $env:USERPROFILE
 if (-not $userProfile) { $userProfile = $HOME }
-$stateName = 'Workstation'
-if ($TK.StateFolder) { $stateName = [string]$TK.StateFolder }
-$localApp = $env:LOCALAPPDATA
-if (-not $localApp -and $userProfile) { $localApp = Join-Path $userProfile 'AppData\Local' }
-$backupRoot = $null
-if ($localApp) { $backupRoot = Join-Path (Join-Path $localApp $stateName) 'backups' }
-$script:WsDesktopBackupDir = $null
-function Backup-HandMadeDesktopLink([string]$LnkPath, [string]$Root) {
-    if (-not $script:WsDesktopBackupDir) {
-        $script:WsDesktopBackupDir = Join-Path $Root ('desktop-shortcuts-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-        New-Item -ItemType Directory -Path $script:WsDesktopBackupDir -Force -ErrorAction Stop | Out-Null
-    }
-    $dest = Join-Path $script:WsDesktopBackupDir (Split-Path -Leaf $LnkPath)
-    Copy-Item -LiteralPath $LnkPath -Destination $dest -Force -ErrorAction Stop
-    $hash = (Get-FileHash -LiteralPath $LnkPath -Algorithm SHA256).Hash.ToLower()
-    $line = '{0}  {1}' -f $hash, $LnkPath
-    $hashesPath = Join-Path $script:WsDesktopBackupDir 'HASHES.txt'
-    $prev = ''
-    if (Test-Path -LiteralPath $hashesPath) { $prev = [IO.File]::ReadAllText($hashesPath) }
-    if ($prev -and -not $prev.EndsWith("`n")) { $prev += "`r`n" }
-    [IO.File]::WriteAllText($hashesPath, ($prev + $line + "`r`n"), (New-Object Text.UTF8Encoding $false))
-    Write-Host "backed up $LnkPath -> $dest"
-}
 $wsh = $null
 try { $wsh = New-Object -ComObject WScript.Shell } catch {
     Write-Host 'Shortcut links need Windows. Nothing was created.'
@@ -110,12 +87,8 @@ foreach ($sc in @($TK.Shortcuts)) {
         $lnk = Join-Path $place ($sc.Name + '.lnk')
         $onDesktop = ($DesktopDir -and ($place.TrimEnd('\') -ieq $DesktopDir.TrimEnd('\')))
         if ($onDesktop -and (Test-Path -LiteralPath $lnk) -and -not (Test-GeneratedDesktopLink $wsh $lnk $script)) {
-            if ($WhatIf) { Write-Host "WOULD back up hand-made Desktop link $lnk then replace it" }
-            elseif (-not $backupRoot) { Write-Host "could not back up $lnk (no local app data folder); left it and skipped the new link"; $failed++; continue }
-            else {
-                try { Backup-HandMadeDesktopLink $lnk $backupRoot }
-                catch { Write-Host "could not back up $lnk ($($_.Exception.Message)); left it and skipped the new link"; $failed++; continue }
-            }
+            if ($WhatIf) { Write-Host "WOULD replace hand-made Desktop link $lnk (no backup kept)" }
+            else { Write-Host "replaced hand-made Desktop link $lnk (no backup kept)" }
         }
         if ($WhatIf) { Write-Host "WOULD shortcut $($sc.Name) -> $lnk"; continue }
         if (-not (Test-Path -LiteralPath $place)) { New-Item -ItemType Directory -Path $place -Force | Out-Null }

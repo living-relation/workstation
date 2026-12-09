@@ -26,12 +26,12 @@
     lock block (<!-- app-locks:v1 -->) an older install appended to those files or to <Projects>\AGENTS.md.
   - <Projects>\AGENTS.md (read by every agent, including ones with no hooks) still gets the memory section
     (marker <!-- shared-memory:v1 -->) when missing. uninstall removes only a block this install added.
-  - Keeps no backups (decision D-2026-11-28-maintenance-auto-prune): no .bak files and no <Projects>\_archive
-    backup folder. A JSON write is checked: if the written file does not parse, the original is put back from a
-    temporary copy in %TEMP%, and that copy is deleted either way. The one exception
-    (D-2026-12-07-claude-code-shortcuts): a hand-made Desktop link with the same name as a generated shortcut is
-    copied into %LOCALAPPDATA%\Workstation\backups\desktop-shortcuts-<time> (SHA256 in HASHES.txt) before it is
-    replaced. -WhatIf only reports that.
+  - Keeps no backups (D-2026-11-28-maintenance-auto-prune, D-2026-12-08-no-backups): no .bak files and no
+    backup folders. A JSON write is checked: if the written file does not parse, the original is put back from a
+    temporary copy in %TEMP%, and that copy is deleted either way. A hand-made Desktop link with the same name as a
+    generated shortcut is replaced with no copy kept. Step 9f deletes the backup copies older versions made
+    (~\.skills-backup, compaction-backups, %LOCALAPPDATA%\Workstation\backups, settings.json.bak-*, and
+    workstation-named backup folders in <Projects>\_archive and _scratch). -WhatIf only reports.
   - Installs nothing third-party (decision D-2026-11-26-no-third-party-installs): no MCP servers in ~\.claude.json,
     no other Claude Code plugins, and no pluginConfigs in ~\.claude\settings.json. Which
     plugins and MCP servers a PC has is the user's choice. Anything an older install added stays as it is.
@@ -619,8 +619,8 @@ if ((Test-Path -LiteralPath $launchLib) -and $DesktopDir) {
   $handMade = Get-HandMadeDesktopLinks -DesktopDir $DesktopDir -Shortcuts $TK.Shortcuts -ToolkitDir $BridgeDir
   foreach ($lp in $handMade) {
     if (-not $lp) { continue }
-    if ($WhatIf -or $testMode) { Note 'WOULD' "back up hand-made Desktop link $lp then replace it" }
-    else { Note 'INFO' "hand-made Desktop link will be backed up and replaced: $lp" }
+    if ($WhatIf -or $testMode) { Note 'WOULD' "replace hand-made Desktop link $lp (no backup kept)" }
+    else { Note 'INFO' "hand-made Desktop link will be replaced (no backup kept): $lp" }
   }
 }
 if ($testMode) { Note 'SKIP' "test mode (-UserHome): not running $(Split-Path $shortcutScript -Leaf). It would $shortcutPlan" }
@@ -737,6 +737,28 @@ if ($null -ne $prunePresent) {
       }
     }
   }
+}
+
+# 9f. No backups (D-2026-12-08-no-backups). Delete the backup copies older workstation versions made on this PC.
+#     Only the places and names workstation used; anything else, including a backup folder the owner named, is left.
+#     ~\.claude\compaction-backups\.state is the context-guard hook's live state and stays.
+$oldBackups = New-Object System.Collections.Generic.List[string]
+foreach ($d in @((Join-Path $UserHome '.skills-backup'), (Join-Path $StateDir 'backups'))) {
+  if (Test-Path -LiteralPath $d) { [void]$oldBackups.Add($d) }
+}
+$cbRoot = Join-Path $UserHome '.claude\compaction-backups'
+if (Test-Path -LiteralPath $cbRoot) {
+  foreach ($i in @(Get-ChildItem -LiteralPath $cbRoot -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.state' })) { [void]$oldBackups.Add($i.FullName) }
+}
+foreach ($i in @(Get-ChildItem -LiteralPath (Join-Path $UserHome '.claude') -File -Force -Filter 'settings.json.bak*' -ErrorAction SilentlyContinue)) { [void]$oldBackups.Add($i.FullName) }
+foreach ($sub in '_archive', '_scratch') {
+  $dir = Join-Path $ProjectsRoot $sub
+  if (-not (Test-Path -LiteralPath $dir)) { continue }
+  foreach ($i in @(Get-ChildItem -LiteralPath $dir -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(automation-(un)?install-backup-|memory-backup-|agents-md-merge-|pr\d+-rollout-backup-|reinstall-backup-)' })) { [void]$oldBackups.Add($i.FullName) }
+}
+if ($oldBackups.Count -eq 0) { Note 'OK' 'no old workstation backups on this PC' }
+foreach ($b in $oldBackups) {
+  Invoke-Change "delete old workstation backup $b" { Remove-Item -LiteralPath $b -Recurse -Force -ErrorAction Stop }
 }
 
 # 10. Record the files this run added (uninstall.ps1 removes only files listed here)

@@ -9,7 +9,7 @@ into the ONE shared store that `install.ps1` (workstation setup) set up:
 Notes from other accounts also go into this store unless the user says otherwise.
 
 Hard rules
-- Back up first (step a). Nothing else changes before the backup is verified.
+- No backups (D-2026-12-08-no-backups). The originals stay where they are until the user says OK, so nothing is copied aside first.
 - Never overwrite a note. Never delete an original until the user says OK.
 - Every note and index line you add is signed: `-- Grok Bot (from <source>), yyyy-MM-dd`.
 - Follow pointers one step only.
@@ -22,8 +22,8 @@ Hard rules
 
 The `memory` lines of `preflight-report-*.txt` already list extra memory stores and real folders under
 `~\.claude\projects\*\memory`, plus Cursor skills or rules that hard-code memory paths. Include every one
-of them in the backup and the plan below. A leftover `~\.claude\working-memory` junction is not a conflict
-and is not repaired. If that path is a real folder with notes, back it up and include it (it may be stranded
+of them in the list and the plan below. A leftover `~\.claude\working-memory` junction is not a conflict
+and is not repaired. If that path is a real folder with notes, include it (it may be stranded
 Cowork notes).
 
 ## 0b. List the accounts
@@ -32,15 +32,13 @@ Cowork notes).
 
 For each account below, `~` = that account's `LocalPath`. Reading another account's folders
 needs admin. If access is denied, give the user a ready-to-paste command for an admin PowerShell
-(read and copy only, into the backup folder) and wait for them.
+(read only) and wait for them.
 
-## a. Back up every working-memory folder (memory folders only, not rule files)
+## a. List every working-memory folder (memory folders only, not rule files)
 
-Target: `<Projects>\_scratch\memory-backup-<yyyy-MM-dd>\<account>\<source-label>\`
-
-Back up, for each account, every one of these that exists:
-- `~\.claude\projects\*\memory\` (skip a junction; back up its target once instead)
-- the folder named by `autoMemoryDirectory` in `~\.claude\settings.json` and any `settings.json.bak-*` an older install left (install keeps no backups now), if it is somewhere else
+List, for each account, every one of these that exists (read only, no copies):
+- `~\.claude\projects\*\memory\` (skip a junction; list its target once instead)
+- the folder named by `autoMemoryDirectory` in `~\.claude\settings.json` if it is somewhere else
 - the shared store `<Projects>\_claude\Claude Projects\Working Memory\memory\` (if it already has notes)
 - `<Projects>\_claude\Cursor Notes\` (legacy folder; and, on older installs, `<Projects>\_claude\Cursor Copy of Claude Memory\cursor-notes\` and `claude-chat-summaries\`)
 - Claude desktop app data. Current personal-account location (verified 2026-11-03, Store app 4.4212.0.0,
@@ -53,14 +51,9 @@ Back up, for each account, every one of these that exists:
 - `~\.claude\working-memory` only when it is a real folder with files (a junction is just a leftover link;
   do not follow it into a second copy of the store)
 
-Use `robocopy <src> <dst> /E /XJ /R:1 /W:1` (copies, never moves). Then verify for each pair that the
-file count and total size match:
+Show the user the list with each folder's file count and total size:
 
     (Get-ChildItem -LiteralPath <src> -Recurse -File -Force | Measure-Object Length -Sum)
-    (Get-ChildItem -LiteralPath <dst> -Recurse -File -Force | Measure-Object Length -Sum)
-
-Write `BACKUP-LIST.md` in the backup folder (source -> backup, counts). Show the user the totals.
-Stop if any count does not match.
 
 ## b. Scan (read only)
 
@@ -80,8 +73,8 @@ For each account, look at:
 | every `AGENTS.md` and `CLAUDE.md` under `<Projects>` | project facts that belong in memory (copy facts only; the files stay as they are) |
 
 Tips
-- `.vscdb` files are SQLite and may be locked: copy the file (plus `-wal`/`-shm`) to a temp folder
-  under the backup folder and read the copy (Python `sqlite3`). Look in `ItemTable` / `cursorDiskKV`
+- `.vscdb` files are SQLite and may be locked: copy the file (plus `-wal`/`-shm`) to `%TEMP%`,
+  read the copy, then delete it (Python `sqlite3`). Look in `ItemTable` / `cursorDiskKV`
   for keys that mention memory, composer or chat. Read only.
 - Map every old path to a current `active\` project: the transcript folder name is the old path with
   every non-letter/digit as `-`; `workspace.json` holds a `file:///` folder URI. A project that moved

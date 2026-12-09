@@ -485,3 +485,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** the lock tool, its tests, its rule text, the session-start lock note, the health-check lock view and the memory template are removed here. `install.ps1` removes the marked `<!-- app-locks:v1 -->` block that older installs wrote. Supersedes D-2026-11-24-fusion-desktop-lock and the harness.design lock lines for this repo.
 - **Rejected:** keeping the locks here; keeping a pointer here to the new owner (the user: no pointers between packages).
 - **Reopen if:** a lock is needed for an app that is not a CAD program.
+
+## D-2026-12-08-no-backups: no backups anywhere; git history is the backup
+- **Status:** accepted, 2026-12-08 (the user)
+- **Source:** the user, Claude chat on pstack and concise mode, 2026-12-08 ET: "no backups. No asking to backup. There's too many things making too many backups for no reason ... I really need everyone to stop trying to back up everything all the time!!" and "I need all those backups it made to go away."
+- **Context:** D-2026-11-28-maintenance-auto-prune stopped install and uninstall backups only. The shared rule still said "Back up before config changes", the backup-dryrun-apply skill backed up every move and reorganization, link-skills.ps1 moved old skills into `~\.skills-backup`, context-guard.ps1 copied every transcript into `~\.claude\compaction-backups` on each compaction, make-shortcuts.ps1 and cleanup-legacy.ps1 kept copies under `%LOCALAPPDATA%\Workstation\backups`, and MIGRATION.md and REORGANIZE.md copied files aside first. On 2026-12-08 they held about 3.7 GB on DansPC and 3 GB on RESEARCH-SPARK-ENGR.
+- **Decision:**
+  - No agent, skill, hook or script copies files aside, writes `.bak` files or backup folders, or asks the owner whether to back something up, for any change (moves, renames, edits, skills, configs, installs). Git history is the backup for repo files; a settings write is checked to still parse.
+  - Deletes, moves and overwrites outside git still need the owner's yes, after a dry-run where there is one.
+  - The skill is renamed `dryrun-apply` (heads-up, dry-run, owner's yes, apply, verify, all-clear).
+  - context-guard keeps no transcript copy; link-skills replaces a stale link, leaves a same-name real folder alone, and deletes a retired skill's old copy; make-shortcuts replaces a hand-made Desktop link; cleanup-legacy deletes instead of archiving.
+  - `install.ps1` step 9f deletes the copies older versions made: `~\.skills-backup`, `~\.claude\compaction-backups` (except its `.state` folder), `%LOCALAPPDATA%\Workstation\backups`, `~\.claude\settings.json.bak-*`, and workstation-named backup folders in `<Projects>\_archive` and `_scratch`. Other folders, including a backup the owner named, are left.
+- **Supersedes:** the "Back up before config changes" rule in `instructions/projects-AGENTS.md`, and the Desktop-link backup exception in D-2026-12-07-claude-code-shortcuts. The no-backups part of D-2026-11-28-maintenance-auto-prune stays and now covers everything.
+- **Rejected:** a capped number of backups; backups only for files outside git.
+- **Reopen if:** a change loses data that is not in git and that a dry-run and the owner's yes would not have caught.

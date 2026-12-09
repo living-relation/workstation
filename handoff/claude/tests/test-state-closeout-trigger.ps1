@@ -1,6 +1,6 @@
 # Test: the 80% triggers (context-guard.ps1 Stop, handoff-at-80.py Cursor stop) tell the agent to run
 # state-closeout (closeout mode), not agent-handoff-pack; below the threshold they stay quiet; the
-# PreCompact transcript backup still runs. Temp fake profile only. Usage: powershell -NoProfile -File <this>
+# PreCompact keeps no transcript copy. Temp fake profile only. Usage: powershell -NoProfile -File <this>
 $ErrorActionPreference = 'Stop'
 $guard = Join-Path $PSScriptRoot '..\context-guard.ps1'
 $cursorHook = Join-Path $PSScriptRoot '..\..\cursor\handoff-at-80.py'
@@ -37,8 +37,8 @@ $transcript = Join-Path $t 'transcript.jsonl'
 Set-Content -LiteralPath $transcript -Value '{"x":1}'
 $payload = @{ session_id = 'high'; trigger = 'auto'; transcript_path = $transcript; cwd = $t } | ConvertTo-Json -Compress
 $r = Invoke-Guard 'precompact' $payload
-$backups = @(Get-ChildItem -LiteralPath (Join-Path $t '.claude\compaction-backups') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'transcript.jsonl') })
-Check 'context-guard: PreCompact still backs up the transcript' ($r.Code -eq 0 -and $backups.Count -eq 1)
+$backups = @(Get-ChildItem -LiteralPath (Join-Path $t '.claude\compaction-backups') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'transcript.jsonl') })
+Check 'context-guard: PreCompact keeps no transcript copy' ($r.Code -eq 0 -and $backups.Count -eq 0)
 
 $py = $null
 foreach ($name in @('python', 'python3', 'py')) {

@@ -26,7 +26,7 @@ Check 'merge rule gone' (@($s.autoMode.allow) -contains $rule) False
 Check 'hook kept' ($s.hooks.Stop[0].hooks[0].command) 'context-guard.ps1'
 Check 'statusLine kept' $s.statusLine.command 'context-guard.ps1 statusline'
 Check 'phone remote state kept' (Test-Path (Join-Path $state 'desktop-commander-remote')) True
-Check 'old folder archived' (Test-Path (Join-Path $state 'dashboard')) False
+Check 'old folder deleted' (Test-Path (Join-Path $state 'dashboard')) False
 
 # Windows PowerShell 5.1 Join-Path accepts only two path arguments.
 $tokens = $null; $parseErr = $null
@@ -62,9 +62,7 @@ New-Item -ItemType Directory -Path $dash | Out-Null
 Set-Content (Join-Path $dash 'keep.txt') 'ok'
 $locked = Join-Path $dash 'server.log'
 Set-Content $locked 'log'
-# Hold an exclusive lock so Get-FileHash in the child process fails ("file in use")
-# on both Windows and Linux. chmod a-r is not available on Windows and does not
-# model a file-in-use skip.
+# Hold an exclusive lock: a file in use must not stop the -WhatIf run (it no longer hashes anything).
 $lockStream = [IO.File]::Open($locked, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
 try {
   $what = & pwsh -NoProfile -File $script -UserHome $w.User -StateDir $w.State -CloneRoot $w.Root -WhatIf 2>&1
@@ -72,7 +70,7 @@ try {
   Check 'whatif exits 0' $LASTEXITCODE 0
   Check 'whatif says not running' ($whatText -match 'not running') True
   Check 'whatif does not invent a stop' ($whatText -match 'WOULD stop') False
-  Check 'whatif skips locked log' ($whatText -match 'skipped hash') True
+  Check 'whatif lists the old folder for delete (no hashing, no backup)' ($whatText -match 'WOULD delete' -and $whatText -notmatch 'hash') True
   Check 'whatif leaves dashboard' (Test-Path $dash) True
 } finally {
   $lockStream.Close()
@@ -89,10 +87,9 @@ $lnkDir = Join-Path $m.Root 'shortcuts\rc'
 New-Item -ItemType Directory -Path $lnkDir -Force | Out-Null
 Set-Content (Join-Path $lnkDir 'old.lnk') 'x'
 & pwsh -NoProfile -File $script -UserHome $m.User -StateDir $m.State -CloneRoot $m.Root | Out-Null
-Check 'lnk archive exits 0' $LASTEXITCODE 0
-Check 'lnk moved' (Test-Path (Join-Path $lnkDir 'old.lnk')) False
-$archived = @(Get-ChildItem -LiteralPath (Join-Path $m.State 'backups') -Recurse -Filter 'old.lnk' -ErrorAction SilentlyContinue)
-Check 'lnk archived' $archived.Count 1
+Check 'lnk delete exits 0' $LASTEXITCODE 0
+Check 'lnk deleted' (Test-Path (Join-Path $lnkDir 'old.lnk')) False
+Check 'no backups folder' (Test-Path (Join-Path $m.State 'backups')) False
 Remove-Item Env:WORKSTATION_FAKE_PROCS -ErrorAction SilentlyContinue
 
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }

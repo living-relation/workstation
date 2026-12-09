@@ -1,8 +1,8 @@
-# context-guard.ps1 — Claude Code context-pressure handoff + compaction backup.
+# context-guard.ps1 — Claude Code context-pressure handoff.
 # Modes:
 #   statusline : show context % + handoff point; save used/trigger tokens (hooks can't see context).
 #   stop       : at >= $Threshold% of the compaction point (min $Headroom tokens left), block the stop ONCE so Claude runs state-closeout (closeout mode).
-#   precompact : back up transcript + git snapshot, then re-arm the 80% trigger for the fresh context.
+#   precompact : re-arm the 80% trigger for the fresh context (no transcript copy is kept).
 # Cursor also runs ~/.claude/settings.json hooks; it has its own handoff-at-80.py, so Cursor
 # payloads (they carry conversation_id) are ignored here to avoid a double handoff.
 # Delivery: the workstation-core plugin runs this script from hooks/hooks.json (Stop and PreCompact, with
@@ -15,7 +15,7 @@ param([string]$Mode = 'stop', [switch]$FromPlugin)
 
 $Threshold = 80      # % of the compaction point
 $Headroom  = 40000   # tokens always left for the handoff to run
-# 'Continue' so git's stderr (e.g. "not a git repository") can't crash the backup.
+# 'Continue' so a stray error can't crash the hook.
 $ErrorActionPreference = 'Continue'
 $raw = [Console]::In.ReadToEnd()
 $in = if ($raw) { $raw | ConvertFrom-Json } else { [pscustomobject]@{} }
@@ -102,29 +102,7 @@ switch ($Mode) {
     }
 }
 
-# --- precompact: backup only, never blocks ---
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$dir = Join-Path $root "$stamp-$($sid.Substring(0, [Math]::Min(8, $sid.Length)))-$($in.trigger)"
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-
-if ($in.transcript_path -and (Test-Path $in.transcript_path)) {
-    Copy-Item $in.transcript_path (Join-Path $dir 'transcript.jsonl')
-}
-
-$snap = @("cwd: $($in.cwd)", "trigger: $($in.trigger)", "time: $stamp", '')
-if ($in.cwd -and (Test-Path $in.cwd)) {
-    Push-Location $in.cwd
-    try {
-        $git = git rev-parse --is-inside-work-tree 2>$null
-        if ($git -eq 'true') {
-            $snap += '## git status'; $snap += (git status -sb 2>&1)
-            $snap += ''; $snap += '## last 5 commits'; $snap += (git log --oneline -5 2>&1)
-            $snap += ''; $snap += '## unpushed'; $snap += (git log --oneline '@{u}..' 2>&1)
-        } else { $snap += 'not a git repo' }
-    } finally { Pop-Location }
-}
-$snap | Set-Content -Encoding utf8 (Join-Path $dir 'snapshot.txt')
-
+# --- precompact: never blocks, keeps no copy of the transcript (D-2026-12-08-no-backups) ---
 # Compaction frees context, so let the 80% handoff fire again later in this session.
 Remove-Item $fired, $pctFile -Force -ErrorAction SilentlyContinue
 exit 0

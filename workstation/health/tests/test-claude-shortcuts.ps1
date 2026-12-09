@@ -137,13 +137,9 @@ try {
             $made = $wsh.CreateShortcut((Join-Path $desk 'Claude Code (Personal).lnk'))
             Check 'desktop link runs the launcher' ($made.Arguments -match 'start-claude-code\.ps1' -and $made.Arguments -match '-Account personal' -and $made.Arguments -notmatch '-Wsl') True
             Check 'desktop link icon is claude.exe' ($made.IconLocation -like ($exe + '*')) True
-            $backups = @(Get-ChildItem -LiteralPath $backupRoot -Directory -ErrorAction SilentlyContinue)
-            Check 'hand-made link was backed up once' $backups.Count 1
-            $hashFile = Join-Path $backups[0].FullName 'HASHES.txt'
-            Check 'backup hash file names the old link' ((Test-Path -LiteralPath $hashFile) -and ((Get-Content -LiteralPath $hashFile -Raw) -match [regex]::Escape($hand))) True
+            Check 'hand-made link replaced with no backup' (Test-Path -LiteralPath $backupRoot) False
             & $shell -NoProfile -ExecutionPolicy Bypass -File $maker -LinkDir $linkDir -DesktopDir $desk -NoPause | Out-Null
-            $backups2 = @(Get-ChildItem -LiteralPath $backupRoot -Directory -ErrorAction SilentlyContinue)
-            Check 'second run does not back up the generated link' $backups2.Count 1
+            Check 'second run writes no backup' (Test-Path -LiteralPath $backupRoot) False
             Check 'second run keeps one personal desktop link' @(Get-ChildItem -LiteralPath $desk -Filter 'Claude Code (Personal).lnk').Count 1
 
             $env:WORKSTATION_WSL_DISTROS = 'Ubuntu'

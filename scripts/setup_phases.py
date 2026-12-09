@@ -57,10 +57,10 @@ PHASES = (
     },
     {
         "n": "4",
-        "title": "Back up memories",
+        "title": "List memories",
         "body": (
-            "Back up memories BEFORE anything else changes: do MIGRATION.md step a (every Windows account "
-            "on this PC, memory folders only). Verify the file counts and show the totals."
+            "List memories BEFORE anything else changes: do MIGRATION.md step a (every Windows account "
+            "on this PC, memory folders only, read only, no backup copies). Show the counts and totals."
         ),
     },
     {
@@ -70,7 +70,7 @@ PHASES = (
             "Show the plan from REORGANIZE.md step 1 (inventory -> proposed moves). Move nothing until it "
             "is approved. Then do the moves that were approved and the rest of REORGANIZE.md (steps 2 to 5). "
             "Step 5: if the Projects root has a CLAUDE.md, fold it into AGENTS.md (the root is not a git "
-            "repo; check first, back up first, keep every rule, drop exact duplicates, then delete the root "
+            "repo; check first, keep every rule, drop exact duplicates, then delete the root "
             "CLAUDE.md). Do not create a CLAUDE.md or CLAUDE.local.md in a repo or at the Projects root. "
             "The one-line project memory pointer goes in that project's AGENTS.md. If REORGANIZE.md or "
             "MIGRATION.md says to put that pointer in CLAUDE.md or CLAUDE.local.md, use AGENTS.md instead. "

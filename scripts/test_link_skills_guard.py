@@ -26,7 +26,7 @@ class LinkSkillsGuard(unittest.TestCase):
     def run_link(self, src: Path, tgt: Path, backup: Path, retire: str, synced: Path | None = None):
         extra = f" -SyncedRoot '{synced}'" if synced is not None else ""
         cmd = (f"& '{self.script}' -From '{src}' -Targets '{tgt}' -Unlink '{tgt.parent / 'nounlink'}' "
-               f"-BackupRoot '{backup}' -Retire {retire}{extra} | Format-Table -AutoSize | Out-String -Width 400")
+               f"-Retire {retire}{extra} | Format-Table -AutoSize | Out-String -Width 400")
         return subprocess.run([PS, "-NoProfile", "-NonInteractive", "-Command", cmd],
                               capture_output=True, text=True)
 
