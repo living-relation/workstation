@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Starting work with workstation-core</title>
+<link rel="stylesheet" href="starting-work.css">
+</head>
+<body>
+<main class="page">
+  <h1>Starting work with workstation-core</h1>
+  <p class="summary">Which workstation-core skill to run when you start new work, pick up existing work, or bring an older repo in line with the new agent docs.</p>
+
+  <h2>Pick up existing work</h2>
+  <ol class="steps">
+    <li>
+      <h3>Open a chat in the repo's folder</h3>
+      <p>Claude (desktop and chat), Cowork, Claude Code, and Cursor all work. The plugin is on each of them. Grok runs the same skills when you ask by name.</p>
+    </li>
+    <li>
+      <h3>Say: run session-start</h3>
+      <p>It reads AGENTS.md, DECISIONS, SPEC if the repo has one, and the repo's STATE file. It confirms the goal, the last good commit, and the next step. It notices if the last session was cut off.</p>
+    </li>
+    <li>
+      <h3>Answer its questions</h3>
+      <p>Follow-ups such as a cleanup, a fix, or a state-closeout run only when you say yes. A no holds for the rest of the session.</p>
+    </li>
+  </ol>
+
+  <h2>Start new work</h2>
+  <ol class="steps">
+    <li>
+      <h3>Create the repo or pick the folder</h3>
+    </li>
+    <li>
+      <h3>Say: run state-init</h3>
+      <p>It suggests a profile, shows a plan, and waits for your yes. Then it opens a PR. A file already in its proper place stays. It shows the plan before it changes anything.</p>
+    </li>
+    <li>
+      <h3>From then on, start each session with session-start</h3>
+      <p>The same as for existing work.</p>
+    </li>
+  </ol>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Profile</th><th>Use for</th><th>Repo gets</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Full</td>
+          <td>Projects with milestones</td>
+          <td>The full agent-doc set, including state in the repo</td>
+        </tr>
+        <tr>
+          <td>Toolkit</td>
+          <td>Shared tools, no milestone</td>
+          <td>The agent guide, decisions, rules, and state in the repo</td>
+        </tr>
+        <tr>
+          <td>Light</td>
+          <td>Small repos</td>
+          <td>The agent guide only. State is added when work starts</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="lead">The memory store keeps notes only. Live state stays in the repo.</p>
+
+  <h2>Bring an existing repo in line with the new agent docs</h2>
+  <ol class="steps">
+    <li>
+      <h3>Run session-start</h3>
+      <p>If it finds an older Claude instruction file (CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md), it folds that into AGENTS.md and deletes it in a PR. That is already approved. A file that only points at AGENTS.md, kept by a repo decision, is left alone. It also reports what is out of date.</p>
+    </li>
+    <li>
+      <h3>Run state-init</h3>
+      <p>It is safe on a repo that already has files. A file already in its proper place stays, and the agent guide points at it. An older doc that conflicts is brought into the template. It adds only what is missing. State it adds stays in the repo.</p>
+    </li>
+    <li>
+      <h3>Run repo-cleanup only if needed</h3>
+      <p>Use it when old agent docs have piled up. It asks before it changes anything. Superseded docs are deleted in that PR. Git history is the backup.</p>
+    </li>
+  </ol>
+
+  <p class="lead">One line to paste into a chat opened in that repo:</p>
+  <pre class="code"><code>run session-start, then state-init</code></pre>
+
+  <h2>During and after a session</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Skill</th><th>When</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>state-closeout</td>
+          <td>At 80% context, on a change of plan, at a blocker, at a milestone, and at each PR. It records where things stand.</td>
+        </tr>
+        <tr>
+          <td>agent-handoff-pack</td>
+          <td>When a job moves to a new chat. It prints a paste block. The record is the branch's STATE file in the repo. No separate handoff file is written.</td>
+        </tr>
+        <tr>
+          <td>coordinator-kit</td>
+          <td>When one chat coordinates agent work on a repo, so a new chat can pick up without re-asking.</td>
+        </tr>
+        <tr>
+          <td>safe-repo-preflight</td>
+          <td>Before a change: branch, checks, PR, no hook skipping, no force-push.</td>
+        </tr>
+        <tr>
+          <td>pr-closeout</td>
+          <td>After a PR opens: records where things stand and writes the PR body's State line.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Good to know</h2>
+  <div class="note">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="8" fill="none" stroke="#2b6498" stroke-width="1.5"></circle>
+      <path d="M10 9.2v5" stroke="#2b6498" stroke-width="1.5" stroke-linecap="round"></path>
+      <circle cx="10" cy="6.2" r="0.9" fill="#2b6498"></circle>
+    </svg>
+    <p>Ask for a skill by name in plain words. Whether Claude also lists these under the slash menu with a workstation-core prefix is unverified.</p>
+  </div>
+  <p class="closing">Progress goes only in the repo's STATE file, never in the memory store. AGENTS.md is the only agent instruction file in a repo, aside from a pointer a repo decision keeps.</p>
+</main>
+</body>
+</html>

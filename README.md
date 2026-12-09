@@ -1,3 +1,5 @@
+[![Starting work with workstation-core](docs/starting-work.png)](https://living-relation.github.io/workstation/)
+
 # workstation (public)
 
 Sets up a Windows + WSL workstation for agent-assisted work: installer and preflight, helper
