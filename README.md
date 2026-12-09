@@ -142,7 +142,7 @@ New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.cursor\plugins\loca
 
 5. Fully quit and reopen Cursor.
 
-The Workstation toolkit (`workstation\`: Health check, app locks, the manual Cursor worker, and the manual Desktop Commander shortcuts) runs
+The Workstation toolkit (`workstation\`: Health check, the manual Cursor worker, and the manual Desktop Commander shortcuts) runs
 straight from this clone; install.ps1 copies nothing under the Projects root. Keep the clone on `main`.
 Runtime files live in `%LOCALAPPDATA%\Workstation\`, never in the clone.
 **Desktop Commander and the Cursor worker do not start on their own.** No Startup item, no Run key, and no scheduled task starts them.

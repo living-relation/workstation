@@ -278,7 +278,7 @@ def test_python_fallback_loads_the_rules(tmp_path):
         assert result.returncode == 0, result.stderr
         assert result.stdout.startswith("rules-inject: workstation-core rules")
         assert "<!-- shared-memory:v1 -->" in result.stdout
-        assert "<!-- app-locks:v1 -->" in result.stdout
+        assert "<!-- app-locks:v1 -->" not in result.stdout
         assert "<!-- questions:v1 -->" in result.stdout
         assert "{{" not in result.stdout
         assert "<Projects>" in result.stdout
@@ -292,13 +292,13 @@ def test_python_fallback_fills_the_projects_root_and_skips_blocks_already_loaded
     folder = _python_only(tmp_path)
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
-    (home / ".claude" / "CLAUDE.md").write_text("<!-- app-locks:v1 -->\nold\n<!-- /app-locks:v1 -->\n", encoding="utf-8")
+    (home / ".claude" / "CLAUDE.md").write_text("<!-- questions:v1 -->\nold\n<!-- /questions:v1 -->\n", encoding="utf-8")
     result = _run([folder], '{"hook_event_name":"SessionStart"}', script=RULES, tmpdir=tmp_path,
                   extra_env={"HOME": str(home), "USERPROFILE": str(home), "WORKSTATION_PROJECTS_ROOT": "/p/Projects/"})
     assert result.returncode == 0, result.stderr
     assert "/p/Projects\\_claude" in result.stdout
     assert "<Projects>" not in result.stdout
-    assert "<!-- app-locks:v1 -->" not in result.stdout
+    assert "<!-- questions:v1 -->" not in result.stdout
 
 
 @needs_sh
@@ -312,8 +312,7 @@ def test_python_fallback_subagent_rules_match_the_powershell_text(tmp_path):
     text = spec["additionalContext"]
     assert text.startswith("rules-inject: workstation-core rules for this subagent")
     assert "this branch's STATE-<slug>.md" in text
-    assert "harness.design lock:" in text
-    assert "Fusion Desktop lock:" in text
+    assert "lock:" not in text
 
 
 @needs_sh

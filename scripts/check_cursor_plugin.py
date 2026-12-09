@@ -43,7 +43,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DESCRIPTION = "Shared rules, hooks, skills and state templates for every project: state files, memory, questions, app locks and safe git."
+DESCRIPTION = "Shared rules, hooks, skills and state templates for every project: state files, memory, questions and safe git."
 CLAUDE_PLUGIN = {
     "name": "workstation-core",
     "description": DESCRIPTION,

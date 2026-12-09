@@ -50,7 +50,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/projects-root-guard.ps1` | (no description comment) |
 | `hooks/projects-root-report.ps1` | Stop hook. Lists entries in the projects root that are not on the allowed list. |
 | `hooks/protected-files-guard.ps1` | PreToolUse hook (Claude Code and Cursor). Guards files an agent must not change on its own. |
-| `hooks/rules-inject.ps1` | SessionStart hook. Prints the workstation memory-store rules, the app lock rules (harness.design, Fusion Desktop) and the |
+| `hooks/rules-inject.ps1` | SessionStart hook. Prints the workstation memory-store rules and the |
 | `hooks/rules_fallback.py` | No-PowerShell fallback for the start-of-session hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/run-ps.sh` | Portable launcher for the PowerShell hooks: sh run-ps.sh <script.ps1> [args...] |
 | `hooks/run-py.sh` | Portable launcher for the Python hooks: sh run-py.sh <script.py> [args...] |
@@ -109,7 +109,6 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
-| `workstation/app-lock/app-lock.ps1` | App locks: one lock per PC, per app, so only one agent drives that desktop app at a time. |
 | `workstation/check-upstream.ps1` | Manual. For each skill whose SKILL.md has metadata.upstream: |
 | `workstation/claude-launch/claude-launch-lib.ps1` | Path and launch plan for the Claude Code shortcuts. Dot-sourced. Does not start a process. |
 | `workstation/claude-launch/start-claude-code.ps1` | Opens Claude Code for the personal or work account on this PC. No Startup item, no Run key, no scheduled task. |
@@ -126,7 +125,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names). |
 | `workstation/health/orphans.ps1` | Leftover-process list shared by Health check and kill-orphans.ps1. Dot-source only. |
 | `workstation/health/workstation-common.ps1` | Health check helpers. Dot-sourced by workstation-status.ps1. |
-| `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, app locks, the phone remote, |
+| `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, the phone remote, |
 | `workstation/kill-orphans.ps1` | Manual tool. Lists leftover processes and asks once per item before stopping any. |
 | `workstation/maintenance/prune-caches.ps1` | Prunes uv and npm caches and old Claude logs by age, including WSL user caches. Manual only: it asks how many days to keep. |
 | `workstation/maintenance/prune-lib.ps1` | Shared paths, size helpers, and the WSL prune command for cache pruning. Read-only. |

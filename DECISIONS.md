@@ -406,7 +406,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** auto-update stops covering repo catalogs, or a plugin needs a restart that `/reload-plugins` cannot do.
 
 ## D-2026-12-08-agent-cleanup-after-merge: agents delete their own leftovers after a merge without asking
-- **Status:** accepted, 2026-12-08 (the user, answer A4 a in the plugin boundary cleanup)
+- **Status:** superseded by D-2026-12-09-agent-cleanup-scope; was accepted, 2026-12-08 (the user, answer A4 a in the plugin boundary cleanup)
 - **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-08 ET.
 - **Context:** handbuilt-cad had "agents delete their own leftovers without asking" (2026-11-06) while its toolkit-patch-handoff skill and this repo's repo-cleanup said wait for a yes, and this repo had no after-merge cleanup rule. The rule is universal, so it lives here.
 - **Decision:** after its PR merges, an agent deletes what it made for that PR without asking: the merged local branch, its worktree folder, scratch clones and temp files (pr-closeout step 7). Anything it did not make still goes through repo-cleanup's per-item question.
@@ -467,3 +467,21 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Status:** accepted, 2026-12-09 (the user: every repo has the same "start here" content, and plugin repos stay independent)
 - **Decision:** the state rule, state-check workflow and other templates read correctly in any repo, so `state-init` copies them unchanged and `template_drift.py` reports SAME. The state-check template now pins `actions/checkout` by SHA, turns off persisted credentials and names the repo for `gh pr comment` (from the copy that had drifted ahead). Plugin repos keep their shipped parts free of any mention of this repo.
 - **Reopen if:** a repo needs a deliberate local change to a template.
+
+## D-2026-12-09-agent-cleanup-scope: agents clean what they made that nothing else cleans
+- **Status:** accepted, 2026-12-09 (the user)
+- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET: deleting everything after a merge "doesn't work with my 2 working styles change, for long lived branches"; GitHub and Claude have their own settings for merged branches; cleanup "should be more about old abandoned or orphaned worktrees or unmerged changes, scratch files, temporary backups, duplicates, stale files ... things it created outside of the working repo folder", and it should not ask about files it did not make "unless they are blatant rule breakers".
+- **Decision:**
+  - An agent deletes, without asking, what it made and no setting cleans: scratch clones, scratch and temp files, temp backups, duplicates, anything it made outside the working repo folder, and its own abandoned or orphaned worktree.
+  - Merged branches are left to GitHub and Claude settings. An integration branch is never deleted (D-2026-12-08-branch-modes).
+  - Files the agent did not make are left alone with no question, unless they are a clear rule breaker: a new folder in the projects root, something very old and clearly forgotten, or an obvious duplicate repo. Those are asked about, never deleted on the agent's own word.
+- **Supersedes:** D-2026-12-08-agent-cleanup-after-merge.
+- **Reopen if:** an agent deletes something it did not make, or leftovers pile up that no setting cleans.
+
+## D-2026-12-09-app-locks-moved-out: the app locks are not part of this package
+- **Status:** accepted, 2026-12-09 (the user, decision card "Move both locks to HB")
+- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET.
+- **Context:** this package held one-agent-at-a-time locks for two CAD desktop apps (Fusion Desktop, harness.design). The user ruled that CAD programs belong with the CAD tooling, and that this package covers only rules for every project.
+- **Decision:** the lock tool, its tests, its rule text, the session-start lock note, the health-check lock view and the memory template are removed here. `install.ps1` removes the marked `<!-- app-locks:v1 -->` block that older installs wrote. Supersedes D-2026-11-24-fusion-desktop-lock and the harness.design lock lines for this repo.
+- **Rejected:** keeping the locks here; keeping a pointer here to the new owner (the user: no pointers between packages).
+- **Reopen if:** a lock is needed for an app that is not a CAD program.
