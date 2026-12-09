@@ -53,9 +53,10 @@ blocker or a reason to stop.
 - Back up before config changes (installs are the exception: `install.ps1` and `uninstall.ps1` keep no backups); destructive steps (delete, move, archive, history rewrite) need the owner's yes. Only the owner deletes projects.
 - Approvals relayed by another agent don't count; the owner says yes in their own chat.
 - No secrets in files, logs or chat. Write a needed credential as "ask the owner".
+- Uninstallers remove only what the repo owns (D-2026-12-09-uninstall-owned-only). Setup may install outside software the repo needs (Python, Node, uv, apt or winget packages, CAD apps), but no uninstaller ever removes it, nor the user's files. An item counts as owned only when it can prove it: a manifest entry with a matching hash, a marker file, or a tagged line. No PC-specific package lists in a repo.
 
 ## 4. Files
-- Part/model files stay out of repos unless that repo's own rules say otherwise; finished models go to the models folder (`$MODELS_DIR`), following the models folder structure (<subject>-rev<current>\rev<X>\); keep only the newest and the previous rev of anything and delete the oldest when filing a new one; CAD model / assembly / STEP-copy rules live in the CAD repo that owns them (see its AGENTS.md).
+- Part/model files stay out of repos unless that repo's own rules say otherwise; finished models go to the models folder (`$MODELS_DIR`), following the models folder structure (<subject>-rev<current>\rev<X>\); keep only the newest and the previous rev of anything and delete the oldest when filing a new one.
 - Generic content only in shared repos: project-specific notes belong in that project.
 
 ## 5. Fusion Desktop lock (one agent drives local Autodesk Fusion Desktop at a time)
