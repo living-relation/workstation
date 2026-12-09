@@ -8,7 +8,7 @@
 # never re-run and keeps the commit-date check. A run_cmd with a <placeholder> or [optional] part also falls back.
 generated_patterns: ["**/*.checks.json", "**/*_report.json", "**/*.pdf", "**/*.html", "**/*.xlsx"]
 ignore: ["**/tests/**", "**/test_*.py"]
-handmade: []
+handmade: ["docs/index.html"]
 automations:
   - id: state-check
     script: .github/workflows/state-check.yml
