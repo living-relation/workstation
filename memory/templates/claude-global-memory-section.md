@@ -26,4 +26,5 @@ Rules:
   repairs the link if it breaks and creates the memory folder for a new `active\` project.
 - New project folders need nothing: they use the same store automatically.
 - Project-specific rules and settings stay in that project's own files. Cursor keeps its own memory.
+- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need the owner's yes.
 <!-- /shared-memory:v1 -->

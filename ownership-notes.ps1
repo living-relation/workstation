@@ -1,5 +1,5 @@
 # ownership-notes.ps1 - add "owned by the workstation repo" notes to the folders install.ps1 creates. A note this script wrote (it starts with its own
-# heading) is refreshed when its text changes; any other existing README.md / AGENTS.md / README-workstation.md is never changed. install.ps1 runs it; safe to run by hand.
+# heading) is refreshed when its text changes; any other existing README.md / AGENTS.md is never changed. install.ps1 runs it; safe to run by hand.
 # Usage: .\ownership-notes.ps1 [-ProjectsRoot <dir>] [-UserHome <dir>] [-StateDir <dir>] [-WhatIf]
 [CmdletBinding(SupportsShouldProcess = $true)]
 param([string]$ProjectsRoot, [string]$UserHome = $env:USERPROFILE,
@@ -33,9 +33,4 @@ foreach ($o in $own) {
   Add-Note $o.Dir 'README.md' $body
   Add-Note $o.Dir 'AGENTS.md' ($body + "`nAgents: treat this folder as add-only, and never delete anything here without the owner's yes.`n")
 }
-# Shared folders: only a note listing what workstation put there (the folder itself isn't workstation's).
-# Directories with SKILL.md only; skills\<name>.zip files beside them are Claude import packages, not linked.
-$names = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'skills') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object Name)
-foreach ($d in @((Join-Path $UserHome '.claude\skills'))) {
-  Add-Note $d 'README-workstation.md' ("# Workstation skill links`n`nThis folder is shared. The workstation repo ($Url, clone ``$Repo``) owns only these links here, made by link-skills.ps1:`n" + (($names | ForEach-Object { "- $_" }) -join "`n") + "`n`nEvery other entry belongs to its own app or repo. uninstall.ps1 removes only the links it recorded.`n")
-}
+# Shared folders (~\.claude\skills) get no note: install does not link skills there (link-skills.ps1 is run by hand).

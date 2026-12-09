@@ -106,3 +106,11 @@ def test_launcher_without_python_or_powershell_stays_silent(tmp_path):
     payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push -f"}})
     result = _run([_empty(tmp_path)], payload, script=script, tmpdir=tmp_path)
     assert result.returncode == 0 and result.stdout == ""
+
+
+def test_force_branch_and_worktree_delete_warn_only():
+    for cmd in ("git branch -D old", "git worktree remove --force ../wt", "git worktree remove -f ../wt"):
+        deny, warn = guard.find_git_safety_issue(cmd, "feat")
+        assert deny == "" and "clean_gone" in warn, cmd
+    for cmd in ("git branch -d old", "git worktree remove ../wt"):
+        assert guard.find_git_safety_issue(cmd, "feat") == ("", ""), cmd

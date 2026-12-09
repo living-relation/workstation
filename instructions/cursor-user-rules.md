@@ -63,6 +63,7 @@ Keep track of these, and flag changes. Record project status in the repo's STATE
 - Follow each repo's AGENTS.md, decisions, CONTRIBUTING.md, hooks, and CI before changing anything. Their rules and decisions still bind. If an older agent doc's layout differs from the workstation-core template, that layout is migrated into the template, keeping every rule; a layout difference is not a blocker or a reason to stop.
 - Never bypass a hook or gate without my explicit yes: no `--no-verify`, no skipping CI, no direct pushes of generated or bot-owned files.
 - Branch + PR, never force-push, one repo at a time (no batch pull/push), `git pull --ff-only`.
+- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
 - Some project folders aren't git repos. Never run git init in them or commit anything there.
 - Don't start or stop the workstation workers. I run those myself.
 
