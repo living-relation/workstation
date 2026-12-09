@@ -1,4 +1,4 @@
-# Memory migration (for Grok Bot on the new PC)
+# Memory migration (for any agent on a new PC)
 
 Goal: find every old memory on this PC, for EVERY Windows account, and merge what is missing
 into the ONE shared store that `install.ps1` (workstation setup) set up:
@@ -11,7 +11,7 @@ Notes from other accounts also go into this store unless the user says otherwise
 Hard rules
 - No backups (D-2026-12-08-no-backups). The originals stay where they are until the user says OK, so nothing is copied aside first.
 - Never overwrite a note. Never delete an original until the user says OK.
-- Every note and index line you add is signed: `-- Grok Bot (from <source>), yyyy-MM-dd`.
+- Every note and index line you add is signed: `-- <agent> (from <source>), yyyy-MM-dd`.
 - Follow pointers one step only.
 - Never copy, print or move secrets (keys, credentials, `.env`, anything that looks like an API key).
   If a note contains one, leave that part out and tell the user where it is.
@@ -92,7 +92,7 @@ Say which notes you will skip as duplicates or stale. Wait for the user's OK.
   add one line to that folder's `INDEX.md` and (for a new project folder) one line under
   `## Projects` in `MEMORY.md`.
 - Never overwrite: if a file name exists, pick a new name.
-- Sign every new note and index line: `-- Grok Bot (from <source>), yyyy-MM-dd`.
+- Sign every new note and index line: `-- <agent> (from <source>), yyyy-MM-dd`.
 - Keep all originals where they are until the user OKs cleanup.
 - If `~\.claude\projects\<key>\memory` was a real folder (install.ps1 warned about it): after its notes are
   merged and the user agrees, rename it to `memory.pre-migration-<yyyy-MM-dd>` (do not delete), then re-run
