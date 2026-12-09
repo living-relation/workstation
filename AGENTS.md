@@ -41,7 +41,7 @@ The only plugin catalog is `.claude-plugin/marketplace.json` (`workstation-plugi
 paste catalog `living-relation/workstation`, and turn Sync automatically on so updates arrive after merges to main). On Cursor, copy this repo to
 `~/.cursor/plugins/local/workstation-core`.
 `.cursor-plugin/marketplace.json` lists only this repo's plugin (`source` `.`).
-**Update plugins after every merge** (D-2026-12-02-plugin-update-after-merge): whoever merges a PR, after the local `git pull --ff-only`, runs the update-plugins skill (or `claude plugin marketplace update workstation-plugins`, then `claude plugin update workstation-core@workstation-plugins`) on the PC they are on and restarts Claude Code. Every other PC with the plugins installed gets a `[BKLG]` "update plugins" line on the PR branch before the merge, since an agent cannot reach it. The same holds for every plugin repo (pr-closeout step 2).
+**Plugin updates** (D-2026-12-08-plugin-auto-update, replaces D-2026-12-02-plugin-update-after-merge): installed copies update by themselves (claude.ai sync at each Claude Code start; command-line installs once auto-update is on for the catalog). No manual "update plugins" step and no `[BKLG]` line for it; `/reload-plugins` loads a change in an open session (pr-closeout step 2). After a merge, agents delete their own leftovers without asking (pr-closeout step 7).
 Skills stay in `skills/<name>/SKILL.md`. The plugin ships Claude hooks in `hooks/hooks.json` and Cursor hooks in `hooks/cursor-hooks.json` (the Cursor manifest `hooks` path). No MCP server and no `bin/`.
 
 ## Commands (this repo only)

@@ -268,7 +268,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the guard blocks a command the owner needs agents to run, or a git form slips past it.
 
 ## D-2026-12-02-plugin-update-after-merge: whoever merges a plugin repo PR updates the installed plugins
-- **Status:** accepted, 2026-12-02 (the user)
+- **Status:** superseded 2026-12-08 by D-2026-12-08-plugin-auto-update (accepted 2026-12-02, the user)
 - **Source:** the user, Claude Code chat on DansPC, 2026-12-02 ET: after a merge to a Claude Code plugin repo, update the installed plugins on both computers.
 - **Context:** Claude Code installs workstation-core (and handbuilt-cad) from the repo catalogs (D-2026-11-23-claude-code-catalog). Those copies do not refresh by themselves, so a merged change did not reach Claude Code until someone ran the update by hand, and the second PC was easy to forget.
 - **Decision:**
@@ -392,3 +392,42 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** dropping the semicolons by encoding the command (the argument would no longer show the command it runs); leaving the separator unescaped.
 - **Supersedes:** the Windows Terminal command-line shape in D-2026-12-07-claude-code-shortcuts. The shortcuts, accounts, and WSL behavior stay.
 - **Reopen if:** Windows Terminal stops treating `;` as a separator, or a quoted semicolon starts reaching the shell unchanged.
+
+## D-2026-12-08-plugin-auto-update: installed plugin copies update by themselves; no manual "update plugins" step
+- **Status:** accepted, 2026-12-08 (the user, answer E4 a in the plugin boundary cleanup)
+- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-08 ET: rely on auto-update and drop the manual chore and its BACKLOG lines.
+- **Context:** the after-merge "update plugins" step named an update-plugins skill that never existed, and left one `[BKLG]` line per merge per PC (about ten open). Claude Code's plugin docs (code.claude.com/docs/en/plugins/loading) say a plugin turned on at claude.ai re-syncs each time Claude Code starts, command-line catalogs auto-update when `autoUpdate` is on (the `/plugin` Marketplaces toggle or the `extraKnownMarketplaces` entry), and `/reload-plugins` applies a change in an open session.
+- **Decision:**
+  - No manual "update plugins" step after a merge and no `[BKLG]` line for it. pr-closeout step 2 and the state pack's `post-merge` message say copies update by themselves and how to reload now.
+  - README and INSTALL tell command-line installs to turn on auto-update once; the manual commands stay as a fallback.
+  - The open "update plugins" BACKLOG lines are closed. Lines with other after-merge PC steps keep those steps.
+- **Rejected:** keeping the manual step (it was not done reliably, and the skill it named did not exist); a hook that runs `claude plugin update` (rejected before, for the same reasons).
+- **Supersedes:** D-2026-12-02-plugin-update-after-merge.
+- **Reopen if:** auto-update stops covering repo catalogs, or a plugin needs a restart that `/reload-plugins` cannot do.
+
+## D-2026-12-08-agent-cleanup-after-merge: agents delete their own leftovers after a merge without asking
+- **Status:** accepted, 2026-12-08 (the user, answer A4 a in the plugin boundary cleanup)
+- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-08 ET.
+- **Context:** handbuilt-cad had "agents delete their own leftovers without asking" (2026-11-06) while its toolkit-patch-handoff skill and this repo's repo-cleanup said wait for a yes, and this repo had no after-merge cleanup rule. The rule is universal, so it lives here.
+- **Decision:** after its PR merges, an agent deletes what it made for that PR without asking: the merged local branch, its worktree folder, scratch clones and temp files (pr-closeout step 7). Anything it did not make still goes through repo-cleanup's per-item question.
+- **Rejected:** always asking first.
+- **Reopen if:** an agent deletes something it did not make.
+
+## D-2026-12-08-cloud-git-guard: a Python git-safety guard for sessions with no PowerShell
+- **Status:** accepted, 2026-12-08 (the user delegated the plugin boundary fixes to Claude's recommendation)
+- **Source:** plugin boundary cleanup, row 8: in Linux cloud sessions every safety hook is PowerShell, and `run-ps.sh` printed nothing for PreToolUse, so nothing stopped a force push or `--no-verify`.
+- **Decision:** `hooks/git_safety_guard.py` (stdlib) has the same deny and warn rules and messages as `git-safety-guard.ps1`. `run-ps.sh` runs it for the git-safety-guard PreToolUse hook when `powershell` and `pwsh` are both missing; with no Python it stays silent. Other PreToolUse, Stop and PostToolUse hooks still print nothing there (D-2026-11-24-no-ps-stop-silent).
+- **Rejected:** shipping PowerShell into cloud sessions; a repo-level deny list in every repo (it only covers that one repo).
+- **Reopen if:** the two guards' rules drift; the parity test compares their deny reasons.
+
+## D-2026-12-08-keep-hooks-path: setup keeps an existing core.hooksPath
+- **Status:** accepted, 2026-12-08 (plugin boundary cleanup, hook table)
+- **Context:** this repo's `setup.sh` (and handbuilt-cad's setup) always set `core.hooksPath .githooks`, which switched off the state hook pack (`hooks/git/`) wherever it was installed, so `state_lint` never ran on commit.
+- **Decision:** setup sets `core.hooksPath .githooks` only when it is empty or already `.githooks`. Otherwise it keeps the pack and sets `workstation.chainHooksPath .githooks` (when unset), so the repo's own guard and gitleaks still run through the pack.
+- **Reopen if:** the pack stops chaining.
+
+## D-2026-12-08-template-drift: template copies stay; git-checker reports drift
+- **Status:** accepted, 2026-12-08 (plugin boundary cleanup, row 13)
+- **Context:** state-init copies templates (state check, state-files gate, registry check, no-CLAUDE.md check, gitleaks scripts, the state rule) into each repo. An earlier review proposed deleting the copies and calling this clone instead; CI and cloud sessions cannot reach a clone on a PC, so the copies are needed. They had drifted (handbuilt-cad's state check predated the graduation check).
+- **Decision:** keep the copies; `skills/git-checker/template_drift.py` lists each as SAME, DIFFERS or MISSING. A repo refreshes a DIFFERS copy or keeps a deliberate local change (for example pinned action SHAs).
+- **Reopen if:** templates become installable from a pinned package that CI can fetch.

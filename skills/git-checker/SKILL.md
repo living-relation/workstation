@@ -161,6 +161,7 @@ Never commits, pushes or opens PRs. **Mode toggle:** `bash state-check.sh --mode
 - If `automation.yml` exists, the hook also runs `registry-check.py` (copy it next to `state-check.sh`) in the same mode.
 - STATE files at the repo root are checked by `state_lint.py --repo <dir>` (state-closeout), not by this hook.
 - `state-files-gate.sh` + `state-files-gate.yml` (BLOCK mode, separate from the mode toggle; decision 2026-11-22): GitHub Action for repos with CI (script copied to `.github/state-files-gate.sh`, workflow to `.github/workflows/state-files-gate.yml`). Fails a PR if any top-level `STATE-*.md` exists outside `archives/` on its head. Fix: archive the state file as the PR's last commit (`state_manager.py archive-branch`, pr-closeout step 6). state-init installs it with the Full and Toolkit profiles; no label skips it.
+- **Template drift** (`template_drift.py <repo> [--strict]`, read-only; D-2026-12-08-template-drift): lists each template copy in a repo as SAME, DIFFERS or MISSING against this clone. Copies are kept on purpose (CI and cloud sessions cannot reach the workstation clone); refresh a DIFFERS copy from the template unless the repo keeps a deliberate local change.
 
 ### Install question (show every time, word for word, filling the <>)
 > **No PR hook in <project>. Install one? It goes in as its own PR, which you merge.**

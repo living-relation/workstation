@@ -5,8 +5,8 @@
 # when a top-level STATE-*.md (a branch's state file) is on the trunk: the PR should have archived the
 # state file as its last commit (pr-closeout), and CI blocks such a PR. It never edits or commits a
 # STATE file (no writes to the trunk). In a Claude Code plugin repo (.claude-plugin/marketplace.json),
-# also reminds whoever merged to update the installed plugins on this PC and to keep a BACKLOG line for
-# every other PC (pr-closeout step 2). Never blocks. Then runs the repo's own post-merge.
+# also says installed copies update by themselves and how to load the change in an open session (no BACKLOG line;
+# D-2026-12-08-plugin-auto-update). Never blocks. Then runs the repo's own post-merge.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$HOOK_DIR/state-hook-lib.sh"
 
@@ -62,7 +62,7 @@ remind_plugin_update() {
   [ -f "$catalog_file" ] || return 0
   catalog=$(sed -n 's/^[[:space:]{]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$catalog_file" | head -n 1)
   [ -n "$catalog" ] || catalog="<catalog>"
-  echo "post-merge: this repo is a Claude Code plugin catalog ($catalog). Update plugins on this PC now (the update-plugins skill, or claude plugin marketplace update $catalog then claude plugin update <plugin>@$catalog), then restart Claude Code. Every other PC with these plugins still needs \"update plugins\": keep a [BKLG] line for it (pr-closeout step 2)." >&2
+  echo "post-merge: this repo is a Claude Code plugin catalog ($catalog). Installed copies update by themselves: claude.ai copies re-sync when Claude Code starts, and command-line installs auto-update once auto-update is on for $catalog (D-2026-12-08-plugin-auto-update). Run /reload-plugins in an open session to use the change now." >&2
 }
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null)

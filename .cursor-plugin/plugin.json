@@ -1,5 +1,6 @@
 {
   "name": "workstation-core",
+  "description": "Shared rules, hooks, skills and state templates for every project: state files, memory, questions, app locks and safe git.",
   "skills": "./skills/",
   "hooks": "./hooks/cursor-hooks.json",
   "rules": "./rules/"
