@@ -45,6 +45,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
+| `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
 | `hooks/projects-root-report.ps1` | Stop hook. Lists entries in the projects root that are not on the allowed list. |
@@ -52,6 +53,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/rules-inject.ps1` | SessionStart hook. Prints the workstation memory-store rules, the app lock rules (harness.design, Fusion Desktop) and the |
 | `hooks/rules_fallback.py` | No-PowerShell fallback for the start-of-session hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/run-ps.sh` | Portable launcher for the PowerShell hooks: sh run-ps.sh <script.ps1> [args...] |
+| `hooks/run-py.sh` | Portable launcher for the Python hooks: sh run-py.sh <script.py> [args...] |
 | `hooks/sot-after-edit.ps1` | PostToolUse hook (Claude Code Write / Edit / NotebookEdit; Cursor postToolUse). Non-blocking. |
 | `hooks/state-common.ps1` | Shared helpers for the state hooks (state-inject, state-lint-stop, protected-files-guard). |
 | `hooks/state-inject.ps1` | SessionStart hook. Prints the project's live state from the repo so the agent starts from it: |
@@ -77,7 +79,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/guard-staged.sh` | Pre-commit guard: blocks part/model files, archives, files over 1 MB, and .env files. |
 | `scripts/install-catalog-plugin.ps1` | Run the two Claude Code catalog commands for workstation-core. |
 | `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and wait for Enter. |
-| `scripts/repo_profile.py` | Scan a repo and save what it stores: code, CAD, docs, harness. |
+| `scripts/repo_profile.py` | Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode. |
 | `scripts/run-gitleaks.sh` | Runs the pinned gitleaks on staged changes. Fails (never skips) if gitleaks is missing. |
 | `scripts/run_repo_tests.py` | Run this repo's Python and PowerShell test suites (living-relation/workstation only). |
 | `scripts/setup_guide.py` | Print the PC setup guide, one numbered phase at a time in the output. |

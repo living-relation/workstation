@@ -33,6 +33,16 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "Bash|mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" merge",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -71,6 +81,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/handoff/claude/context-guard.ps1\" -Mode stop -FromPlugin",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" stop",
+            "timeout": 60
           }
         ]
       }

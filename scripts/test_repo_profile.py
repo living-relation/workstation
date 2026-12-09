@@ -94,5 +94,34 @@ class RepoProfile(unittest.TestCase):
         self.assertEqual(saved["stores"], ["code", "docs"])
 
 
+class BranchMode(unittest.TestCase):
+    def test_not_chosen_then_integration_then_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(run("branch-mode", "--repo", str(root)).returncode, 2)
+            self.assertEqual(run("save", "--repo", str(root), "--stores", "code").returncode, 0)
+            bad = run("branch-mode", "--repo", str(root), "--mode", "integration")
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            ok = run("branch-mode", "--repo", str(root), "--mode", "integration", "--branch", "feat/x", "--base", "dev")
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data, {"version": 1, "stores": ["code"], "branch_mode": "integration",
+                                    "integration_branch": "feat/x", "base_branch": "dev"})
+            show = run("branch-mode", "--repo", str(root))
+            self.assertEqual(show.returncode, 0)
+            self.assertIn("integration (integration branch feat/x), base dev", show.stdout)
+            blocked = run("branch-mode", "--repo", str(root), "--mode", "short-lived")
+            self.assertEqual(blocked.returncode, 3)
+            switched = run("branch-mode", "--repo", str(root), "--mode", "short-lived", "--base", "main", "--replace")
+            self.assertEqual(switched.returncode, 0, switched.stderr)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["branch_mode"], "short-lived")
+            self.assertNotIn("integration_branch", data)
+            # saving stores again keeps the branch mode
+            self.assertEqual(run("save", "--repo", str(root), "--stores", "code,docs", "--replace").returncode, 0)
+            self.assertEqual(json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["branch_mode"],
+                             "short-lived")
+
+
 if __name__ == "__main__":
     unittest.main()
