@@ -9,7 +9,7 @@ $local = Join-Path $root 'local'
 $projects = Join-Path $root 'Projects'
 $users = Join-Path $root 'users'
 New-Item -ItemType Directory -Path $userDir, $local, $projects, $users | Out-Null
-$rule = "Acquire before use, check in at least every 10 min, and release when done. harness.design section 5b."
+$rule = "Read before you ask. Live state lives in the repo."
 New-Item -ItemType Directory -Path (Join-Path $userDir '.claude\hooks') -Force | Out-Null
 $mem = Join-Path $projects '_claude\Claude Projects\Working Memory\memory'
 New-Item -ItemType Directory -Path $mem -Force | Out-Null
@@ -81,7 +81,6 @@ $env:WORKSTATION_FAKE_PROCS = 'none'
 $env:WORKSTATION_FAKE_MAIN_SHA = $sha
 $env:WORKSTATION_FAKE_CURSOR_WORKER_STATE = Join-Path $root 'cursor-worker-state'
 $env:WORKSTATION_LOCKCHECK_USERS = $users
-$env:WORKSTATION_LOCKCHECK_SCRIPT = Join-Path $repo 'workstation\app-lock\app-lock.ps1'
 $env:WORKSTATION_FAKE_PRUNE_TASK = 'none'
 $env:UV_CACHE_DIR = Join-Path $root 'uv-cache'
 $env:npm_config_cache = Join-Path $root 'npm-cache'

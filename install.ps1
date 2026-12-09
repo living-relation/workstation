@@ -17,16 +17,15 @@
   - FIRST runs preflight.ps1 (read-only). Any CONFLICT stops the install unless -AcceptConflicts is given
     (only after the user reviewed the preflight report). -WhatIf runs preflight too.
   - Never moves or deletes folders, never overwrites memory or starter files.
-  - The memory-store rules and the app lock rules (harness.design, Fusion Desktop) load from the workstation-core plugin's
+  - The memory-store rules load from the workstation-core plugin's
     SessionStart hook (hooks\rules-inject.ps1) in Claude Code and the Cursor desktop app (owner decision 2026-11-22). Not in Cowork (hooks/README.md).
     Install no longer creates ~\.claude\CLAUDE.md or ~\.cursor\rules\claude-shared-memory.mdc and no longer
-    appends to them or to repo-rules.mdc. A block an older install appended there is kept (the hook then
-    skips that part). Install only fixes old paths inside such a block (fusion-lock -> app-lock,
-    agents\projects-AGENTS.md -> instructions\projects-AGENTS.md), drops its retired Fusion rule lines, and adds the
-    Fusion Desktop lock lines when the block has none.
+    appends to them or to repo-rules.mdc. A memory block an older install appended there is kept (the hook then
+    skips that part).
+  - The app locks moved out of this package (D-2026-12-09-app-locks-moved-out): install removes the marked
+    lock block (<!-- app-locks:v1 -->) an older install appended to those files or to <Projects>\AGENTS.md.
   - <Projects>\AGENTS.md (read by every agent, including ones with no hooks) still gets the memory section
-    (marker <!-- shared-memory:v1 -->) and the lock block (<!-- app-locks:v1 -->) when missing.
-    uninstall removes only a block this install added.
+    (marker <!-- shared-memory:v1 -->) when missing. uninstall removes only a block this install added.
   - Keeps no backups (decision D-2026-11-28-maintenance-auto-prune): no .bak files and no <Projects>\_archive
     backup folder. A JSON write is checked: if the written file does not parse, the original is put back from a
     temporary copy in %TEMP%, and that copy is deleted either way. The one exception
@@ -271,66 +270,19 @@ function Add-MemoryBlock([string]$Path, [string]$TemplateName, [switch]$CreateIf
     Add-ManifestJson @{ kind = 'section'; path = $Path; created = $false }
   }
 }
-# Appends the app-lock block. Skips a file that already has the marker or the full rule text.
-function Test-AppLockText([string]$Text) {
-  if (-not $Text) { return $false }
-  return ($Text -match '(?i)\bacquire\b' -and $Text -match '(?i)(check-?in|check in)\b' -and $Text -match '(?i)\brelease\b' -and $Text -match '(?i)harness\.design')
-}
-function Add-AppLockBlock([string]$Path) {
-  $marker = '<!-- app-locks:v1 -->'
-  if (-not (Test-Path -LiteralPath $Path)) { Note 'SKIP' "app locks not added (file missing): $Path"; return }
-  $existing = [IO.File]::ReadAllText($Path)
-  if ($existing.Contains($marker)) { Note 'OK' "app lock section already present: $Path"; return }
-  if (Test-AppLockText $existing) { Note 'OK' "lock rule already in the text: $Path"; return }
-  $block = Get-Template 'app-locks.md'
-  $nl = if ($existing.Contains("`r`n") -or -not $existing.Contains("`n")) { "`r`n" } else { "`n" }
-  $prefix = if ($existing.Length -eq 0 -or $existing.EndsWith("`n")) { $nl } else { $nl + $nl }
-  $add = ConvertTo-Newline ($prefix + $block.TrimStart("`n")) $nl
-  Invoke-Change "append app lock section to: $Path" {
-    [IO.File]::AppendAllText($Path, $add, $Utf8NoBom)
-    Add-ManifestJson @{ kind = 'app-locks'; path = $Path }
-  }
-}
-# Fixes old paths inside a marked app-locks block an older install wrote: fusion-lock\fusion-lock.ps1 ->
-# app-lock\app-lock.ps1, agents\projects-AGENTS.md -> instructions\projects-AGENTS.md, and drops retired
-# Fusion rule lines (D-2026-11-24-no-fusion-mcp). Adds the Fusion Desktop lock lines from the template when
-# the block has none, and replaces an older Fusion Desktop line with the template's. Only text between the markers changes.
-function Update-AppLockPaths([string]$Path) {
+# The app locks moved out of this package (D-2026-12-09-app-locks-moved-out). Removes the marked lock block
+# (<!-- app-locks:v1 -->, this package's own tag) that an older install appended. The rest of the file stays.
+function Remove-AppLockBlock([string]$Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
-  $text = [IO.File]::ReadAllText($Path)
-  $start = '<!-- app-locks:v1 -->'; $end = '<!-- /app-locks:v1 -->'
-  $i = $text.IndexOf($start); if ($i -lt 0) { return }
-  $j = $text.IndexOf($end, $i); if ($j -lt 0) { return }
-  $old = $text.Substring($i, $j - $i)
-  $new = $old.Replace('\workstation\fusion-lock\fusion-lock.ps1', '\workstation\app-lock\app-lock.ps1')
-  $new = $new.Replace('\workstation\agents\projects-AGENTS.md', '\workstation\instructions\projects-AGENTS.md')
-  $new = [regex]::Replace($new, '(?m)^Fusion work uses Autodesk''s official[^\r\n]*\r?\n', '')
-  $what = 'update app lock paths (app-lock.ps1, instructions\projects-AGENTS.md)'
-  # A Fusion Desktop line from an older template (it named the retired Fusion MCP): use the template's line.
-  if ($new -match '(?m)^Local Fusion Desktop[^\r\n]*MCP') {
-    $tplLine = [regex]::Match((Get-Template 'app-locks.md'), '(?m)^Local Fusion Desktop[^\r\n]*').Value
-    if ($tplLine) {
-      $new = [regex]::Replace($new, '(?m)^Local Fusion Desktop[^\r\n]*MCP[^\r\n]*', $tplLine.Replace('$', '$$'))
-      $what = 'update the Fusion Desktop lock line and app lock paths'
-    }
-  }
-  # Older blocks have only the harness.design lines: add the Fusion Desktop lock lines from the template.
-  if ($new -notmatch 'fusion-desktop') {
-    $tpl = Get-Template 'app-locks.md'
-    $k = $tpl.IndexOf('Local Fusion Desktop'); $m = $tpl.IndexOf($end)
-    if ($k -ge 0 -and $m -gt $k) {
-      $nl = $(if ($text.Contains("`r`n")) { "`r`n" } else { "`n" })
-      $add = ConvertTo-Newline $tpl.Substring($k, $m - $k) $nl
-      if (-not $new.EndsWith("`n")) { $new += $nl }
-      $new += $add
-      $what = 'add the Fusion Desktop lock lines and update app lock paths'
-    }
-  }
-  if ($new -eq $old) { Note 'OK' "app lock paths current: $Path"; return }
-  $out = $text.Substring(0, $i) + $new + $text.Substring($j)
-  Invoke-Change "${what} in: $Path" {
-    [IO.File]::WriteAllText($Path, $out, $Utf8NoBom)
-  }
+  $start = '<!-- app-locks:v1 -->'
+  $end = '<!-- /app-locks:v1 -->'
+  $t = [IO.File]::ReadAllText($Path)
+  if (-not $t.Contains($start)) { return }
+  $pattern = '(?s)' + [regex]::Escape($start) + '.*?' + [regex]::Escape($end) + '[ \t]*\r?\n?'
+  $new = [regex]::Replace($t, $pattern, '')
+  if ($new.Contains($start)) { Note 'WARN' "app lock start marker without end marker, left alone: $Path"; return }
+  $nl = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }
+  Invoke-Change "remove the retired app lock section from: $Path" { [IO.File]::WriteAllText($Path, ($new.TrimEnd() + $nl), $Utf8NoBom) }
 }
 # PowerShell 5.1 writes \u0027-style escapes and very wide indentation. Undo the escapes (only where the
 # backslash is not itself escaped) and re-indent with 2 spaces. Only whitespace outside strings changes.
@@ -589,7 +541,7 @@ if ($settingsOk) {
 #    SessionStart hook (hooks\rules-inject.ps1), so ~\.claude\CLAUDE.md and ~\.cursor\rules\*.mdc are not
 #    created or appended any more. Blocks an older install appended there stay; only their old paths are fixed.
 $RepoRulesMdc = Join-Path $UserHome '.cursor\rules\repo-rules.mdc'
-foreach ($rf in @((Join-Path $DotClaude 'CLAUDE.md'), $CursorRule, $RepoRulesMdc)) { Update-AppLockPaths $rf }
+foreach ($rf in @((Join-Path $DotClaude 'CLAUDE.md'), $CursorRule, $RepoRulesMdc)) { Remove-AppLockBlock $rf }
 # Projects root guide is AGENTS.md. Do not create or edit a root CLAUDE.md.
 $RootAgentsMd = Join-Path $ProjectsRoot 'AGENTS.md'
 $RootClaudeMd = Join-Path $ProjectsRoot 'CLAUDE.md'
@@ -597,10 +549,7 @@ if (Test-Path -LiteralPath $RootClaudeMd) {
   Note 'WARN' "root CLAUDE.md still exists: $RootClaudeMd. Fold its content into AGENTS.md (keep every rule, drop exact duplicates), then delete the CLAUDE file. Install does not change that file."
 }
 Add-MemoryBlock $RootAgentsMd 'projects-AGENTS.md' -CreateIfMissing
-# harness.design lock rules in the root guide (agents without hooks read it). Paste texts in instructions\
-# are still updated by hand.
-Update-AppLockPaths $RootAgentsMd
-Add-AppLockBlock $RootAgentsMd
+Remove-AppLockBlock $RootAgentsMd
 # Claude's instruction texts (instructions\ in the package) are pasted by hand; install never edits them.
 # Instructions for Claude are account-level (not on disk): only a reminder.
 # Cowork / Chat no longer write local memory (personal account verified 2026-11-03; work account unverified),

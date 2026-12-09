@@ -48,6 +48,5 @@ cannot check them.
 
 `state-sot.mdc` is a one-line alwaysApply Cursor rule: read and keep current the project's state and source of truth (copy to `~/.cursor/rules/`).
 
-The harness.design and Fusion Desktop locks are in `cowork-global-instructions.md`, `instructions-for-claude.md`, `cursor-user-rules.md` (inside the paste block), and `repo-rules.mdc`. Re-paste or re-copy those after pulling. On-disk copies are checked by `workstation\health\workstation-status.ps1 -Locks`.
 
 The paste texts do not ask the agent to check for a `rules-inject:` header (D-2026-12-03-no-paste-header-check). A failed hook still says so itself (D-2026-11-24-hook-loud-fail).

@@ -70,9 +70,12 @@ hygiene, and reports in a few lines. Any repo.
    ("Archive the state file") and push; it is the PR's last commit. The `state-files-gate` CI check
    blocks a PR that still has a top-level `STATE-*.md`. More work lands later: restore the file with
    `git mv` back, update it, and archive again before merge.
-7. **After the merge: clean up your own leftovers** (D-2026-12-08-agent-cleanup-after-merge). Without
-   asking, delete what you made for this PR: the merged local branch, its worktree folder, scratch
-   clones and temp files. Never touch anything you did not make; for that, repo-cleanup asks per item.
+7. **Clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope). Without
+   asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
+   you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.
+   Merged branches are not yours to chase: GitHub and Claude settings delete them, and an integration
+   branch is never deleted. Leave what you did not make alone, and ask only about a clear rule breaker
+   (see repo-cleanup).
 8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), with the commit, and the STATE lint result
    - memory: the notes added or updated (or "none")

@@ -159,9 +159,9 @@ automations:
     enabled: true
   - id: health-check
     script: workstation/health/workstation-status.ps1
-    helpers: [workstation/health/workstation-common.ps1, workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-app-locks.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
+    helpers: [workstation/health/workstation-common.ps1, workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
     trigger: manual
-    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, app-lock rule files, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log, the drift-check inputs and LOCALAPPDATA Workstation drift.json]
+    reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log, the drift-check inputs and LOCALAPPDATA Workstation drift.json]
     writes: []
     committed: no
     auto_commit: false
@@ -235,16 +235,6 @@ automations:
     committed: no
     auto_commit: false
     enabled: true
-  - id: app-lock
-    script: workstation/app-lock/app-lock.ps1
-    helpers: [workstation/app-lock/tests/test-harness-lock.ps1, workstation/app-lock/tests/test-fusion-desktop-lock.ps1, workstation/paths.ps1]
-    trigger: manual
-    reads: [LOCALAPPDATA Workstation harness-design.lock (-Name harness-design), harness.design.exe window titles, LOCALAPPDATA Workstation fusion-desktop.lock (-Name fusion-desktop), whether Fusion360.exe runs]
-    writes: [LOCALAPPDATA Workstation harness-design.lock and harness-design-lock.log when -Name harness-design; fusion-desktop.lock and fusion-desktop-lock.log when -Name fusion-desktop; hidden pinger process (acquire -StartPinger)]
-    committed: no
-    auto_commit: false
-    enabled: true
-    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/app-lock/app-lock.ps1 status -Name harness-design
   - id: check-upstream
     script: workstation/check-upstream.ps1
     helpers: [.github/workflows/check-upstream.yml, workstation/tests/test-check-upstream.ps1]
@@ -277,7 +267,7 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-agents-md-only-warn.ps1
   - id: rules-inject
     script: hooks/rules-inject.ps1
-    helpers: [hooks/state-common.ps1, hooks/hooks.json, hooks/cursor-hooks.json, hooks/tests/test-rules-inject.ps1, memory/templates/claude-global-memory-section.md, memory/templates/claude-shared-memory.mdc, memory/templates/app-locks.md]
+    helpers: [hooks/state-common.ps1, hooks/hooks.json, hooks/cursor-hooks.json, hooks/tests/test-rules-inject.ps1, memory/templates/claude-global-memory-section.md, memory/templates/claude-shared-memory.mdc]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-ps.sh; Cursor hooks/cursor-hooks.json sessionStart)
     reads: [hook payload on stdin, WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA Workstation workstation.json (projectsRoot), memory/templates in the plugin, the user's ~/.claude/CLAUDE.md and ~/.cursor/rules files (only to skip a block already there)]
     writes: []
@@ -317,7 +307,7 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-state-git-hooks.ps1
   - id: hook-launcher
     script: [hooks/run-ps.sh, hooks/rules_fallback.py]
-    helpers: [hooks/README.md, hooks/hooks.json, scripts/test_run_ps_launcher.py, hooks/subagent-rules.ps1, memory/templates/claude-global-memory-section.md, memory/templates/app-locks.md, scripts/state/state_paths.py]
+    helpers: [hooks/README.md, hooks/hooks.json, scripts/test_run_ps_launcher.py, hooks/subagent-rules.ps1, memory/templates/claude-global-memory-section.md, scripts/state/state_paths.py]
     trigger: called-by:state-hooks (every Claude hooks/hooks.json command runs through it; rules_fallback.py only on SessionStart or SubagentStart when powershell and pwsh are both missing)
     reads: [PATH (powershell, else pwsh, else python3 or python); hook payload hook_event_name, session_id and cwd when both are missing; the same templates, ~/.claude/CLAUDE.md, WORKSTATION_PROJECTS_ROOT and STATE files as rules-inject and state-inject]
     writes: ['an empty marker file TMPDIR/workstation-rules-warned-<session_id>-<event> (TMPDIR defaults to /tmp) when the no-PowerShell warning is shown, once per session and event']

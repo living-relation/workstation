@@ -56,10 +56,6 @@ Live state lives in the repo (STATE.md, STATE-<slug>.md committed on its branch,
 ## Context limits
 At 80% context, tell me and run the state-closeout skill (closeout mode).
 
-## App locks
-- Before driving the harness.design desktop app, hold the per-PC harness.design lock: section 5b of `<Projects>\active\workstation\instructions\projects-AGENTS.md`. Acquire before use, check in at least every 10 min, and release when done. Never delete the lock file by hand. MCP cloud tools do not need the lock. An agent delete goes through the desktop app under the lock.
-- Before using local Fusion Desktop (running a script in the Fusion app or driving the app), hold the per-PC Fusion Desktop lock, separate from the harness.design lock: section 5 of `<Projects>\active\workstation\instructions\projects-AGENTS.md` (`-Name fusion-desktop`). Acquire before use, check in at least every 10 min, and release when done.
-
 ## Repos
 - Follow each repo's AGENTS.md, decisions, CONTRIBUTING.md, hooks, and CI before changing anything. Their rules and decisions still bind. If an older agent doc's layout differs from the workstation-core template, that layout is migrated into the template, keeping every rule; a layout difference is not a blocker or a reason to stop.
 - Never bypass a hook or gate without my explicit yes: no `--no-verify`, no skipping CI, no direct pushes of generated or bot-owned files.
