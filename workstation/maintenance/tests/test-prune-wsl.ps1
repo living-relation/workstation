@@ -308,7 +308,7 @@ rm -rf "$root"
 '@
         $driverFile = Join-Path $work 'driver.sh'
         [IO.File]::WriteAllText($driverFile, ($driver.Replace("`r", '') + "`n"))
-        & chmod +x $driverFile $previewFile $runFile
+        if (Get-Command chmod -CommandType Application -ErrorAction SilentlyContinue) { & chmod +x $driverFile $previewFile $runFile }
         $bout = & $bash $driverFile $previewFile $runFile 2>&1
         Check 'bash behavior exits 0' $LASTEXITCODE 0
         Check 'bash behavior ok' (($bout -join "`n") -match 'BASH_BEHAVIOR_OK') True
