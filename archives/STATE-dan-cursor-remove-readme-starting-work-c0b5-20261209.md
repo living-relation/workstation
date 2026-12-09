@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: dan_cursor/remove-readme-starting-work-c0b5
-Last_Verified_SHA: 1a397dc48b083c45eec7d302d6a43ac30de8f212
+Last_Verified_SHA: 0f70df7f7fdbd8ba323a078ae6e38f8b02e4d4ae
 Updated: 2026-12-09 -- Grok
 
 ## Current Goal
@@ -13,7 +13,7 @@ Updated: 2026-12-09 -- Grok
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Run the full test suite, archive this file as the last commit, then merge when CI is green.
+- [NEXT] Archive this file as the last commit, then merge when CI is green.
 
 ## Pointers
 - Branch_States: none
