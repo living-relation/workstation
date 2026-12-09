@@ -6,7 +6,7 @@ wizard, iterative-cleaning, deploy-project-watcher,
 session-start, repo-cleanup, git-checker, concise, pr-closeout,
 coordinator-kit, state-closeout, state-init, deliverable-lock,
 regression-restore, debug-root-cause, review-feedback),
-`automations/` (routine texts, docs only), agent rules and instruction templates,
+agent rules and instruction templates,
 workstation helper scripts, the plugin manifests in `.claude-plugin/` and
 `.cursor-plugin/` (no `version` field; skills stay in `skills/`), and the
 plugin hooks under `hooks/`.

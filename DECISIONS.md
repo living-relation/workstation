@@ -511,3 +511,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Not copied: the poteto-mode router, its playbooks, worker.md, subagent model rules, and pstack's `unslop` (the owner has one installed).
 - **Rejected:** installing all of pstack (its playbooks clash with workstation rules and need Cursor); a separate `/focus` command.
 - **Reopen if:** upstream pstack changes a principle in a way worth taking, or the habits make replies longer than one screen.
+
+## D-2026-12-09-deep-clean: BACKLOG keeps open work only; finished records and repeated chores go to archives
+- **Status:** accepted, 2026-12-09 (the user asked for a deep clean of both plugin repos; ⭐ picks W1 a and W2 a taken under the user's delegation)
+- **Decision:**
+  - `BACKLOG.md` lines that only record finished work, and the 19 repeated "after X merges, on each PC pull and run install.ps1" lines, move verbatim to `archives/BACKLOG-20261209.md` (checked with `move_integrity.py`: 0 lost). One "PC catch-up" line and one "owner's-yes deletions" line replace the chores, since `install.ps1` is re-runnable and one run covers every earlier merge.
+  - New per-PC steps are added to the catch-up line instead of a new line per merge.
+  - `automations/README.md` (only a retired row) is deleted. `MIGRATION.md` and `REORGANIZE.md` stay (install points to them) with agent-neutral titles and signatures.
+  - The `handoff/` hook folder keeps its name for now; the rename is a BACKLOG item (it touches manifests and tests).
+- **Rejected:** appending a `[closed]` line per item (doubles a file that is already mostly history); deleting the records outright (the archive keeps them searchable).
+- **Reopen if:** a PC needs a step the catch-up line does not cover.

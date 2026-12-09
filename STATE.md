@@ -1,23 +1,23 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: f30e405
-Updated: 2026-12-06 -- Claude Code
+Last_Verified_SHA: 6aa899c
+Updated: 2026-12-09 -- Claude Code (deep clean)
 
 ## Current Goal
-- Objective: Live state lives in each repo (STATE.md, STATE-<slug>.md, BACKLOG.md, archives/); the memory store keeps notes only. Roll it out to workstation first, then the other project repos.
-- Spec_Ref: DECISIONS.md#d-2026-11-22-state-in-repo
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo.
+- Spec_Ref: DECISIONS.md
 
 ## Active Blocker
 - Status: NONE
 - Detail: none
 
 ## Next Single Step
-- [NEXT] After the state-in-repo PR merges: ff-pull workstation on each PC, then open the state PR in each other project repo (STATE.md to schema v1, AGENTS.md store pointer and handoff rule).
+- [NEXT] PC catch-up on each PC (BACKLOG.md 2026-12-09 line), then the next BACKLOG item.
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-11-22-state-in-repo
+- Latest_ADR: D-2026-12-09-deep-clean
 - Kept_Branches: none
-- Last_Cleanup: 2026-11-17 @ unknown (pre-v1 STATE kept only the date; see archives/STATE-pre-v1-20261122.md)
+- Last_Cleanup: 2026-12-09 @ pending (deep clean PR)

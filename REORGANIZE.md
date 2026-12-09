@@ -1,4 +1,4 @@
-# Reorganize the Projects folder (for Grok Bot on the new PC)
+# Reorganize the Projects folder (for any agent on a new PC)
 
 Goal: make the Projects root match this layout. Projects root = the `-ProjectsRoot` given to
 `install.ps1` (default `%USERPROFILE%\Projects`).
@@ -105,7 +105,7 @@ are not a letter or digit becomes `-` (for example `My Project.v2` -> `my-projec
 
 1. In the store `<Projects>\_claude\Claude Projects\Working Memory\memory\`:
    - a renamed or moved project: rename its memory folder to the new slug, and fix its line in `MEMORY.md`.
-   Sign each change: `-- Grok Bot, yyyy-MM-dd`.
+   Sign each change: `-- <agent>, yyyy-MM-dd`.
 2. Fix project pointer lines in each project's `AGENTS.md` so the path in
    `Project memory: ...\INDEX.md` matches the new slug and names the store
    (`<Projects>\_claude\Claude Projects\Working Memory\memory\<slug>\INDEX.md`).
