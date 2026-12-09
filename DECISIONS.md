@@ -456,3 +456,14 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - pr-ci-guard follows the mode: in integration mode it checks the batched PR from any branch in that repo, and blocks a squash or rebase merge of it. The plain-word glossary is in `instructions/projects-AGENTS.md` section 2; safe-repo-preflight, pr-closeout and session-start follow the mode.
 - **Rejected:** one mode for every repo (projects differ); a squash-merged integration PR (the branch could then only be refreshed by a reset and force-push); asking at the PC-level `install.ps1` (it sets up a PC, not a project; the per-project setup is state-init).
 - **Reopen if:** a repo needs both modes at once (for example several integration branches), or GitHub merge queues become available for these repos.
+
+## D-2026-12-09-uninstall-owned-only: uninstallers remove only what the repo owns
+- **Status:** accepted, 2026-12-09 (the user, answer F1 in the plugin boundary cleanup)
+- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET: "uninstallers should only uninstall packages owned by the repo ... we can install stuff that's not ours if [a repo] needs it, but we never uninstall it."
+- **Decision:** a repo's setup may install outside software it needs (Python, Node, uv, apt or winget packages, CAD apps). No uninstaller removes that software, or the user's files. An item counts as the repo's own only when it can prove it: a manifest entry with a matching hash (this repo's `uninstall.ps1`), a marker file, or a tagged line. No PC-specific package lists in a repo. Rule text: `instructions/projects-AGENTS.md` section 3.
+- **Reopen if:** an owned item cannot carry a marker or a manifest entry.
+
+## D-2026-12-09-templates-fit-every-repo: templates are copied word for word
+- **Status:** accepted, 2026-12-09 (the user: every repo has the same "start here" content, and plugin repos stay independent)
+- **Decision:** the state rule, state-check workflow and other templates read correctly in any repo, so `state-init` copies them unchanged and `template_drift.py` reports SAME. The state-check template now pins `actions/checkout` by SHA, turns off persisted credentials and names the repo for `gh pr comment` (from the copy that had drifted ahead). Plugin repos keep their shipped parts free of any mention of this repo.
+- **Reopen if:** a repo needs a deliberate local change to a template.
