@@ -475,3 +475,11 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_pr_ci_guard.py -k BaseWatch
+  - id: pages
+    script: .github/workflows/pages.yml
+    trigger: push to main when docs/ changes (this repo only)
+    reads: [docs/**]
+    writes: [the GitHub Pages site only]
+    committed: no
+    auto_commit: false
+    enabled: true
