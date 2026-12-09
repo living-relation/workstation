@@ -40,7 +40,7 @@ Works the same in Grok, Claude Code and Cursor, on any project folder. It is als
 Git history is the backup. Before any change, list (read-only) and ask the user **per item**: **commit to a branch** · **push** · **leave alone** (leave-alone items are never touched by the cleanup).
 - Uncommitted changes (`git status --porcelain`, CRLF-only ignored)
 - Untracked files, and ignored files that look like real work (notes, drafts, exports; not build output or caches): `git status --porcelain --ignored`
-- Empty leftover worktree folders, prunable worktrees (registered, folder gone), and untracked notes that point at gone paths. Ask per item; never delete without a yes
+- Empty leftover worktree folders, prunable worktrees (registered, folder gone), and untracked notes that point at gone paths. Ask per item; never delete without a yes, except an agent's own leftovers after its PR merged, which it deletes without asking (pr-closeout step 7)
 - Local-only branches and unpushed commits (`git branch -vv`, `git rev-list --count origin/<b>..<b>`)
 - Stash entries (`git stash list`): offer "save as a branch" (`git stash branch <name> stash@{n}`) or leave
 Then record in `CLEANUP-PLAN.md`: **Starting commit:** `<hash>` (optionally a lightweight tag `cleanup-start-<date>`, pushed only on a yes). **Rollback:** revert the cleanup PR, or reset a branch to that commit.

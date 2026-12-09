@@ -41,12 +41,11 @@ hygiene, and reports in a few lines. Any repo.
    the effects from step 1 as input. Commit the repo homes it changed (DECISIONS, `.claude/rules/`
    plus the generated Cursor copies, SPEC or data after a yes) on the PR branch and push.
    After-merge steps become `[TASK]` or `[BKLG]` lines, never PR-only text.
-   **Plugin repo** (it has `.claude-plugin/marketplace.json`): the after-merge step is always
-   "update plugins". Whoever merges, after the local `git pull --ff-only`, runs the update-plugins
-   skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>`
-   for each installed plugin from it) on the PC they are on, then restarts Claude Code. Every other PC
-   with the plugins installed gets a `[BKLG]` "update plugins" line on this branch, since an agent
-   cannot reach that PC. The state pack's `post-merge` hook prints this reminder too.
+   **Plugin repo** (it has `.claude-plugin/marketplace.json`): no "update plugins" step and no
+   `[BKLG]` line for it (D-2026-12-08-plugin-auto-update). claude.ai copies re-sync when Claude Code
+   starts; command-line installs update by themselves once auto-update is on for the catalog (`/plugin`,
+   Marketplaces, or `autoUpdate: true` on its `extraKnownMarketplaces` entry). `/reload-plugins` loads
+   the change in an open session. The state pack's `post-merge` hook says this too.
 3. **`State:` line.** Add one line to the PR body (`gh pr edit <n> --body-file <file>`), e.g.
    `State: STATE-<slug>.md -> 1 ADR (<id>), 1 RULE (<file>), 2 BKLG; NEXT updated` or
    `State: no change`. A router line that names another PR-body field stays. A line that puts a handoff file or a `CLAUDE.md` in the repo does not.
@@ -71,7 +70,10 @@ hygiene, and reports in a few lines. Any repo.
    ("Archive the state file") and push; it is the PR's last commit. The `state-files-gate` CI check
    blocks a PR that still has a top-level `STATE-*.md`. More work lands later: restore the file with
    `git mv` back, update it, and archive again before merge.
-7. **Report**, in at most 6 lines:
+7. **After the merge: clean up your own leftovers** (D-2026-12-08-agent-cleanup-after-merge). Without
+   asking, delete what you made for this PR: the merged local branch, its worktree folder, scratch
+   clones and temp files. Never touch anything you did not make; for that, repo-cleanup asks per item.
+8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), with the commit, and the STATE lint result
    - memory: the notes added or updated (or "none")
    - checks: pass/fail

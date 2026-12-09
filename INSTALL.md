@@ -35,7 +35,7 @@ claude plugin marketplace add living-relation/workstation
 claude plugin install workstation-core@workstation-plugins
 ```
 
-3. Later, after merges to main, refresh the catalog.
+3. Turn on auto-update once, so merges to main arrive by themselves: in Claude Code run `/plugin`, open Marketplaces, pick `workstation-plugins` and enable auto-update. To update by hand instead, refresh the catalog.
 
 ```powershell
 claude plugin marketplace update workstation-plugins

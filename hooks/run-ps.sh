@@ -4,7 +4,9 @@
 # still blocks). Claude Code runs hook commands with sh -c on Linux and macOS and with Git Bash on Windows.
 #
 # With neither on PATH (Linux cloud sessions, containers, WSL) it always exits 0:
-# - Any event other than SessionStart or SubagentStart (Stop, PreToolUse, PostToolUse, ...): no output.
+# - PreToolUse for git-safety-guard: hooks/git_safety_guard.py runs with python3 (else python), the same
+#   rules as the PowerShell guard (D-2026-12-08-cloud-git-guard). No Python: no output.
+# - Any other event than SessionStart or SubagentStart (Stop, PostToolUse, other PreToolUse, ...): no output.
 #   Output on Stop would be fed back to the agent after every reply and loop the session.
 # - SessionStart or SubagentStart, for rules-inject, state-inject or subagent-rules: hooks/rules_fallback.py
 #   runs with python3 (else python) and prints the same rules or state text as the PowerShell hook.
@@ -66,19 +68,28 @@ esac
 if [ -z "$event" ]; then
   event=SessionStart
 fi
+name=${script##*/}
+name=${name##*\\}
+name=${name%.ps1}
+here=${0%/*}
+[ "$here" = "$0" ] && here=.
+if [ "$event" = PreToolUse ] && [ "$name" = git-safety-guard ]; then
+  for py_name in python3 python; do
+    if command -v "$py_name" >/dev/null 2>&1; then
+      printf '%s\n' "$input" | "$py_name" "$here/git_safety_guard.py"
+      exit 0
+    fi
+  done
+  exit 0
+fi
 case $event in
   SessionStart|SubagentStart) ;;
   *) exit 0 ;;
 esac
-name=${script##*/}
-name=${name##*\\}
-name=${name%.ps1}
 case $name in
   rules-inject|state-inject|subagent-rules) ;;
   *) exit 0 ;;
 esac
-here=${0%/*}
-[ "$here" = "$0" ] && here=.
 reason='PowerShell is not on PATH (powershell and pwsh both missing) and Python is missing'
 for py_name in python3 python; do
   if command -v "$py_name" >/dev/null 2>&1; then

@@ -43,12 +43,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+DESCRIPTION = "Shared rules, hooks, skills and state templates for every project: state files, memory, questions, app locks and safe git."
 CLAUDE_PLUGIN = {
     "name": "workstation-core",
+    "description": DESCRIPTION,
     "repository": "https://github.com/living-relation/workstation",
 }
 CURSOR_PLUGIN = {
     "name": "workstation-core",
+    "description": DESCRIPTION,
     "skills": "./skills/",
     "hooks": "./hooks/cursor-hooks.json",
     "rules": "./rules/",
