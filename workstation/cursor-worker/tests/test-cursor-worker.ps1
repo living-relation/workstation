@@ -237,7 +237,7 @@ New-Item -ItemType Directory -Path (Join-Path $user '.claude') -Force | Out-Null
 Set-Content (Join-Path $user '.claude\settings.json') '{}'
 $env:WORKSTATION_FAKE_PROCS = 'none'
 & $pwsh -NoProfile -File $cleanup -UserHome $user -StateDir $state -CloneRoot $root | Out-Null
-Check 'old cursor-worker archived' (Test-Path -LiteralPath $old) False
+Check 'old cursor-worker deleted' (Test-Path -LiteralPath $old) False
 & $pwsh -NoProfile -File $cleanup -UserHome $user -StateDir $kept -CloneRoot $root | Out-Null
 Check 'manual instances kept' (Test-Path -LiteralPath (Join-Path $newDir 'worker.json')) True
 

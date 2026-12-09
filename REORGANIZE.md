@@ -133,7 +133,6 @@ Project instructions setting (D-2026-11-26-no-third-party-installs).
 1. Projects root (do this yourself, no approval needed, because the root is not a git repo):
    - First check that the root is not a git repo (`git -C <Projects> rev-parse --is-inside-work-tree`
      fails). If it IS a repo, change nothing and tell the user.
-   - Back up the root `CLAUDE.md` and `AGENTS.md` to `<Projects>\_scratch\agents-md-merge-<yyyyMMdd-HHmm>\`.
    - Merge both into `AGENTS.md`. Keep every rule once, with no duplicate text. Copy the
      `<!-- shared-memory:v1 -->` ... `<!-- /shared-memory:v1 -->` block unchanged (exactly one copy).
      If there is only a `CLAUDE.md`, its content becomes `AGENTS.md`.

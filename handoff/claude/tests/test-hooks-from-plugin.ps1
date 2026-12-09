@@ -70,7 +70,7 @@ Check 'context-guard older copy (no -FromPlugin) still fires' ($obj.decision -eq
 $trc = Join-Path $hw 'pc.jsonl'; Write-Utf8 $trc '{"x":1}'
 $r = Invoke-Ps $ctx '-Mode precompact -FromPlugin' (@{ session_id = 'w-pc'; trigger = 'auto'; transcript_path = $trc; cwd = $hw } | ConvertTo-Json -Compress) $hw
 $bk = @(Get-ChildItem -LiteralPath (Join-Path $hw '.claude\compaction-backups') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'transcript.jsonl') })
-Check 'context-guard plugin: PreCompact still backs up when only Stop is wired elsewhere' ($r.Code -eq 0 -and $bk.Count -eq 1)
+Check 'context-guard plugin: PreCompact runs when only Stop is wired elsewhere and keeps no transcript copy' ($r.Code -eq 0 -and $bk.Count -eq 0)
 
 # --- pr-closeout-nudge
 $hn = New-Profile 'nudge'; $made.Add($hn)

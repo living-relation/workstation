@@ -1,7 +1,7 @@
 # Contributing
 
 **In scope:** installer and preflight, `workstation.lock.yaml`, `patches/`, the non-CAD skills
-(`skills/`: safe-repo-preflight, backup-dryrun-apply, agent-handoff-pack,
+(`skills/`: safe-repo-preflight, dryrun-apply, agent-handoff-pack,
 wizard, iterative-cleaning, deploy-project-watcher,
 session-start, repo-cleanup, git-checker, concise, pr-closeout,
 coordinator-kit, state-closeout, state-init, deliverable-lock,

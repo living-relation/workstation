@@ -26,7 +26,7 @@ Check 'merge rule gone' (@($s.autoMode.allow) -contains $rule) False
 Check 'hook kept' ($s.hooks.Stop[0].hooks[0].command) 'context-guard.ps1'
 Check 'statusLine kept' $s.statusLine.command 'context-guard.ps1 statusline'
 Check 'phone remote state kept' (Test-Path (Join-Path $state 'desktop-commander-remote')) True
-Check 'old folder archived' (Test-Path (Join-Path $state 'dashboard')) False
+Check 'old folder deleted' (Test-Path (Join-Path $state 'dashboard')) False
 
 # Windows PowerShell 5.1 Join-Path accepts only two path arguments.
 $tokens = $null; $parseErr = $null
@@ -89,10 +89,9 @@ $lnkDir = Join-Path $m.Root 'shortcuts\rc'
 New-Item -ItemType Directory -Path $lnkDir -Force | Out-Null
 Set-Content (Join-Path $lnkDir 'old.lnk') 'x'
 & pwsh -NoProfile -File $script -UserHome $m.User -StateDir $m.State -CloneRoot $m.Root | Out-Null
-Check 'lnk archive exits 0' $LASTEXITCODE 0
-Check 'lnk moved' (Test-Path (Join-Path $lnkDir 'old.lnk')) False
-$archived = @(Get-ChildItem -LiteralPath (Join-Path $m.State 'backups') -Recurse -Filter 'old.lnk' -ErrorAction SilentlyContinue)
-Check 'lnk archived' $archived.Count 1
+Check 'lnk delete exits 0' $LASTEXITCODE 0
+Check 'lnk deleted' (Test-Path (Join-Path $lnkDir 'old.lnk')) False
+Check 'no backups folder' (Test-Path (Join-Path $m.State 'backups')) False
 Remove-Item Env:WORKSTATION_FAKE_PROCS -ErrorAction SilentlyContinue
 
 if ($fail) { "FAILED: $fail"; exit 1 } else { 'ALL PASS'; exit 0 }

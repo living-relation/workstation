@@ -5,23 +5,23 @@
 # target, and never anything under synced\). Skills that are not on claude.ai still get a junction.
 # install.ps1 does not run this script. Skills get in from the claude.ai plugin (INSTALL.md).
 # Usage: .\link-skills.ps1 [-From <skills folder>] [-WhatIf]   (default: this repo's skills\)
-# A same-name skill that is not already this link is moved to -BackupRoot first; never touches other skills.
+# Keeps no backups (D-2026-12-08-no-backups). A same-name junction that points elsewhere is replaced (the link only).
+# A same-name real folder is left alone and not linked (Action 'left-real-folder'); never touches other skills.
 # The only delete: a junction into -From whose skill is gone (renamed or removed) is removed - the link only,
 # plus a junction for a skill that now has a claude.ai synced copy (the link only).
-# -Retire: skill names that were merged or removed; a same-name folder or link in -Targets is moved to
-# -BackupRoot\<stamp>\retired\ (never deleted). -Unlink: folders (default ~\.cursor\skills) where an old junction into -From
+# -Retire: skill names that were merged or removed; a same-name link in -Targets is removed (the link only) and a
+# same-name real folder (an old copy of a workstation skill) is deleted. -Unlink: folders (default ~\.cursor\skills) where an old junction into -From
 # is removed (the link only, never its target); anything else there is never touched. Stops if a skill name is in two sources. Output: one object per link (Path, Target, Action). install.ps1 runs it.
 [CmdletBinding(SupportsShouldProcess = $true)]
 param([string[]]$From = @((Join-Path $PSScriptRoot 'skills')),
       [string[]]$Targets = @("$env:USERPROFILE\.claude\skills"),
       [string[]]$Unlink = @("$env:USERPROFILE\.cursor\skills"),
-      [string]$BackupRoot = "$env:USERPROFILE\.skills-backup",
       [string]$SyncedRoot = $(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.claude\skills\synced' } else { '' }),
       [string[]]$Retire = @('handoff-sync-continue'))
 $ErrorActionPreference = 'Stop'
 # Claude-app-owned skills (harness.design plugin): names in <From>\EXCLUDE.txt, or any SKILL.md whose frontmatter has
 # `source: harness-design-app`. Never linked, and a folder or link with that name in -Targets/-Unlink is NEVER moved,
-# backed up aside, replaced, retired or removed. Logged as 'SKIP harness app skill'.
+# replaced, retired or removed. Logged as 'SKIP harness app skill'.
 function Test-HarnessAppSkill([string]$Dir) {
   $md = Join-Path $Dir 'SKILL.md'
   if (-not (Test-Path -LiteralPath $md -PathType Leaf)) { return $false }
@@ -62,7 +62,6 @@ function Write-Skip([string]$Path, [string]$Why) {
   Write-Host "SKIP harness app skill: $Path ($Why)"
   [pscustomobject]@{ Path = $Path; Target = $null; Action = 'SKIP harness app skill' }
 }
-$stamp = Get-Date -Format yyyyMMdd-HHmmss
 $seen = @{}
 $plan = @()
 foreach ($src in $From) {
@@ -113,15 +112,15 @@ foreach ($s in $plan) {
       [pscustomobject]@{ Path = $dest; Target = $want; Action = 'ok' }; continue
     }
     if (-not $PSCmdlet.ShouldProcess($dest, "link -> $want")) { [pscustomobject]@{ Path = $dest; Target = $want; Action = 'would-link' }; continue }
-    New-Item -ItemType Directory -Force $t | Out-Null
-    $backup = $null
-    if ($item) {
-      $backup = Join-Path $BackupRoot "$stamp\$(Split-Path (Split-Path $t) -Leaf)\$($s.Name)"
-      New-Item -ItemType Directory -Force (Split-Path $backup) | Out-Null
-      Move-Item -LiteralPath $dest $backup
+    if ($item -and -not $item.LinkType) {
+      Write-Host "left $dest alone (real folder, not linked; no backup is made)"
+      [pscustomobject]@{ Path = $dest; Target = $want; Action = 'left-real-folder' }; continue
     }
+    New-Item -ItemType Directory -Force $t | Out-Null
+    $relinked = $false
+    if ($item) { [IO.Directory]::Delete($item.FullName, $false); $relinked = $true }
     New-Item -ItemType Junction -Path $dest -Target $want | Out-Null
-    [pscustomobject]@{ Path = $dest; Target = $want; Backup = $backup; Action = $(if ($backup) { "relinked; the old one is backed up at $backup" } else { 'linked' }) }
+    [pscustomobject]@{ Path = $dest; Target = $want; Action = $(if ($relinked) { 'relinked' } else { 'linked' }) }
   }
 }
 # Prune: remove only junctions in -Targets that point into a -From folder at a skill that is gone (the link only, never
@@ -153,7 +152,7 @@ foreach ($u in @($Unlink | Where-Object { $_ -and ($Targets -notcontains $_) }))
     [pscustomobject]@{ Path = $item.FullName; Target = $tgt; Action = 'unlinked' }
   }
 }
-# Retire: move (never delete) a retired skill's old folder or link out of -Targets into -BackupRoot.
+# Retire: remove a retired skill's old link (the link only) or old real folder from -Targets. No backup is kept.
 foreach ($name in $Retire) {
   if ($seen.ContainsKey($name)) { continue }
   foreach ($t in $Targets) {
@@ -161,11 +160,9 @@ foreach ($name in $Retire) {
     $item = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
     if (-not $item) { continue }
     if (Test-Protected $name $dest) { Write-Skip $dest 'not retired'; continue }
-    $backup = Join-Path $BackupRoot "$stamp\retired\$(Split-Path (Split-Path $t) -Leaf)\$name"
-    if (-not $PSCmdlet.ShouldProcess($dest, "move retired skill to $backup")) { [pscustomobject]@{ Path = $dest; Target = $backup; Action = 'would-retire' }; continue }
-    New-Item -ItemType Directory -Force (Split-Path $backup) | Out-Null
-    if ($item.LinkType) { New-Item -ItemType Junction -Path $backup -Target "$(@($item.Target)[0])" | Out-Null; [IO.Directory]::Delete($item.FullName, $false) }
-    else { Move-Item -LiteralPath $dest $backup }
-    [pscustomobject]@{ Path = $dest; Target = $backup; Action = 'retired' }
+    if (-not $PSCmdlet.ShouldProcess($dest, "remove retired skill")) { [pscustomobject]@{ Path = $dest; Target = ''; Action = 'would-retire' }; continue }
+    if ($item.LinkType) { [IO.Directory]::Delete($item.FullName, $false) }
+    else { Remove-Item -LiteralPath $dest -Recurse -Force }
+    [pscustomobject]@{ Path = $dest; Target = ''; Action = 'retired' }
   }
 }

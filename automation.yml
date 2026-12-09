@@ -95,7 +95,7 @@ automations:
     helpers: [preflight.ps1, ownership-notes.ps1, link-skills.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
     trigger: manual
     reads: [toolkit.psd1, memory/templates/**, instructions/**, handoff/**, memory/hooks/**, skills/**, claude/**]
-    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, a copy of a replaced hand-made Desktop link under LOCALAPPDATA Workstation backups, removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
+    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, deletes old workstation backup copies (step 9f), removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
     committed: no
     auto_commit: false
     enabled: true
@@ -153,7 +153,7 @@ automations:
     helpers: [handoff/claude/tests/test-pr-closeout-nudge.ps1, handoff/claude/tests/test-state-closeout-trigger.ps1, handoff/claude/tests/test-hooks-from-plugin.ps1, scripts/test_hooks_in_plugin.py]
     trigger: agent-hook:Stop+PreCompact+PostToolUse (workstation-core plugin hooks/hooks.json and hooks/cursor-hooks.json)
     reads: [agent session context usage; PostToolUse payload for pr-closeout-nudge]
-    writes: [handoff backups outside the repo (inferred); no files for pr-closeout-nudge]
+    writes: [context-guard state files under USERPROFILE .claude compaction-backups .state (no transcript copies); no files for pr-closeout-nudge]
     committed: no
     auto_commit: false
     enabled: true
@@ -222,7 +222,7 @@ automations:
     script: cleanup-legacy.ps1
     trigger: manual
     reads: [user .claude settings.json, LOCALAPPDATA Workstation old runtime folders, clone shortcuts folder]
-    writes: [LOCALAPPDATA Workstation backups/cleanup-legacy archive and HASHES.txt]
+    writes: [deletes old runtime folders and links; keeps no backup or HASHES.txt]
     committed: no
     auto_commit: false
     enabled: true

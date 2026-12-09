@@ -24,7 +24,7 @@ def backup_like(home: Path) -> list[str]:
     for p in home.rglob("*"):
         rel = p.relative_to(home).as_posix()
         if "/.cursor/plugins/local/" in "/" + rel:
-            continue  # the Cursor plugin copy holds this repo's files (skills/backup-dryrun-apply etc.)
+            continue  # the Cursor plugin copy holds this repo's files (skills/dryrun-apply etc.)
         name = p.name.lower()
         if ".bak" in name or "automation-install-backup" in name or "automation-uninstall-backup" in name:
             hits.append(rel)
