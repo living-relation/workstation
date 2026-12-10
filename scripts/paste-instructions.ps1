@@ -32,15 +32,19 @@ if (-not $PackageRoot) {
 $sections = @(
   @{
     File = 'instructions\instructions-for-claude.md'
-    Where = 'Claude (claude.ai or desktop) > Settings > Your Claude > Instructions for Claude'
+    Where = 'Claude (claude.ai or desktop) > Settings > Your Claude > Instructions (each account: personal and work)'
   },
   @{
     File = 'instructions\claude-project-instructions.md'
-    Where = 'A Claude Project > Instructions (each Project that works on your repos)'
+    Where = 'A Claude Project > Settings > General > Project instructions (each project)'
+  },
+  @{
+    File = 'instructions\claude-project-memory.md'
+    Where = 'A Claude Project > Settings > Memory > Initial goal (each project; fill in the <> parts)'
   },
   @{
     File = 'instructions\claude-code-user-claude-md.md'
-    Where = 'Claude Code user file ~/.claude/CLAUDE.md (every PC)'
+    Where = 'Claude desktop > Settings > Code > Personal instructions (each PC; it is the file ~/.claude/CLAUDE.md)'
   },
   @{
     File = 'instructions\claude-cloud-environment-setup-script.sh'

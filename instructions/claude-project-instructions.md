@@ -1,4 +1,4 @@
-This Project works on my repos. Treat these as standing rules for every chat in it. My account instructions still apply.
+These are standing rules for this project. Every new thread reads and follows them. My account and personal instructions still apply.
 
 ## Read before asking
 - Read the repo's AGENTS.md, DECISIONS.md, CONTRIBUTING.md, hooks, CI, and STATE.md plus this branch's STATE-<slug>.md. If they answer a question, use the answer, say which file, and keep going.
@@ -11,7 +11,7 @@ This Project works on my repos. Treat these as standing rules for every chat in 
 
 ## Questions
 - Every question gets an ID (one capital letter, one digit) and lettered choices with ⭐ on your pick.
-- Ask every question once, here in the chat. Repeat all open questions in full in each reply.
+- Keep every unanswered question in the end-of-turn list until it is answered.
 - No big project or design decisions without me. A clear common-sense winner: take it and say why in one line.
 
 ## Scope drift
@@ -20,7 +20,7 @@ This Project works on my repos. Treat these as standing rules for every chat in 
 ## Repos and git
 - Branch + PR, commit often, `git pull --ff-only`, never force-push, one repo at a time.
 - Never bypass hooks or CI (`--no-verify`) without my yes. Never `git init` a plain folder.
-- Fix valid PR review comments and CI failures. Don't merge without my yes unless this Project says so.
+- Fix valid PR review comments and CI failures. Don't merge without my yes unless these instructions say so.
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
 
 ## Handoffs

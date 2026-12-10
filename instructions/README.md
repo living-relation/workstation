@@ -6,11 +6,19 @@ Each text goes in ONE place, because each place is for something different:
 
 | File | Paste into | Applies to |
 |---|---|---|
-| `instructions-for-claude.md` | Claude (claude.ai or desktop) > Settings > Your Claude > **Instructions for Claude** | every Claude chat on the account: how to talk, honesty, decisions, end of turn |
-| `claude-project-instructions.md` | A Claude **Project** > Instructions | only chats in that Project: repo rules, state, git, questions |
-| `claude-code-user-claude-md.md` | the file `~/.claude/CLAUDE.md` on each PC | Claude Code on that PC, all projects (user instructions) |
-| `claude-cloud-environment-setup-script.sh` | Claude Code cloud environment > **Setup script** (your own environment, not a shared one) | Claude Code cloud sessions: the script writes `~/.claude/CLAUDE.md` there |
+| `instructions-for-claude.md` | Claude (claude.ai or desktop) > Settings > Your Claude > **Instructions**. Do it on each account (personal and work). | every chat on that account: how to talk, honesty, decisions, end of turn |
+| `claude-project-instructions.md` | A Project > Settings > General > **Project instructions** (16,000 characters). Every new thread reads it. | that project only: repo rules, state, git |
+| `claude-project-memory.md` | A Project > Settings > Memory > **Initial goal** (8,000 characters). Fill in the `<>` parts. | that project only: its goal, repos, key decisions. Auto memory below it fills itself while you work. |
+| `claude-code-user-claude-md.md` | Claude desktop > Settings > Code > **Personal instructions** (local to the PC, so do it on each PC). It is the file `~/.claude/CLAUDE.md`. | Claude Code on that PC, all projects |
+| `claude-cloud-environment-setup-script.sh` | A cloud environment > **Setup script** (your own environment, not a shared one) | Claude Code cloud sessions: the script writes `~/.claude/CLAUDE.md` there |
 | `cursor-user-rules.md` | Cursor > Settings > Rules > **User Rules** | every Cursor Agent chat |
+
+What goes in Project memory and what does not:
+- Goes in: the project's goal and what done looks like, which repos it uses, the few key decisions, what is out of scope, where the live state is.
+- Stays out: working rules (those go in Project instructions), live status or task lists (those live in the repo's `STATE.md` and `BACKLOG.md`), secrets, anything a PC-specific path would break.
+- Auto memory is notes Claude writes itself while it works in the project. You can edit it by hand any time.
+
+All five texts hold no names and no PC paths, so they work on any computer and both accounts. The Projects folder is found by the plugin, not written into the texts.
 
 Why this split (Claude docs, checked 2026-12-10):
 - Account Instructions apply to all chats; Project instructions apply only inside that Project (help center, "personalization features").

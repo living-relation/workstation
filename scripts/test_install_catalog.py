@@ -23,6 +23,7 @@ INSTALL_CMD = "claude plugin install workstation-core@workstation-plugins"
 
 INSTRUCTIONS_CLAUDE = ROOT / "instructions" / "instructions-for-claude.md"
 INSTRUCTIONS_PROJECT = ROOT / "instructions" / "claude-project-instructions.md"
+INSTRUCTIONS_MEMORY = ROOT / "instructions" / "claude-project-memory.md"
 INSTRUCTIONS_CODE = ROOT / "instructions" / "claude-code-user-claude-md.md"
 INSTRUCTIONS_ENV = ROOT / "instructions" / "claude-cloud-environment-setup-script.sh"
 INSTRUCTIONS_CURSOR = ROOT / "instructions" / "cursor-user-rules.md"
@@ -130,9 +131,10 @@ class PasteHelper(unittest.TestCase):
         proc = run_ps(PASTE, ["-WhatIf", "-PackageRoot", str(ROOT)])
         out = proc.stdout + proc.stderr
         self.assertEqual(proc.returncode, 0, out)
-        self.assertIn("Settings > Your Claude > Instructions for Claude", out)
-        self.assertIn("A Claude Project > Instructions", out)
-        self.assertIn("~/.claude/CLAUDE.md", out)
+        self.assertIn("Settings > Your Claude > Instructions", out)
+        self.assertIn("Project > Settings > General > Project instructions", out)
+        self.assertIn("Settings > Memory > Initial goal", out)
+        self.assertIn("Settings > Code > Personal instructions", out)
         self.assertIn("cloud environment > Setup script", out)
         self.assertIn("Cursor Settings > Rules > User Rules", out)
         self.assertNotIn("Cowork", out)
@@ -149,10 +151,10 @@ class PasteHelper(unittest.TestCase):
             env = os.environ.copy()
             env["WORKSTATION_PASTE_HOOK_DIR"] = str(hook)
             env["WORKSTATION_PASTE_SIDE_EFFECT_LOG"] = str(side)
-            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\n" * 5)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\n" * 6)
             out = proc.stdout + proc.stderr
             self.assertEqual(proc.returncode, 0, out)
-            self.assertIn("Settings > Your Claude > Instructions for Claude", out)
+            self.assertIn("Settings > Your Claude > Instructions", out)
             self.assertIn("Cursor Settings > Rules > User Rules", out)
             self.assertIn("Copied to the clipboard.", out)
             self.assertIn("Clipboard write was sealed (no real clipboard).", out)
@@ -164,15 +166,15 @@ class PasteHelper(unittest.TestCase):
             self.assertFalse(side.exists(), side.read_text(encoding="utf-8") if side.exists() else "")
 
             editor = (hook / "editor.log").read_text(encoding="utf-8")
-            self.assertEqual(len([line for line in editor.splitlines() if line.strip()]), 5)
+            self.assertEqual(len([line for line in editor.splitlines() if line.strip()]), 6)
 
-            copied = [(hook / ("clipboard-%d.txt" % n)).read_text(encoding="utf-8") for n in range(1, 6)]
-            for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            copied = [(hook / ("clipboard-%d.txt" % n)).read_text(encoding="utf-8") for n in range(1, 7)]
+            for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_MEMORY, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
                 self.assertIn(path.read_text(encoding="utf-8"), copied)
-            self.assertFalse((hook / "clipboard-6.txt").exists())
+            self.assertFalse((hook / "clipboard-7.txt").exists())
 
     def test_paste_texts_are_plain_and_free_of_cowork(self):
-        for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+        for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_MEMORY, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("```", text, path.name)
             self.assertNotIn("Cowork", text, path.name)

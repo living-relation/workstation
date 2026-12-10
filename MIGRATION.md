@@ -131,8 +131,8 @@ Memory split (personal account, verified 2026-11-03, Store app 4.4212.0.0, Unifi
 Walk the user through ONE step at a time and wait for their OK after each:
 1. `instructions\instructions-for-claude.md` (as is): Claude > Settings > Your Claude > **Instructions for Claude**.
    Account-level. Not checkable on disk, so ask the user to confirm it is saved.
-2. `instructions\claude-project-instructions.md`: in each Claude Project that works on their repos, under Instructions.
-3. `instructions\claude-code-user-claude-md.md`: the file `~/.claude/CLAUDE.md` on this PC (keep any lines the user added).
+2. `instructions\claude-project-instructions.md`: in each Claude Project, Settings > General > Project instructions. `instructions\claude-project-memory.md`: Settings > Memory > Initial goal (fill in the `<>` parts).
+3. `instructions\claude-code-user-claude-md.md`: Claude desktop > Settings > Code > Personal instructions (the file `~/.claude/CLAUDE.md` on this PC).
 4. `instructions\claude-cloud-environment-setup-script.sh`: only if they use Claude Code cloud sessions; paste into their own environment's Setup script.
 5. Optional: old per-project memory lines that pointed at `~\.claude\working-memory\<slug>\INDEX.md` are obsolete.
    The user can remove them.

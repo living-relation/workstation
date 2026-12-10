@@ -145,7 +145,7 @@ def test_subagent_rules_hook_is_claude_only():
     cursor = (ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8")
     assert "subagentStart" not in cursor
     assert "subagent-rules.ps1" not in cursor
-    for name in ("instructions-for-claude.md", "claude-project-instructions.md", "claude-code-user-claude-md.md"):
+    for name in ("instructions-for-claude.md", "claude-project-instructions.md", "claude-code-user-claude-md.md", "claude-project-memory.md"):
         text = (ROOT / "instructions" / name).read_text(encoding="utf-8")
         assert "'rules-inject:' header" not in text
 
