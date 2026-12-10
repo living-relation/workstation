@@ -95,7 +95,7 @@ PHASES = (
             "(the workstation-core plugin carries them), installs no third-party MCP servers or plugins and "
             "does not set pluginConfigs (D-2026-11-26-no-third-party-installs), and does not copy skills into ~\\.claude\\skills (the workstation-core "
             "plugin delivers them). On a real run it opens https://claude.ai/customize/plugins and prints "
-            "the clicks for Claude desktop and Cowork: Customize, Plugins, Add, Add marketplace, Add from "
+            "the clicks for Claude desktop and chat: Customize, Plugins, Add, Add marketplace, Add from "
             "a repository, paste living-relation/workstation, turn Sync automatically on, turn on "
             "workstation-core. Updates later arrive automatically after merges to main.\n"
             "On a real run it also runs exactly these two commands for Claude Code, in this order:\n"
@@ -142,11 +142,10 @@ PHASES = (
             "copies the text to the clipboard, opens the file in Sublime Text "
             "(C:\\Program Files\\Sublime Text\\subl.exe, or notepad if that program is missing), prints "
             "where to paste, and waits for Enter.\n"
-            "instructions\\instructions-for-claude.md -> Claude Desktop > Settings > General > "
-            "Instructions for Claude\n"
-            "instructions\\cowork-global-instructions.md -> Cowork Global instructions, only if that box "
-            "exists. It no longer points at a local memory folder. Do not re-run preflight to look for a "
-            "working-memory line. Preflight does not check it.\n"
+            "instructions\\instructions-for-claude.md -> Claude > Settings > Your Claude > Instructions for Claude\n"
+            "instructions\\claude-project-instructions.md -> A Claude Project > Instructions (each Project that works on your repos)\n"
+            "instructions\\claude-code-user-claude-md.md -> Claude Code user file ~/.claude/CLAUDE.md\n"
+            "instructions\\claude-cloud-environment-setup-script.sh -> Claude Code cloud environment > Setup script\n"
             "instructions\\cursor-user-rules.md -> Cursor Settings > Rules > User Rules\n"
             "If install was started with -Quiet, run scripts\\paste-instructions.ps1 yourself. Never edit "
             "these instruction texts or Claude's files. Wait until each paste is done."
@@ -156,12 +155,12 @@ PHASES = (
         "n": "10",
         "title": "Stranded desktop memory",
         "body": (
-            "Manual, by the owner: Cowork / Chat no longer write local memory files (personal account "
-            "verified 2026-11-03, Store app 4.4212.0.0, Unified Claude; work account unverified). Tell "
-            "the owner that old local Cowork notes can be copied into the Claude Code store or brought in "
+            "Manual, by the owner: Claude chat no longer writes local memory files (personal account "
+            "verified 2026-11-03, Store app 4.4212.0.0; work account unverified). Tell "
+            "the owner that old local chat notes can be copied into the Claude Code store or brought in "
             "with the app's Import memory button. A leftover %USERPROFILE%\\.claude\\working-memory "
-            "junction is harmless; do not delete it. Old per-project Cowork memory lines are obsolete; "
-            "the owner may remove them. Do not point a Cowork files location at the store. Wait for "
+            "junction is harmless; do not delete it. Old per-project memory lines that point at that "
+            "junction are obsolete; the owner may remove them. Wait for "
             "\"done\"."
         ),
     },

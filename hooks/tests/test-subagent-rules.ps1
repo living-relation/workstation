@@ -34,7 +34,7 @@ Check 'hooks.json SubagentStart runs through run-ps.sh' ($subCmd -match '^sh "\$
 $cursorText = Get-Content -LiteralPath (Join-Path $script:HooksDir 'cursor-hooks.json') -Raw
 Check 'cursor hooks have no subagent rules hook' ($cursorText -notmatch 'subagent-rules' -and $cursorText -notmatch 'subagentStart')
 
-foreach ($name in @('instructions-for-claude.md', 'cowork-global-instructions.md')) {
+foreach ($name in @('instructions-for-claude.md', 'claude-project-instructions.md', 'claude-code-user-claude-md.md')) {
   $text = Get-Content -LiteralPath (Join-Path (Join-Path $repoRoot 'instructions') $name) -Raw
   Check "no header check in $name" (-not $text.Contains("'rules-inject:' header"))
 }

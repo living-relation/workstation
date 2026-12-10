@@ -533,3 +533,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The Cursor copy skips the PC-only items `.tools` and `local.toml`.
 - **Rejected:** blocking `branch -D` outright (squash merges leave branches git calls unmerged, so an agent could not clean its own); keeping `EXCLUDE.txt` in handbuilt-cad (nothing there reads it).
 - **Reopen if:** a session copies files aside again, or a second reader of `EXCLUDE.txt` appears.
+
+## D-2026-12-10-paste-texts-by-place: one paste text per place, no Cowork
+- **Status:** accepted, 2026-12-10 (the user: there is no more Cowork, only Claude Code and Claude chat; Projects and environments have their own instructions)
+- **Decision:**
+  - Five paste files, each for one place, checked against the Claude docs on 2026-12-10: `instructions-for-claude.md` (account Instructions for Claude, all chats), `claude-project-instructions.md` (one Claude Project), `claude-code-user-claude-md.md` (`~/.claude/CLAUDE.md`, Claude Code user instructions), `claude-cloud-environment-setup-script.sh` (a cloud environment has no instructions box; its setup script writes a short `~/.claude/CLAUDE.md`, because cloud sessions do not load the PC's), `cursor-user-rules.md`.
+  - All paste files are plain text with no markdown fence. `cowork-global-instructions.md` is deleted. The paste helper, setup guide, preflight and install notes name the five places.
+  - Memory rules and the question format reach Claude Code through the plugin hook, and repo rules through each repo's `AGENTS.md`, so the Claude Code texts do not repeat them. Talk style, honesty and no-backups appear in each place that does not inherit them (the docs do not say account Instructions reach Claude Code).
+  - The App locks line names `handbuilt-cad\tools\app-lock\app-lock.ps1`.
+- **Rejected:** one shared text for every place (the Project text would repeat account rules, and the cloud environment cannot hold more than a script).
+- **Reopen if:** the Claude docs say account Instructions apply to Claude Code, or a cloud environment gets an instructions box.

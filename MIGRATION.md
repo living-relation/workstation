@@ -126,15 +126,16 @@ Memory split (personal account, verified 2026-11-03, Store app 4.4212.0.0, Unifi
   It is not synced with the file store. Cowork / Chat do not write local memory files.
 - A leftover `~\.claude\working-memory` junction is harmless. install.ps1 does not create, check or remove it.
   uninstall.ps1 does not remove it either.
-- Stranded local Cowork notes (step a) can be copied into the store or brought in with the app's Import memory button.
+- Stranded local chat notes (step a) can be copied into the store or brought in with the app's Import memory button.
 
 Walk the user through ONE step at a time and wait for their OK after each:
-1. `instructions\instructions-for-claude.md` (as is): Claude desktop > Settings > **Instructions for Claude**,
-   if that box is still there. Account-level. Not checkable on disk, so ask the user to confirm it is saved.
-2. `instructions\cowork-global-instructions.md` only if a Global instructions box is still there. It no longer
-   tells the app to use a local folder. Preflight does not check it.
-3. Optional: old per-project Cowork lines that pointed at `~\.claude\working-memory\<slug>\INDEX.md` are obsolete.
-   The user can remove them. Do not point a Cowork files location at the store; the desktop app does not use that folder.
+1. `instructions\instructions-for-claude.md` (as is): Claude > Settings > Your Claude > **Instructions for Claude**.
+   Account-level. Not checkable on disk, so ask the user to confirm it is saved.
+2. `instructions\claude-project-instructions.md`: in each Claude Project that works on their repos, under Instructions.
+3. `instructions\claude-code-user-claude-md.md`: the file `~/.claude/CLAUDE.md` on this PC (keep any lines the user added).
+4. `instructions\claude-cloud-environment-setup-script.sh`: only if they use Claude Code cloud sessions; paste into their own environment's Setup script.
+5. Optional: old per-project memory lines that pointed at `~\.claude\working-memory\<slug>\INDEX.md` are obsolete.
+   The user can remove them.
 
 Claude Code projects keep their per-project pointer line from step d.
 
