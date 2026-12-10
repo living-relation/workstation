@@ -60,6 +60,12 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/state-lint-stop.ps1` | Stop hook. Lints this session's STATE file (STATE.md on a trunk branch, else STATE-<branch-slug>.md) |
 | `hooks/subagent-rules.ps1` | SubagentStart hook (Claude Code only). SessionStart additionalContext does not reach a Task-tool |
 
+## instructions
+
+| File | What it does |
+|---|---|
+| `instructions/claude-cloud-environment-setup-script.sh` | (no description comment) |
+
 ## memory
 
 | File | What it does |
