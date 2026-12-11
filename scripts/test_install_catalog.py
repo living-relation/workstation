@@ -22,7 +22,10 @@ ADD = "claude plugin marketplace add living-relation/workstation"
 INSTALL_CMD = "claude plugin install workstation-core@workstation-plugins"
 
 INSTRUCTIONS_CLAUDE = ROOT / "instructions" / "instructions-for-claude.md"
-INSTRUCTIONS_COWORK = ROOT / "instructions" / "cowork-global-instructions.md"
+INSTRUCTIONS_PROJECT = ROOT / "instructions" / "claude-project-instructions.md"
+INSTRUCTIONS_MEMORY = ROOT / "instructions" / "claude-project-memory.md"
+INSTRUCTIONS_CODE = ROOT / "instructions" / "claude-code-user-claude-md.md"
+INSTRUCTIONS_ENV = ROOT / "instructions" / "claude-cloud-environment-setup-script.sh"
 INSTRUCTIONS_CURSOR = ROOT / "instructions" / "cursor-user-rules.md"
 
 
@@ -128,16 +131,19 @@ class PasteHelper(unittest.TestCase):
         proc = run_ps(PASTE, ["-WhatIf", "-PackageRoot", str(ROOT)])
         out = proc.stdout + proc.stderr
         self.assertEqual(proc.returncode, 0, out)
-        self.assertIn("Claude Desktop > Settings > General > Instructions for Claude", out)
-        self.assertIn("Cowork Global instructions", out)
+        self.assertIn("Settings > Your Claude > Instructions", out)
+        self.assertIn("Project > Settings > General > Project instructions", out)
+        self.assertIn("Settings > Memory > Initial goal", out)
+        self.assertIn("Settings > Code > Personal instructions", out)
+        self.assertIn("cloud environment > Setup script", out)
         self.assertIn("Cursor Settings > Rules > User Rules", out)
-        self.assertIn("Would ask whether the Cowork Global instructions box exists", out)
+        self.assertNotIn("Cowork", out)
         self.assertNotIn("Press Enter", out)
         self.assertNotIn("Copied to the clipboard.", out)
         self.assertNotIn("Opened in", out)
 
-    def test_sealed_run_skips_cowork_and_records_copy_and_open(self):
-        # Enter, then "n" for Cowork, then Enter. Hook dir seals clipboard and editor.
+    def test_sealed_run_records_copy_and_open_for_each_place(self):
+        # One Enter per paste. Hook dir seals clipboard and editor.
         with tempfile.TemporaryDirectory() as tmp:
             hook = Path(tmp) / "hook"
             hook.mkdir()
@@ -145,11 +151,10 @@ class PasteHelper(unittest.TestCase):
             env = os.environ.copy()
             env["WORKSTATION_PASTE_HOOK_DIR"] = str(hook)
             env["WORKSTATION_PASTE_SIDE_EFFECT_LOG"] = str(side)
-            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\nn\n\n")
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\n" * 6)
             out = proc.stdout + proc.stderr
             self.assertEqual(proc.returncode, 0, out)
-            self.assertIn("Claude Desktop > Settings > General > Instructions for Claude", out)
-            self.assertIn("Skipped Cowork Global instructions", out)
+            self.assertIn("Settings > Your Claude > Instructions", out)
             self.assertIn("Cursor Settings > Rules > User Rules", out)
             self.assertIn("Copied to the clipboard.", out)
             self.assertIn("Clipboard write was sealed (no real clipboard).", out)
@@ -157,24 +162,23 @@ class PasteHelper(unittest.TestCase):
             self.assertNotIn("Opened in Sublime Text", out)
             self.assertNotIn("Opened in notepad", out)
             self.assertNotIn("Sublime Text and notepad were not found", out)
+            self.assertNotIn("Cowork", out)
             self.assertFalse(side.exists(), side.read_text(encoding="utf-8") if side.exists() else "")
 
             editor = (hook / "editor.log").read_text(encoding="utf-8")
-            self.assertIn("instructions-for-claude.md", editor)
-            self.assertIn("cursor-user-rules.md", editor)
-            self.assertNotIn("cowork-global-instructions.md", editor)
-            self.assertEqual(len([line for line in editor.splitlines() if line.strip()]), 2)
+            self.assertEqual(len([line for line in editor.splitlines() if line.strip()]), 6)
 
-            clip1 = (hook / "clipboard-1.txt").read_text(encoding="utf-8")
-            clip2 = (hook / "clipboard-2.txt").read_text(encoding="utf-8")
-            claude_text = INSTRUCTIONS_CLAUDE.read_text(encoding="utf-8")
-            cursor_text = INSTRUCTIONS_CURSOR.read_text(encoding="utf-8")
-            cowork_text = INSTRUCTIONS_COWORK.read_text(encoding="utf-8")
-            copied = [clip1, clip2]
-            self.assertIn(claude_text, copied)
-            self.assertIn(cursor_text, copied)
-            self.assertNotIn(cowork_text, copied)
-            self.assertFalse((hook / "clipboard-3.txt").exists())
+            copied = [(hook / ("clipboard-%d.txt" % n)).read_text(encoding="utf-8") for n in range(1, 7)]
+            for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_MEMORY, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+                self.assertIn(path.read_text(encoding="utf-8"), copied)
+            self.assertFalse((hook / "clipboard-7.txt").exists())
+
+    def test_paste_texts_are_plain_and_free_of_cowork(self):
+        for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_MEMORY, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("```", text, path.name)
+            self.assertNotIn("Cowork", text, path.name)
+        self.assertFalse((ROOT / "instructions" / "cowork-global-instructions.md").exists())
 
     def test_ci_without_hook_dir_refuses_side_effects(self):
         with tempfile.TemporaryDirectory() as tmp:

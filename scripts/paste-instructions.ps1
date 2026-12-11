@@ -5,7 +5,6 @@
 .DESCRIPTION
   install.ps1 runs this at the end. -Quiet skips it. One app and section at a time.
   Sublime Text is C:\Program Files\Sublime Text\subl.exe. Notepad is the fallback.
-  Cowork is included only when the Global instructions box exists.
 
   Tests and CI must set WORKSTATION_PASTE_HOOK_DIR. When that directory is set,
   clipboard text is written to clipboard-N.txt and the editor path to editor.log;
@@ -33,18 +32,27 @@ if (-not $PackageRoot) {
 $sections = @(
   @{
     File = 'instructions\instructions-for-claude.md'
-    Where = 'Claude Desktop > Settings > General > Instructions for Claude'
-    Ask = $false
+    Where = 'Claude (claude.ai or desktop) > Settings > Your Claude > Instructions (each account: personal and work)'
   },
   @{
-    File = 'instructions\cowork-global-instructions.md'
-    Where = 'Cowork Global instructions'
-    Ask = $true
+    File = 'instructions\claude-project-instructions.md'
+    Where = 'A Claude Project > Settings > General > Project instructions (each project)'
+  },
+  @{
+    File = 'instructions\claude-project-memory.md'
+    Where = 'A Claude Project > Settings > Memory > Initial goal (each project; fill in the <> parts)'
+  },
+  @{
+    File = 'instructions\claude-code-user-claude-md.md'
+    Where = 'Claude desktop > Settings > Code > Personal instructions (each PC; it is the file ~/.claude/CLAUDE.md)'
+  },
+  @{
+    File = 'instructions\claude-cloud-environment-setup-script.sh'
+    Where = 'Claude Code cloud environment > Setup script (your own environment)'
   },
   @{
     File = 'instructions\cursor-user-rules.md'
     Where = 'Cursor Settings > Rules > User Rules'
-    Ask = $false
   }
 )
 
@@ -136,17 +144,6 @@ foreach ($section in $sections) {
   Write-Output ''
   Write-Output ("Paste into: " + $section.Where)
   Write-Output "File: $path"
-  if ($section.Ask) {
-    if ($WhatIf) {
-      Write-Output 'Would ask whether the Cowork Global instructions box exists, and paste only if it does.'
-      continue
-    }
-    $answer = Read-Host 'Does the Cowork Global instructions box exist? (y/n)'
-    if ($answer -notmatch '^[Yy]') {
-      Write-Output 'Skipped Cowork Global instructions (that box was not confirmed).'
-      continue
-    }
-  }
   if ($WhatIf) {
     Write-Output 'Would copy the file to the clipboard, open it, and wait for Enter.'
     continue

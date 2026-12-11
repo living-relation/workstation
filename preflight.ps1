@@ -530,10 +530,10 @@ foreach ($name in 'claude-cowork', 'handoff-sync-continue') {
 }
 
 # Claude instruction texts (package instructions\, pasted by hand; never edited by install). Read-only reminder.
-# Cowork / Chat local-memory files are not checked: desktop no longer writes them (personal account
+# Chat local-memory files are not checked: desktop no longer writes them (personal account
 # verified 2026-11-03; work account unverified).
-Add-Finding 'OK' 'instructions' 'Instructions for Claude' 'account-level, not on disk: paste instructions\instructions-for-claude.md into Claude desktop > Settings > Instructions for Claude if that box is still there'
-Add-Finding 'OK' 'instructions' 'Cowork / Chat memory' 'not checked. Online Memory is separate from the file store and is not synced. instructions\cowork-global-instructions.md no longer points at a local folder.'
+Add-Finding 'OK' 'instructions' 'Instructions for Claude' 'account-level, not on disk: paste instructions\instructions-for-claude.md into Claude > Settings > Your Claude > Instructions for Claude (other places: instructions\README.md)'
+Add-Finding 'OK' 'instructions' 'Chat memory' 'not checked. Online Memory is separate from the file store and is not synced.'
 
 # ---------------------------------------------------------------- 9. memory stores and links
 if (Test-Path -LiteralPath $Store -PathType Container) { Add-Finding 'ALREADY-INSTALLED' 'memory' $Store ("memory store exists (" + @(Get-ChildItem -LiteralPath $Store -Recurse -File -Force -ErrorAction SilentlyContinue).Count + ' files)') }

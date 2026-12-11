@@ -552,10 +552,9 @@ Add-MemoryBlock $RootAgentsMd 'projects-AGENTS.md' -CreateIfMissing
 Remove-AppLockBlock $RootAgentsMd
 # Claude's instruction texts (instructions\ in the package) are pasted by hand; install never edits them.
 # Instructions for Claude are account-level (not on disk): only a reminder.
-# Cowork / Chat no longer write local memory (personal account verified 2026-11-03; work account unverified),
-# so install does not search Cowork instruction files for a working-memory line.
-Note 'TODO' 'Reminder: paste instructions\instructions-for-claude.md into Claude desktop > Settings > Instructions for Claude if that box is still there (account-level; cannot be checked on disk). Skip if already done.'
-Note 'INFO' 'instructions\cowork-global-instructions.md no longer points at a local memory folder. Paste it only if a Global instructions box is still there. Install does not check it. Online Memory (Settings > Your Claude > Memory) is separate and not synced. Personal account verified 2026-11-03; work account unverified.'
+# Chat no longer writes local memory (personal account verified 2026-11-03; work account unverified).
+Note 'TODO' 'Reminder: paste the texts in instructions\ (see instructions\README.md): Claude account Instructions, each Claude Project, ~/.claude/CLAUDE.md, the cloud environment Setup script, Cursor User Rules. Account-level, cannot be checked on disk. Skip any already done.'
+Note 'INFO' 'Online Memory (Settings > Your Claude > Memory) is separate and not synced. Personal account verified 2026-11-03; work account unverified.'
 
 # 9. Toolkit: runs straight from this package's toolkit folder (no copy). Write the runtime config the scripts read
 #    (%LOCALAPPDATA%\<StateFolder>\<ConfigFile>: projectsRoot), then create the shortcuts in <package>\<ShortcutFolder>
