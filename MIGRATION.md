@@ -24,7 +24,7 @@ The `memory` lines of `preflight-report-*.txt` already list extra memory stores 
 `~\.claude\projects\*\memory`, plus Cursor skills or rules that hard-code memory paths. Include every one
 of them in the list and the plan below. A leftover `~\.claude\working-memory` junction is not a conflict
 and is not repaired. If that path is a real folder with notes, include it (it may be stranded
-Cowork notes).
+chat notes).
 
 ## 0b. List the accounts
 
@@ -44,7 +44,7 @@ List, for each account, every one of these that exists (read only, no copies):
 - Claude desktop app data. Current personal-account location (verified 2026-11-03, Store app 4.4212.0.0,
   Unified Claude): `%LOCALAPPDATA%\Claude-Data\claude_*\`. Older copies may still be in `%APPDATA%\Claude\`
   and `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\`. Look for `spaces\*\memory\` and
-  `local-agent-mode-sessions\*\*\memory\`. Local Cowork memory had no writes after 2026-10-19 on the
+  `local-agent-mode-sessions\*\*\memory\`. Local agent-mode memory had no writes after 2026-10-19 on the
   personal account. Those notes are stranded: merge anything worth keeping into the shared store, or use
   Claude desktop's **Import memory** button to pull them into account Memory. They are not synced with
   the file store. The work account is unverified; check it the same way before assuming it matches.
@@ -64,7 +64,7 @@ For each account, look at:
 | `~\.claude\projects\*\memory\` | memory notes (`MEMORY.md` + topic files) |
 | `~\.claude\projects\*\*.jsonl` | Claude Code transcripts: decisions, facts, "remember this" |
 | Claude app `claude-code-sessions\` | Claude desktop Code sessions |
-| Claude app `local-agent-mode-sessions\*\*\local_*.json` | Cowork session records (title, folder, summary) |
+| Claude app `local-agent-mode-sessions\*\*\local_*.json` | agent-mode session records (title, folder, summary) |
 | Claude app `spaces\*\memory\` | Claude app per-space memory |
 | `%APPDATA%\Cursor\User\globalStorage\state.vscdb` | Cursor memories / chat data (SQLite) |
 | `%APPDATA%\Cursor\User\workspaceStorage\*\state.vscdb` | per-workspace Cursor chats; `workspace.json` next to it names the folder |
@@ -123,7 +123,7 @@ Memory split (personal account, verified 2026-11-03, Store app 4.4212.0.0, Unifi
   tier rule): live state (`STATE.md`, `STATE-<slug>.md`, `BACKLOG.md`, `archives/`) and DECISIONS live in each repo.
   A store `STATE*.md` / `BACKLOG.md` is copied into the repo and then moved to the store's `_archive\<project>\`.
 - Claude desktop online Memory (Settings > Your Claude > Memory) is account-level facts about the user.
-  It is not synced with the file store. Cowork / Chat do not write local memory files.
+  It is not synced with the file store. Claude chat do not write local memory files.
 - A leftover `~\.claude\working-memory` junction is harmless. install.ps1 does not create, check or remove it.
   uninstall.ps1 does not remove it either.
 - Stranded local chat notes (step a) can be copied into the store or brought in with the app's Import memory button.

@@ -18,7 +18,7 @@
     (only after the user reviewed the preflight report). -WhatIf runs preflight too.
   - Never moves or deletes folders, never overwrites memory or starter files.
   - The memory-store rules load from the workstation-core plugin's
-    SessionStart hook (hooks\rules-inject.ps1) in Claude Code and the Cursor desktop app (owner decision 2026-11-22). Not in Cowork (hooks/README.md).
+    SessionStart hook (hooks\rules-inject.ps1) in Claude Code and the Cursor desktop app (owner decision 2026-11-22). Not in Claude chat (hooks/README.md).
     Install no longer creates ~\.claude\CLAUDE.md or ~\.cursor\rules\claude-shared-memory.mdc and no longer
     appends to them or to repo-rules.mdc. A memory block an older install appended there is kept (the hook then
     skips that part).
@@ -49,7 +49,7 @@
     An empty shortcuts\rc folder left by the old per-project links is removed. A folder that still has
     files, or that is a link, is left alone. No Startup item and no Run key.
     An old installed copy (<Projects>\_workstation or _bridge, LegacyFolders) is only reported, never moved.
-  - Does not create, check or remove ~\.claude\working-memory. That junction only let Cowork / Chat
+  - Does not create, check or remove ~\.claude\working-memory. That junction only let Claude chat
     pointer lines find the store. Claude desktop no longer writes local memory files (personal account
     verified 2026-11-03, Store app 4.4212.0.0, Unified Claude; work account unverified). A leftover
     junction is left as it is and is harmless. Claude Code still uses the autoMemoryDirectory junction.
@@ -60,7 +60,7 @@
     ~\.claude\hooks, hook entries or a statusLine in ~\.claude\settings.json, or ~\.cursor\hooks.json. Copies and
     entries an older install added stay until the owner removes them (uninstall.ps1 removes only what it recorded);
     the plugin copy stays quiet for an event an older copy still handles. The skill the handoff triggers,
-    state-closeout (agent-handoff-pack forwards to it), also comes from the plugin. Skills get in from workstation-core: claude.ai for Claude desktop and Cowork, the workstation-plugins
+    state-closeout (agent-handoff-pack forwards to it), also comes from the plugin. Skills get in from workstation-core: claude.ai for Claude desktop and chat, the workstation-plugins
     catalog for Claude Code (INSTALL.md). On a real run this script runs
     `claude plugin marketplace add living-relation/workstation` and
     `claude plugin install workstation-core@workstation-plugins` (skipped if the claude CLI is missing;
@@ -475,7 +475,7 @@ if (-not $link) {
 }
 
 # 6b. ~\.claude\working-memory is not created, checked or removed. Older installs may have left a
-#     junction there for Cowork / Chat. Leave it. It is harmless. Claude Code uses $LinkPath (section 6).
+#     junction there for Claude chat. Leave it. It is harmless. Claude Code uses $LinkPath (section 6).
 Note 'OK' '~\.claude\working-memory is not created or checked. A leftover junction is harmless and was left as it is.'
 
 # 6c. No hook files are copied into ~\.claude\hooks or ~\.cursor\hooks. context-guard.ps1, pr-closeout-nudge.ps1,
@@ -537,7 +537,7 @@ if ($settingsOk) {
 #     pr-closeout nudge come from the workstation-core Cursor plugin (hooks\cursor-hooks.json; decision
 #     D-2026-11-26-hooks-in-plugin). Entries an older install added stay until the owner removes them (uninstall.ps1).
 
-# 8. Rule files. Claude Code and the Cursor desktop app (not Cowork; hooks/README.md) get the memory and lock rules from the workstation-core plugin's
+# 8. Rule files. Claude Code and the Cursor desktop app (not Claude chat; hooks/README.md) get the memory and lock rules from the workstation-core plugin's
 #    SessionStart hook (hooks\rules-inject.ps1), so ~\.claude\CLAUDE.md and ~\.cursor\rules\*.mdc are not
 #    created or appended any more. Blocks an older install appended there stay; only their old paths are fixed.
 $RepoRulesMdc = Join-Path $UserHome '.cursor\rules\repo-rules.mdc'

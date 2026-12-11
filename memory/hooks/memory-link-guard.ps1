@@ -15,7 +15,7 @@
 #   Projects root = the first folder above the store that contains _claude.
 # Worktrees (a .git file pointing into <repo>\.git\worktrees\) use the main repo's project folder;
 # no folder is ever made per worktree.
-# Does not create, check or remove ~\.claude\working-memory. That alias only served Cowork / Chat
+# Does not create, check or remove ~\.claude\working-memory. That alias only served Claude chat
 # pointer lines. A leftover junction there is harmless and is left alone.
 # Delivery: the workstation-core plugin runs this script (-FromPlugin) on SessionStart and on PreToolUse
 # Write/Edit, in Claude Code (hooks/hooks.json) and Cursor (hooks/cursor-hooks.json). Install no longer

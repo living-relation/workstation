@@ -17,11 +17,11 @@ install.ps1 fills these placeholders at install time. Nothing here holds memory 
 
 | File | Goes to | How |
 |---|---|---|
-| `claude-global-memory-section.md` | Claude Code and Cowork sessions, through the plugin's SessionStart hook `hooks/rules-inject.ps1` | printed at session start unless `~\.claude\CLAUDE.md` already has the marked block (older installs appended it there). Install no longer writes it to `~\.claude\CLAUDE.md` |
+| `claude-global-memory-section.md` | Claude Code sessions, through the plugin's SessionStart hook `hooks/rules-inject.ps1` | printed at session start unless `~\.claude\CLAUDE.md` already has the marked block (older installs appended it there). Install no longer writes it to `~\.claude\CLAUDE.md` |
 | `working-memory-CLAUDE.md` | `<Projects>\_claude\Claude Projects\Working Memory\CLAUDE.md` | created if missing, else appended if the marker is missing |
 | `projects-AGENTS.md` | `<Projects>\AGENTS.md` (the one root guide; install does not create a root `CLAUDE.md`) | created if missing, else only its marked memory + bridge section is appended if the marker is missing. A leftover root `CLAUDE.md` is warned and not edited by install. It does not skip this file. Fold it into `AGENTS.md` (REORGANIZE.md step 5). That fold is not a blocker and not a reason to stop. |
 | `claude-shared-memory.mdc` | Cursor sessions, through the plugin's sessionStart hook `hooks/rules-inject.ps1` (body only) | printed at session start unless a `~\.cursor\rules` file already has the marked block. Install no longer creates `~\.cursor\rules\claude-shared-memory.mdc` |
-| `questions.md` | Claude Code, Cowork and Cursor sessions through `hooks/rules-inject.ps1` (and `hooks/rules_fallback.py` without PowerShell) | printed at session start unless the user's rule file already has `<!-- questions:v1 -->`. The question-format rule: two-character IDs, lower-case choices, ⭐ on the recommended choice (D-2026-11-25-question-ids, D-2026-11-28-rec-marker). Install does not write it anywhere |
+| `questions.md` | Claude Code and Cursor sessions through `hooks/rules-inject.ps1` (and `hooks/rules_fallback.py` without PowerShell) | printed at session start unless the user's rule file already has `<!-- questions:v1 -->`. The question-format rule: two-character IDs, lower-case choices, ⭐ on the recommended choice (D-2026-11-25-question-ids, D-2026-11-28-rec-marker). Install does not write it anywhere |
 | `MEMORY.md` | `<store>\MEMORY.md` | created only if missing |
 | `unassigned-INDEX.md` | `<store>\_unassigned\INDEX.md` | created only if missing |
 | `repo-agent-rule.md` | the top of each repo's `AGENTS.md` | pasted by hand during migration, not by install.ps1; adapt the guide / decisions file names per repo. Do not paste it into a `CLAUDE.md`. Existing installs are not refreshed: install only appends a marked block when the marker is missing |
@@ -30,12 +30,12 @@ install.ps1 fills these placeholders at install time. Nothing here holds memory 
 The project pointer line uses `<Projects>\_claude\Claude Projects\Working Memory\memory\<slug>\INDEX.md`.
 `<Projects>` stays written that way (it is the Projects root from install, not a filled placeholder). Only
 `{{PROJECT_SLUG}}` is filled. The line does not use `~\.claude\working-memory`. Install does not create that
-junction. A leftover from an older Cowork / Chat setup is harmless.
+junction. A leftover from an older Claude chat setup is harmless.
 
-The Claude instruction texts (account Instructions for Claude and the old Cowork Global instructions) are not
+The Claude instruction texts (the account Instructions, Project instructions, Project memory and Code Personal instructions) are not
 templates: they are in the package's `instructions\` folder, have no placeholders, and are pasted by hand once
 per account (MIGRATION.md step f). They must never hold `{{PROJECTS_ROOT}}`, `{{USERPROFILE}}` or `{{USERNAME}}`.
-Since 2026-11-22 live project state (STATE, BACKLOG, archives) lives in each repo; local Working Memory keeps notes only (preferences, machine facts, gotchas) for Claude Code, Cowork and Cursor. Account Memory is a separate allowed store and is not synced. These texts must not point at `~\.claude\working-memory`.
+Since 2026-11-22 live project state (STATE, BACKLOG, archives) lives in each repo; local Working Memory keeps notes only (preferences, machine facts, gotchas) for Claude Code and Cursor. Account Memory is a separate allowed store and is not synced. These texts must not point at `~\.claude\working-memory`.
 
 Toolkit files have no placeholders and are not copied: they run straight from the package folder named
 `PackageFolder` in `toolkit.psd1` inside the workstation repo clone. install.ps1 writes

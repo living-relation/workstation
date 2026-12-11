@@ -1,6 +1,6 @@
 # Memory Index
 
-**Local Working Memory (this folder) is the shared notes store for Claude Code, Cowork and Cursor. Live project state lives in each repo.**
+**Local Working Memory (this folder) is the shared notes store for Claude Code and Cursor. Live project state lives in each repo.**
 Real path: `{{PROJECTS_ROOT}}\_claude\Claude Projects\Working Memory\memory\`
 Claude Code reaches it through `~\.claude\projects\{{CLAUDE_PROJECT_KEY}}\memory`,
 which is a junction (a folder shortcut) to this folder, so those apps read and write the same files.
@@ -25,7 +25,7 @@ This file holds general (no-project) notes and one line per project.
 - A pointer is followed ONE step only. Pointers found inside a file reached through a pointer
   are never followed.
 - Each agent signs every entry
-  (`-- Claude Code, YYYY-MM-DD`, `-- Cowork, YYYY-MM-DD`, `-- Cursor, YYYY-MM-DD`).
+  (`-- Claude Code, YYYY-MM-DD`, `-- Cursor, YYYY-MM-DD`).
 
 ## Projects
 

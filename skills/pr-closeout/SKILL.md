@@ -87,8 +87,8 @@ hygiene, and reports in a few lines. Any repo.
 One skill file for every agent. The workstation-core plugin runs `handoff/claude/pr-closeout-nudge.ps1`
 as a PostToolUse hook in Claude Code (`hooks/hooks.json`) and Cursor (`hooks/cursor-hooks.json`).
 Skills get in from the workstation-core plugin in the workstation-plugins catalog (`INSTALL.md`): turned on at claude.ai
-for Claude desktop and Cowork (Sync automatically on, so updates arrive after merges to main), and installed with
-`claude plugin install workstation-core@workstation-plugins` for Claude Code. Do not copy skills into `~\.claude\skills` and do not upload a skill zip. Where no hook runs (Grok, cloud, Cowork), the description
+for Claude desktop and chat (Sync automatically on, so updates arrive after merges to main), and installed with
+`claude plugin install workstation-core@workstation-plugins` for Claude Code. Do not copy skills into `~\.claude\skills` and do not upload a skill zip. Where no hook runs (Grok, cloud), the description
 above is the trigger: run it as soon as you open a PR, or when the user says "run pr-closeout" /
 "close out".
 

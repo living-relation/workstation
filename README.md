@@ -34,7 +34,7 @@ Updates arrive automatically after merges to main.
 
 Skip this if you don't use Claude Code.
 
-Claude Code installs workstation-core straight from this repo's catalog. That copy (`workstation-core@workstation-plugins`) takes precedence over the copy synced from claude.ai; `claude plugin list` then shows the synced one as not loaded. Claude desktop and Cowork still get the plugin from claude.ai (the Claude section above).
+Claude Code installs workstation-core straight from this repo's catalog. That copy (`workstation-core@workstation-plugins`) takes precedence over the copy synced from claude.ai; `claude plugin list` then shows the synced one as not loaded. Claude desktop and chat still get the plugin from claude.ai (the Claude section above).
 
 `install.ps1` runs the add command and the install command below. `install.cmd` runs `install.ps1`. If the `claude` CLI is missing, those two are skipped and the install continues. Nothing is uninstalled or disabled. Refresh and update stay manual.
 
@@ -151,7 +151,7 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
 
 - `workstation.lock.yaml` - pins and pointers only. `INVENTORY.md` is generated from it (`.venv/bin/python scripts/gen-inventory.py`).
 - No CAD code or models in this repo. `workstation.lock.yaml` does not pin any.
-- `skills/` - this repo's skills; skills live only in their repo. They get in from the `workstation-core` plugin: turned on from the `workstation-plugins` catalog on claude.ai for Claude desktop and Cowork, and installed from the same catalog with the `claude plugin` commands for Claude Code (see [INSTALL.md](INSTALL.md)). No zip upload. `install.ps1` does not copy them into `~\.claude\skills`.
+- `skills/` - this repo's skills; skills live only in their repo. They get in from the `workstation-core` plugin: turned on from the `workstation-plugins` catalog on claude.ai for Claude desktop and chat, and installed from the same catalog with the `claude plugin` commands for Claude Code (see [INSTALL.md](INSTALL.md)). No zip upload. `install.ps1` does not copy them into `~\.claude\skills`.
   `skills/EXCLUDE.txt` lists Claude-app-owned skills (the harness.design app's skills); those, and any SKILL.md with
   `source: harness-design-app`, are left alone, and `link-skills.ps1` never moves or removes their folders.
 
@@ -177,8 +177,8 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
   `TASK.md` is git-ignored per worktree. At 80% context agents run `state-closeout`; a session that cannot
   reach the store still has live state in the repo and only misses notes. Claude desktop online Memory is account-level facts about the user and is not synced.
   As of Store app 4.4212.0.0 ("Unified Claude", personal account, 2026-11-03; work account unverified),
-  Cowork / Chat do not write local memory files. Install does not create or check `~\.claude\working-memory`;
-  a leftover junction is harmless. Stranded local Cowork notes can be copied into the store or brought in
+  Claude chat do not write local memory files. Install does not create or check `~\.claude\working-memory`;
+  a leftover junction is harmless. Stranded local chat notes can be copied into the store or brought in
   with the app's Import memory button. See `MIGRATION.md`.
   Install does not change `autoMode` and does not write a remote-control startup flag. `cleanup-legacy.ps1` removes that flag and the one living-relation pull-request merge allow rule from a PC that already has them.
 - `instructions/projects-AGENTS.md` - the shared agent rules file for a projects root.

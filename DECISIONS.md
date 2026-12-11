@@ -543,3 +543,8 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The App locks line names `handbuilt-cad\tools\app-lock\app-lock.ps1`.
 - **Rejected:** one shared text for every place (the Project text would repeat account rules, and the cloud environment cannot hold more than a script).
 - **Reopen if:** the Claude docs say account Instructions apply to Claude Code, or a cloud environment gets an instructions box.
+
+## D-2026-12-11-no-cowork-wording: Cowork removed from shipped texts
+- **Status:** accepted, 2026-12-11 (the user: there is no more Cowork; K2 ⭐ pick taken under their delegation)
+- **Decision:** Shipped texts, templates, install output and docs say Claude Code, Claude chat or Claude desktop, never Cowork. Memory signature examples are `-- Claude Code` and `-- Cursor`. Kept on purpose: the `claude-cowork` skill name that preflight scans for. Archives and past DECISIONS entries are history and stay as written.
+- **Reopen if:** a product named Cowork returns.
