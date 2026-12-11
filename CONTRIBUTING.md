@@ -8,8 +8,8 @@ coordinator-kit, state-closeout, state-init, deliverable-lock,
 regression-restore, debug-root-cause, review-feedback),
 agent rules and instruction templates,
 workstation helper scripts, the plugin manifests in `.claude-plugin/` and
-`.cursor-plugin/` (no `version` field; skills stay in `skills/`), and the
-plugin hooks under `hooks/`.
+`.cursor-plugin/` (no `version` field; skills stay in `skills/`; Cursor `/`
+wrappers stay in `commands/`), and the plugin hooks under `hooks/`.
 
 **Never:** CAD code or models (they belong to the CAD repo), part files, binaries, archives,
 secrets, personal paths or data, batch git shortcuts (scripts that pull/push/merge many repos),

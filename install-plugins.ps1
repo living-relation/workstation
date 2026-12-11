@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Open the claude.ai Plugins page and copy workstation-core for Cursor.
@@ -66,20 +66,39 @@ if ($fullDest.TrimEnd('\','/').StartsWith($fullSrc.TrimEnd('\','/'), [StringComp
 Write-Output "Cursor copy: $fullDest"
 
 if ($dry) {
-  Write-Output 'WhatIf: browser was not opened. Nothing was copied. Nothing was scheduled.'
+  Write-Output 'WhatIf: browser was not opened. Nothing was copied. Cursor User Rules paste skipped. Nothing was scheduled.'
   exit 0
 }
 
+# Wipe the destination first so renamed/removed skills (and other leftovers) cannot linger.
+if (Test-Path -LiteralPath $fullDest) {
+  Remove-Item -LiteralPath $fullDest -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path $fullDest | Out-Null
 Get-ChildItem -Force -LiteralPath $fullSrc | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object {
-  # Destination is the parent folder: Copy-Item then merges into an existing subfolder.
-  # (Join-Path $fullDest $_.Name) nested a re-run into hooks\hooks, skills\skills and so on.
+  # Copy into the empty destination folder (not into Join-Path $fullDest $_.Name),
+  # so a re-run never nests hooks\hooks or skills\skills.
   Copy-Item -LiteralPath $_.FullName -Destination $fullDest -Recurse -Force
 }
-Write-Output "Copied workstation-core to $fullDest. Reload the Cursor window."
+Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor."
+
+# Cursor User Rules live in the account cloud (not a disk file). Prompt once when the source changes.
+$userRulesSrc = Join-Path $fullSrc 'instructions\cursor-user-rules.md'
+$markerDir = Join-Path $copyHome 'AppData\Local\Workstation'
+if ($env:LOCALAPPDATA -and -not $UserHome) { $markerDir = Join-Path $env:LOCALAPPDATA 'Workstation' }
+$markerPath = Join-Path $markerDir 'cursor-user-rules.sha256'
+function Get-UserRulesHash([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path)) { return '' }
+  return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+$wantHash = Get-UserRulesHash $userRulesSrc
+$haveHash = ''
+if (Test-Path -LiteralPath $markerPath) {
+  $haveHash = ((Get-Content -LiteralPath $markerPath -Raw -ErrorAction SilentlyContinue) + '').Trim().ToLowerInvariant()
+}
 
 if ($UserHome) {
-  Write-Output 'browser was not opened (test home). Nothing was scheduled.'
+  Write-Output 'browser was not opened (test home). Cursor User Rules paste skipped (test home). Nothing was scheduled.'
   exit 0
 }
 
@@ -100,5 +119,28 @@ try {
 }
 if ($opened) { Write-Output "Opened $Page" }
 else { Write-Output "Could not open a browser. Open this page yourself: $Page" }
+
+Write-Output 'Cursor User Rules: paste instructions\cursor-user-rules.md into Cursor > Settings > Rules > User Rules (account cloud; a script cannot write it).'
+if (-not $wantHash) {
+  Write-Output "WARN missing $userRulesSrc"
+} elseif ($wantHash -eq $haveHash) {
+  Write-Output 'Cursor User Rules marker matches this clone; paste skipped.'
+} else {
+  Write-Output "Open and paste: $userRulesSrc"
+  try {
+    if (Get-Command Set-Clipboard -ErrorAction SilentlyContinue) {
+      Set-Clipboard -Value ([IO.File]::ReadAllText($userRulesSrc))
+      Write-Output 'Copied to the clipboard.'
+    }
+  } catch { }
+  $subl = 'C:\Program Files\Sublime Text\subl.exe'
+  if (Test-Path -LiteralPath $subl) { Start-Process -FilePath $subl -ArgumentList $userRulesSrc }
+  elseif (Get-Command notepad -ErrorAction SilentlyContinue) { Start-Process notepad -ArgumentList $userRulesSrc }
+  Read-Host 'Press Enter after pasting into Cursor > Settings > Rules > User Rules' | Out-Null
+  New-Item -ItemType Directory -Force -Path $markerDir | Out-Null
+  Set-Content -LiteralPath $markerPath -Value $wantHash -Encoding ascii -NoNewline
+  Write-Output "Wrote marker $markerPath"
+}
+
 Write-Output 'Nothing was scheduled.'
 exit 0

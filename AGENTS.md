@@ -42,7 +42,7 @@ paste catalog `living-relation/workstation`, and turn Sync automatically on so u
 `~/.cursor/plugins/local/workstation-core`.
 `.cursor-plugin/marketplace.json` lists only this repo's plugin (`source` `.`).
 **Plugin updates** (D-2026-12-08-plugin-auto-update, replaces D-2026-12-02-plugin-update-after-merge): installed copies update by themselves (claude.ai sync at each Claude Code start; command-line installs once auto-update is on for the catalog). No manual "update plugins" step and no `[BKLG]` line for it; `/reload-plugins` loads a change in an open session (pr-closeout step 2). After a merge, agents delete their own leftovers without asking (pr-closeout step 7).
-Skills stay in `skills/<name>/SKILL.md`. The plugin ships Claude hooks in `hooks/hooks.json` and Cursor hooks in `hooks/cursor-hooks.json` (the Cursor manifest `hooks` path). No MCP server and no `bin/`.
+Skills stay in `skills/<name>/SKILL.md`. Cursor `/` menu entries stay in plugin-root `commands/<name>.md` (default discovery; thin wrappers that say `Read and follow skills/<name>/SKILL.md`). Skip a command for `agent-handoff-pack` (legacy forwarder to `state-closeout`). Do not set a `commands` field in `.cursor-plugin/plugin.json` unless discovery must change. The plugin ships Claude hooks in `hooks/hooks.json` and Cursor hooks in `hooks/cursor-hooks.json` (the Cursor manifest `hooks` path). No MCP server and no `bin/`.
 
 ## Commands (this repo only)
 

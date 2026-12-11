@@ -89,6 +89,13 @@ def _write_good(root: Path):
     skill = root / "skills" / "demo"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("demo\n", encoding="utf-8")
+    cmds = root / "commands"
+    cmds.mkdir(parents=True)
+    (cmds / "demo.md").write_text(
+        "---\nname: demo\ndescription: demo command\n---\n\n"
+        "Read and follow skills/demo/SKILL.md\n",
+        encoding="utf-8",
+    )
     (root / ".claude-plugin" / "plugin.json").write_text(
         json.dumps(chk.CLAUDE_PLUGIN) + "\n", encoding="utf-8"
     )

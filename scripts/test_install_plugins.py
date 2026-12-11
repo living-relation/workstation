@@ -24,13 +24,12 @@ PWSH = shutil.which("pwsh") or shutil.which("powershell")
 
 OPEN = 'Start-Process "https://claude.ai/customize/plugins"'
 CURSOR = (
-    'New-Item -ItemType Directory -Force -Path '
-    '"$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core" | Out-Null; '
+    '$dest = "$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core"; '
+    "if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; "
+    "New-Item -ItemType Directory -Force -Path $dest | Out-Null; "
     "Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', "
     "'.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath "
-    '$_.FullName -Destination '
-    '"$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core" '
-    "-Recurse -Force }"
+    "$_.FullName -Destination $dest -Recurse -Force }"
 )
 INSTALLER = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\install-plugins.ps1"
 WHATIF = INSTALLER + " -WhatIf"
@@ -127,8 +126,9 @@ class InstallPluginsDocs(unittest.TestCase):
         agent = (
             "Install the workstation-core Cursor plugin from "
             "https://github.com/living-relation/workstation: if it is not cloned yet, "
-            "clone it into my projects folder; then copy the repo (without .git, .venv, .tools and local.toml) "
-            "to ~/.cursor/plugins/local/workstation-core, replacing any old copy. "
+            "clone it into my projects folder; then delete ~/.cursor/plugins/local/workstation-core if it exists "
+            "and copy the repo (without .git, .venv, .tools and local.toml) into that path "
+            "so leftover skill folders cannot linger. "
             "Tell me when done so I can fully quit and reopen Cursor."
         )
         cd = "cd <projects-folder>"
@@ -280,6 +280,36 @@ class InstallPluginsDocs(unittest.TestCase):
             self.assertEqual((dest / "hooks" / "rules-inject.ps1").read_bytes(), src.read_bytes())
             self.assertTrue((dest / "skills").is_dir())
             self.assertFalse((dest / ".git").exists())
+
+
+    def test_rerun_removes_orphan_skill_folder(self):
+        """A re-run deletes the destination first so renamed skills cannot linger."""
+        if not PWSH:
+            self.skipTest("powershell is not installed")
+        with tempfile.TemporaryDirectory() as home:
+            dest = Path(home) / ".cursor" / "plugins" / "local" / "workstation-core"
+            proc = subprocess.run(
+                [PWSH, "-NoProfile", "-NonInteractive", "-File", str(PS1), "-UserHome", home],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                cwd=ROOT,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            orphan = dest / "skills" / "backup-dryrun-apply"
+            orphan.mkdir(parents=True)
+            (orphan / "SKILL.md").write_text("stale\n", encoding="utf-8")
+            proc = subprocess.run(
+                [PWSH, "-NoProfile", "-NonInteractive", "-File", str(PS1), "-UserHome", home],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                cwd=ROOT,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertFalse(orphan.exists(), "orphan skill folder survived a re-run")
+            self.assertTrue((dest / "skills" / "dryrun-apply" / "SKILL.md").is_file())
+            self.assertTrue((dest / "commands" / "session-start.md").is_file())
 
 class PluginPresence(unittest.TestCase):
     def _status(self, home: Path) -> str:
