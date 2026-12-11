@@ -2,7 +2,7 @@
 # question-format rule (questions.md) from this
 # plugin's memory\templates, so they load from the workstation-core plugin instead of text appended to
 # ~\.claude\CLAUDE.md or ~\.cursor\rules\*.mdc (owner decision 2026-11-22, E3).
-# Claude Code / Cowork: claude-global-memory-section.md + questions.md as plain text on stdout.
+# Claude Code: claude-global-memory-section.md + questions.md as plain text on stdout.
 # Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md as one
 # {"additional_context": ...} line.
 # A part is skipped when the user's own rule file already has that marked block (older installs appended

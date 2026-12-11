@@ -5,7 +5,7 @@ alwaysApply: true
 <!-- shared-memory:v1 -->
 # Shared Claude memory
 
-Two stores, different jobs. Local Working Memory is the shared notes store for Claude Code, Cowork and Cursor (live project state lives in each repo). Cursor reads and edits it in place:
+Two stores, different jobs. Local Working Memory is the shared notes store for Claude Code and Cursor (live project state lives in each repo). Cursor reads and edits it in place:
 
 `{{PROJECTS_ROOT}}\_claude\Claude Projects\Working Memory\memory\`
 

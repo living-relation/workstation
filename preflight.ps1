@@ -538,7 +538,7 @@ Add-Finding 'OK' 'instructions' 'Chat memory' 'not checked. Online Memory is sep
 # ---------------------------------------------------------------- 9. memory stores and links
 if (Test-Path -LiteralPath $Store -PathType Container) { Add-Finding 'ALREADY-INSTALLED' 'memory' $Store ("memory store exists (" + @(Get-ChildItem -LiteralPath $Store -Recurse -File -Force -ErrorAction SilentlyContinue).Count + ' files)') }
 else { Add-Finding 'OK' 'memory' $Store 'memory store not there yet; install.ps1 creates it' }
-Add-Finding 'OK' 'memory' (Join-Path $DotClaude 'working-memory') 'not created or checked. A leftover junction from older Cowork / Chat setup is harmless. Install and uninstall leave it alone.'
+Add-Finding 'OK' 'memory' (Join-Path $DotClaude 'working-memory') 'not created or checked. A leftover junction from older Claude chat setup is harmless. Install and uninstall leave it alone.'
 $roots = @{}
 if (Test-Path -LiteralPath $Store) { $roots[$Store.ToLower()] = $Store }
 $projDir = Join-Path $DotClaude 'projects'

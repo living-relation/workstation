@@ -198,18 +198,18 @@ function Show-Plugins {
             }
         }
     }
-    # claude.ai: what Claude desktop and Cowork use. A script cannot see the website; this is info only.
+    # claude.ai: what Claude desktop and chat use. A script cannot see the website; this is info only.
     $sy = Get-SyncedWorkstationCore -UserRoot $HOME
     if ($sy.SyncOff) {
-        Write-Off 'claude.ai copy: plugin sync is off in Claude Code settings (syncClaudeAiPlugins false); Claude desktop and Cowork still read your claude.ai account'
+        Write-Off 'claude.ai copy: plugin sync is off in Claude Code settings (syncClaudeAiPlugins false); Claude desktop and chat still read your claude.ai account'
     } elseif ($sy.Found) {
         $when = 'unknown'
         if ($sy.LastSync) { $when = $sy.LastSync.ToString('yyyy-MM-dd HH:mm') }
         $hookTxt = 'no'; if ($sy.HasRulesHook) { $hookTxt = 'yes' }
         $off = ''; if ($sy.TurnedOffInClaudeCode) { $off = '; turned off in Claude Code (fine: Claude Code uses the catalog copy)' }
-        Write-Off "claude.ai copy (Claude desktop and Cowork use the account copy; a script cannot see the website): synced copy on this PC last changed $when, has rules-inject: $hookTxt$off"
+        Write-Off "claude.ai copy (Claude desktop and chat use the account copy; a script cannot see the website): synced copy on this PC last changed $when, has rules-inject: $hookTxt$off"
     } else {
-        Write-Off 'claude.ai copy: none synced to this PC. Claude desktop and Cowork read workstation-core from your claude.ai account (Customize > Plugins); a script cannot see it'
+        Write-Off 'claude.ai copy: none synced to this PC. Claude desktop and chat read workstation-core from your claude.ai account (Customize > Plugins); a script cannot see it'
     }
 }
 

@@ -50,7 +50,7 @@ PRECEDENCE = (
     "That copy (`workstation-core@workstation-plugins`) takes precedence over the copy "
     "synced from claude.ai"
 )
-DESKTOP_STAYS = "Claude desktop and Cowork still get the plugin from claude.ai"
+DESKTOP_STAYS = "Claude desktop and chat still get the plugin from claude.ai"
 BANNED = (
     "/plugin install",
     "/plugin marketplace",
@@ -209,7 +209,7 @@ class InstallPluginsDocs(unittest.TestCase):
         self.assertIn("browser was not opened", out)
         self.assertIn("Claude Code: install from the workstation-plugins catalog", out)
         self.assertIn("INSTALL.md (Claude Code section)", out)
-        self.assertNotIn("Cowork, and Claude Code", out)
+        self.assertNotIn("Cowork", out)
         self.assertIn("Nothing was copied", out)
         self.assertIn("Nothing was scheduled", out)
         self.assertNotIn("Opened ", out)
