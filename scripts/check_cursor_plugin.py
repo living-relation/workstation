@@ -185,7 +185,55 @@ def check(root: Path):
     if isinstance(cursor, dict):
         errors.extend(_check_cursor_hooks(root, cursor.get("hooks")))
         errors.extend(_check_cursor_rules(root, cursor.get("rules")))
+        if "commands" in cursor:
+            errors.append(
+                ".cursor-plugin/plugin.json: omit commands field; use default "
+                "commands/ discovery (D-2026-12-11-cursor-commands)"
+            )
     errors.extend(_check_claude_hooks(root))
+    errors.extend(_check_cursor_commands(root))
+    return errors
+
+
+SKIP_COMMAND_SKILLS = frozenset({"agent-handoff-pack"})
+
+
+def _check_cursor_commands(root: Path):
+    """Plugin-root commands/*.md thin wrappers for every skill except legacy skip list."""
+    errors = []
+    skills_dir = root / "skills"
+    cmds_dir = root / "commands"
+    if not cmds_dir.is_dir():
+        return ["commands/ is missing; Cursor slash wrappers live in commands/<name>.md"]
+    skill_names = sorted(
+        p.name for p in skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()
+    )
+    expected = [n for n in skill_names if n not in SKIP_COMMAND_SKILLS]
+    found = sorted(p.stem for p in cmds_dir.glob("*.md"))
+    for name in expected:
+        path = cmds_dir / f"{name}.md"
+        if not path.is_file():
+            errors.append(f"commands/{name}.md is missing for skills/{name}/")
+            continue
+        text = path.read_text(encoding="utf-8")
+        fields = _frontmatter(text)
+        if fields is None:
+            errors.append(f"commands/{name}.md: needs --- frontmatter")
+            continue
+        if fields.get("name") != name:
+            errors.append(f"commands/{name}.md: frontmatter name must be {name}")
+        if not fields.get("description"):
+            errors.append(f"commands/{name}.md: needs a description")
+        needle = f"Read and follow skills/{name}/SKILL.md"
+        if needle not in text:
+            errors.append(f"commands/{name}.md: body must include `{needle}`")
+    for name in found:
+        if name in SKIP_COMMAND_SKILLS:
+            errors.append(
+                f"commands/{name}.md must not exist ({name} is a legacy skill, not a slash command)"
+            )
+        elif name not in expected:
+            errors.append(f"commands/{name}.md has no matching skills/{name}/SKILL.md")
     return errors
 
 

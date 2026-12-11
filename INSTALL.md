@@ -56,7 +56,7 @@ Skip this if you don't use Cursor.
 Paste this into a Cursor agent chat opened in any folder:
 
 ```text
-Install the workstation-core Cursor plugin from https://github.com/living-relation/workstation: if it is not cloned yet, clone it into my projects folder; then copy the repo (without .git, .venv, .tools and local.toml) to ~/.cursor/plugins/local/workstation-core, replacing any old copy. Tell me when done so I can fully quit and reopen Cursor.
+Install the workstation-core Cursor plugin from https://github.com/living-relation/workstation: if it is not cloned yet, clone it into my projects folder; then delete ~/.cursor/plugins/local/workstation-core if it exists and copy the repo (without .git, .venv, .tools and local.toml) into that path so leftover skill folders cannot linger. Tell me when done so I can fully quit and reopen Cursor.
 ```
 
 Manual fallback. `<projects-folder>` is the folder where you keep clones, for example `C:\Users\<you>\projects`.
@@ -81,13 +81,15 @@ git clone https://github.com/living-relation/workstation
 cd <projects-folder>\workstation
 ```
 
-4. Copy into ~/.cursor/plugins/local/workstation-core. This does not open claude.ai.
+4. Delete any old ~/.cursor/plugins/local/workstation-core, then copy this repo into that path (skills, commands, hooks, rules, manifests). Deleting first drops leftover skill folders after a rename. This does not open claude.ai.
 
 ```powershell
-New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.cursor\plugins\local\workstation-core" | Out-Null; Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$env:USERPROFILE\.cursor\plugins\local\workstation-core" -Recurse -Force }
+$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
 ```
 
 5. Fully quit and reopen Cursor.
+
+6. Paste `instructions/cursor-user-rules.md` into Cursor > Settings > Rules > **User Rules** (account cloud; a script cannot write it). `install-plugins.ps1` opens that file and waits once when the source hash changes. Claude chat / Claude Code keep their own install sections above; this step is Cursor-only.
 
 The only catalog is `.claude-plugin/marketplace.json`.
 
@@ -136,7 +138,7 @@ If you use Claude, do the Claude section at the top of this file.
 **Terminal:** Windows PowerShell 5.1. **Mode:** normal window, not admin. **Folder:** this repo.
 
 ```powershell
-New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.cursor\plugins\local\workstation-core" | Out-Null; Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$env:USERPROFILE\.cursor\plugins\local\workstation-core" -Recurse -Force }
+$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
 ```
 
 If you use Cursor, do the Cursor section at the top of this file. A shortcut that points outside `~\.cursor\plugins\local` is skipped (https://cursor.com/docs/plugins). `Start-Process` was not run on this Linux check. The copy command was run with a temp `USERPROFILE`. A Cursor window reload was not run.

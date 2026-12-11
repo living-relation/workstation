@@ -548,3 +548,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Status:** accepted, 2026-12-11 (the user: there is no more Cowork; K2 ⭐ pick taken under their delegation)
 - **Decision:** Shipped texts, templates, install output and docs say Claude Code, Claude chat or Claude desktop, never Cowork. Memory signature examples are `-- Claude Code` and `-- Cursor`. Kept on purpose: the `claude-cowork` skill name that preflight scans for. Archives and past DECISIONS entries are history and stay as written.
 - **Reopen if:** a product named Cowork returns.
+
+## D-2026-12-11-cursor-commands: Cursor slash wrappers + clean local copy + User Rules prompt
+- **Status:** accepted, 2026-12-11 (Dan: Cursor gap only; Claude marketplace unchanged; squash-merge when green; smallest change)
+- **Context:** Cursor skills do not auto-become `/` menu entries. Merge-copy left renamed skill folders. Cursor User Rules are account cloud (not a disk file).
+- **Decision:**
+  - Plugin-root `commands/<name>.md` thin wrappers for every skill except `agent-handoff-pack`. Default discovery; no `commands` field in `.cursor-plugin/plugin.json`. Claude `/plugin:skill` unchanged.
+  - Wipe-then-copy `~/.cursor/plugins/local/workstation-core`. Fully quit and reopen Cursor after copy.
+  - `install-plugins.ps1` opens `instructions/cursor-user-rules.md` and waits once when its SHA256 differs from `%LOCALAPPDATA%\Workstation\cursor-user-rules.sha256`. Claude marketplace / `.claude-plugin` flow unchanged.
+- **Rejected:** redoing Claude install; writing into Cursor's cloud User Rules store; slash for `agent-handoff-pack`.
+- **Reopen if:** Cursor exposes a file-backed User Rules path.
