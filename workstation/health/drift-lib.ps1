@@ -452,7 +452,11 @@ function Test-DriftHooksPath([string]$ProjectsRoot, [scriptblock]$ReadHooksPath 
         $norm = $hp -replace '\\', '/'
         $dispatcher = $false
         if ($norm -match '(?i)/\.cursor/agent-hooks/') { $dispatcher = $true }
-        elseif (Test-Path -LiteralPath (Join-Path $hp '.cursor-original-hooks-path') -PathType Leaf) { $dispatcher = $true }
+        else {
+            # String join, not Join-Path: Join-Path throws on a drive this OS does not have.
+            $marker = $norm.TrimEnd('/') + '/.cursor-original-hooks-path'
+            try { if (Test-Path -LiteralPath $marker -PathType Leaf) { $dispatcher = $true } } catch { }
+        }
         if (-not $dispatcher) { continue }
         [void]$findings.Add((New-DriftFinding 'hookspath' 'WARN' "$($d.Name): core.hooksPath is another tool's hook dispatcher ($hp), so the workstation state hooks do not run. Fix in that repo: git config workstation.chainHooksPath `"$hp`" then git config core.hooksPath `"<workstation>/hooks/git`""))
     }
