@@ -46,6 +46,22 @@ Check 'gh pr create includes url' ($rCreate.Out -match 'living-relation/workstat
 Check 'nested additionalContext' ($rCreate.Out -match 'hookSpecificOutput' -and $rCreate.Out -match 'additionalContext')
 Check 'create exit 0' ($rCreate.Code -eq 0)
 
+$rApi = Invoke-Hook @{
+  hook_event_name = 'PostToolUse'
+  tool_name = 'Bash'
+  tool_input = @{ command = "gh api repos/org/repo/pulls -X POST -f title='T' -f head=b -f base=main" }
+  tool_response = '{"html_url":"https://github.com/org/repo/pull/8"}'
+}
+Check 'gh api POST pulls nudges' ($rApi.Out -match 'pr-closeout' -and $rApi.Out -match '/pull/8')
+
+$rApiRead = Invoke-Hook @{
+  hook_event_name = 'PostToolUse'
+  tool_name = 'Bash'
+  tool_input = @{ command = 'gh api repos/org/repo/pulls/8/comments -f body=hi' }
+  tool_response = '{"html_url":"https://github.com/org/repo/pull/8"}'
+}
+Check 'gh api comment on a PR quiet {}' (Is-Quiet $rApiRead.Out)
+
 $rMcp = Invoke-Hook @{
   hook_event_name = 'PostToolUse'
   tool_name = 'mcp__github__create_pull_request'

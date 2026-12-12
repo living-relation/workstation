@@ -17,6 +17,9 @@ State folder = this worktree's root (git rev-parse --show-toplevel), or a subfol
   e.g. docs/my_module, for a shared repo whose root belongs to someone else; D-2026-12-02-state-subfolder).
   An absolute path or one with '..' is ignored with a note.
 Branch file = STATE.md on a trunk branch (or detached), else STATE-<branch slug>.md.
+Trunk = main, master or trunk, plus the repo's own trunk when it is another name (for example a shared
+  repo whose working trunk is `dev`): env WORKSTATION_TRUNK, else git config workstation.trunk, else
+  `base_branch` in repo-profile.json at the worktree root (D-2026-12-12-state-fresh-gate).
 
 Usage: state_paths.py [--repo DIR] [--branch B] [--json]
 """
@@ -31,6 +34,9 @@ from pathlib import Path
 ENV_STORE = "WORKSTATION_MEMORY_STORE"
 ENV_STATE_DIR = "WORKSTATION_STATE_DIR"
 GIT_STATE_DIR = "workstation.stateDir"
+ENV_TRUNK = "WORKSTATION_TRUNK"
+GIT_TRUNK = "workstation.trunk"
+REPO_PROFILE = "repo-profile.json"
 TRUNK_BRANCHES = ("main", "master", "trunk")
 DEFAULT_STORE_PARTS = ("Projects", "_claude", "Claude Projects", "Working Memory", "memory")
 ROOT_STATE = "STATE.md"
@@ -153,12 +159,30 @@ def current_branch(repo):
     return None if not branch or branch == "HEAD" else branch
 
 
-def is_trunk(branch):
-    return not branch or branch in TRUNK_BRANCHES
+def repo_trunks(repo, env=None):
+    """The repo's own trunk names besides main/master/trunk: env WORKSTATION_TRUNK, else git config
+    workstation.trunk, else base_branch in repo-profile.json at the worktree root. Empty when none."""
+    env = os.environ if env is None else env
+    named = (env.get(ENV_TRUNK) or "").strip()
+    if not named and repo is not None:
+        named = (_git(repo, "config", "--get", GIT_TRUNK) or "").strip()
+        if not named:
+            top = _git(repo, "rev-parse", "--show-toplevel")
+            if top:
+                base = _read_json(Path(top) / REPO_PROFILE).get("base_branch")
+                named = base.strip() if isinstance(base, str) else ""
+    return {name for name in re.split(r"[\s,]+", named) if name}
 
 
-def branch_state_name(branch):
-    if is_trunk(branch):
+def is_trunk(branch, repo=None, env=None):
+    """True for a trunk branch (or none, detached). With repo, the repo's own trunk counts too."""
+    if not branch or branch in TRUNK_BRANCHES:
+        return True
+    return repo is not None and branch in repo_trunks(repo, env=env)
+
+
+def branch_state_name(branch, repo=None, env=None):
+    if is_trunk(branch, repo=repo, env=env):
         return ROOT_STATE
     return "STATE-%s.md" % slugify(branch)
 
@@ -221,7 +245,7 @@ def resolve(repo=".", branch=None, env=None, home=None):
         "state_ready": repo_migrated(folder),
         "branch": branch,
         "slug": slugify(branch) if branch else None,
-        "state_file": str(folder / branch_state_name(branch)) if folder else None,
+        "state_file": str(folder / branch_state_name(branch, repo=repo, env=env)) if folder else None,
     }
 
 

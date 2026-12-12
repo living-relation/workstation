@@ -128,7 +128,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/health/claude-ai-plugin.ps1` | Shared check: the workstation-core copy synced from claude.ai, and the copy Claude Code installed |
 | `workstation/health/claude-auth-status.ps1` | Parse helpers for `claude auth status`. Windows PowerShell 5.1 compatible. ASCII-only. |
 | `workstation/health/drift-check.ps1` | Runs the read-only drift checks and saves the result; also run at the end of a manual prune-caches.ps1. |
-| `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names). |
+| `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names, |
 | `workstation/health/orphans.ps1` | Leftover-process list shared by Health check and kill-orphans.ps1. Dot-source only. |
 | `workstation/health/workstation-common.ps1` | Health check helpers. Dot-sourced by workstation-status.ps1. |
 | `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, the phone remote, |

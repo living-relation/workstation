@@ -16,7 +16,7 @@ Decision 2026-11-22 (supersedes the 2026-11-18 tier rule):
 - **Repo (git):** the router `AGENTS.md`, SPEC, DECISIONS, rules, data and live state: `STATE.md` (trunk; one writer, the coordinator), `STATE-<slug>.md` (one per branch, committed on that branch), `BACKLOG.md` and `archives/`, all at the repo root.
 - **Store project folder:** notes only (preferences, machine facts, gotchas) listed in `INDEX.md`. No project status. Rebuildable; never committed.
 - **`TASK.md`:** the branch checklist at the worktree root, git-ignored.
-- **Before merge:** the PR's last commit archives the state file (`state_manager.py archive-branch`: `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`). The `state-files-gate` CI check blocks a PR that leaves a top-level `STATE-*.md`.
+- **Before merge:** the PR's last commit archives the state file (`state_manager.py archive-branch`: `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`) and rewrites the trunk `STATE.md` from it (goal, next step, Latest_ADR, Updated line). The `state-files-gate` CI check blocks a PR that leaves a top-level `STATE-*.md`; the `state-fresh` CI check blocks a code PR into the trunk that leaves `STATE.md` unchanged (label `no-state-change` to skip; D-2026-12-12-state-fresh-gate).
 - **At 80% context:** run the `state-closeout` skill (closeout mode). On-demand handoff: `state-closeout handoff`. No `HANDOFF` or `handoffs/` files; `STATE-<slug>.md` is the handoff.
 - **Store unreachable** (PC offline, cloud session): live state is still in the repo; only notes are missing.
 

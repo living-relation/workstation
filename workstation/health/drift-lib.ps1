@@ -1,4 +1,5 @@
-# Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names).
+# Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names,
+# state git hooks taken over in project repos).
 # Dot-sourced by drift-check.ps1 (runner), health\workstation-common.ps1 and the tests. Decision D-2026-12-03-drift-checks.
 # Every Test-Drift* function only reads; none fixes, deletes or changes anything. Each returns findings:
 #   [pscustomobject]@{ Check = <id>; Level = 'WARN' | 'INFO'; Message = <text> }
@@ -11,7 +12,8 @@ $DriftChecks = @(
     @{ Id = 'links';    Label = 'junctions and symlinks' },
     @{ Id = 'onedrive'; Label = 'git repos inside OneDrive' },
     @{ Id = 'claude';   Label = 'terminal vs Claude Desktop Claude Code version' },
-    @{ Id = 'skills';   Label = 'plain skills and skillOverrides' }
+    @{ Id = 'skills';   Label = 'plain skills and skillOverrides' },
+    @{ Id = 'hookspath'; Label = 'state git hooks taken over in project repos' }
 )
 
 function New-DriftFinding([string]$Check, [string]$Level, [string]$Message) {
@@ -426,7 +428,38 @@ function Test-DriftSkillShadow([string[]]$ConfigDirs) {
     return $findings.ToArray()
 }
 
-# Runs all six checks. Returns @{ Findings = @(...); Checks = @(ids run) }. A check that throws becomes an INFO finding.
+# The core.hooksPath of a repo (git config, local scope), or '' when unset or git is missing. Read-only.
+function Get-DriftRepoHooksPath([string]$Repo) {
+    try { return [string](& git -C $Repo config --local --get core.hooksPath 2>$null) } catch { return '' }
+}
+
+# 7. A migrated project repo (STATE.md at its root, or a workstation.stateDir setting) whose core.hooksPath was taken
+# over by another tool's dispatcher (Cursor's agent-hooks folder), so the workstation state git hooks no longer run.
+# Repos are the folders directly under <ProjectsRoot>\active that hold .git. Report only (D-2026-12-12-state-fresh-gate):
+# the fix is to chain the dispatcher and point git back at the pack (hooks/git/README.md "Install in one repo").
+function Test-DriftHooksPath([string]$ProjectsRoot, [scriptblock]$ReadHooksPath = { param($r) Get-DriftRepoHooksPath $r }, [scriptblock]$ReadStateDir = { param($r) try { [string](& git -C $r config --local --get workstation.stateDir 2>$null) } catch { '' } }) {
+    $findings = New-Object System.Collections.Generic.List[object]
+    if (-not $ProjectsRoot) { return $findings.ToArray() }
+    $active = Join-Path $ProjectsRoot 'active'
+    foreach ($d in @(Get-ChildItem -LiteralPath $active -Directory -Force -ErrorAction SilentlyContinue)) {
+        if (-not $d) { continue }
+        if (-not (Test-Path -LiteralPath (Join-Path $d.FullName '.git'))) { continue }
+        $stateDir = [string](& $ReadStateDir $d.FullName)
+        $migrated = (Test-Path -LiteralPath (Join-Path $d.FullName 'STATE.md') -PathType Leaf) -or $stateDir.Trim()
+        if (-not $migrated) { continue }
+        $hp = ([string](& $ReadHooksPath $d.FullName)).Trim()
+        if (-not $hp) { continue }
+        $norm = $hp -replace '\\', '/'
+        $dispatcher = $false
+        if ($norm -match '(?i)/\.cursor/agent-hooks/') { $dispatcher = $true }
+        elseif (Test-Path -LiteralPath (Join-Path $hp '.cursor-original-hooks-path') -PathType Leaf) { $dispatcher = $true }
+        if (-not $dispatcher) { continue }
+        [void]$findings.Add((New-DriftFinding 'hookspath' 'WARN' "$($d.Name): core.hooksPath is another tool's hook dispatcher ($hp), so the workstation state hooks do not run. Fix in that repo: git config workstation.chainHooksPath `"$hp`" then git config core.hooksPath `"<workstation>/hooks/git`""))
+    }
+    return $findings.ToArray()
+}
+
+# Runs all seven checks. Returns @{ Findings = @(...); Checks = @(ids run) }. A check that throws becomes an INFO finding.
 function Invoke-DriftChecks([string]$ProjectsRoot, [string]$UserHome) {
     if (-not $UserHome) { $UserHome = Get-DriftHome }
     $findings = New-Object System.Collections.Generic.List[object]
@@ -438,6 +471,7 @@ function Invoke-DriftChecks([string]$ProjectsRoot, [string]$UserHome) {
         onedrive = { Test-DriftGitInOneDrive @(Get-DriftOneDriveRoots) }
         claude   = { Test-DriftClaudeVersions (Get-DriftTerminalClaudeVersion) (Get-DriftBundledClaudeVersion @(Get-DriftDesktopRoots)) }
         skills   = { Test-DriftSkillShadow $cfgs }
+        hookspath = { Test-DriftHooksPath $ProjectsRoot }
     }
     foreach ($id in $steps.Keys) {
         try { foreach ($f in @(& $steps[$id])) { if ($f) { [void]$findings.Add($f) } } }

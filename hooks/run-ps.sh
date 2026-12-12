@@ -6,7 +6,10 @@
 # With neither on PATH (Linux cloud sessions, containers, WSL) it always exits 0:
 # - PreToolUse for git-safety-guard: hooks/git_safety_guard.py runs with python3 (else python), the same
 #   rules as the PowerShell guard (D-2026-12-08-cloud-git-guard). No Python: no output.
-# - Any other event than SessionStart or SubagentStart (Stop, PostToolUse, other PreToolUse, ...): no output.
+# - Stop (state-lint-stop, context-guard), PreCompact (context-guard), PostToolUse (pr-closeout-nudge):
+#   hooks/hook_fallback.py runs with python3 (else python); it prints only when it acts and blocks a Stop
+#   at most once (D-2026-12-12-state-fresh-gate). No Python: no output.
+# - Any other event than SessionStart or SubagentStart (other Stop, PostToolUse, PreToolUse hooks): no output.
 #   Output on Stop would be fed back to the agent after every reply and loop the session.
 # - SessionStart or SubagentStart, for rules-inject, state-inject or subagent-rules: hooks/rules_fallback.py
 #   runs with python3 (else python) and prints the same rules or state text as the PowerShell hook.
@@ -82,6 +85,20 @@ if [ "$event" = PreToolUse ] && [ "$name" = git-safety-guard ]; then
   done
   exit 0
 fi
+# Stop, PreCompact and PostToolUse hooks with a Python twin (D-2026-12-12-state-fresh-gate): the STATE lint,
+# the 80% context handoff and the pr-closeout nudge. hooks/hook_fallback.py prints only when it acts, and
+# honours stop_hook_active, so a Stop block happens at most once and never loops. Exit code passes through.
+case "$event:$name" in
+  Stop:state-lint-stop | Stop:context-guard | PreCompact:context-guard | PostToolUse:pr-closeout-nudge)
+    for py_name in python3 python; do
+      if command -v "$py_name" >/dev/null 2>&1; then
+        printf '%s\n' "$input" | "$py_name" "$here/hook_fallback.py" "$name"
+        exit $?
+      fi
+    done
+    exit 0
+    ;;
+esac
 case $event in
   SessionStart|SubagentStart) ;;
   *) exit 0 ;;

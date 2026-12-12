@@ -152,16 +152,16 @@ def discover_branch_states(repo, fetch=True, remote="origin"):
         if not ref.startswith(prefix) or ref == prefix + "HEAD":
             continue
         branch = ref[len(prefix):]
-        if state_paths.is_trunk(branch) or branch == trunk:
+        if state_paths.is_trunk(branch, repo) or branch == trunk:
             continue
-        name = state_paths.branch_state_name(branch)
+        name = state_paths.branch_state_name(branch, repo)
         spec = "%s:%s%s" % (ref, prefix_path, name)
         if state_paths._git(repo, "cat-file", "-e", spec) is not None:
             found[name] = (branch, spec)
     for path, branch in _worktrees(repo):
-        if state_paths.is_trunk(branch) or branch == trunk:
+        if state_paths.is_trunk(branch, repo) or branch == trunk:
             continue
-        name = state_paths.branch_state_name(branch)
+        name = state_paths.branch_state_name(branch, repo)
         candidate = path / sub / name if sub else path / name
         if candidate.is_file():
             found[name] = (branch, str(candidate))
@@ -203,7 +203,7 @@ def trunk_name(repo):
 
 
 def on_trunk(repo, branch):
-    return state_paths.is_trunk(branch) or branch == default_branch(repo)
+    return state_paths.is_trunk(branch, repo) or branch == default_branch(repo)
 
 
 def _not_migrated(folder, what):
@@ -264,19 +264,19 @@ def cmd_verify(folder, project, branch, args):
     return 0
 
 
-def _branch_guard(branch):
-    if state_paths.is_trunk(branch):
+def _branch_guard(branch, repo=None):
+    if state_paths.is_trunk(branch, repo):
         print("state_manager: '%s' is a trunk branch; it uses STATE.md (run init)" % branch, file=sys.stderr)
         return 1
     return 0
 
 
 def cmd_new_branch(folder, project, branch, args):
-    if _branch_guard(branch):
+    if _branch_guard(branch, args.repo):
         return 1
     if not state_paths.repo_migrated(folder):
         return _not_migrated(folder, "no branch state made")
-    name = state_paths.branch_state_name(branch)
+    name = state_paths.branch_state_name(branch, args.repo)
     _write_new(folder / name, render(_repo_label(args), branch))
     return 0
 
@@ -308,11 +308,11 @@ def _tracked(folder, name):
 
 
 def cmd_archive_branch(folder, project, branch, args):
-    if _branch_guard(branch):
+    if _branch_guard(branch, args.repo):
         return 1
     if not state_paths.repo_migrated(folder):
         return _not_migrated(folder, "nothing archived")
-    name = state_paths.branch_state_name(branch)
+    name = state_paths.branch_state_name(branch, args.repo)
     source = folder / name
     if not source.is_file():
         _note("no %s to archive" % name)

@@ -1,0 +1,225 @@
+"""No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL).
+
+hooks/run-ps.sh calls this with python3 (else python) only when powershell and pwsh are both missing:
+
+    python3 hooks/hook_fallback.py <state-lint-stop|context-guard|pr-closeout-nudge>  < hook payload JSON
+
+Decision D-2026-12-12-state-fresh-gate: without it a cloud session ran none of these, so the STATE lint,
+the 80% context handoff and the "run pr-closeout" reminder never fired there. Each mode does what the
+PowerShell hook of that name does, for Claude Code only (Cursor hooks call powershell directly):
+- state-lint-stop (Stop): lints this session's STATE file with scripts/state/state_lint.py; a problem
+  prints to stderr and exits 2 (blocks the stop once; stop_hook_active exits 0, so it never loops).
+- context-guard (Stop, PreCompact): at 80% of the compaction point (40K tokens always left), read from
+  the transcript's newest usage, blocks the stop once so the agent runs state-closeout. PreCompact re-arms.
+  Marker files: <claude config>/compaction-backups/.state/<session>.fired, as the PowerShell hook.
+- pr-closeout-nudge (PostToolUse): after a shell call that opened a pull request (`gh pr create`, or
+  `gh api` POST to repos/<owner>/<repo>/pulls) and printed its URL, tells the agent to run pr-closeout.
+Any error prints nothing and exits 0: a hook fallback never breaks the session.
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+HOOKS = Path(__file__).resolve().parent
+PLUGIN = HOOKS.parent
+THRESHOLD = 80
+HEADROOM = 40000
+
+PR_CREATE = re.compile(
+    r"(?is)\bgh\s+pr\s+create\b"
+    r"|\bgh\s+api\b(?=.*\brepos/[^\s/'\"]+/[^\s/'\"]+/pulls(?:[\s'\"?]|$))"
+    r"(?=.*(?:-X\s*['\"]?POST\b|--method[\s=]+['\"]?POST\b|\s-[fF]\s+['\"]?title=|--(?:raw-)?field[\s=]+['\"]?title=))"
+)
+PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+NUDGE = (
+    "A pull request was just opened: {url}. Run the pr-closeout skill now: live state (status, next step, "
+    "PR and branch state) goes in this branch's STATE file in the repo (STATE-<branch-slug>.md, committed "
+    "on this branch), later work in BACKLOG.md, decisions in DECISIONS, via state-closeout; the last commit "
+    "before merge archives the state file (state_manager.py archive-branch) and rewrites the trunk STATE.md "
+    "(state-fresh gate); the PR body gets a State: line. Memory notes (INDEX.md) get only preferences, rules "
+    "and cross-project facts, each fact once, signed. Run the repo's gates, and report in a few lines. Skip "
+    "any step that does not apply."
+)
+CONTEXT_REASON = (
+    "CONTEXT PRESSURE: context is at {used}K tokens, near the compaction point. Invoke the state-closeout "
+    "skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest "
+    "in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, "
+    "STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit "
+    "finished repo work on the task branch first. Do not push to main. Do not start new project work."
+)
+
+
+def read_payload(text):
+    if not text.strip():
+        return {}
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def claude_dir():
+    configured = (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip()
+    return Path(configured) if configured else Path.home() / ".claude"
+
+
+def _settings():
+    try:
+        with open(claude_dir() / "settings.json", encoding="utf-8-sig") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def wired_by_hand(event, script):
+    """True when ~/.claude/settings.json still wires an older copy of the script for the event."""
+    hooks = _settings().get("hooks")
+    if not isinstance(hooks, dict):
+        return False
+    for name, value in hooks.items():
+        if name.lower() == event.lower() and script in json.dumps(value):
+            return True
+    return False
+
+
+def _state_tools():
+    for env_name, sub in (("WORKSTATION_STATE_TOOLS", ""), ("CLAUDE_PLUGIN_ROOT", "scripts/state")):
+        value = os.environ.get(env_name)
+        if value:
+            folder = Path(value) / sub if sub else Path(value)
+            if (folder / "state_lint.py").is_file():
+                return folder
+    folder = PLUGIN / "scripts" / "state"
+    return folder if (folder / "state_lint.py").is_file() else None
+
+
+def state_lint_stop(payload, err):
+    if payload.get("stop_hook_active"):
+        return 0
+    cwd = payload.get("cwd") or os.getcwd()
+    tools = _state_tools()
+    if not cwd or not Path(cwd).is_dir() or not tools:
+        return 0
+    sys.path.insert(0, str(tools))
+    import state_lint  # noqa: E402
+    import state_paths  # noqa: E402
+    info = state_paths.resolve(str(cwd))
+    if not info.get("project") or not info.get("state_ready"):
+        return 0
+    target = Path(str(info.get("state_file") or ""))
+    if not target.is_file():
+        return 0
+    problems = state_lint.lint_file(target)
+    if not problems:
+        return 0
+    err.write("state-lint-stop: %s breaks STATE schema v1. Fix it before you stop (overwrite the file, keep it "
+              "to 30 lines; graduate or BACKLOG anything that is not the one [NEXT] step):\n%s\n"
+              % (target, "\n".join(problems)))
+    return 2
+
+
+def compact_at(window):
+    raw = os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW") or _settings().get("autoCompactWindow")
+    try:
+        return min(float(raw), window) if raw else window * 0.967
+    except (TypeError, ValueError):
+        return window * 0.967
+
+
+def trigger_for(window):
+    point = compact_at(window)
+    return min(point * THRESHOLD / 100, point - HEADROOM)
+
+
+def transcript_usage(path):
+    """(used tokens, trigger) from the newest assistant turn with usage in the last 400 lines, or None."""
+    if not path or not Path(path).is_file():
+        return None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        lines = handle.readlines()[-400:]
+    for line in reversed(lines):
+        if '"usage"' not in line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+        usage = message.get("usage") or entry.get("usage")
+        if not isinstance(usage, dict):
+            continue
+        used = sum(float(usage.get(k) or 0) for k in
+                   ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        if used <= 0:
+            continue
+        window = 1000000 if used > 200000 else 200000
+        return used, trigger_for(window)
+    return None
+
+
+def context_guard(payload, out):
+    if payload.get("conversation_id"):
+        return 0
+    event = payload.get("hook_event_name") or "Stop"
+    if wired_by_hand(event, "context-guard.ps1"):
+        return 0
+    session = re.sub(r"[^A-Za-z0-9_-]", "", str(payload.get("session_id") or "unknown")) or "unknown"
+    state = claude_dir() / "compaction-backups" / ".state"
+    fired = state / ("%s.fired" % session)
+    if event == "PreCompact":
+        for name in ("%s.fired" % session, "%s.pct" % session):
+            try:
+                (state / name).unlink()
+            except OSError:
+                pass
+        return 0
+    if payload.get("stop_hook_active") or fired.exists():
+        return 0
+    found = transcript_usage(str(payload.get("transcript_path") or ""))
+    if not found or found[0] < found[1]:
+        return 0
+    state.mkdir(parents=True, exist_ok=True)
+    fired.touch()
+    out.write(json.dumps({"decision": "block", "reason": CONTEXT_REASON.format(used=int(found[0] / 1000))}) + "\n")
+    return 0
+
+
+def pr_closeout_nudge(payload, out):
+    if wired_by_hand("PostToolUse", "pr-closeout-nudge.ps1"):
+        return 0
+    tool = str(payload.get("tool_name") or "")
+    tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    if tool in ("Bash", "PowerShell"):
+        if not PR_CREATE.search(str(tool_input.get("command") or "")):
+            return 0
+    elif not re.search(r"(?i)create_pull_request$", tool):
+        return 0
+    match = PR_URL.search(json.dumps(payload.get("tool_response")))
+    if not match:
+        return 0
+    out.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": NUDGE.format(url=match.group(0))}}) + "\n")
+    return 0
+
+
+MODES = {"state-lint-stop": state_lint_stop, "context-guard": context_guard, "pr-closeout-nudge": pr_closeout_nudge}
+
+
+def main(argv, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr):
+    if len(argv) != 2 or argv[1] not in MODES:
+        return 0
+    try:
+        payload = read_payload(stdin.read())
+        if argv[1] == "state-lint-stop":
+            return state_lint_stop(payload, stderr)
+        return MODES[argv[1]](payload, stdout)
+    except Exception:  # a fallback hook never breaks the session
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

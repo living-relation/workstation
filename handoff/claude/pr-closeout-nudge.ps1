@@ -32,7 +32,9 @@ $cursor = ($in.PSObject.Properties.Name -contains 'cursor_version') -or ($tool -
 $resp = if ($cursor) { "$($in.tool_output)" } else { $in.tool_response | ConvertTo-Json -Depth 6 -Compress }
 
 if ($tool -in 'Bash', 'PowerShell', 'Shell') {
-  if ("$($in.tool_input.command)" -notmatch '(?i)\bgh\s+pr\s+create\b') { Exit-Quiet }
+  # gh pr create, or gh api POST to repos/<owner>/<repo>/pulls (cloud sessions; same rule as hooks/hook_fallback.py).
+  $prCreate = '(?is)\bgh\s+pr\s+create\b|\bgh\s+api\b(?=.*\brepos/[^\s/''"]+/[^\s/''"]+/pulls(?:[\s''"?]|$))(?=.*(?:-X\s*[''"]?POST\b|--method[\s=]+[''"]?POST\b|\s-[fF]\s+[''"]?title=|--(?:raw-)?field[\s=]+[''"]?title=))'
+  if ("$($in.tool_input.command)" -notmatch $prCreate) { Exit-Quiet }
 } elseif ($tool -notmatch '(?i)create_pull_request$') { Exit-Quiet }
 
 $m = [regex]::Match("$resp", 'https://github\.com/[\w.-]+/[\w.-]+/pull/\d+')
