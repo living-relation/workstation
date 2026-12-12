@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 6aa899c
-Updated: 2026-12-12 -- Claude Code (X3: merged branches deleted or kept by branch mode)
+Updated: 2026-12-12 -- Claude Code (X3 follow-up: squash merges pass the delete test)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate).

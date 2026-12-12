@@ -79,8 +79,8 @@ hygiene, and reports in a few lines. Any repo.
    asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
    you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.
    Branches follow the branch mode (D-2026-12-12-branch-delete-by-mode): in short-lived mode, once the
-   PR has merged, delete its branch, local and remote, when it has no commit the base lacks
-   (`git rev-list --count <base>..<branch>` is 0); a feeder branch merged into an integration branch
+   PR has merged, delete its branch, local and remote, when nothing was pushed to it after the merge
+   (its head is the merged PR's `head.sha`; this also covers squash merges); a feeder branch merged into an integration branch
    counts as short-lived. An integration branch is never deleted; it is refreshed and reused. Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
