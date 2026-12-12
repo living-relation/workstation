@@ -124,7 +124,7 @@ If the approved work splits into **many independent tasks** (e.g. extracting fac
 2. For each branch, compare its changed files with the cleanup's (`git diff --name-only main...<b>`); flag overlapping or conflicting ones first, since merging both will clash.
 3. Ask the user **per item**: **keep** · **delete** · **save notes first** (tag its unique notes and graduate them with state-closeout, then ask delete again).
 4. Delete only on a yes, with normal git: `git branch -d <b>` (refuses unmerged; never `-D` or force for unmerged work), `git worktree remove <path>` (no `--force`), `git worktree prune` for gone folders. Unmerged work or unpushed commits need an explicit "yes, delete unmerged <b>"; save its last commit hash in `CLEANUP-PLAN.md` first (any branch, before deleting).
-5. Remote branches (`git push origin --delete <b>`) are a separate yes each.
+5. Remote branches (`git push origin --delete <b>`) are a separate yes each, except a merged short-lived or feeder branch with no commit the base lacks: delete it without asking (D-2026-12-12-branch-delete-by-mode). An integration branch is never deleted.
 6. Log each result in `## Progress`. Branches the user keeps go in the root STATE Pointers as `- Kept_Branches: <name> (<date>)` so session-start doesn't re-flag them until they change.
 
 ### 12. Apply

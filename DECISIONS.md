@@ -469,7 +469,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a repo needs a deliberate local change to a template.
 
 ## D-2026-12-09-agent-cleanup-scope: agents clean what they made that nothing else cleans
-- **Status:** accepted, 2026-12-09 (the user)
+- **Status:** accepted, 2026-12-09 (the user); its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode
 - **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET: deleting everything after a merge "doesn't work with my 2 working styles change, for long lived branches"; GitHub and Claude have their own settings for merged branches; cleanup "should be more about old abandoned or orphaned worktrees or unmerged changes, scratch files, temporary backups, duplicates, stale files ... things it created outside of the working repo folder", and it should not ask about files it did not make "unless they are blatant rule breakers".
 - **Decision:**
   - An agent deletes, without asking, what it made and no setting cleans: scratch clones, scratch and temp files, temp backups, duplicates, anything it made outside the working repo folder, and its own abandoned or orphaned worktree.
@@ -571,3 +571,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Drift check 7 `hookspath` warns when a migrated repo under `<Projects>\active` has another tool's hook dispatcher as `core.hooksPath`.
 - **Rejected:** a bot that commits `STATE.md` after merge (a second writer, and no one to write the next step); a post-merge PR comment instead of a gate (easy to ignore, as the audit showed with state-check comments); making `state-check` block (its "no DECISIONS change" warning would block most PRs).
 - **Reopen if:** parallel PRs conflict on `STATE.md` often enough to cost more than the stale state did.
+
+## D-2026-12-12-branch-delete-by-mode: merged branches are deleted or kept by branch mode
+- **Status:** accepted, 2026-12-12 (the user, answer X3)
+- **Source:** the user, 2026-12-12: "if using the short lived mode, branches delete after merge. If using the integration mode, they don't so the branch gets reused." Before that, the same day, the user kept six merged feeder branches deleted when asked.
+- **Context:** D-2026-12-09-agent-cleanup-scope left merged branches to GitHub and Claude settings, while D-2026-12-08-branch-modes says a short-lived branch is deleted after merge. With GitHub's "Automatically delete head branches" turned off (it also deletes an integration branch when its batched PR merges), merged short-lived branches piled up and agents read the two rules differently.
+- **Decision:**
+  - Short-lived mode: after its PR merges, the agent that opened or merged it deletes the branch, local and remote, without asking, when the branch has no commit the base lacks (`git rev-list --count <base>..<branch>` is 0). A feeder branch whose PR merged into an integration branch counts as short-lived. Any other merged branch an agent finds that meets the same test may also be deleted without asking.
+  - Integration mode: the integration branch is never deleted; it is refreshed from the base and reused (D-2026-12-08-branch-modes).
+  - A branch with commits the base lacks, or with an open PR, is never deleted without the owner's yes (repo-cleanup step 11).
+- **Supersedes:** the "Merged branches are left to GitHub and Claude settings" bullet of D-2026-12-09-agent-cleanup-scope; its other bullets stand.
+- **Rejected:** leaving merged branches to repo settings (auto-delete also removes integration branches, so it stays off); asking the owner about each merged branch.
+- **Reopen if:** GitHub can auto-delete head branches except named ones, or an agent deletes a branch that held unmerged work.

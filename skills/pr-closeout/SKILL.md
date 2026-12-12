@@ -78,9 +78,11 @@ hygiene, and reports in a few lines. Any repo.
 7. **Clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope). Without
    asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
    you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.
-   Merged branches are not yours to chase: GitHub and Claude settings delete them, and an integration
-   branch is never deleted. Leave what you did not make alone, and ask only about a clear rule breaker
-   (see repo-cleanup).
+   Branches follow the branch mode (D-2026-12-12-branch-delete-by-mode): in short-lived mode, once the
+   PR has merged, delete its branch, local and remote, when it has no commit the base lacks
+   (`git rev-list --count <base>..<branch>` is 0); a feeder branch merged into an integration branch
+   counts as short-lived. An integration branch is never deleted; it is refreshed and reused. Leave
+   what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), with the commit, and the STATE lint result
    - memory: the notes added or updated (or "none")
