@@ -13,8 +13,10 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 
 `pre-commit` also runs `sot_guard.py check` when the repo has `.claude/sot.json`: a changed source of truth must pass every check its entry lists, and a generated (derived) file may change only with its source.
 
-No hook writes the root `STATE.md`: it has one writer, the coordinator, and its `Branch_States` line
-is generated (`state_manager.py branches`).
+No hook writes the root `STATE.md`. It changes in a PR: the coordinator's, or the PR's last commit, which
+archives the branch file and rewrites `STATE.md` from it (pr-closeout step 6). The `state-fresh` CI check
+blocks a code PR into the trunk that leaves it unchanged (D-2026-12-12-state-fresh-gate). Its
+`Branch_States` line is generated (`state_manager.py branches`).
 
 No hook archives a state file. The PR's last commit does that (`pr-closeout` step 6,
 `state_manager.py archive-branch`), and the `state-files-gate` CI check blocks a PR that skips it.
@@ -50,6 +52,7 @@ hooks of the same name; otherwise use the chain setup above. Never bypass a hook
 ## Settings
 
 - `git config workstation.stateDir <relative path>` (or env `WORKSTATION_STATE_DIR`) puts the state folder in a subfolder of the repo, for a shared repo whose root belongs to someone else (D-2026-12-02-state-subfolder). Every hook and state tool then reads and writes `STATE.md`, `STATE-<slug>.md`, `BACKLOG.md` and `archives/` there. `VERIFIED.lock` and `.claude/sot.json` stay at the repo root.
+- `git config workstation.trunk <branch>` (or env `WORKSTATION_TRUNK`, else `base_branch` in `repo-profile.json`) names a trunk that is not `main`, `master` or `trunk`, for example a shared repo whose working trunk is `dev`. The hooks and state tools then use `STATE.md` there and never make a `STATE-dev.md` (D-2026-12-12-state-fresh-gate).
 - `git config workstation.stateLint warn` lets a commit through with a bad STATE file (problems are still printed). The default blocks.
 - `WORKSTATION_STATE_TOOLS` overrides `workstation.stateTools`; `WORKSTATION_MEMORY_STORE` overrides the store (both used by the tests).
 

@@ -55,8 +55,13 @@ Every Claude command is `sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh" "${CLAUDE_PL
 `run-ps.sh` runs the script with `powershell`, else `pwsh`; stdin, stdout and the exit code pass
 through (exit 2 still blocks). With neither on PATH (Linux cloud sessions such as Claude Code web and
 mobile, containers, WSL) it always exits 0:
-- Any event other than `SessionStart` or `SubagentStart` (`Stop`, `PreToolUse`, `PostToolUse`, and so on)
-  prints nothing. Output on `Stop` is fed back to the agent after every reply, which looped the session.
+- `Stop` for `state-lint-stop` and `context-guard`, `PreCompact` for `context-guard`, and `PostToolUse`
+  for `pr-closeout-nudge` run `hook_fallback.py` with `python3` (else `python`): the same STATE lint
+  (exit 2 blocks once), 80% context handoff and pr-closeout reminder (D-2026-12-12-state-fresh-gate). It
+  prints only when it acts and honours `stop_hook_active`, so it never loops. No Python: nothing.
+- Any other event or script than those and `SessionStart` or `SubagentStart` (other `Stop`, `PreToolUse`
+  and `PostToolUse` hooks, and so on) prints nothing. Output on `Stop` is fed back to the agent after every
+  reply, which looped the session.
 - On `SessionStart` or `SubagentStart`, `rules-inject`, `state-inject` and `subagent-rules` run
   `rules_fallback.py` with `python3` (else `python`). It prints the same text as the PowerShell hook from
   the same templates, state tools and `subagent-rules.ps1` lines. With no projects root (a cloud session),

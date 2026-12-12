@@ -46,6 +46,14 @@ on_trunk() {
   case "$current" in
     main | master | trunk) return 0 ;;
   esac
+  # The repo's own trunk (D-2026-12-12-state-fresh-gate): env, git config, then repo-profile.json base_branch.
+  named=${WORKSTATION_TRUNK:-$(git config --get workstation.trunk 2>/dev/null)}
+  if [ -z "$named" ] && top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$top/repo-profile.json" ]; then
+    named=$(sed -n 's/.*"base_branch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$top/repo-profile.json" | head -n 1)
+  fi
+  for name in $(printf '%s' "$named" | tr ',' ' '); do
+    [ "$current" = "$name" ] && return 0
+  done
   default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
   [ -n "$default" ] && [ "$current" = "${default#origin/}" ]
 }

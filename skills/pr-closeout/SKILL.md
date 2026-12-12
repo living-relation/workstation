@@ -70,6 +70,11 @@ hygiene, and reports in a few lines. Any repo.
    ("Archive the state file") and push; it is the PR's last commit. The `state-files-gate` CI check
    blocks a PR that still has a top-level `STATE-*.md`. More work lands later: restore the file with
    `git mv` back, update it, and archive again before merge.
+   **In the same last commit, rewrite the trunk `STATE.md`** from the branch file (D-2026-12-12-state-fresh-gate):
+   the goal, the one `[NEXT]` step for the trunk after this merge, `Latest_ADR`, and the `Updated:` line
+   (date and who). Keep it to 30 lines and lint it (`state_lint.py`). The `state-fresh` CI check blocks a
+   PR into the trunk that changes code without it; the `no-state-change` label is for a PR that truly
+   moves nothing (a typo, a bot regen).
 7. **Clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope). Without
    asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
    you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.

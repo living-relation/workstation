@@ -21,6 +21,8 @@ TEMPLATES = [
     (HOOKS / "state-check.yml", [".github/workflows/state-check.yml"]),
     (HOOKS / "state-files-gate.sh", [".github/state-files-gate.sh"]),
     (HOOKS / "state-files-gate.yml", [".github/workflows/state-files-gate.yml"]),
+    (HOOKS / "state-fresh.sh", [".github/state-fresh.sh"]),
+    (HOOKS / "state-fresh.yml", [".github/workflows/state-fresh.yml"]),
     (HOOKS / "registry-check.py", [".github/registry-check.py", "scripts/registry-check.py"]),
     (WS / "scripts" / "check_no_claude_md.py", ["scripts/check_no_claude_md.py"]),
     (WS / ".github" / "workflows" / "no-claude-md.yml", [".github/workflows/no-claude-md.yml"]),

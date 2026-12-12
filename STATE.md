@@ -2,10 +2,10 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 6aa899c
-Updated: 2026-12-09 -- Claude Code (deep clean)
+Updated: 2026-12-12 -- Claude Code (workstation-core audit, PR #171)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo.
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate).
 - Spec_Ref: DECISIONS.md
 
 ## Active Blocker
@@ -13,11 +13,11 @@ Updated: 2026-12-09 -- Claude Code (deep clean)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] PC catch-up on each PC (BACKLOG.md 2026-12-09 line), then the next BACKLOG item.
+- [NEXT] Roll state-fresh into the other state-template repos and have the owner make it a required check (BACKLOG.md 2026-12-12), then PC catch-up (BACKLOG.md 2026-12-09 line).
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-09-deep-clean
+- Latest_ADR: D-2026-12-12-state-fresh-gate
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)

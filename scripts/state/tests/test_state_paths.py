@@ -25,6 +25,47 @@ class SlugTests(unittest.TestCase):
         self.assertEqual(state_paths.branch_state_name("team/w1-x"), "STATE-team-w1-x.md")
 
 
+class RepoTrunkTests(TempDirCase):
+    """A repo whose working trunk is not main/master/trunk names it (D-2026-12-12-state-fresh-gate)."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = make_repo(self.tmp)
+        self.env = {}
+
+    def test_dev_is_a_branch_by_default(self):
+        self.assertFalse(state_paths.is_trunk("dev", self.repo, env=self.env))
+        self.assertEqual(state_paths.branch_state_name("dev", self.repo, env=self.env), "STATE-dev.md")
+
+    def test_git_config_names_the_trunk(self):
+        git(self.repo, "config", "workstation.trunk", "dev")
+        self.assertTrue(state_paths.is_trunk("dev", self.repo, env=self.env))
+        self.assertEqual(state_paths.branch_state_name("dev", self.repo, env=self.env), "STATE.md")
+        self.assertFalse(state_paths.is_trunk("feat/x", self.repo, env=self.env))
+
+    def test_repo_profile_base_branch_names_the_trunk(self):
+        (self.repo / "repo-profile.json").write_text(json.dumps({"version": 1, "base_branch": "develop"}),
+                                                     encoding="utf-8")
+        self.assertTrue(state_paths.is_trunk("develop", self.repo, env=self.env))
+
+    def test_env_wins_over_git_config(self):
+        git(self.repo, "config", "workstation.trunk", "dev")
+        env = {"WORKSTATION_TRUNK": "stable"}
+        self.assertTrue(state_paths.is_trunk("stable", self.repo, env=env))
+        self.assertFalse(state_paths.is_trunk("dev", self.repo, env=env))
+
+    def test_main_stays_a_trunk(self):
+        git(self.repo, "config", "workstation.trunk", "dev")
+        self.assertTrue(state_paths.is_trunk("main", self.repo, env=self.env))
+
+    def test_resolve_uses_the_repo_trunk(self):
+        git(self.repo, "config", "workstation.trunk", "dev")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "root")
+        git(self.repo, "checkout", "-q", "-b", "dev")
+        info = state_paths.resolve(str(self.repo), env=self.env, home=self.tmp)
+        self.assertTrue(info["state_file"].endswith("STATE.md"))
+
+
 class LinkTargetFallbackTests(TempDirCase):
     def without_isjunction(self):
         return mock.patch.object(os.path, "isjunction", None, create=True)

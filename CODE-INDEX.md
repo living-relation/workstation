@@ -26,6 +26,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `.github/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `.github/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `.github/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
+| `.github/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
 
 ## handoff
 
@@ -45,6 +46,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
+| `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
@@ -108,6 +110,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/git-checker/hooks/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `skills/git-checker/hooks/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `skills/git-checker/hooks/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
+| `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
 | `skills/git-checker/template_drift.py` | Template drift: compare a repo's copies of the workstation template files with this clone's versions. |
 | `skills/iterative-cleaning/refcheck.py` | Stale-reference check for prose docs in a git repo (stdlib only). |
 
@@ -128,7 +131,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/health/claude-ai-plugin.ps1` | Shared check: the workstation-core copy synced from claude.ai, and the copy Claude Code installed |
 | `workstation/health/claude-auth-status.ps1` | Parse helpers for `claude auth status`. Windows PowerShell 5.1 compatible. ASCII-only. |
 | `workstation/health/drift-check.ps1` | Runs the read-only drift checks and saves the result; also run at the end of a manual prune-caches.ps1. |
-| `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names). |
+| `workstation/health/drift-lib.ps1` | Read-only drift checks for this PC (plugin versions, doubled hooks, broken links, git in OneDrive, Claude versions, skill names, |
 | `workstation/health/orphans.ps1` | Leftover-process list shared by Health check and kill-orphans.ps1. Dot-source only. |
 | `workstation/health/workstation-common.ps1` | Health check helpers. Dot-sourced by workstation-status.ps1. |
 | `workstation/health/workstation-status.ps1` | Health check (read-only): memory, hooks, skills, the phone remote, |

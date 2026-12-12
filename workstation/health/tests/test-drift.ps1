@@ -211,6 +211,20 @@ try {
     Write-Installed $cfgA @{ 'x@mk' = (New-Entry '1.0.0' 'aaaaaaa1111' (J $cfgA 'p' 'x')) }
     Check 'skills: no workstation-core plugin means no findings' (@(Test-DriftSkillShadow @($cfgA)).Count) 0
 
+    # ---- hookspath: a migrated repo whose core.hooksPath is another tool's dispatcher (fake git reads)
+    $hpRoot = J $tmp 'hp-projects'
+    foreach ($n in 'taken', 'fine', 'plain', 'subdir') { New-Item -ItemType Directory -Path (J $hpRoot 'active' $n '.git') -Force | Out-Null }
+    Write-Utf8 (J $hpRoot 'active' 'taken' 'STATE.md') 'state'
+    Write-Utf8 (J $hpRoot 'active' 'fine' 'STATE.md') 'state'
+    $cursorDir = 'D:/tools/.cursor/agent-hooks/QzpcYWJj'
+    $readHp = { param($r) switch (Split-Path -Leaf $r) { 'taken' { $cursorDir } 'fine' { 'C:/ws/hooks/git' } 'plain' { $cursorDir } 'subdir' { $cursorDir } default { '' } } }.GetNewClosure()
+    $readSd = { param($r) if ((Split-Path -Leaf $r) -eq 'subdir') { 'docs/mod' } else { '' } }
+    $f = @(Test-DriftHooksPath $hpRoot $readHp $readSd)
+    Check 'hookspath: taken-over migrated repos warn (root STATE and stateDir)' $f.Count 2
+    Check 'hookspath: the warning names the repo and the fix' ((@($f | Where-Object { $_.Message -match '^taken: ' -and $_.Message -match 'chainHooksPath' })).Count) 1
+    Check 'hookspath: an unmigrated repo is skipped' (@($f | Where-Object { $_.Message -match '^plain: ' }).Count) 0
+    Check 'hookspath: no projects root is clean' (@(Test-DriftHooksPath '' $readHp $readSd).Count) 0
+
     # ---- runner: drift-check.ps1 in a child process, all env in the temp tree
     $pwsh = @(Get-Command powershell, pwsh -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $pwsh) { 'FAIL powershell not found'; $fail++ }

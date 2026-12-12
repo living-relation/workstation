@@ -31,6 +31,17 @@ automations:
     enabled: true
     run_cmd: bash .github/state-files-gate.sh HEAD
     check_cmd: python3 scripts/test_state_files_gate.py
+  - id: state-fresh
+    script: .github/workflows/state-fresh.yml
+    helpers: [.github/state-fresh.sh, skills/git-checker/hooks/state-fresh.sh, skills/git-checker/hooks/state-fresh.yml, scripts/find_git_bash.py, scripts/test_state_fresh.py]
+    trigger: pr-check
+    reads: [PR diff against the base, .state-check-paths]
+    writes: []
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: bash .github/state-fresh.sh origin/main HEAD
+    check_cmd: python3 scripts/test_state_fresh.py
   - id: hook-pre-commit
     script: .githooks/pre-commit
     helpers: [scripts/guard-staged.sh, scripts/run-gitleaks.sh]
@@ -316,11 +327,11 @@ automations:
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-state-git-hooks.ps1
   - id: hook-launcher
-    script: [hooks/run-ps.sh, hooks/rules_fallback.py]
-    helpers: [hooks/README.md, hooks/hooks.json, scripts/test_run_ps_launcher.py, hooks/subagent-rules.ps1, memory/templates/claude-global-memory-section.md, scripts/state/state_paths.py]
-    trigger: called-by:state-hooks (every Claude hooks/hooks.json command runs through it; rules_fallback.py only on SessionStart or SubagentStart when powershell and pwsh are both missing)
+    script: [hooks/run-ps.sh, hooks/rules_fallback.py, hooks/hook_fallback.py]
+    helpers: [hooks/README.md, hooks/hooks.json, scripts/test_run_ps_launcher.py, scripts/test_hook_fallback.py, hooks/subagent-rules.ps1, memory/templates/claude-global-memory-section.md, scripts/state/state_paths.py]
+    trigger: called-by:state-hooks (every Claude hooks/hooks.json command runs through it; when powershell and pwsh are both missing, rules_fallback.py on SessionStart or SubagentStart and hook_fallback.py on Stop, PreCompact and PostToolUse for state-lint-stop, context-guard and pr-closeout-nudge)
     reads: [PATH (powershell, else pwsh, else python3 or python); hook payload hook_event_name, session_id and cwd when both are missing; the same templates, ~/.claude/CLAUDE.md, WORKSTATION_PROJECTS_ROOT and STATE files as rules-inject and state-inject]
-    writes: ['an empty marker file TMPDIR/workstation-rules-warned-<session_id>-<event> (TMPDIR defaults to /tmp) when the no-PowerShell warning is shown, once per session and event']
+    writes: ['an empty marker file TMPDIR/workstation-rules-warned-<session_id>-<event> (TMPDIR defaults to /tmp) when the no-PowerShell warning is shown, once per session and event', 'context-guard marker files under the Claude config folder compaction-backups .state (hook_fallback.py, as the PowerShell hook)']
     committed: no
     auto_commit: false
     enabled: true

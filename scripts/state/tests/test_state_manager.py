@@ -51,6 +51,15 @@ class StateManagerTests(TempDirCase):
         self.assertEqual(self.root_bytes(), before)
         self.assertEqual(self.run_manager("verify").returncode, 0)
 
+    def test_new_branch_skips_the_repo_trunk(self):
+        self.init_and_commit()
+        git(self.repo, "config", "workstation.trunk", "dev")
+        git(self.repo, "checkout", "-q", "-b", "dev")
+        result = self.run_manager("new-branch")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("trunk branch", result.stderr)
+        self.assertFalse((self.folder / "STATE-dev.md").exists())
+
     def test_new_branch_in_unmigrated_repo_makes_nothing(self):
         git(self.repo, "checkout", "-q", "-b", "feature/x")
         result = self.run_manager("new-branch")

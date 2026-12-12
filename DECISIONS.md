@@ -558,3 +558,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - `install-plugins.ps1` opens `instructions/cursor-user-rules.md` and waits once when its SHA256 differs from `%LOCALAPPDATA%\Workstation\cursor-user-rules.sha256`. Claude marketplace / `.claude-plugin` flow unchanged.
 - **Rejected:** redoing Claude install; writing into Cursor's cloud User Rules store; slash for `agent-handoff-pack`.
 - **Reopen if:** Cursor exposes a file-backed User Rules path.
+
+## D-2026-12-12-state-fresh-gate: trunk STATE moves with every merge; cloud sessions get the Stop hooks
+- **Status:** accepted, 2026-12-12 (the user, V7 a: all six fixes from the workstation-core audit)
+- **Context:** an audit of two project repos found the trunk `STATE.md` six days and ten merges stale in one, while the user expected state to move at every merge. Nothing in the template asked for it: no hook writes `STATE.md`, `state-check` looks only at DECISIONS/rules/SPEC/data, and `state-files-gate` only checks that no branch file is left. Cloud sessions have no PowerShell, so `run-ps.sh` silenced the Stop STATE lint, the 80% context handoff and the pr-closeout nudge there; the nudge also matched only `gh pr create`, while cloud sessions open PRs with `gh api`. A shared repo whose working trunk is `dev` got a stray `STATE-dev.md` from post-checkout. Cursor took over `core.hooksPath` in a second repo (the 2026-12-07 BACKLOG line), and nothing reported it.
+- **Decision:**
+  - The PR's last commit archives the branch `STATE-<slug>.md` **and rewrites the trunk `STATE.md`** from it (goal, next step, Latest_ADR, Updated). The root `STATE.md` still has no hook writer; it changes only in PRs.
+  - New BLOCK check `state-fresh` (template `skills/git-checker/hooks/state-fresh.sh` + `.yml`, copied to `.github/`): a PR into the trunk that changes code without changing the trunk `STATE.md` fails. Label `no-state-change` skips it. A state subfolder is the third argument (or `WORKSTATION_STATE_DIR`); `WORKSTATION_STATE_CODE` scopes "code" in a shared repo. `template_drift.py` lists both files. This repo runs its own copy.
+  - Trunk names: besides main/master/trunk, env `WORKSTATION_TRUNK`, git config `workstation.trunk`, or `base_branch` in `repo-profile.json` (state tools and post-merge).
+  - `hooks/hook_fallback.py`: Python twins of `state-lint-stop`, `context-guard` (Stop, PreCompact) and `pr-closeout-nudge`, run by `run-ps.sh` only when PowerShell is missing. They print only when they act and honour `stop_hook_active`.
+  - The pr-closeout nudge (PowerShell and Python) also fires on `gh api` POST to `repos/<o>/<r>/pulls`.
+  - Drift check 7 `hookspath` warns when a migrated repo under `<Projects>\active` has another tool's hook dispatcher as `core.hooksPath`.
+- **Rejected:** a bot that commits `STATE.md` after merge (a second writer, and no one to write the next step); a post-merge PR comment instead of a gate (easy to ignore, as the audit showed with state-check comments); making `state-check` block (its "no DECISIONS change" warning would block most PRs).
+- **Reopen if:** parallel PRs conflict on `STATE.md` often enough to cost more than the stale state did.
