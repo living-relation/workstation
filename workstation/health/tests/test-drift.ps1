@@ -216,7 +216,7 @@ try {
     foreach ($n in 'taken', 'fine', 'plain', 'subdir') { New-Item -ItemType Directory -Path (J $hpRoot 'active' $n '.git') -Force | Out-Null }
     Write-Utf8 (J $hpRoot 'active' 'taken' 'STATE.md') 'state'
     Write-Utf8 (J $hpRoot 'active' 'fine' 'STATE.md') 'state'
-    $cursorDir = 'C:/Users/x/.cursor/agent-hooks/QzpcYWJj'
+    $cursorDir = 'D:/tools/.cursor/agent-hooks/QzpcYWJj'
     $readHp = { param($r) switch (Split-Path -Leaf $r) { 'taken' { $cursorDir } 'fine' { 'C:/ws/hooks/git' } 'plain' { $cursorDir } 'subdir' { $cursorDir } default { '' } } }.GetNewClosure()
     $readSd = { param($r) if ((Split-Path -Leaf $r) -eq 'subdir') { 'docs/mod' } else { '' } }
     $f = @(Test-DriftHooksPath $hpRoot $readHp $readSd)

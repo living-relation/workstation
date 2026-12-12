@@ -16,5 +16,6 @@ Updated: 2026-12-12 -- Claude Code (workstation-core audit, V7 a)
 - [NEXT] Windows PowerShell tests (test-drift, test-pr-closeout-nudge) pass in repo-tests CI, then archive this file and rewrite STATE.md.
 
 ## Pointers
+- Branch_States: none
 - Backlog: BACKLOG.md
 - Latest_ADR: D-2026-12-12-state-fresh-gate
