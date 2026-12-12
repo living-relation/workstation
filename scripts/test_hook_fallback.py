@@ -151,7 +151,8 @@ def test_unknown_mode_and_bad_payload_are_quiet(home):
 
 
 # --- through the launcher with no PowerShell on PATH ---
-@pytest.mark.skipif(SH is None, reason="no sh on this machine")
+@pytest.mark.skipif(SH is None or os.name == "nt",
+                    reason="needs sh and a PATH of symlinks; Windows hook commands always find PowerShell")
 def test_launcher_routes_stop_to_the_fallback_and_passes_exit_2(home, tmp_path):
     repo = _repo(tmp_path, GOOD_STATE + "\n".join("extra line %d" % i for i in range(40)) + "\n")
     bin_dir = tmp_path / "bin"
