@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 27f2167
-Updated: 2026-12-14 -- Claude (two markers, doctor; autopilot Phase 2: issue-run)
+Last_Verified_SHA: 6fa4ea1
+Updated: 2026-12-14 -- Claude (Claude Code skips commands/)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor).
@@ -18,6 +18,6 @@ Updated: 2026-12-14 -- Claude (two markers, doctor; autopilot Phase 2: issue-run
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-14-issue-run
+- Latest_ADR: D-2026-12-14-claude-skips-commands
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
