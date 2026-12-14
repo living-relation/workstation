@@ -20,6 +20,30 @@ def run(*args):
     )
 
 
+class Autopilot(unittest.TestCase):
+    def test_not_set_then_saved_and_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(run("autopilot", "--repo", tmp).returncode, 2)
+            bad = run("autopilot", "--repo", tmp, "--rung", "9")
+            self.assertEqual(bad.returncode, 2)
+            saved = run("autopilot", "--repo", tmp, "--rung", "1", "--test", "pytest -q")
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            data = json.loads((Path(tmp) / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["autopilot"]["trust_rung"], 1)
+            self.assertEqual(data["autopilot"]["test"], "pytest -q")
+            self.assertEqual(data["autopilot"]["spec_home"], "github-issues")
+            shown = run("autopilot", "--repo", tmp)
+            self.assertEqual(shown.returncode, 0)
+            self.assertIn("trust rung 1", shown.stdout)
+            # a later save keeps the other answers and saving stores keeps the block
+            run("autopilot", "--repo", tmp, "--ui", "npx playwright test")
+            run("save", "--repo", tmp, "--stores", "code")
+            data = json.loads((Path(tmp) / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["autopilot"]["test"], "pytest -q")
+            self.assertEqual(data["autopilot"]["ui"], "npx playwright test")
+            self.assertEqual(data["stores"], ["code"])
+
+
 class RepoProfile(unittest.TestCase):
     def test_clear_code_and_docs(self):
         with tempfile.TemporaryDirectory() as tmp:

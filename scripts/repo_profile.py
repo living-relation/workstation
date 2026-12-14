@@ -9,6 +9,8 @@ Answers go in repo-profile.json. A later scan does not overwrite that file, so a
   python3 scripts/repo_profile.py branch-mode --repo <dir>        (show; exit 2 when not chosen yet)
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
+  python3 scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
+  python3 scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
 
 Branch mode (D-2026-12-08-branch-modes) is the owner's answer, asked once per repo (or per module when the
 state lives in a subfolder: then repo-profile.json sits in that state folder):
@@ -140,7 +142,7 @@ def write_profile(root, stores):
 
 
 def _write(path, payload):
-    order = ["version", "stores", "branch_mode", "integration_branch", "base_branch"]
+    order = ["version", "stores", "branch_mode", "integration_branch", "base_branch", "autopilot"]
     ordered = {k: payload[k] for k in order if k in payload}
     ordered.update({k: v for k, v in payload.items() if k not in ordered})
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
@@ -252,15 +254,65 @@ def cmd_save(root, stores, replace):
     return 0
 
 
+AUTOPILOT_RUNGS = (0, 1, 2, 3)
+AUTOPILOT_LABELS = ["needs-info", "ready-for-agent", "in-progress", "needs-human", "wontfix"]
+
+
+def read_autopilot(root):
+    """The saved autopilot block (D-2026-12-14-autopilot-skills), or None."""
+    block = read_raw(root).get("autopilot")
+    return block if isinstance(block, dict) else None
+
+
+def cmd_autopilot(root, args):
+    saved = read_autopilot(root)
+    fields = {"test": args.test, "typecheck": args.typecheck, "ui": args.ui}
+    given = {k: v for k, v in fields.items() if v}
+    if args.rung is None and not given:
+        if saved is None:
+            print("autopilot: not set up yet; ask the owner once (state-init step 1d), then save it")
+            return 2
+        print("autopilot: trust rung %s, tracker %s, specs in %s" % (
+            saved.get("trust_rung"), saved.get("tracker"), saved.get("spec_home")))
+        for key in ("test", "typecheck", "ui"):
+            print("  %s: %s" % (key, saved.get(key) or "none"))
+        return 0
+    if args.rung is not None and args.rung not in AUTOPILOT_RUNGS:
+        print("rung must be one of %s" % ", ".join(str(r) for r in AUTOPILOT_RUNGS), file=sys.stderr)
+        return 2
+    block = dict(saved or {})
+    block.setdefault("tracker", "github")
+    block.setdefault("spec_home", "github-issues")
+    block.setdefault("labels", list(AUTOPILOT_LABELS))
+    block.setdefault("glossary", "GLOSSARY.md")
+    if args.rung is not None:
+        block["trust_rung"] = args.rung
+    block.setdefault("trust_rung", 0)
+    block.update(given)
+    if saved == block:
+        print("saved autopilot block already matches")
+        return 0
+    data = read_raw(root)
+    data.setdefault("version", 1)
+    data["autopilot"] = block
+    _write(profile_path(root), data)
+    print("wrote %s autopilot block (trust rung %s)" % (PROFILE_NAME, block["trust_rung"]))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Propose and save what a repo stores.")
-    parser.add_argument("command", choices=("scan", "save", "branch-mode"))
+    parser.add_argument("command", choices=("scan", "save", "branch-mode", "autopilot"))
     parser.add_argument("--repo", default=".", help="repo root (default: the current directory)")
     parser.add_argument("--stores", help="comma list: code,cad,docs,harness")
     parser.add_argument("--replace", action="store_true", help="overwrite a saved profile")
     parser.add_argument("--mode", help="branch-mode: integration or short-lived")
     parser.add_argument("--branch", help="branch-mode integration: the integration branch name")
     parser.add_argument("--base", help="branch-mode: the base (trunk) branch PRs go into")
+    parser.add_argument("--rung", type=int, help="autopilot: trust rung 0-3 (0 plan, 1 PR, 2 merge when green, 3 batch)")
+    parser.add_argument("--test", help="autopilot: the repo's test command")
+    parser.add_argument("--typecheck", help="autopilot: the repo's type or lint check command")
+    parser.add_argument("--ui", help="autopilot: the command that drives and checks the UI or rendered output")
     args = parser.parse_args(argv)
     root = Path(args.repo)
     if not root.is_dir():
@@ -268,6 +320,8 @@ def main(argv=None):
         return 2
     if args.command == "scan":
         return cmd_scan(root)
+    if args.command == "autopilot":
+        return cmd_autopilot(root, args)
     if args.command == "branch-mode":
         return cmd_branch_mode(root, args.mode, args.branch, args.base, args.replace)
     if not args.stores and args.stores != "":

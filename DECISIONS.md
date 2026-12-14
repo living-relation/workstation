@@ -583,3 +583,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the "Merged branches are left to GitHub and Claude settings" bullet of D-2026-12-09-agent-cleanup-scope; its other bullets stand.
 - **Rejected:** leaving merged branches to repo settings (auto-delete also removes integration branches, so it stays off); asking the owner about each merged branch.
 - **Reopen if:** GitHub can auto-delete head branches except named ones, or an agent deletes a branch that held unmerged work.
+
+## D-2026-12-14-autopilot-skills: issue-driven "autopilot" skills, adapted from Matt Pocock's MIT skills
+- **Status:** accepted, 2026-12-14 (the user)
+- **Source:** the user, project thread "Plan hands-off issue-driven workflow", 2026-12-13/14: asked for a hands-off, issue-driven workflow in workstation-core for iterative improvement, domain-driven work and UI testing; answered A1 (copy and adapt), A2 (pilot on the spark CAD module), A3 (start at trust rung 1), B1 (specs in GitHub issues), B2 (plain skill names), G1 (go, Phase 1). Plan: hands-off-workflow/plan.md in the project files.
+- **Context:** agents asked many questions and each request needed hand-holding. Matt Pocock's public skills (MIT) split work into grill, spec, tickets, implement, review and retro, but he grills at length; the owner wants fewer prompts.
+- **Decision:**
+  - Phase 1 adds five skills: `grill` (one round of ID'd ⭐ questions, only for real forks; decision gates G1 to G7), `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite`. Phases 2 and 3 add `issue-run`, `tdd-seams`, `code-review-2axis`, `ui-test-fix` and `retro`.
+  - Specs live in GitHub issues, not repo files. Clear-winner picks go under an `Assumptions` heading on the issue for later veto.
+  - `GLOSSARY.md` (root; `GLOSSARY-MAP.md` for several areas) is the word list. An ADR is a DECISIONS.md entry; no `docs/adr/` folder.
+  - `repo-profile.json` gets an optional `autopilot` block (tracker, spec home, labels, trust rung 0-3, test/typecheck/ui commands), set by state-init step 1d and `repo_profile.py autopilot`. Rung 1 (agent opens the PR, owner merges) is the default; rung 2 (merge when green) only on the owner's explicit yes, and pr-ci-guard still applies.
+  - Skills are copied and adapted with the MIT notice in `THIRD-PARTY.md`. Matt's plugin is not installed beside WS (skill names would clash, e.g. `wizard`).
+- **Rejected:** installing his plugin as is (name clashes, many question rounds); `docs/adr/` (second home for decisions); specs as repo files; a new merge hook (pr-ci-guard already covers it).
+- **Supersedes:** none.
+- **Reopen if:** the skills still prompt too often, a pilot PR ships a wrong guess the Assumptions list did not show, or his skills change in a way worth re-adapting.
