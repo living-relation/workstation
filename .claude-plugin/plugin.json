@@ -1,5 +1,6 @@
 {
   "name": "workstation-core",
   "description": "Shared rules, hooks, skills and state templates for every project: state files, memory, questions and safe git.",
-  "repository": "https://github.com/living-relation/workstation"
+  "repository": "https://github.com/living-relation/workstation",
+  "commands": []
 }

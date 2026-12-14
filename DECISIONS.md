@@ -620,3 +620,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** three chained skills now; a new merge hook.
 - **Supersedes:** none (refines the Phase 2 list in D-2026-12-14-autopilot-skills).
 - **Reopen if:** `issue-run` passes about 80 lines or agents skip the review step.
+
+## D-2026-12-14-claude-skips-commands: Claude Code does not load the commands/ wrappers
+- **Status:** accepted, 2026-12-14 (clear-winner pick; the user asked why Claude Code would list each command twice and how to fix it)
+- **Context:** D-2026-12-11-cursor-commands added `commands/<name>.md` wrappers for Cursor. Checked on the work PC with Claude Code 2.1.346: Claude Code does not list them twice. A plugin command and a plugin skill with the same name collapse into one entry and the command wins, so `/workstation-core:<skill>`, and Claude picking a skill by its description, loaded only "Read and follow skills/<name>/SKILL.md" with no base folder. Outside this repo that path points at the wrong place.
+- **Decision:** `.claude-plugin/plugin.json` sets `"commands": []`. Per the Claude Code plugin manifest reference, `commands` replaces its default folder, so Claude Code loads only the skills, each with its base folder; `claude plugin validate` passes. `.cursor-plugin/plugin.json` still has no `commands` field and Cursor keeps the wrappers (D-2026-12-11-cursor-commands stands). `scripts/check_cursor_plugin.py` expects the new Claude manifest.
+- **Rejected:** `user-invocable: false` on the skills (hides them from the `/` menu, and the wrapper would still win); `${CLAUDE_PLUGIN_ROOT}` in the wrappers (Cursor does not expand it); deleting the wrappers (Cursor needs them).
+- **Reopen if:** Claude Code starts preferring the skill over a same-named command.
