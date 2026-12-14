@@ -597,3 +597,12 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** installing his plugin as is (name clashes, many question rounds); `docs/adr/` (second home for decisions); specs as repo files; a new merge hook (pr-ci-guard already covers it).
 - **Supersedes:** none.
 - **Reopen if:** the skills still prompt too often, a pilot PR ships a wrong guess the Assumptions list did not show, or his skills change in a way worth re-adapting.
+
+## D-2026-12-14-issue-run: `issue-run` is one skill with test-first and two-axis review inline
+- **Status:** accepted, 2026-12-14 (clear-winner pick; the owner chose the autopilot plan in D-2026-12-14-autopilot-skills)
+- **Source:** hands-off-workflow plan, Phase 2.
+- **Context:** the plan lists `issue-run`, `tdd-seams` and `code-review-2axis` as three skills. The loop only works with all three ideas present, and three small skills to chain add prompts and failure points.
+- **Decision:** `issue-run` carries a short test-first step and a two-axis self-review. `tdd-seams` and `code-review-2axis` stay in BACKLOG as separate skills to split out only if `issue-run` grows too long. Trust rungs and merge rules are as in D-2026-12-14-autopilot-skills; rung 1 is the default and the pilot starts there.
+- **Rejected:** three chained skills now; a new merge hook.
+- **Supersedes:** none (refines the Phase 2 list in D-2026-12-14-autopilot-skills).
+- **Reopen if:** `issue-run` passes about 80 lines or agents skip the review step.
