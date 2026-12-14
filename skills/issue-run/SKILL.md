@@ -8,7 +8,7 @@ description: >-
 **In one line:** one issue in, one checked PR out, asking the owner only at a decision gate. Adapted from Matt Pocock's `implement` and `implement-spec` skills (MIT, THIRD-PARTY.md).
 
 ## Before you start
-- Run `python3 <workstation>/scripts/repo_profile.py autopilot --repo <dir>`. Exit 2 means no profile: stop, tell the owner to run `state-init` step 1d. Never guess the test commands.
+- Run `python3 <workstation>/scripts/repo_profile.py autopilot --repo <dir>`. Exit 2 means no block yet: run it again with `--default` on your branch (the shipped default, rung 1; state-init step 1d) and commit `repo-profile.json` with the PR. Never guess the test commands: a check it did not find stays empty, and the run stays at rung 0 or 1.
 - Trust rung from the profile: 0 = no code, finish at the spec; 1 = open the PR, the owner merges; 2 = merge your own `low-risk` PR when CI is green; 3 = same for all but gate items. Never raise it yourself.
 - A repo with no automated check (test, type check, render or geometry check) runs at rung 0 or 1 only. Say so if the issue needs a check that does not exist, and add it as the first ticket.
 

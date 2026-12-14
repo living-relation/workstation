@@ -585,7 +585,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** GitHub can auto-delete head branches except named ones, or an agent deletes a branch that held unmerged work.
 
 ## D-2026-12-14-autopilot-skills: issue-driven "autopilot" skills, adapted from Matt Pocock's MIT skills
-- **Status:** accepted, 2026-12-14 (the user)
+- **Status:** accepted, 2026-12-14 (the user); optional-block part superseded 2026-12-14 by D-2026-12-14-autopilot-default
 - **Source:** the user, project thread "Plan hands-off issue-driven workflow", 2026-12-13/14: asked for a hands-off, issue-driven workflow in workstation-core for iterative improvement, domain-driven work and UI testing; answered A1 (copy and adapt), A2 (pilot on the spark CAD module), A3 (start at trust rung 1), B1 (specs in GitHub issues), B2 (plain skill names), G1 (go, Phase 1). Plan: hands-off-workflow/plan.md in the project files.
 - **Context:** agents asked many questions and each request needed hand-holding. Matt Pocock's public skills (MIT) split work into grill, spec, tickets, implement, review and retro, but he grills at length; the owner wants fewer prompts.
 - **Decision:**
@@ -620,6 +620,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** three chained skills now; a new merge hook.
 - **Supersedes:** none (refines the Phase 2 list in D-2026-12-14-autopilot-skills).
 - **Reopen if:** `issue-run` passes about 80 lines or agents skip the review step.
+
+## D-2026-12-14-autopilot-default: the plugin ships the autopilot profile and every repo gets it
+- **Status:** accepted, 2026-12-14 (the user: "autopilot profile was supposed to be included in WS plugin. it would install as part of that plugin")
+- **Source:** project thread "Ship autopilot profile in WS plugin", 2026-12-14.
+- **Context:** D-2026-12-14-autopilot-skills made the `autopilot` block in `repo-profile.json` optional and asked for it once per repo. No default file shipped, the script's own fallback rung was 0, the doctor did not check it, and `issue-run` stopped in any repo without it, so the owner had to set it up by hand per repo.
+- **Decision:**
+  - The plugin ships `templates/autopilot-profile.json`: tracker GitHub, specs in GitHub issues, the triage labels, `GLOSSARY.md`, trust rung 1 (the agent opens the PR, the owner merges). `repo_profile.py` reads its defaults from that file.
+  - `repo_profile.py autopilot --default` adds it to a repo and fills only the test and type-check commands the repo writes down (package.json scripts, pytest config). It never guesses and never changes a saved rung or command.
+  - state-init step 1d always adds it, with no question; the refresh mode adds it when missing; session-start and `issue-run` add it on their branch when missing. The `doctor` shows an `Autopilot` row (MISSING with the fix, or OK with the rung).
+  - Raising the rung stays the owner's call (rung 2 only on an explicit yes). A repo with no automated test stays at rung 0 or 1.
+- **Rejected:** a hook that writes the block into every repo at session start (writes outside a branch and PR); counting the block in `TEMPLATE-ID` (it is merged into a JSON file, not copied, so the doctor checks it directly).
+- **Supersedes:** the "optional, ask once" part of D-2026-12-14-autopilot-skills (the rest stands).
+- **Reopen if:** a repo needs a different default tracker or rung often enough to justify per-repo-type defaults.
 
 ## D-2026-12-14-claude-skips-commands: Claude Code does not load the commands/ wrappers
 - **Status:** accepted, 2026-12-14 (clear-winner pick; the user asked why Claude Code would list each command twice and how to fix it)

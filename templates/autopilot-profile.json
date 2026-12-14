@@ -1,0 +1,10 @@
+{
+  "tracker": "github",
+  "spec_home": "github-issues",
+  "labels": ["needs-info", "ready-for-agent", "in-progress", "needs-human", "wontfix"],
+  "glossary": "GLOSSARY.md",
+  "trust_rung": 1,
+  "test": null,
+  "typecheck": null,
+  "ui": null
+}

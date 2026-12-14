@@ -5,6 +5,7 @@
 
   Plugin      this copy's folder/commit, and the latest main on GitHub (skipped when offline)
   Repo files  plugin TEMPLATE-ID vs the repo's template_id, then SAME/DIFFERS/MISSING per template copy
+  Autopilot   the repo-profile.json autopilot block the plugin ships (D-2026-12-14-autopilot-default)
   PC setup    plugin SETUP-ID vs %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs only)
   State       state_lint.py for the repo
 
@@ -24,6 +25,7 @@ WS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WS / "scripts"))
 sys.path.insert(0, str(WS / "skills" / "git-checker"))
 import markers  # noqa: E402
+import repo_profile  # noqa: E402
 import template_drift as td  # noqa: E402
 
 REMOTE = "https://github.com/living-relation/workstation"
@@ -79,6 +81,13 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         for st, name, found in td.drift(repo):
             if st == "DIFFERS":
                 rows.append(("DIFFERS", "  copy", "%s <- %s" % (found, name)))
+    if status != "NO-PROFILE":
+        block = repo_profile.read_autopilot(repo)
+        if block is None:
+            rows.append(("MISSING", "Autopilot", "no autopilot block in repo-profile.json"))
+            fixes.append("Autopilot: on a branch, `python <workstation>/scripts/repo_profile.py autopilot --repo . --default`, then PR.")
+        else:
+            rows.append(("OK", "Autopilot", "trust rung %s, test: %s" % (block.get("trust_rung"), block.get("test") or "none (rung 0-1 only)")))
     local = os.environ.get("LOCALAPPDATA")
     if local and (Path(local) / "Workstation" / "workstation.json").is_file():
         stamp = json.loads((Path(local) / "Workstation" / "setup-id.json").read_text(encoding="utf-8")) \

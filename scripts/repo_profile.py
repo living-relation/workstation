@@ -10,7 +10,12 @@ Answers go in repo-profile.json. A later scan does not overwrite that file, so a
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
   python3 scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
+  python3 scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
   python3 scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
+
+Autopilot (D-2026-12-14-autopilot-default): the plugin ships templates/autopilot-profile.json (trust rung 1: the
+agent opens the PR, the owner merges). `--default` copies it into repo-profile.json and fills the test and type-check
+commands it can read from the repo (package.json scripts, pytest). It never changes a saved rung or command.
 
 Branch mode (D-2026-12-08-branch-modes) is the owner's answer, asked once per repo (or per module when the
 state lives in a subfolder: then repo-profile.json sits in that state folder):
@@ -255,7 +260,41 @@ def cmd_save(root, stores, replace):
 
 
 AUTOPILOT_RUNGS = (0, 1, 2, 3)
-AUTOPILOT_LABELS = ["needs-info", "ready-for-agent", "in-progress", "needs-human", "wontfix"]
+AUTOPILOT_TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "autopilot-profile.json"
+
+
+def autopilot_default():
+    """The shipped default autopilot block (templates/autopilot-profile.json)."""
+    return json.loads(AUTOPILOT_TEMPLATE.read_text(encoding="utf-8"))
+
+
+AUTOPILOT_LABELS = list(autopilot_default()["labels"])
+
+
+def detect_checks(root):
+    """Test and type-check commands the repo itself names. Only what is written down; never a guess."""
+    root = Path(root).resolve()
+    found = {}
+    pkg = root / "package.json"
+    if pkg.is_file():
+        try:
+            scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts") or {}
+        except ValueError:
+            scripts = {}
+        runner = "pnpm" if (root / "pnpm-lock.yaml").is_file() else "yarn" if (root / "yarn.lock").is_file() else "npm run"
+        if "test" in scripts:
+            found["test"] = "%s test" % ("npm" if runner == "npm run" else runner)
+        for name in ("typecheck", "type-check", "tsc", "lint"):
+            if name in scripts:
+                found["typecheck"] = "%s %s" % (runner, name)
+                break
+    if "test" not in found:
+        pyproject = root / "pyproject.toml"
+        text = pyproject.read_text(encoding="utf-8", errors="ignore") if pyproject.is_file() else ""
+        if "[tool.pytest" in text or (root / "pytest.ini").is_file() or (root / "tests").is_dir() and any(
+                (root / "tests").glob("test_*.py")):
+            found["test"] = "python -m pytest -q"
+    return found
 
 
 def read_autopilot(root):
@@ -268,9 +307,9 @@ def cmd_autopilot(root, args):
     saved = read_autopilot(root)
     fields = {"test": args.test, "typecheck": args.typecheck, "ui": args.ui}
     given = {k: v for k, v in fields.items() if v}
-    if args.rung is None and not given:
+    if args.rung is None and not given and not args.default:
         if saved is None:
-            print("autopilot: not set up yet; ask the owner once (state-init step 1d), then save it")
+            print("autopilot: not set up yet; run `repo_profile.py autopilot --repo <dir> --default` on a branch (state-init step 1d)")
             return 2
         print("autopilot: trust rung %s, tracker %s, specs in %s" % (
             saved.get("trust_rung"), saved.get("tracker"), saved.get("spec_home")))
@@ -281,13 +320,15 @@ def cmd_autopilot(root, args):
         print("rung must be one of %s" % ", ".join(str(r) for r in AUTOPILOT_RUNGS), file=sys.stderr)
         return 2
     block = dict(saved or {})
-    block.setdefault("tracker", "github")
-    block.setdefault("spec_home", "github-issues")
-    block.setdefault("labels", list(AUTOPILOT_LABELS))
-    block.setdefault("glossary", "GLOSSARY.md")
+    for key, value in autopilot_default().items():
+        if key not in block or (block[key] is None and value is not None):
+            block[key] = value
+    if args.default:
+        for key, value in detect_checks(root).items():
+            if not block.get(key):
+                block[key] = value
     if args.rung is not None:
         block["trust_rung"] = args.rung
-    block.setdefault("trust_rung", 0)
     block.update(given)
     if saved == block:
         print("saved autopilot block already matches")
@@ -297,6 +338,8 @@ def cmd_autopilot(root, args):
     data["autopilot"] = block
     _write(profile_path(root), data)
     print("wrote %s autopilot block (trust rung %s)" % (PROFILE_NAME, block["trust_rung"]))
+    for key in ("test", "typecheck", "ui"):
+        print("  %s: %s" % (key, block.get(key) or "none"))
     return 0
 
 
@@ -313,6 +356,8 @@ def main(argv=None):
     parser.add_argument("--test", help="autopilot: the repo's test command")
     parser.add_argument("--typecheck", help="autopilot: the repo's type or lint check command")
     parser.add_argument("--ui", help="autopilot: the command that drives and checks the UI or rendered output")
+    parser.add_argument("--default", action="store_true",
+                        help="autopilot: add the shipped default block (rung 1) and the checks the repo names")
     args = parser.parse_args(argv)
     root = Path(args.repo)
     if not root.is_dir():

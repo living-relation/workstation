@@ -160,6 +160,7 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
   **This repo is the source of truth for its skills** (all 25). `wizard` is this repo's copy of
   [claude-wizard](https://github.com/vlad-ko/claude-wizard) `skill/` at base `43756e1` (`skills/wizard/UPSTREAM.md`).
   The autopilot skills (`grill`, `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite`, `issue-run`) are adapted from Matt Pocock's MIT skills; see [THIRD-PARTY.md](THIRD-PARTY.md).
+  Their settings ship with the plugin (`templates/autopilot-profile.json`, trust rung 1: the agent opens the PR, you merge); state-init adds them to each repo's `repo-profile.json`, and `doctor` says when a repo lacks them.
   `workstation\check-upstream.ps1` is manual. For a skill with `metadata.upstream` it fetches upstream, shows
   `base..HEAD`, three-way merges into this repo's copy, bumps `upstream-base`, and opens a PR. No schedule and no
   sign-in item. The same check can be started by hand from Actions: workflow **check-upstream**
