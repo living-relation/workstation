@@ -44,6 +44,51 @@ class Autopilot(unittest.TestCase):
             self.assertEqual(data["stores"], ["code"])
 
 
+class AutopilotDefault(unittest.TestCase):
+    def test_shipped_template_is_rung_1(self):
+        data = json.loads((ROOT / "templates" / "autopilot-profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["trust_rung"], 1)
+        self.assertEqual(data["tracker"], "github")
+        self.assertIn("ready-for-agent", data["labels"])
+
+    def test_default_adds_block_and_reads_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "package.json").write_text(json.dumps({"scripts": {"test": "vitest", "typecheck": "tsc"}}),
+                                               encoding="utf-8")
+            (root / "pnpm-lock.yaml").write_text("", encoding="utf-8")
+            proc = run("autopilot", "--repo", tmp, "--default")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            block = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["autopilot"]
+            self.assertEqual(block["trust_rung"], 1)
+            self.assertEqual(block["test"], "pnpm test")
+            self.assertEqual(block["typecheck"], "pnpm typecheck")
+            self.assertIsNone(block["ui"])
+
+    def test_default_keeps_saved_answers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+            run("autopilot", "--repo", tmp, "--rung", "2", "--test", "make check")
+            proc = run("autopilot", "--repo", tmp, "--default")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            block = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["autopilot"]
+            self.assertEqual(block["trust_rung"], 2)
+            self.assertEqual(block["test"], "make check")
+
+    def test_default_pytest_and_no_guess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("autopilot", "--repo", tmp, "--default")
+            block = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["autopilot"]
+            self.assertIsNone(block["test"])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+            run("autopilot", "--repo", tmp, "--default")
+            block = json.loads((Path(tmp) / "repo-profile.json").read_text(encoding="utf-8"))["autopilot"]
+            self.assertEqual(block["test"], "python -m pytest -q")
+
+
 class RepoProfile(unittest.TestCase):
     def test_clear_code_and_docs(self):
         with tempfile.TemporaryDirectory() as tmp:
