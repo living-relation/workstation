@@ -9,6 +9,7 @@ description: Use when the user asks if the plugin, a repo or this PC is up to da
 Three layers, three words (D-2026-12-14-two-markers):
 - **Plugin**: the workstation-core copy from claude.ai. It updates itself.
 - **Repo files**: what state-init copied into this repo (CI scripts, rules, AGENTS block). Compared by `TEMPLATE-ID`.
+- **Autopilot** (part of the repo files): the `autopilot` block in `repo-profile.json` that the plugin ships (rung 1; D-2026-12-14-autopilot-default). MISSING when the repo has none.
 - **PC setup**: what `install.cmd` set up on this computer (once per PC, not per repo). Compared by `SETUP-ID`.
 
 ## Steps
@@ -16,6 +17,7 @@ Three layers, three words (D-2026-12-14-two-markers):
 2. If it says "Up to date", stop.
 3. If not, offer each fix in plain words and ask once. Never apply without the user's yes:
    - **Repo files behind:** branch, run the state-init refresh (plan first, then copy the DIFFERS files), `python scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
+   - **Autopilot missing:** on a branch, `python <plugin>/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
    - **PC setup behind:** `git -C <clone> pull --ff-only`, then `install.ps1 -WhatIf`, show it, then the real run. Windows PC only; in a cloud session say "run this on your PC".
    - **Plugin behind:** claude.ai sync updates it; `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.

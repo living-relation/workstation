@@ -1,7 +1,7 @@
 ---
 name: state-init
 description: >-
-  Use when a repo has no state setup yet, work starts in a router-only repo, or older agent docs conflict with the template: adds the router role table, DECISIONS, rules and SPEC, plus STATE, BACKLOG, archives, and repo-profile.json. Shows the plan before any overwrite.
+  Use when a repo has no state setup yet, work starts in a router-only repo, or older agent docs conflict with the template: adds the router role table, DECISIONS, rules and SPEC, plus STATE, BACKLOG, archives, and repo-profile.json (with the default autopilot block). Shows the plan before any overwrite.
 ---
 # State init
 
@@ -27,7 +27,7 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
    - a) integration branch: every agent commits to one long-lived branch; one batched PR into the base, merged with a merge commit, refreshed from the base after each merge, never deleted. Fewer merges, fewer conflicts, no branch clean-up.
    - b) short-lived branches: one branch and PR per change, deleted after merge. Each change lands on its own, but parallel PRs conflict more.
    Put ⭐ on a) when several agents or threads work the repo at the same time, else on b). On a) also ask the branch name if no obvious one exists (`feat/<project>` style) and the base. Save the answer on the branch: `repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <base>` (or `--mode short-lived --base <base>`). A rerun uses the saved answer.
-1d. **Autopilot profile (optional, ask once).** Only when the owner wants issue-driven, hands-off work in this repo (D-2026-12-14-autopilot-skills). Run `python <workstation>/scripts/repo_profile.py autopilot --repo <dir>` (exit 2 = not set up). Find the repo's test, type-check and UI check commands from its CI and scripts (never ask for what you can read). Ask once, lettered with ⭐, the starting trust rung: a) rung 1: the agent opens the PR and the owner merges ⭐ · b) rung 0: plan and spec only · c) rung 2: the agent merges its own low-risk PRs when CI is green (only on the owner's explicit yes). Save: `repo_profile.py autopilot --repo <dir> --rung <n> --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]`. A repo with no automated test stays at rung 0 or 1. Skills: grill, domain-glossary, to-spec, to-tickets, triage-lite, issue-run.
+1d. **Autopilot profile (always, no question).** The plugin ships the default block in `<workstation>/templates/autopilot-profile.json`: trust rung 1 (the agent opens the PR, the owner merges), GitHub issues as the tracker, the triage labels, `GLOSSARY.md` (D-2026-12-14-autopilot-default). Run `python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --default` on the branch. It adds the block, fills the test and type-check commands the repo names (package.json scripts, pytest), and keeps a block that is already saved. Read the repo's CI for any command it did not find and add it with `--test`/`--typecheck`/`--ui` (never ask for what you can read). List the block in the plan as `create` or `exists`. The rung goes up only when the owner says so (`--rung 2` merges own low-risk PRs when CI is green); a repo with no automated test stays at rung 0 or 1. Skills that read it: grill, domain-glossary, to-spec, to-tickets, triage-lite, issue-run.
 4. **Repo files** (on a branch):
    - **Router (`AGENTS.md`):** if missing, write a short one (read order, map, commands). If it already matches the router, add only what is missing: the role table below, the store pointer line (notes only) from `<workstation>/memory/templates/project-pointer-line.txt`, and the line "No HANDOFF or handoffs/ files; STATE-<slug>.md is the handoff." If it conflicts with that layout, migrate it in the plan. Fold any `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` into it (keep every rule, drop exact duplicates), then delete the CLAUDE file in this PR. That fold is pre-approved.
    - **DECISIONS:** a header and the entry format: ID, Status, Context, Decision, Rejected, Supersedes, Reopen if. Append only.
@@ -46,7 +46,7 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
 7. **Commit** on the branch, open the PR, and report: each role, its path, and `created`, `exists`, or `migrated`.
 
 ## Refresh mode (the "Repo files are behind" notice or `doctor`)
-When `python <workstation>/scripts/markers.py repo-status --repo <dir>` prints `BEHIND` or `UNSTAMPED`, the repo already has the layout and only its copies are old. Do not redo the whole init. On a branch: run `python <workstation>/skills/git-checker/template_drift.py <dir>`, show the DIFFERS rows as the plan, and on the user's yes overwrite only those copies from the templates (keep a deliberate local change the user names), then step 4c, lint, PR. A repo that has no `repo-profile.json` is not refreshed here: run the full init.
+When `python <workstation>/scripts/markers.py repo-status --repo <dir>` prints `BEHIND` or `UNSTAMPED`, the repo already has the layout and only its copies are old. Do not redo the whole init. On a branch: run `python <workstation>/skills/git-checker/template_drift.py <dir>`, show the DIFFERS rows as the plan, and on the user's yes overwrite only those copies from the templates (keep a deliberate local change the user names), then step 1d when `repo_profile.py autopilot` exits 2 (adds the shipped default; no question), step 4c, lint, PR. A repo that has no `repo-profile.json` is not refreshed here: run the full init.
 
 ## Role table (in the router)
 "Read when" tells an agent when it needs that file, so it reads the right one instead of every file.
@@ -61,7 +61,7 @@ When `python <workstation>/scripts/markers.py repo-status --repo <dir>` prints `
 | Backlog | `BACKLOG.md` at the repo root | picking the next task, or recording an after-merge step |
 | Notes | store `<project>/INDEX.md` (preferences, machine facts, gotchas; no status) | before asking the maintainer anything |
 | Branch checklist | `TASK.md` at the worktree root, git-ignored | while working the branch |
-| Repo profile | `repo-profile.json` (code / CAD / docs / harness, the branch mode, and `template_id`; committed; a rerun uses it) | when rerunning state-init |
+| Repo profile | `repo-profile.json` (code / CAD / docs / harness, the branch mode, the `autopilot` block, and `template_id`; committed; a rerun uses it) | when rerunning state-init |
 | Glossary (optional) | `GLOSSARY.md` (plain-word list; `GLOSSARY-MAP.md` when the repo has several areas; skill `domain-glossary`) | before naming anything, and when a word is unclear |
 | Code map (optional) | `CODE-INDEX.md`, generated; never edited by hand | to find which file does what before searching |
 

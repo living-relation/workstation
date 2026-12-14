@@ -136,6 +136,23 @@ class Doctor(unittest.TestCase):
             self.assertEqual(r.returncode, 0)
             self.assertIn("matches the plugin", r.stdout)
 
+    def test_autopilot_missing_then_ok(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t)
+            git_repo(repo, {"version": 1})
+            markers.stamp_repo(repo)
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo), "--strict"], capture_output=True,
+                               text=True, timeout=120)
+            self.assertIn("[MISSING] Autopilot", r.stdout)
+            self.assertIn("--default", r.stdout)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "repo_profile.py"), "autopilot", "--repo", str(repo),
+                            "--default"], check=True, capture_output=True, timeout=30)
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
+                               timeout=120)
+            self.assertIn("[OK    ] Autopilot  trust rung 1", r.stdout)
+            self.assertNotIn("MISSING", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
