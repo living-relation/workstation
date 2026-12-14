@@ -13,7 +13,7 @@ Updated: 2026-12-14 -- Claude (two markers, doctor)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] On each PC run install.cmd once (writes the PC setup stamp, then the session-start notice goes quiet); build the same markers and doctor in handbuilt-cad. Then roll state-fresh into the other state-template repos (BACKLOG.md 2026-12-12), then the PC catch-up line (BACKLOG.md 2026-12-09).
+- [NEXT] On each PC run install.cmd once (writes the PC setup stamp, so the session-start notice goes quiet). Then autopilot Phase 0/2 (BACKLOG.md 2026-12-14), pilot on the spark CAD module; roll state-fresh into the other state-template repos (BACKLOG.md 2026-12-12); PC catch-up (BACKLOG.md 2026-12-09 line).
 
 ## Pointers
 - Branch_States: none

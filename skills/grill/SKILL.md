@@ -1,0 +1,40 @@
+---
+name: grill
+description: >-
+  Use when an issue, request or plan is vague enough that building it would mean guessing a real fork: ask one round of ID'd choices with a ⭐ pick, then stop asking. Not for facts you can look up, or forks with a clear winner.
+---
+# Grill (one round)
+
+**In one line:** ask the few questions only the owner can answer, once, then build. Adapted from Matt Pocock's `grilling` skill (MIT, THIRD-PARTY.md), with his many rounds cut to one so the owner is prompted less.
+
+## When to use
+- An issue or chat request has a real fork: two or more readings that lead to different work.
+- A spec is about to be written (`to-spec`) and a decision gate below is open.
+
+## When not to use
+- A fact you can look up (file, tool, setting, docs, history). Look it up. Never ask the owner for it.
+- A choice the repo's rules or decisions answer, or a common-sense winner that can be changed later. Take it.
+
+## Steps
+1. **Read first.** `AGENTS.md`, `DECISIONS.md`, `GLOSSARY.md` (if any), STATE, the issue and its comments. Look up every fact you can.
+2. **Draw the design tree.** List the decisions. Mark each one: answered by a rule (cite it), clear winner (take it), or real fork.
+3. **Take the clear winners.** Write each as one line under `## Assumptions` on the issue (or in the reply): what you picked and why. The owner can veto later.
+4. **Ask the real forks, once.** Questions follow the owner's format: each has an ID of one capital letter and one digit (A1, B2), lettered choices a) b) c), and ⭐ on your pick right after the letter. Word each so "yes" accepts your pick. Offer them as clickable choices where the tool allows (a decision card), one at a time when the owner asks for that.
+5. **Stop.** Do not run a second round. Answers that open a new fork become an assumption unless they hit a decision gate (below).
+6. **Record.** New words go to `GLOSSARY.md` (`domain-glossary`). A hard-to-reverse, surprising, real-trade-off decision goes to DECISIONS.md through `state-closeout`.
+
+## Hard rules
+- Questions to the owner only as ID'd lettered choices with ⭐. No numbered choices, no essay questions.
+- Never ask what the rules already answer.
+- One round. If you are unsure after it, pick, log it, and keep going.
+- No edits to the repo from this skill except the issue text and GLOSSARY.md.
+
+## Decision gates (the only reasons to ask the owner)
+- G1 Direction change: new feature scope, a different architecture, a new dependency.
+- G2 SPEC or data values (tolerances, IDs, sizes) change. The owner's yes is required by existing rule.
+- G3 Irreversible: production change, bulk delete, publishing outside the repo.
+- G4 Security, secrets, auth or payments.
+- G5 A real trade-off with no clear winner in the repo's rules.
+- G6 Stuck: the same failure after 3 tries. Stop and report; no loops.
+- G7 Anything the repo's rules say needs the owner.
+Everything else: pick, log it under Assumptions, move on.
