@@ -1,5 +1,11 @@
 # Install the workstation plugin
 
+## Three words used everywhere
+
+- **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
+- **PC setup**: running `install.cmd` (below) on a computer. Once per PC, not per repo. A session-start notice says when it is behind (`SETUP-ID`), and the `doctor` skill shows it.
+- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); the agent offers a refresh PR.
+
 ## Claude
 
 Skip this if you don't use Claude.
