@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""doctor: one read-only table of "am I current?" for the three layers (D-2026-12-14-two-markers).
+
+    python scripts/doctor.py [--repo DIR]      (repo defaults to the current folder)
+
+  Plugin      this copy's folder/commit, and the latest main on GitHub (skipped when offline)
+  Repo files  plugin TEMPLATE-ID vs the repo's template_id, then SAME/DIFFERS/MISSING per template copy
+  PC setup    plugin SETUP-ID vs %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs only)
+  State       state_lint.py for the repo
+
+Prints one line per check and ends with "Up to date" or "Fix with: ...". Changes nothing. Exit 0 either way
+(this is a report); `--strict` exits 1 when anything is behind.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+WS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(WS / "scripts"))
+sys.path.insert(0, str(WS / "skills" / "git-checker"))
+import markers  # noqa: E402
+import template_drift as td  # noqa: E402
+
+REMOTE = "https://github.com/living-relation/workstation"
+
+
+def latest_main() -> str:
+    try:
+        out = subprocess.run(["git", "ls-remote", REMOTE, "refs/heads/main"], capture_output=True, text=True,
+                             timeout=15).stdout.split()
+        return out[0] if out else ""
+    except Exception:
+        return ""
+
+
+def plugin_copy() -> str:
+    """Short commit of this copy: the .git head when it is a clone, else the cache folder name (the version)."""
+    head = WS / ".git"
+    if head.exists():
+        try:
+            return subprocess.run(["git", "-C", str(WS), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                  timeout=10).stdout.strip()
+        except Exception:
+            pass
+    return WS.name
+
+
+def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
+    rows: list[tuple[str, str, str]] = []
+    fixes: list[str] = []
+    mine, top = plugin_copy(), latest_main()
+    if not top:
+        rows.append(("--", "Plugin", "copy %s; latest main not checked (offline?)" % mine[:12]))
+    elif mine[:12] == top[:12] or mine in (top[:12],) or top.startswith(mine[:12]):
+        rows.append(("OK", "Plugin", "copy %s is the latest main" % mine[:12]))
+    elif len(mine) < 12 or not all(c in "0123456789abcdef" for c in mine[:12]):
+        rows.append(("--", "Plugin", "copy %s (cache folder); latest main %s" % (mine, top[:12])))
+    else:
+        rows.append(("BEHIND", "Plugin", "copy %s, latest main %s" % (mine[:12], top[:12])))
+        fixes.append("Plugin: claude.ai sync updates it by itself; or `claude plugin update workstation-core@workstation-plugins`, then /reload-plugins.")
+
+    status, want, have = markers.repo_status(repo, WS)
+    if repo == WS.resolve():
+        status = "NO-PROFILE"  # the plugin repo is the source of the templates, not a copy of them
+    if status == "NO-PROFILE":
+        rows.append(("--", "Repo files", "no repo-profile.json here (state-init not run, or not a repo)"))
+    elif status == "SAME":
+        rows.append(("OK", "Repo files", "template_id %s matches the plugin" % have))
+    else:
+        rows.append(("BEHIND", "Repo files", "%s (plugin %s, repo %s)" % (
+            "not stamped" if status == "UNSTAMPED" else "behind", want, have or "none")))
+        fixes.append("Repo files: run the state-init refresh in this repo (branch + PR), then `python scripts/markers.py stamp-repo --repo .`.")
+    if status != "NO-PROFILE":
+        for st, name, found in td.drift(repo):
+            if st == "DIFFERS":
+                rows.append(("DIFFERS", "  copy", "%s <- %s" % (found, name)))
+    local = os.environ.get("LOCALAPPDATA")
+    if local and (Path(local) / "Workstation" / "workstation.json").is_file():
+        stamp = json.loads((Path(local) / "Workstation" / "setup-id.json").read_text(encoding="utf-8")) \
+            if (Path(local) / "Workstation" / "setup-id.json").is_file() else {}
+        want_s, have_s = markers.committed(WS, markers.SETUP_FILE), str(stamp.get("setup_id", ""))
+        if want_s and want_s == have_s:
+            rows.append(("OK", "PC setup", "setup_id %s matches the plugin" % have_s))
+        else:
+            rows.append(("BEHIND", "PC setup", "plugin %s, this PC %s" % (want_s, have_s or "none")))
+            fixes.append("PC setup: git pull --ff-only in the workstation clone, then install.cmd (dry run first with -WhatIf). Once per PC.")
+    else:
+        rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
+    lint = WS / "scripts" / "state" / "state_lint.py"
+    if lint.is_file() and (repo / "STATE.md").is_file():
+        r = subprocess.run([sys.executable, str(lint), "--repo", str(repo)], capture_output=True, text=True, timeout=60)
+        rows.append(("OK" if r.returncode == 0 else "FAIL", "State", "state_lint " + ("passes" if r.returncode == 0 else "reports problems; run it for details")))
+        if r.returncode != 0:
+            fixes.append("State: python scripts/state/state_lint.py --repo . and fix what it prints.")
+    return rows, fixes
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--strict", action="store_true")
+    a = ap.parse_args(argv)
+    rows, fixes = run(Path(a.repo).resolve())
+    for st, name, detail in rows:
+        print("[%-6s] %-10s %s" % (st, name, detail))
+    behind = bool(fixes) or any(r[0] in ("DIFFERS",) for r in rows)
+    print("\nUp to date" if not behind else "\nNot up to date. Fix with:")
+    for f in fixes:
+        print("  - " + f)
+    return 1 if (a.strict and behind) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

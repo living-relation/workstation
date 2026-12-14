@@ -131,3 +131,15 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   `skills/git-checker/hooks/pr-base-watch.yml` (this repo runs its own copy) comments once per PR head and problem when
   the trunk moves and leaves an open PR conflicted or tested on an older base; the comment is a PR event that wakes
   the subscribed session.
+
+## Two markers (`markers-check.py`, `run-py.sh`)
+
+Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids and speaks only when one pair differs.
+`TEMPLATE-ID` (plugin) against `template_id` in the working repo's `repo-profile.json` means "the repo's copied files are
+behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
+setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
+prints a message that tells the agent to ask the user first and start with a dry run. Silent in cloud sessions (no PC),
+in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.
+Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by
+`scripts/test_markers.py`: change a template or setup file, run `python scripts/markers.py write`, commit both.
+Claude Code only; Cursor does not run it yet.

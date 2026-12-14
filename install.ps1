@@ -760,6 +760,27 @@ foreach ($b in $oldBackups) {
   Invoke-Change "delete old workstation backup $b" { Remove-Item -LiteralPath $b -Recurse -Force -ErrorAction Stop }
 }
 
+# 9g. PC setup stamp (D-2026-12-14-two-markers). Records which SETUP-ID this clone's install ran from, so the plugin's
+#     SessionStart check can tell when the PC setup is behind. Written only when this run had no ERROR. Stable content
+#     (no timestamp), so uninstall can verify and remove it by hash like the runtime config.
+$setupIdFile = Join-Path $PkgRoot 'SETUP-ID'
+$setupStamp = Join-Path $StateDir 'setup-id.json'
+if (-not (Test-Path -LiteralPath $setupIdFile)) { Note 'WARN' "SETUP-ID not found in the package ($setupIdFile): PC setup stamp not written." }
+elseif (@($Summary | Where-Object Status -eq 'ERROR').Count) { Note 'SKIP' 'PC setup stamp not written: this run had an ERROR.' }
+else {
+  $stampObj = [ordered]@{ setup_id = ([IO.File]::ReadAllText($setupIdFile).Trim()); clone = $PkgRoot }
+  $stampText = (ConvertTo-Json -InputObject ([pscustomobject]$stampObj)) + "`r`n"
+  $stampCur = if (Test-Path -LiteralPath $setupStamp) { [IO.File]::ReadAllText($setupStamp) } else { $null }
+  if ($stampCur -eq $stampText) { Note 'OK' "PC setup stamp up to date: $setupStamp" }
+  else {
+    Invoke-Change "write PC setup stamp $setupStamp (setup_id $($stampObj.setup_id))" {
+      New-RecordedDir $StateDir
+      [IO.File]::WriteAllText($setupStamp, $stampText, $Utf8NoBom)
+      Add-ManifestJson @{ kind = 'file'; path = $setupStamp; sha256 = (Get-Sha $setupStamp) }
+    }
+  }
+}
+
 # 10. Record the files this run added (uninstall.ps1 removes only files listed here)
 if (($AddedFiles.Count -gt 0 -or $AddedLinks.Count -gt 0 -or $AddedJson.Count -gt 0) -and -not $WhatIf) {
   try {

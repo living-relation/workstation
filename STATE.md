@@ -1,11 +1,11 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 6aa899c
-Updated: 2026-12-14 -- Claude Code (autopilot Phase 2: issue-run skill)
+Last_Verified_SHA: 27f2167
+Updated: 2026-12-14 -- Claude (two markers, doctor; autopilot Phase 2: issue-run)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate).
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor).
 - Spec_Ref: DECISIONS.md
 
 ## Active Blocker
@@ -13,7 +13,7 @@ Updated: 2026-12-14 -- Claude Code (autopilot Phase 2: issue-run skill)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Autopilot Phase 0 audit of the spark CAD module (repo not found; owner names it, BACKLOG.md 2026-12-14), then pilot issue-run there at rung 1. Also: roll state-fresh into the other state-template repos and have the owner make it a required check (BACKLOG.md 2026-12-12), then PC catch-up (BACKLOG.md 2026-12-09 line).
+- [NEXT] On each PC run install.cmd once (writes the PC setup stamp). Autopilot Phase 0 audit of the spark CAD module (a module inside Internal App Platform), then pilot issue-run there at rung 1 (BACKLOG.md 2026-12-14); roll state-fresh into the other state-template repos (BACKLOG.md 2026-12-12); PC catch-up (BACKLOG.md 2026-12-09 line).
 
 ## Pointers
 - Branch_States: none

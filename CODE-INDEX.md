@@ -47,6 +47,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
 | `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
+| `hooks/markers-check.py` | markers-check: SessionStart. Compares two pairs of short ids and speaks only when one pair differs |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
@@ -80,12 +81,14 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 |---|---|
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
 | `scripts/check_no_claude_md.py` | Fail if this commit's tree tracks a Claude instruction file. |
+| `scripts/doctor.py` | doctor: one read-only table of "am I current?" for the three layers (D-2026-12-14-two-markers). |
 | `scripts/fetch-gitleaks.sh` | Downloads the pinned gitleaks into .tools/ and checks its sha256 (Linux/WSL x64). |
 | `scripts/find_git_bash.py` | Locate a real bash for this repo's tests (Git Bash on Windows). |
 | `scripts/gen-code-index.py` | Generate CODE-INDEX.md: one line per tracked script with its first comment line (run from anywhere). |
 | `scripts/gen-inventory.py` | Generate INVENTORY.md from workstation.lock.yaml (run from the repo root). |
 | `scripts/guard-staged.sh` | Pre-commit guard: blocks part/model files, archives, files over 1 MB, and .env files. |
 | `scripts/install-catalog-plugin.ps1` | Run the two Claude Code catalog commands for workstation-core. |
+| `scripts/markers.py` | Two short markers that say "is this copy behind the plugin?" (D-2026-12-14-two-markers). |
 | `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and wait for Enter. |
 | `scripts/repo_profile.py` | Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode. |
 | `scripts/run-gitleaks.sh` | Runs the pinned gitleaks on staged changes. Fails (never skips) if gitleaks is missing. |

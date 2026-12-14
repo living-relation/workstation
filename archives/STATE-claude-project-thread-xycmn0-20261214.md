@@ -13,7 +13,7 @@ Updated: 2026-12-14 -- Claude Code (autopilot Phase 2: issue-run)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Phase 0 audit of the spark CAD module (repo not found), then pilot issue-run on the spark CAD module at trust rung 1, (BACKLOG.md 2026-12-14).
+- [NEXT] Phase 0 audit of the spark CAD module (a module inside Internal App Platform), then pilot issue-run on the spark CAD module at trust rung 1, (BACKLOG.md 2026-12-14).
 
 ## Pointers
 - Branch_States: none
