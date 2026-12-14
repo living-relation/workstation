@@ -157,7 +157,7 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
   `skills/EXCLUDE.txt` lists Claude-app-owned skills (the harness.design app's skills); those, and any SKILL.md with
   `source: harness-design-app`, are left alone, and `link-skills.ps1` never moves or removes their folders.
 
-  **This repo is the source of truth for its skills** (all 23). `wizard` is this repo's copy of
+  **This repo is the source of truth for its skills** (all 24). `wizard` is this repo's copy of
   [claude-wizard](https://github.com/vlad-ko/claude-wizard) `skill/` at base `43756e1` (`skills/wizard/UPSTREAM.md`).
   The autopilot skills (`grill`, `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite`) are adapted from Matt Pocock's MIT skills; see [THIRD-PARTY.md](THIRD-PARTY.md).
   `workstation\check-upstream.ps1` is manual. For a skill with `metadata.upstream` it fetches upstream, shows

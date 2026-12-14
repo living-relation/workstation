@@ -597,3 +597,18 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** installing his plugin as is (name clashes, many question rounds); `docs/adr/` (second home for decisions); specs as repo files; a new merge hook (pr-ci-guard already covers it).
 - **Supersedes:** none.
 - **Reopen if:** the skills still prompt too often, a pilot PR ships a wrong guess the Assumptions list did not show, or his skills change in a way worth re-adapting.
+
+## D-2026-12-14-two-markers: two short ids say when repo files or the PC setup are behind the plugin
+- **Status:** accepted, 2026-12-14 (the user, "Drop it. Your recommendations on all": A1 a, A2 a, A3 b, A4 a, A5 a, A6 a, A7 a)
+- **Source:** the user, 2026-12-13 and 2026-12-14: updates to WS and HB had to be pushed to every repo by hand, they forgot to ask whether a repo was current, and "install" meant three different things. They proposed comparing one value on the plugin side with one on the installed side and prompting when they drift.
+- **Context:** the plugin copy updates itself (claude.ai sync, or the catalog with auto-update). Two other layers do not: the files `state-init` copies into each repo (CI scripts, workflows, rules text) and the PC setup `install.ps1` makes (junction, settings, shortcuts, Projects layout). A plugin copy cannot do either: Claude Code plugins hold skills, hooks, agents, MCP/LSP servers, monitors and a `bin/` folder, and auto-install only Node packages (code.claude.com plugin docs, components and loading pages).
+- **Decision:**
+  - Plugin words: **Plugin** (updates itself), **PC setup** (`install.cmd`, once per PC, not per repo), **Repo files** (what state-init copies into a repo).
+  - `TEMPLATE-ID` and `SETUP-ID` are committed at the plugin root: a 12-character fingerprint of the template files (the list in `template_drift.py`) and of the PC setup files (`scripts/markers.py` SETUP_FILES). Line endings are ignored. `scripts/test_markers.py` fails when a file is stale, so a change cannot merge without its new id.
+  - A repo records `template_id` in `repo-profile.json` (state-init step 4c, `markers.py stamp-repo`). `install.ps1` writes `%LOCALAPPDATA%\Workstation\setup-id.json` (`setup_id`, `clone`) after a run with no ERROR.
+  - SessionStart hook `hooks/markers-check.py` compares the two pairs and prints one message only on a difference. It tells the agent to ask the user, then run a dry run first (`install.ps1 -WhatIf`, or the state-init refresh plan), then the real run. A hook never installs anything by itself.
+  - `doctor` skill and `scripts/doctor.py`: one read-only table for Plugin, Repo files, PC setup and State, ending with "Up to date" or the fixes.
+  - A3 b: CI keeps committed template copies, refreshed through the repo-files marker, instead of calling shared workflows from this repo.
+- **Rejected:** a hook that runs the installer (breaks the dry-run-and-pause rule, runs minutes of setup at session start and in cloud sessions, and would set up a laptop); a scheduled Action that opens refresh PRs in every repo (needs a token with write access to all repos); a full drift scan at every session start (two values are enough to know when to scan); shared CI workflows (one bad merge here turns every repo red).
+- **Reopen if:** the ids fire so often that the notice becomes noise, or a PC runs install from a clone that is not the plugin's current main (the notice says to pull first).
+
