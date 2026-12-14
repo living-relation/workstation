@@ -48,6 +48,9 @@ CLAUDE_PLUGIN = {
     "name": "workstation-core",
     "description": DESCRIPTION,
     "repository": "https://github.com/living-relation/workstation",
+    # Claude Code lets a same-named commands/ wrapper replace the skill, so it
+    # skips commands/ (D-2026-12-14-claude-skips-commands). Cursor keeps them.
+    "commands": [],
 }
 CURSOR_PLUGIN = {
     "name": "workstation-core",

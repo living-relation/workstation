@@ -255,3 +255,10 @@ def test_workflow_runs_validate_without_strict():
     contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
     assert ".claude-plugin/" in contributing
     assert ".cursor-plugin/" in contributing
+
+
+def test_claude_manifest_skips_commands_cursor_does_not():
+    claude = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    cursor = json.loads((ROOT / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    assert claude.get("commands") == []
+    assert "commands" not in cursor
