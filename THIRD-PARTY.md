@@ -2,8 +2,8 @@
 
 ## Matt Pocock's skills (MIT)
 Source: https://github.com/mattpocock/skills (read 2026-12-13).
-The skills `grill`, `domain-glossary`, `to-spec`, `to-tickets` and `triage-lite` are rewritten from his
-`grilling`, `domain-modeling`, `to-spec`, `to-tickets` and `triage` skills, adapted to this repo's rules
+The skills `grill`, `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite` and `issue-run` are rewritten from his
+`grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `triage`, `implement` and `implement-spec` skills, adapted to this repo's rules
 (question IDs with a ⭐ pick, one round of questions, decisions in DECISIONS.md, state in the repo).
 
 ```

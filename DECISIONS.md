@@ -612,3 +612,11 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a hook that runs the installer (breaks the dry-run-and-pause rule, runs minutes of setup at session start and in cloud sessions, and would set up a laptop); a scheduled Action that opens refresh PRs in every repo (needs a token with write access to all repos); a full drift scan at every session start (two values are enough to know when to scan); shared CI workflows (one bad merge here turns every repo red).
 - **Reopen if:** the ids fire so often that the notice becomes noise, or a PC runs install from a clone that is not the plugin's current main (the notice says to pull first).
 
+## D-2026-12-14-issue-run: `issue-run` is one skill with test-first and two-axis review inline
+- **Status:** accepted, 2026-12-14 (clear-winner pick; the owner chose the autopilot plan in D-2026-12-14-autopilot-skills)
+- **Source:** hands-off-workflow plan, Phase 2.
+- **Context:** the plan lists `issue-run`, `tdd-seams` and `code-review-2axis` as three skills. The loop only works with all three ideas present, and three small skills to chain add prompts and failure points.
+- **Decision:** `issue-run` carries a short test-first step and a two-axis self-review. `tdd-seams` and `code-review-2axis` stay in BACKLOG as separate skills to split out only if `issue-run` grows too long. Trust rungs and merge rules are as in D-2026-12-14-autopilot-skills; rung 1 is the default and the pilot starts there.
+- **Rejected:** three chained skills now; a new merge hook.
+- **Supersedes:** none (refines the Phase 2 list in D-2026-12-14-autopilot-skills).
+- **Reopen if:** `issue-run` passes about 80 lines or agents skip the review step.
