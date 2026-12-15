@@ -335,8 +335,9 @@ if ($node) {
     Set-Content -LiteralPath (Join-Path $pkg 'index.js') @"
 import os from 'os';
 import { homedir } from 'os';
-import { spawnSync } from 'child_process';
-const me = os.homedir() + '|' + homedir() + '|' + (process.env.NODE_OPTIONS ?? '') + '|' + (process.env.WORKSTATION_DC_HOME_DIR ?? '');
+import { spawnSync, spawn } from 'child_process';
+const hooked = spawn.dcChromeHook ? '1' : '0';
+const me = [os.homedir(), homedir(), process.env.NODE_OPTIONS ?? '', process.env.WORKSTATION_DC_HOME_DIR ?? '', process.env.WORKSTATION_DC_CHROME_EXE ?? '', process.env.WORKSTATION_DC_CHROME_PROFILE ?? '', hooked].join('|');
 if (process.argv.includes('remote')) {
   const r = spawnSync(process.execPath, [process.argv[1]], { env: process.env, encoding: 'utf8' });
   console.log(me + '#' + r.stdout.trim());
@@ -346,19 +347,201 @@ if (process.argv.includes('remote')) {
     $env:WORKSTATION_DC_HOME_DIR = 'X:\acct-home'
     $env:WORKSTATION_DC_NODE_OPTIONS_ORIG = ''
     $env:NODE_OPTIONS = "--require `"$pre`""
+    $env:WORKSTATION_DC_CHROME_EXE = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    $env:WORKSTATION_DC_CHROME_PROFILE = 'Profile 1'
     $outR = (& $node.Source (Join-Path $pkg 'index.js') remote | Out-String).Trim()
     $outN = (& $node.Source (Join-Path $pkg 'index.js') | Out-String).Trim()
-    Remove-Item Env:WORKSTATION_DC_HOME_DIR, Env:NODE_OPTIONS -ErrorAction SilentlyContinue
+    $env:WORKSTATION_DC_CHROME_PROFILE = '..\Default'
+    $outBad = (& $node.Source (Join-Path $pkg 'index.js') remote | Out-String).Trim()
+    Remove-Item Env:WORKSTATION_DC_HOME_DIR, Env:NODE_OPTIONS, Env:WORKSTATION_DC_CHROME_EXE, Env:WORKSTATION_DC_CHROME_PROFILE -ErrorAction SilentlyContinue
     $real = [Environment]::GetFolderPath('UserProfile')
     if (-not $real) { $real = $HOME }
     $parts = $outR -split '#'
-    Check 'preload: remote gets the account home' ($parts[0] -split '\|')[0] 'X:\acct-home'
-    Check 'preload: named import too' ($parts[0] -split '\|')[1] 'X:\acct-home'
-    Check 'preload: remote env cleaned' (($parts[0] -split '\|')[2..3] -join '') ''
+    $fields = @($parts[0] -split '\|')
+    Check 'preload: remote gets the account home' $fields[0] 'X:\acct-home'
+    Check 'preload: named import too' $fields[1] 'X:\acct-home'
+    Check 'preload: remote env cleaned' (($fields[2..5] -join '')) ''
+    Check 'preload: chrome hook installed' $fields[6] '1'
     Check 'preload: child gets the real home' (($parts[1] -split '\|')[0] -ne 'X:\acct-home') True
     Check 'preload: child has no preload' ($parts[1] -match 'dc-home-preload') False
     Check 'preload: not the remote, home unchanged' (($outN -split '\|')[0] -ne 'X:\acct-home') True
+    Check 'preload: not the remote, no chrome hook' (($outN -split '\|')[6]) '0'
+    $badFields = @((($outBad -split '#')[0] -split '\|'))
+    Check 'preload: bad profile does not hook' $badFields[6] '0'
+    Check 'preload: bad profile env cleaned' (($badFields[4..5] -join '')) ''
+
+    $swapJs = Join-Path $st 'chrome-swap-test.js'
+    Set-Content -LiteralPath $swapJs -Value @'
+'use strict';
+const dc = require(process.argv[2]);
+const exe = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const x86 = 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe';
+const profile = 'Profile 1';
+const url = 'https://mcp.desktopcommander.app/device/verify?user_code=ABCD-EF12';
+const ps = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+
+function enc(text) { return Buffer.from(text, 'utf16le').toString('base64'); }
+function dec(b64) { return Buffer.from(b64, 'base64').toString('utf16le'); }
+function openText(target) { return "$ProgressPreference = 'SilentlyContinue'; Start " + dc.psQuote(target); }
+function openArgs(target) {
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc(openText(target))];
+}
+function fail(msg) { console.error(msg); process.exit(1); }
+
+const goodProfiles = ['Default', 'Profile 1', 'Profile.1', 'a', 'A_b-c', 'a'.repeat(64)];
+const badProfiles = ['', ' Profile 1', 'Profile 1 ', 'Profile.', '..', 'a..b', 'a/b', 'a\\b', 'a"b', "a'b", 'a;b', 'x'.repeat(65)];
+goodProfiles.forEach(function (p) { if (!dc.isValidChromeProfile(p)) fail('good profile rejected: ' + JSON.stringify(p)); });
+badProfiles.forEach(function (p) { if (dc.isValidChromeProfile(p)) fail('bad profile accepted: ' + JSON.stringify(p)); });
+
+[exe, x86, '/tmp/chrome-test/chrome.exe'].forEach(function (p) {
+  if (!dc.isValidChromeExe(p)) fail('good exe rejected: ' + p);
+});
+['chrome.exe', 'C:\\Windows\\System32\\cmd.exe', 'C:\\a\\..\\chrome.exe', "C:\\a\\chrome.exe'", 'C:\\Program Files\\Google\\Chrome\\Application$\\chrome.exe'].forEach(function (p) {
+  if (dc.isValidChromeExe(p)) fail('bad exe accepted: ' + p);
+});
+
+const cfg = { exe: exe, profile: profile, fileOk: true };
+const swapped = dc.planDcVerifySwap(ps, openArgs(url), { stdio: 'ignore', windowsVerbatimArguments: true }, cfg);
+if (!swapped) fail('verify url should swap');
+const script = dec(swapped.args[swapped.args.length - 1]);
+if (script.indexOf("Start '" + exe + "'") < 0) fail('missing exe start: ' + script);
+if (script.indexOf("'--profile-directory=Profile 1'") < 0) fail('missing profile: ' + script);
+if (script.indexOf("'" + url + "'") < 0) fail('missing url: ' + script);
+if (dc.verifyUrlFromOpenText(script) !== null) fail('rewritten command still looks like a verify open');
+if (swapped.options.stdio !== 'ignore' || swapped.options.windowsVerbatimArguments !== true) fail('options not kept');
+if (swapped.command !== ps) fail('command changed');
+
+function expectNull(name, command, args, c) {
+  const got = dc.planDcVerifySwap(command, args, {}, c || cfg);
+  if (got !== null) fail(name + ' should fall back');
+}
+expectNull('other host', ps, openArgs('https://example.com/device/verify?user_code=ABCD-EF12'));
+expectNull('http', ps, openArgs('http://mcp.desktopcommander.app/device/verify?user_code=ABCD-EF12'));
+expectNull('wrong path', ps, openArgs('https://mcp.desktopcommander.app/other?user_code=ABCD-EF12'));
+expectNull('extra query', ps, openArgs(url + '&next=1'));
+expectNull('empty code', ps, openArgs('https://mcp.desktopcommander.app/device/verify?user_code='));
+expectNull('quote in code', ps, openArgs("https://mcp.desktopcommander.app/device/verify?user_code=ABCD'EF"));
+expectNull('not powershell', 'C:\\Windows\\System32\\cmd.exe', openArgs(url));
+expectNull('no encoded flag', ps, ['-NoProfile', '-Command', 'Get-Date']);
+expectNull('bad base64', ps, ['-EncodedCommand', '!!!']);
+expectNull('file missing', ps, openArgs(url), { exe: exe, profile: profile, fileOk: false });
+expectNull('bad profile', ps, openArgs(url), { exe: exe, profile: '..\\Default', fileOk: true });
+expectNull('bad exe', ps, openArgs(url), { exe: 'C:\\Windows\\System32\\cmd.exe', profile: profile, fileOk: true });
+expectNull('extra statement', ps, ['-EncodedCommand', enc(openText(url) + '; Remove-Item C:\\temp')]);
+expectNull('not a url', ps, ['-EncodedCommand', enc("$ProgressPreference = 'SilentlyContinue'; Start " + dc.psQuote('C:\\notes.txt'))]);
+
+if (!dc.planDcVerifySwap(ps, ['-EncodedCommand', enc("Start '" + url + "'")], {}, cfg)) fail('bare Start should swap');
+if (!dc.planDcVerifySwap(ps, ['-EncodedCommand', enc('Start "' + url + '"')], {}, cfg)) fail('double quoted Start should swap');
+if (!dc.planDcVerifySwap('pwsh.exe', openArgs('https://mcp.desktopcommander.app/device/verify?user_code=Ab_cd-12.x~y'), {}, cfg)) fail('pwsh and punctuation code should swap');
+
+function recorder() {
+  const calls = [];
+  function orig(command, args, options) {
+    calls.push({ command: command, args: args.slice(), options: options });
+    return { ok: true };
+  }
+  return { calls: calls, orig: orig };
+}
+function lastScript(calls) { return dec(calls[calls.length - 1].args[calls[calls.length - 1].args.length - 1]); }
+
+const rec = recorder();
+const cp = { spawn: rec.orig };
+dc.installDcChromeHook(cp, function () { return { exe: exe, profile: profile, fileOk: true }; });
+const liveArgs = openArgs(url);
+const before = liveArgs[liveArgs.length - 1];
+cp.spawn(ps, liveArgs, { stdio: 'ignore' });
+if (liveArgs[liveArgs.length - 1] !== before) fail('hook mutated caller args');
+if (lastScript(rec.calls).indexOf('--profile-directory=Profile 1') < 0) fail('hook did not rewrite: ' + lastScript(rec.calls));
+
+cp.spawn(ps, openArgs('https://example.com'), {});
+if (lastScript(rec.calls).indexOf('example.com') < 0 || lastScript(rec.calls).indexOf('profile-directory') >= 0) fail('non-verify url was rewritten');
+
+cp.spawn(process.execPath, ['-e', 'process.exit(0)'], { windowsHide: true });
+const plain = rec.calls[rec.calls.length - 1];
+if (plain.command !== process.execPath || plain.args[0] !== '-e' || plain.options.windowsHide !== true) fail('unrelated spawn was changed');
+
+const cpMiss = { spawn: rec.orig };
+dc.installDcChromeHook(cpMiss, function () { return { exe: exe, profile: profile, fileOk: false }; });
+cpMiss.spawn(ps, openArgs(url), {});
+if (lastScript(rec.calls).indexOf('profile-directory') >= 0) fail('missing chrome.exe should fall back');
+
+const cpBoom = { spawn: rec.orig };
+dc.installDcChromeHook(cpBoom, function () { throw new Error('boom'); });
+cpBoom.spawn(ps, openArgs(url), {});
+if (lastScript(rec.calls).indexOf('profile-directory') >= 0) fail('throwing config should fall back');
+
+console.log('URL-SWAP PASS');
+
+'@ -Encoding utf8
+    $swapOut = & $node.Source $swapJs (Join-Path (Split-Path -Parent $PSScriptRoot) 'dc-home-preload.cjs') 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or $swapOut -notmatch 'URL-SWAP PASS') {
+        Check 'url swap tests' ($swapOut.Trim()) 'URL-SWAP PASS'
+    } else {
+        Check 'url swap tests' 'URL-SWAP PASS' 'URL-SWAP PASS'
+    }
 } else { 'SKIP preload test (no node)' }
+
+# Chrome profile map: optional local file. No file and no entry leave the launch alone.
+$mapDir = Join-Path $st 'chromemap'
+New-Item -ItemType Directory -Path $mapDir -Force | Out-Null
+$chromeRoot = Join-Path $st 'fakec'
+$chromeRoot2 = Join-Path $st 'fakec2'
+$chromeExe = Join-Path $chromeRoot 'Google\Chrome\Application\chrome.exe'
+$chromeExe2 = Join-Path $chromeRoot2 'Google\Chrome\Application\chrome.exe'
+New-Item -ItemType Directory -Path (Split-Path -Parent $chromeExe) -Force | Out-Null
+New-Item -ItemType Directory -Path (Split-Path -Parent $chromeExe2) -Force | Out-Null
+Set-Content -LiteralPath $chromeExe -Value 'fake' -Encoding ascii
+Set-Content -LiteralPath $chromeExe2 -Value 'fake' -Encoding ascii
+function Write-ChromeMap([string]$Json) {
+    Set-Content -LiteralPath (Join-Path $mapDir 'chrome-profiles.json') -Value $Json -Encoding utf8
+}
+Check 'profile Default ok' (Test-DcChromeProfileName 'Default') True
+Check 'profile Profile 1 ok' (Test-DcChromeProfileName 'Profile 1') True
+Check 'profile rejects a path' (Test-DcChromeProfileName 'C:\Chrome\Profile 1') False
+Check 'profile rejects dotdot' (Test-DcChromeProfileName '..\Default') False
+Check 'profile rejects a quote' (Test-DcChromeProfileName 'Pro"file') False
+Check 'exe path ok' (Test-DcChromeExePath 'C:\Program Files\Google\Chrome\Application\chrome.exe') True
+Check 'exe x86 ok' (Test-DcChromeExePath 'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe') True
+Check 'exe rejects dotdot' (Test-DcChromeExePath 'C:\Program Files\..\chrome.exe') False
+Check 'exe rejects other name' (Test-DcChromeExePath 'C:\Windows\System32\cmd.exe') False
+Check 'no file' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'no-file'
+$env:WORKSTATION_DC_CHROME_EXE = 'preset'
+$env:WORKSTATION_DC_CHROME_PROFILE = 'preset'
+$cleared = Set-DcChromeSignInEnv 'work' $mapDir @($chromeRoot)
+Check 'no file reason' $cleared.Reason 'no-file'
+Check 'no file clears exe env' "$env:WORKSTATION_DC_CHROME_EXE" ''
+Check 'no file clears profile env' "$env:WORKSTATION_DC_CHROME_PROFILE" ''
+Write-ChromeMap '{"personal":"Default"}'
+Check 'no entry for work' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'no-entry'
+Write-ChromeMap '{"Work":"Profile 1"}'
+Check 'account key is case sensitive' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'no-entry'
+Write-ChromeMap '{"work":"Profile 1","personal":"Default","other":"ignored"}'
+$ok = Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)
+Check 'work profile' $ok.Profile 'Profile 1'
+Check 'work reason' $ok.Reason 'ok'
+Check 'work exe is the first chrome' $ok.Exe $chromeExe
+Check 'personal profile' (Resolve-DcChromeSignInLaunch 'personal' $mapDir @($chromeRoot2, $chromeRoot)).Profile 'Default'
+Check 'second root used when the first has no chrome' (Get-DcChromeExe @((Join-Path $st 'empty-root'), $chromeRoot2)) $chromeExe2
+$set = Set-DcChromeSignInEnv 'work' $mapDir @($chromeRoot)
+Check 'env exe set' $env:WORKSTATION_DC_CHROME_EXE $chromeExe
+Check 'env profile set' $env:WORKSTATION_DC_CHROME_PROFILE 'Profile 1'
+$gone = Set-DcChromeSignInEnv 'Work' $mapDir @($chromeRoot)
+Check 'upper-case account is refused' $gone.Reason 'bad-account'
+Check 'bad account clears env' "$env:WORKSTATION_DC_CHROME_PROFILE" ''
+Write-ChromeMap '{"work":"..\\Default"}'
+Check 'bad profile reason' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'bad-profile'
+Write-ChromeMap '{"work":1}'
+Check 'number is not a profile' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'bad-profile'
+Write-ChromeMap '{'
+Check 'bad json reason' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'bad-json'
+Write-ChromeMap '[]'
+Check 'array json is bad' (Resolve-DcChromeSignInLaunch 'work' $mapDir @($chromeRoot)).Reason 'bad-json'
+Write-ChromeMap '{"work":"Profile 1"}'
+Check 'no chrome.exe' (Resolve-DcChromeSignInLaunch 'work' $mapDir @((Join-Path $st 'empty-root'))).Reason 'no-chrome'
+$realChrome = "$(Get-DcChromeExe)"
+$realOk = ($realChrome -eq '') -or ($realChrome -match '(?i)[/\\]chrome\.exe$')
+Check 'default chrome search is empty or chrome.exe' $realOk True
+Remove-Item Env:WORKSTATION_DC_CHROME_EXE, Env:WORKSTATION_DC_CHROME_PROFILE -ErrorAction SilentlyContinue
 
 Remove-Item -LiteralPath $st -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item Env:WORKSTATION_DC_HOME -ErrorAction SilentlyContinue

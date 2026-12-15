@@ -562,3 +562,95 @@ function Stop-DcCopy($Row, $Procs) {
     }
     return $tree
 }
+
+# Optional Chrome profile for the first sign-in link (D-2026-12-15-dc-chrome-signin-profile).
+# File: <state>\chrome-profiles.json, a map of account name to Chrome profile directory
+# ("Default", "Profile 1"). The directory is the folder name, not a path. No file, no entry,
+# a profile string that fails the check, or no chrome.exe: Start leaves the browser launch alone.
+function Test-DcChromeProfileName([string]$Name) {
+    if ([string]::IsNullOrEmpty($Name)) { return $false }
+    if ($Name.Length -gt 64) { return $false }
+    if ($Name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$') { return $false }
+    if ($Name.EndsWith(' ') -or $Name.EndsWith('.')) { return $false }
+    if ($Name.Contains('..')) { return $false }
+    return $true
+}
+
+function Test-DcChromeExePath([string]$Path) {
+    if ([string]::IsNullOrEmpty($Path)) { return $false }
+    if ($Path.Length -lt 12 -or $Path.Length -gt 300) { return $false }
+    if ($Path -match '[\r\n\0''"`$&|;%^!]') { return $false }
+    if ($Path.Contains('..')) { return $false }
+    if ($Path -notmatch '(?i)[/\\]chrome\.exe$') { return $false }
+    return $true
+}
+
+function Get-DcChromeProfilesFile([string]$StateDir = (Get-DcStateDir)) {
+    return (Join-Path $StateDir 'chrome-profiles.json')
+}
+
+# Usual install folders, first hit wins. $Roots is for tests. Empty string when Chrome is not there.
+function Get-DcChromeExe {
+    param([string[]]$Roots)
+    if ($PSBoundParameters.ContainsKey('Roots')) { $list = @($Roots) }
+    else { $list = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) }
+    foreach ($r in $list) {
+        if (-not $r) { continue }
+        $p = Join-Path $r 'Google\Chrome\Application\chrome.exe'
+        if (-not (Test-DcChromeExePath $p)) { continue }
+        if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+    }
+    return ''
+}
+
+function Resolve-DcChromeSignInLaunch {
+    param(
+        [string]$Account,
+        [string]$StateDir = (Get-DcStateDir),
+        [string[]]$ChromeRoots
+    )
+    $box = { param($Reason) [pscustomobject]@{ Reason = $Reason; Exe = ''; Profile = '' } }
+    if (-not (Test-DcAccountName $Account)) { return (& $box 'bad-account') }
+    $path = Get-DcChromeProfilesFile $StateDir
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return (& $box 'no-file') }
+    if ((Get-Item -LiteralPath $path -Force).Length -gt 65536) { return (& $box 'bad-json') }
+    try {
+        $raw = Get-Content -LiteralPath $path -Raw -Encoding UTF8
+        if ($null -eq $raw -or "$raw".Trim() -eq '') { return (& $box 'bad-json') }
+        $obj = $raw | ConvertFrom-Json
+    } catch { return (& $box 'bad-json') }
+    if ($null -eq $obj -or $obj -isnot [System.Management.Automation.PSCustomObject]) { return (& $box 'bad-json') }
+    $prop = $obj.PSObject.Properties | Where-Object { $_.Name -ceq $Account } | Select-Object -First 1
+    if (-not $prop) { return (& $box 'no-entry') }
+    if ($prop.Value -isnot [string] -or -not (Test-DcChromeProfileName $prop.Value)) { return (& $box 'bad-profile') }
+    if ($PSBoundParameters.ContainsKey('ChromeRoots')) { $exe = Get-DcChromeExe -Roots $ChromeRoots }
+    else { $exe = Get-DcChromeExe }
+    if (-not $exe) { return (& $box 'no-chrome') }
+    return [pscustomobject]@{ Reason = 'ok'; Exe = $exe; Profile = $prop.Value }
+}
+
+function Clear-DcChromeSignInEnv {
+    foreach ($n in @('WORKSTATION_DC_CHROME_EXE', 'WORKSTATION_DC_CHROME_PROFILE')) {
+        if (Test-Path -LiteralPath "Env:$n") { Remove-Item -LiteralPath "Env:$n" }
+    }
+}
+
+# Sets the two env vars the preload reads, or clears them. Never throws for a bad file.
+function Set-DcChromeSignInEnv {
+    param(
+        [string]$Account,
+        [string]$StateDir = (Get-DcStateDir),
+        [string[]]$ChromeRoots
+    )
+    Clear-DcChromeSignInEnv
+    if ($PSBoundParameters.ContainsKey('ChromeRoots')) {
+        $launch = Resolve-DcChromeSignInLaunch -Account $Account -StateDir $StateDir -ChromeRoots $ChromeRoots
+    } else {
+        $launch = Resolve-DcChromeSignInLaunch -Account $Account -StateDir $StateDir
+    }
+    if ($launch.Reason -eq 'ok') {
+        $env:WORKSTATION_DC_CHROME_EXE = $launch.Exe
+        $env:WORKSTATION_DC_CHROME_PROFILE = $launch.Profile
+    }
+    return $launch
+}
