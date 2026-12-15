@@ -25,6 +25,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'workstation\cursor-copy-lib.ps1')
 if ($Catalog -notmatch '^[A-Za-z0-9_./:@\\-]+$') {
   Write-Host "Catalog source has unexpected characters: $Catalog"
   exit 1
@@ -71,11 +72,12 @@ if ($dry) {
 }
 
 # Wipe the destination first so renamed/removed skills (and other leftovers) cannot linger.
+# Skip names come from cursor-copy-lib.ps1 (the health check uses that same list).
 if (Test-Path -LiteralPath $fullDest) {
   Remove-Item -LiteralPath $fullDest -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $fullDest | Out-Null
-Get-ChildItem -Force -LiteralPath $fullSrc | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml' } | ForEach-Object {
+Get-WsCursorCopyTopLevel -Root $fullSrc | ForEach-Object {
   # Copy into the empty destination folder (not into Join-Path $fullDest $_.Name),
   # so a re-run never nests hooks\hooks or skills\skills.
   Copy-Item -LiteralPath $_.FullName -Destination $fullDest -Recurse -Force

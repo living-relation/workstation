@@ -12,6 +12,7 @@ $__cwLib = Join-Path (Join-Path $BridgeRoot 'cursor-worker') 'cursor-worker-lib.
 if (-not (Get-Command Get-CursorWorkerHealthLines -ErrorAction SilentlyContinue)) { . $__cwLib }
 . (Join-Path (Join-Path $BridgeRoot 'maintenance') 'prune-lib.ps1')
 . (Join-Path $HealthDir 'drift-lib.ps1')
+. (Join-Path $BridgeRoot 'cursor-copy-lib.ps1')
 $BridgeProjects = $WsProjectsRoot
 
 function Write-Title([string]$t) {
@@ -131,16 +132,6 @@ function Get-ShortSha([string]$Sha) {
     return $Sha
 }
 
-# Files of this clone that the Cursor copy should match (tracked plugin parts). Empty without git.
-function Get-WsCursorCopyFiles {
-    $repo = Get-WsRepoRoot
-    if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) { return @() }
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return @() }
-    $list = @(& git -C $repo ls-files -- hooks skills rules memory/templates .cursor-plugin 2>$null)
-    if ($LASTEXITCODE -ne 0) { return @() }
-    return @($list | Where-Object { $_ -and ($_ -notmatch '\.zip$') })
-}
-
 function Show-Plugins {
     Write-Host ''
     Write-Host 'Plugins' -ForegroundColor Cyan
@@ -175,25 +166,19 @@ function Show-Plugins {
         if (-not (Test-Path -LiteralPath (Join-Path $dest '.cursor-plugin\plugin.json'))) {
             Write-Warn "Cursor: no workstation-core copy at $dest. Run install-plugins.cmd, then fully quit and reopen Cursor"
         } else {
-            $files = @(Get-WsCursorCopyFiles)
-            if (-not $files.Count) {
-                Write-Ok "Cursor: workstation-core copy present (not compared: no git clone)"
-            } else {
-                $repo = Get-WsRepoRoot
-                $diff = @()
-                foreach ($rel in $files) {
-                    $src = Join-Path $repo $rel
-                    $dst = Join-Path $dest $rel
-                    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }
-                    if (-not (Test-Path -LiteralPath $dst -PathType Leaf)) { $diff += $rel; continue }
-                    $a = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
-                    $b = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash
-                    if ($a -ne $b) { $diff += $rel }
-                }
-                if ($diff.Count) {
-                    Write-Warn ("Cursor: workstation-core copy differs from this clone in {0} file(s), e.g. {1}. Run install-plugins.cmd, then fully quit and reopen Cursor" -f $diff.Count, (($diff | Select-Object -First 2) -join ', '))
+            $repo = Get-WsRepoRoot
+            $result = $null
+            try {
+                $result = Compare-WsCursorCopies -SourceRoot $repo -DestRoot $dest
+            } catch {
+                Write-Warn "Cursor: could not compare the workstation-core copy. Run install-plugins.cmd, then fully quit and reopen Cursor"
+            }
+            if ($result) {
+                $bad = @($result.Missing).Count + @($result.Extra).Count + @($result.Changed).Count
+                if ($bad) {
+                    Write-Warn (Format-WsCursorCopyDiff $result)
                 } else {
-                    Write-Ok ("Cursor: workstation-core copy matches this clone ({0} files)" -f $files.Count)
+                    Write-Ok ("Cursor: workstation-core copy matches this clone ({0} files)" -f $result.Compared)
                 }
             }
         }

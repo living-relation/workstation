@@ -311,6 +311,17 @@ class InstallPluginsDocs(unittest.TestCase):
             self.assertTrue((dest / "skills" / "dryrun-apply" / "SKILL.md").is_file())
             self.assertTrue((dest / "commands" / "session-start.md").is_file())
 
+    def test_cursor_copy_skip_list_is_shared(self):
+        script = PS1.read_text(encoding="utf-8")
+        lib = (ROOT / "workstation" / "cursor-copy-lib.ps1").read_text(encoding="utf-8")
+        common = (ROOT / "workstation" / "health" / "workstation-common.ps1").read_text(encoding="utf-8")
+        self.assertIn("cursor-copy-lib.ps1", script)
+        self.assertIn("Get-WsCursorCopyTopLevel", script)
+        self.assertNotIn("-notin '.git'", script)
+        self.assertIn("function Get-WsCursorCopySkipNames", lib)
+        self.assertIn("Compare-WsCursorCopies", common)
+        self.assertNotIn("ls-files", common)
+
 class PluginPresence(unittest.TestCase):
     def _status(self, home: Path) -> str:
         env = os.environ.copy()

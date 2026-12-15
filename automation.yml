@@ -123,7 +123,7 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File link-skills.ps1 -WhatIf
   - id: install-plugins
     script: install-plugins.ps1
-    helpers: [install-plugins.cmd, INSTALL.md, .claude-plugin/marketplace.json, scripts/test_install_plugins.py, workstation/health/claude-ai-plugin.ps1]
+    helpers: [install-plugins.cmd, INSTALL.md, .claude-plugin/marketplace.json, scripts/test_install_plugins.py, workstation/health/claude-ai-plugin.ps1, workstation/cursor-copy-lib.ps1, workstation/health/tests/test-cursor-copy-compare.ps1]
     trigger: manual
     reads: [.claude-plugin/marketplace.json]
     writes: [outside the repo (inferred) - opens the claude.ai Plugins page when you run it, and copies workstation-core into the user Cursor local plugins folder]
@@ -180,7 +180,7 @@ automations:
     enabled: true
   - id: health-check
     script: workstation/health/workstation-status.ps1
-    helpers: [workstation/health/workstation-common.ps1, workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-health-clean.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
+    helpers: [workstation/health/workstation-common.ps1, workstation/health/drift-lib.ps1, workstation/health/tests/test-drift.ps1, workstation/maintenance/prune-lib.ps1, workstation/health/tests/test-health-caches.ps1, workstation/health/claude-auth-status.ps1, workstation/health/orphans.ps1, workstation/health/tests/test-claude-auth-status.ps1, workstation/health/tests/test-health-clean.ps1, workstation/health/tests/test-cursor-copy-compare.ps1, workstation/cursor-copy-lib.ps1, workstation/cursor-worker/cursor-worker-lib.ps1, workstation/paths.ps1, workstation/repo-status.ps1, workstation/repo-branch.ps1]
     trigger: manual
     reads: [LOCALAPPDATA Workstation workstation.json, user .claude settings, skill links, uv and npm cache folders, LOCALAPPDATA Claude Logs, the Workstation-PruneCaches task, LOCALAPPDATA Workstation logs prune-caches.log, the drift-check inputs and LOCALAPPDATA Workstation drift.json]
     writes: []
