@@ -671,3 +671,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the `-ArgumentList '--profile-directory=<dir>','<url>'` bullet of D-2026-12-15-dc-chrome-signin-profile. The rest of that decision stands.
 - **Reopen if:** the start script moves off Windows PowerShell 5.1, or Desktop Commander opens the link itself.
 
+
+## D-2026-12-15-hook-pack-gitleaks: the git hook pack's pre-commit runs gitleaks
+- **Status:** accepted, 2026-12-15 (plugin problem report from custom-pdm on DansPC)
+- **Context:** state-init copies the gitleaks files (`.gitleaks.toml`, `.gitleaks-version`, `scripts/run-gitleaks.sh`, `scripts/fetch-gitleaks.sh`) into each repo, but only a repo with its own `.githooks/pre-commit` ran them. custom-pdm has `core.hooksPath` on the pack and no `.githooks`, so a fake secret committed with no scan.
+- **Decision:** `hooks/git/pre-commit` runs `gitleaks git --pre-commit --staged` itself (`gitleaks_step` in `state-hook-lib.sh`) and blocks on a finding. Binary order: `WORKSTATION_GITLEAKS`, the repo's `.tools`, the pack clone's `.tools` (setup's pinned copy), PATH. Missing gitleaks skips with a printed note, never a failure, and the hook installs nothing. When the repo's chained `pre-commit` already mentions gitleaks, the pack skips its scan (no double scan). A version other than `.gitleaks-version` warns only. No template file changes, so TEMPLATE-ID stays the same and no repo needs a refresh.
+- **Rejected:** making `run-gitleaks.sh` the pack's step (it fails hard when gitleaks is missing); adding `.githooks/pre-commit` to every repo (one more copy to drift); fetching gitleaks into each repo's `.tools` from the hook (an install from a commit hook, and `.tools/` is not git-ignored everywhere).
+- **Reopen if:** gitleaks changes its `git --pre-commit --staged` interface, or a repo needs the scan to fail when gitleaks is missing.

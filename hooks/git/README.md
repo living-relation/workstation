@@ -5,7 +5,7 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 
 | Hook | Does |
 |---|---|
-| `pre-commit` | Blocks the commit when this branch's STATE file breaks STATE schema v1 (`state_lint.py`), or when `VERIFIED.lock` exists and a locked file changed (`deliverable_lock.py verify`). |
+| `pre-commit` | Blocks the commit when this branch's STATE file breaks STATE schema v1 (`state_lint.py`), when `VERIFIED.lock` exists and a locked file changed (`deliverable_lock.py verify`), or when gitleaks finds a secret in the staged changes (see Secret scan below). |
 | `post-checkout` | On a branch checkout, creates `STATE-<branch-slug>.md` if it is missing (`state_manager.py new-branch`). |
 | `post-merge` | After `git merge <branch>` into the trunk (`main`, `master`, `trunk`, or the default named by `origin/HEAD`), removes the branch's untracked `TASK.md`, and warns (never edits) when a top-level `STATE-*.md` is on the trunk. In a Claude Code plugin repo (`.claude-plugin/marketplace.json`) it also reminds that installed plugin copies update by themselves and `/reload-plugins` applies them now. A merge into a stacking or feature branch does nothing. |
 
@@ -27,6 +27,17 @@ runs the repo's own hook of the same name, so the pack adds to a repo's hooks in
 from `workstation.chainHooksPath` when set, else from `<git-common-dir>/hooks` (the repo's `.git/hooks`,
 so an existing setup there, such as the pre-commit framework, keeps running). An executable chained
 hook runs directly with its own shebang; any other runs with `sh`.
+
+## Secret scan (gitleaks)
+
+`pre-commit` runs `gitleaks git --pre-commit --staged --redact` on every commit, even in a repo that is not
+migrated yet, and blocks the commit when it finds a secret. gitleaks reads the repo's `.gitleaks.toml` when it
+has one. The binary is the first found of: `WORKSTATION_GITLEAKS` (a path, for tests), the repo's
+`.tools/gitleaks(.exe)`, the pinned copy in the workstation clone that holds this pack (`<workstation>/.tools`,
+put there by setup), then `gitleaks` on PATH. A version other than the repo's `.gitleaks-version` only warns.
+gitleaks missing: the scan is skipped and the hook says so; it never fails for that. The scan is skipped
+too when the repo's own chained `pre-commit` already runs gitleaks (for example `.githooks/pre-commit`
+calling `scripts/run-gitleaks.sh`), so nothing is scanned twice (D-2026-12-15-hook-pack-gitleaks).
 
 ## Install in one repo
 

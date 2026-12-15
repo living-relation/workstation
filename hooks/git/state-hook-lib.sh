@@ -108,3 +108,49 @@ chain_hook() {
     sh "$chain/$hook_name" "$@"
   fi
 }
+
+# The gitleaks binary for the secret scan, in this order: $WORKSTATION_GITLEAKS (a path; used by the
+# tests), the repo's pinned .tools/gitleaks(.exe), the pinned copy in the workstation clone that holds
+# this pack (setup puts it in <clone>/.tools), then gitleaks on PATH. Prints nothing when none is found.
+find_gitleaks() {
+  if [ -n "${WORKSTATION_GITLEAKS+x}" ]; then
+    [ -f "$WORKSTATION_GITLEAKS" ] && [ -x "$WORKSTATION_GITLEAKS" ] && printf '%s\n' "$WORKSTATION_GITLEAKS"
+    return 0
+  fi
+  for gl in "$1/.tools/gitleaks" "$1/.tools/gitleaks.exe" \
+    "$HOOK_DIR/../../.tools/gitleaks" "$HOOK_DIR/../../.tools/gitleaks.exe"; do
+    if [ -f "$gl" ] && [ -x "$gl" ]; then
+      printf '%s\n' "$gl"
+      return 0
+    fi
+  done
+  command -v gitleaks 2>/dev/null || true
+}
+
+# Secret scan of the staged changes (gitleaks; the repo's .gitleaks.toml is used when it has one).
+# Returns 1 when gitleaks finds a secret or fails. Never fails when gitleaks is missing: it says the
+# scan was skipped. Skipped too when the repo's own chained pre-commit already runs gitleaks.
+gitleaks_step() {
+  root=$1
+  chain=$(chain_dir 2>/dev/null) || chain=
+  if [ -n "$chain" ] && [ -f "$chain/pre-commit" ] && grep -q gitleaks "$chain/pre-commit" 2>/dev/null &&
+    [ "$(cd "$chain" 2>/dev/null && pwd -P)" != "$(cd "$HOOK_DIR" && pwd -P)" ]; then
+    return 0
+  fi
+  gl=$(find_gitleaks "$root")
+  if [ -z "$gl" ]; then
+    echo "pre-commit: gitleaks is not installed, so the secret scan was skipped. Install it to turn the scan on (workstation setup puts the pinned copy in <workstation>/.tools)." >&2
+    return 0
+  fi
+  if [ -f "$root/.gitleaks-version" ]; then
+    want=$(tr -d ' \r\n' < "$root/.gitleaks-version")
+    have=$("$gl" version 2>/dev/null | tr -d 'v\r\n ')
+    [ "$have" = "$want" ] ||
+      echo "pre-commit: gitleaks $have found, $want pinned in .gitleaks-version; scanning anyway." >&2
+  fi
+  if ! "$gl" git --pre-commit --staged --redact --no-banner -v "$root" >&2; then
+    echo "pre-commit: gitleaks found a secret (or failed) in the staged changes. Remove it; never bypass with --no-verify." >&2
+    return 1
+  fi
+  return 0
+}
