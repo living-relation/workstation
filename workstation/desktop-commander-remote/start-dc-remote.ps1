@@ -11,6 +11,9 @@
 # The Desktop Commander MCP plugin is separate. Claude starts that itself.
 # The shortcut passes -Show. Logs: %LOCALAPPDATA%\Workstation\desktop-commander-remote (start-dc-remote.log),
 # and accounts\<account>\remote.out.log / remote.err.log per account. A first start for an account prints a sign-in link.
+# Optional file chrome-profiles.json in that same folder maps an account to a Chrome profile
+# directory. When it matches, the first sign-in link opens in that profile. No file, no match,
+# or no chrome.exe: the link opens in the default browser, as before. Delete the file to go back.
 param([switch]$Show, [switch]$NoPause, [string]$Account = 'personal')
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'dc-remote-lib.ps1')
@@ -149,6 +152,14 @@ if (-not (Test-Path -LiteralPath $npxCmd)) {
     Exit-Start 1
 }
 Set-DcRemoteLaunchEnv
+# Chrome profile for the device-verify link only. Cleared after the copy starts; the preload
+# reads it and then drops it, so the shells the remote opens do not keep it.
+$chromeSignIn = Set-DcChromeSignInEnv $Account
+if ($chromeSignIn.Reason -eq 'ok') {
+    Write-Log "account ${Account}: first sign-in link opens in Chrome profile $($chromeSignIn.Profile)"
+} elseif ($chromeSignIn.Reason -eq 'bad-json' -or $chromeSignIn.Reason -eq 'bad-profile' -or $chromeSignIn.Reason -eq 'no-chrome') {
+    Write-Log "account ${Account}: chrome-profiles.json not used ($($chromeSignIn.Reason)); sign-in link uses the default browser"
+}
 # Node reads a backslash inside a quoted NODE_OPTIONS value as an escape, so the path uses forward slashes.
 $preload = (Join-Path $PSScriptRoot 'dc-home-preload.cjs') -replace '\\', '/'
 $userNodeOptions = "$env:NODE_OPTIONS"
@@ -167,11 +178,18 @@ try {
     Write-Log ("launch FAILED: {0}" -f $_.Exception.Message)
     if ($Show) { Write-Bad $_.Exception.Message }
     Exit-Start 1
+} finally {
+    Clear-DcChromeSignInEnv
 }
 # The copy is visible now (its outer cmd carries the account marker), so a second Start sees it: release the lock.
 Exit-DcStartLock $script:lock
 $script:lock = $null
 if ($Show) {
+    if ($chromeSignIn.Reason -eq 'ok') {
+        Write-Host "  sign-in link, when one is shown, opens in Chrome profile $($chromeSignIn.Profile)" -ForegroundColor DarkGray
+    } elseif ($chromeSignIn.Reason -eq 'bad-json' -or $chromeSignIn.Reason -eq 'bad-profile' -or $chromeSignIn.Reason -eq 'no-chrome') {
+        Write-Host "  chrome-profiles.json was not used ($($chromeSignIn.Reason)); the sign-in link opens in the default browser" -ForegroundColor Yellow
+    }
     Write-Ok "started for $Account (pid $($p.Id)); waiting for Online..."
     $ok = $false
     # A first sign-in waits for the browser, so give it longer, and show the sign-in link from the log.

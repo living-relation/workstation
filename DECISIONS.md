@@ -649,3 +649,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a separate Cursor `rules/*.mdc` copy (Cursor already gets the rule from the sessionStart hook; two copies would drift); a handoff file in the plugin repo (the block lives in the reply, like the state-closeout handoff).
 - **Reopen if:** agents in Cursor sessions without hooks keep missing the rule.
 
+## D-2026-12-15-dc-chrome-signin-profile: the device-verify link can open in a chosen Chrome profile
+- **Status:** accepted, 2026-12-15 (the user: the work account's first sign-in opened in the last-used personal Chrome profile)
+- **Source:** the user's request, 2026-12-15. Desktop Commander 0.3.6 calls `open(verification_uri_complete)`. `open` 11.0.4 on Windows spawns PowerShell `-EncodedCommand` running `Start '<url>'`, which uses the default browser. `open` ignores `BROWSER`. Desktop Commander has no profile option.
+- **Context:** one PC keeps two Desktop Commander accounts. The verify link `https://mcp.desktopcommander.app/device/verify?user_code=...` opened in whichever Chrome profile was used last, so the work copy was signed in as the personal account.
+- **Decision:**
+  - Optional file `%LOCALAPPDATA%\Workstation\desktop-commander-remote\chrome-profiles.json` maps an account name to a Chrome profile directory (`Default`, `Profile 1`). The file stays on the PC. No file, or no entry for that account: the link opens as it does today.
+  - The profile value has to be a plain folder name (letters, digits, space, `.`, `_`, `-`; no path, no quotes, no `..`). Start looks for `chrome.exe` only in the usual Chrome install folders. A bad value or a missing `chrome.exe` does not change the launch.
+  - `start-dc-remote.ps1` passes the exe and the profile in `WORKSTATION_DC_CHROME_EXE` and `WORKSTATION_DC_CHROME_PROFILE`. `dc-home-preload.cjs` rewrites only the PowerShell command that opens that verify URL, into `Start '<chrome.exe>' -ArgumentList '--profile-directory=<dir>','<url>'`. Any other spawn, and any mismatch, is the original launch. The preload then drops those env vars so shells do not keep them.
+  - The rewrite stays inside the PowerShell `Start` that `open` already uses, so Chrome is a grandchild. Stopping the remote does not close Chrome.
+- **Rejected:** spawning `chrome.exe` as a child of the remote (Stop's `taskkill /T`, and Node's job object, would kill Chrome); setting `BROWSER` (`open` ignores it); putting profile names in the repo; forking Desktop Commander.
+- **Reopen if:** Desktop Commander can choose a browser or a profile, or `open` on Windows stops using PowerShell `-EncodedCommand` for a URL.
+

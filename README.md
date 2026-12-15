@@ -140,6 +140,26 @@ Claude starts is separate and is not changed here. `install.ps1` creates these m
 - **DC remote status** lists each account (running or stopped, pid, device id, signed-in email) and each copy: PID, account, start time, whether its parent and console are alive, and an online / stale / duplicate verdict.
 - **Kill orphaned remote processes** lists leftovers and asks once per item.
 
+**Chrome profile for a Desktop Commander sign-in link (optional, per PC).** The first sign-in opens the device-verify link in the default browser, which is whichever Chrome profile was used last. To open that link in a chosen Chrome profile, do this once on the PC:
+
+1. In the Chrome profile you want for that account, open `chrome://version` and copy only the last folder of **Profile Path** (`Default`, `Profile 1`, and so on). That folder name is the profile directory. Do not paste the whole path.
+2. Save this file (create the folder if it is missing). It stays on the PC. It is not part of this repo:
+
+`%LOCALAPPDATA%\Workstation\desktop-commander-remote\chrome-profiles.json`
+
+```json
+{
+  "personal": "Default",
+  "work": "Profile 1"
+}
+```
+
+Use the account names the shortcuts already use (`personal`, `work`, or the `-Account` value). The names above are examples of Chrome's own folder names.
+
+3. Start that account again. The next first sign-in opens the link with `chrome.exe --profile-directory=<that folder>`.
+
+No file, no line for that account, a value that is not a plain folder name (a path, quotes, or `..`), or no `chrome.exe` in the usual Chrome install folders: the link opens in the default browser, same as today. Delete the file, or that account's line, to go back.
+
 On Windows one phone remote is a chain: cmd, then npx's node, then cmd, then the node remote. That chain is one copy. A healthy copy has a live parent and a live console. Leave that copy alone. Kill orphaned remote processes offers a copy whose terminal is gone, and extra copies when an account has more than one remote running (it keeps that account's newest and asks first). `-WhatIf` only lists. `-Force` stops the listed copies but never stops the newest remote unless you also pass `-IncludeActiveRemote`. Stopping uses taskkill /T on that copy's own chain, so a yes does not take down the healthy remote. One healthy copy per account is never listed. Claude's Desktop Commander plugin is not listed. Health check says `[STOP]` when no remote is running (normal: it is manual), `[ RUN ]` for each account with one healthy copy, and warns when a copy is stale or an account has extra copies or other leftovers are present. It also checks that the remote does not start at sign-in.
 
 **Cursor worker (manual, one per folder you pick).** `install.ps1` adds **Start Cursor worker** and **Stop Cursor worker** in `shortcuts\`. No Windows startup entry (sign-in or reboot) starts it; the Cursor app can restart its own worker when Cursor opens, and Health check warns about that. Start lists the folders in `<Projects>\active` on this PC (the root is detected, not hard-coded) and starts one worker for the folder you pick. Run Start again to add another folder. Stop lists the workers this tool started and stops one or all. The command is `agent worker --name <pc>-<folder> --worker-dir <folder> --data-dir <local instance dir> --management-addr 127.0.0.1:<port> --idle-release-timeout 0 --label workstation=manual start`. Details and the doc links are in `workstation\cursor-worker\README.md`. Start waits a few seconds and reports a failure (with the error and `agent login` advice) when the worker exits right away. Health check shows `[STOP]` when no worker is running (normal), `[ RUN ]` for each running worker, including one the Cursor app started by itself, and `[FAIL]` for a worker that Start recorded but that exited with an error since the last boot. It warns if a sign-in item, Run key, or scheduled task would start the worker, or if the Cursor app restarts its own worker at app launch. A folder with no git origin can still be started; Cursor may not match it to a repo.
