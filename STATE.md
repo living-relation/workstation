@@ -2,11 +2,11 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 6fa4ea1
-Updated: 2026-12-15 -- Grok (quote Chrome profile names that contain a space)
+Updated: 2026-12-15 -- Claude Code (hook pack runs gitleaks)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json).
-- Spec_Ref: DECISIONS.md D-2026-12-15-dc-chrome-profile-spaces
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing).
+- Spec_Ref: DECISIONS.md D-2026-12-15-hook-pack-gitleaks
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-15 -- Grok (quote Chrome profile names that contain a space)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-15-dc-chrome-profile-spaces
+- Latest_ADR: D-2026-12-15-hook-pack-gitleaks
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
