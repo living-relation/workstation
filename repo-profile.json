@@ -5,5 +5,22 @@
     "docs"
   ],
   "branch_mode": "short-lived",
-  "base_branch": "main"
+  "base_branch": "main",
+  "autopilot": {
+    "tracker": "github",
+    "spec_home": "github-issues",
+    "labels": [
+      "needs-info",
+      "ready-for-agent",
+      "in-progress",
+      "needs-human",
+      "wontfix"
+    ],
+    "glossary": "GLOSSARY.md",
+    "trust_rung": 1,
+    "test": null,
+    "typecheck": null,
+    "ui": null
+  },
+  "template_id": "da07757c9623"
 }
