@@ -660,4 +660,14 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The rewrite stays inside the PowerShell `Start` that `open` already uses, so Chrome is a grandchild. Stopping the remote does not close Chrome.
 - **Rejected:** spawning `chrome.exe` as a child of the remote (Stop's `taskkill /T`, and Node's job object, would kill Chrome); setting `BROWSER` (`open` ignores it); putting profile names in the repo; forking Desktop Commander.
 - **Reopen if:** Desktop Commander can choose a browser or a profile, or `open` on Windows stops using PowerShell `-EncodedCommand` for a URL.
+- **Superseded in part:** the `-ArgumentList` shape in the decision above is replaced by D-2026-12-15-dc-chrome-profile-spaces (Windows PowerShell 5.1 split a profile name that contains a space).
+
+## D-2026-12-15-dc-chrome-profile-spaces: a profile directory with a space stays one Chrome argument
+- **Status:** accepted, 2026-12-15 (the user: the work sign-in created a new empty Chrome profile folder named `Profile`)
+- **Source:** a real Windows run of the profile map. The start log said `account work: first sign-in link opens in Chrome profile Profile 1`, and Chrome created a folder named `Profile` at that same second.
+- **Context:** Windows PowerShell 5.1 `Start-Process -ArgumentList` joins an array with spaces and does not add quotes. The launch was `-ArgumentList '--profile-directory=Profile 1','<url>'`, so Chrome received `--profile-directory=Profile` and a stray `1`. `Profile 1` and `Profile 2` are the usual Chrome folder names.
+- **Decision:** The preload still uses PowerShell `Start` (Chrome stays a grandchild, so Stop does not close it). `-ArgumentList` is one string that already contains the quotes: `--profile-directory="Profile 1" "<url>"`. A profile name with a space, and a URL that contains `/`, `?`, or `&`, each stay one argument.
+- **Rejected:** spawning `chrome.exe` as a direct child of the remote (Stop's `taskkill /T` would close Chrome); leaving the two-element array (that is what split `Profile 1`).
+- **Supersedes:** the `-ArgumentList '--profile-directory=<dir>','<url>'` bullet of D-2026-12-15-dc-chrome-signin-profile. The rest of that decision stands.
+- **Reopen if:** the start script moves off Windows PowerShell 5.1, or Desktop Commander opens the link itself.
 
