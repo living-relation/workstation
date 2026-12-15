@@ -405,8 +405,53 @@ const swapped = dc.planDcVerifySwap(ps, openArgs(url), { stdio: 'ignore', window
 if (!swapped) fail('verify url should swap');
 const script = dec(swapped.args[swapped.args.length - 1]);
 if (script.indexOf("Start '" + exe + "'") < 0) fail('missing exe start: ' + script);
-if (script.indexOf("'--profile-directory=Profile 1'") < 0) fail('missing profile: ' + script);
-if (script.indexOf("'" + url + "'") < 0) fail('missing url: ' + script);
+const listMatch = script.match(/-ArgumentList ('(?:''|[^'])*')\s*$/);
+if (!listMatch) fail('ArgumentList is not one string: ' + script);
+if (/-ArgumentList\s+'(?:''|[^'])*'\s*,/.test(script)) fail('ArgumentList is still an array: ' + script);
+const argLine = listMatch[1].slice(1, -1).replace(/''/g, "'");
+function parseCommandLine(line) {
+  const out = [];
+  let i = 0;
+  while (i < line.length) {
+    while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++;
+    if (i >= line.length) break;
+    let cur = '';
+    let inQuotes = false;
+    while (i < line.length) {
+      const c = line[i];
+      if (c === '\\') {
+        let slashes = 0;
+        while (i < line.length && line[i] === '\\') { slashes++; i++; }
+        if (i < line.length && line[i] === '"') {
+          cur += '\\'.repeat(Math.floor(slashes / 2));
+          if (slashes % 2 === 1) { cur += '"'; i++; }
+          else { inQuotes = !inQuotes; i++; }
+        } else {
+          cur += '\\'.repeat(slashes);
+        }
+        continue;
+      }
+      if (c === '"') { inQuotes = !inQuotes; i++; continue; }
+      if (!inQuotes && (c === ' ' || c === '\t')) break;
+      cur += c;
+      i++;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+const argv = parseCommandLine(argLine);
+if (argv.length !== 2) fail('chrome argc ' + argv.length + ' from ' + argLine);
+if (argv[0] !== '--profile-directory=Profile 1') fail('profile split: ' + JSON.stringify(argv));
+if (argv[1] !== url) fail('url changed: ' + JSON.stringify(argv[1]));
+if (url.indexOf('/') < 0 || url.indexOf('?') < 0) fail('fixture url lost / or ?');
+const tricky = 'https://mcp.desktopcommander.app/device/verify?user_code=AB&CD/EF?x=1';
+const trickyArgv = parseCommandLine(dc.chromeArgumentsString('Profile 1', tricky));
+if (trickyArgv.length !== 2 || trickyArgv[0] !== '--profile-directory=Profile 1' || trickyArgv[1] !== tricky) {
+  fail('space profile or &/? url was split: ' + JSON.stringify(trickyArgv));
+}
+const splitBy51 = parseCommandLine('--profile-directory=Profile 1 ' + tricky);
+if (splitBy51[0] === '--profile-directory=Profile 1') fail('the unquoted form should show the 5.1 split');
 if (dc.verifyUrlFromOpenText(script) !== null) fail('rewritten command still looks like a verify open');
 if (swapped.options.stdio !== 'ignore' || swapped.options.windowsVerbatimArguments !== true) fail('options not kept');
 if (swapped.command !== ps) fail('command changed');
@@ -451,7 +496,7 @@ const liveArgs = openArgs(url);
 const before = liveArgs[liveArgs.length - 1];
 cp.spawn(ps, liveArgs, { stdio: 'ignore' });
 if (liveArgs[liveArgs.length - 1] !== before) fail('hook mutated caller args');
-if (lastScript(rec.calls).indexOf('--profile-directory=Profile 1') < 0) fail('hook did not rewrite: ' + lastScript(rec.calls));
+if (lastScript(rec.calls).indexOf('--profile-directory="Profile 1"') < 0) fail('hook did not rewrite: ' + lastScript(rec.calls));
 
 cp.spawn(ps, openArgs('https://example.com'), {});
 if (lastScript(rec.calls).indexOf('example.com') < 0 || lastScript(rec.calls).indexOf('profile-directory') >= 0) fail('non-verify url was rewritten');

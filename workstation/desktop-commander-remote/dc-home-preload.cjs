@@ -10,7 +10,10 @@
 // powershell.exe -EncodedCommand with: $ProgressPreference = 'SilentlyContinue'; Start '<url>'
 // which uses the default browser (the last Chrome profile). When Start set
 // WORKSTATION_DC_CHROME_EXE and WORKSTATION_DC_CHROME_PROFILE, this rewrites only that
-// encoded command so PowerShell starts chrome.exe --profile-directory=<dir> <verify url>.
+// encoded command so PowerShell starts chrome.exe --profile-directory="<dir>" <verify url>.
+// Windows PowerShell 5.1 joins Start-Process -ArgumentList with spaces and does not add quotes,
+// so '--profile-directory=Profile 1','<url>' reached Chrome as profile "Profile" plus a stray "1".
+// The rewrite passes one argument string that already contains the quotes (--profile-directory="Profile 1").
 // Chrome stays a grandchild of Start-Process, same as open, so stopping the remote does not
 // kill the browser. Any other spawn, or any mismatch, is the original launch.
 'use strict';
@@ -89,9 +92,20 @@ function verifyUrlFromOpenText(text) {
   return canonicalVerifyUrl(raw);
 }
 
+// Quotes for CommandLineToArgvW (what CreateProcess hands to Chrome). A backslash before a
+// quote is escaped; a trailing backslash is doubled so it does not escape the closing quote.
+function quoteCmdArg(value) {
+  const escaped = String(value).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/g, '$1$1');
+  return '"' + escaped + '"';
+}
+
+// One string, not a PowerShell array. 5.1 would split "Profile 1" if this were two elements.
+function chromeArgumentsString(profile, url) {
+  return '--profile-directory=' + quoteCmdArg(profile) + ' ' + quoteCmdArg(url);
+}
+
 function buildChromeOpenCommand(exe, profile, url) {
-  const argList = psQuote('--profile-directory=' + profile) + ',' + psQuote(url);
-  return VERIFY_PREFIX + 'Start ' + psQuote(exe) + ' -ArgumentList ' + argList;
+  return VERIFY_PREFIX + 'Start ' + psQuote(exe) + ' -ArgumentList ' + psQuote(chromeArgumentsString(profile, url));
 }
 
 // null means "run the original spawn". fileOk is false when chrome.exe is not a real file.
@@ -162,6 +176,7 @@ module.exports = {
   isValidChromeProfile: isValidChromeProfile,
   isValidChromeExe: isValidChromeExe,
   psQuote: psQuote,
+  chromeArgumentsString: chromeArgumentsString,
   planDcVerifySwap: planDcVerifySwap,
   installDcChromeHook: installDcChromeHook,
   verifyUrlFromOpenText: verifyUrlFromOpenText,
