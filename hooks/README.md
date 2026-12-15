@@ -6,7 +6,8 @@ Every script and its test is listed in `automation.yml`.
 ## Rules at session start (`rules-inject.ps1`)
 
 Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-global-memory-section.md`; Cursor:
-`claude-shared-memory.mdc` without its front matter)
+`claude-shared-memory.mdc` without its front matter), the question rule (`questions.md`) and the plugin-problems rule
+(`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). A sandbox without PowerShell (likely Linux, such as a cloud session) cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
