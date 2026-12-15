@@ -640,3 +640,12 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `.claude-plugin/plugin.json` sets `"commands": []`. Per the Claude Code plugin manifest reference, `commands` replaces its default folder, so Claude Code loads only the skills, each with its base folder; `claude plugin validate` passes. `.cursor-plugin/plugin.json` still has no `commands` field and Cursor keeps the wrappers (D-2026-12-11-cursor-commands stands). `scripts/check_cursor_plugin.py` expects the new Claude manifest.
 - **Rejected:** `user-invocable: false` on the skills (hides them from the `/` menu, and the wrapper would still win); `${CLAUDE_PLUGIN_ROOT}` in the wrappers (Cursor does not expand it); deleting the wrappers (Cursor needs them).
 - **Reopen if:** Claude Code starts preferring the skill over a same-named command.
+
+## D-2026-12-15-plugin-problems-report: agents report plugin problems, they don't fix the plugin
+- **Status:** accepted, 2026-12-15 (the user: "if they find problems with it they should not push their own changes but they need to give me a handoff to give to this project")
+- **Source:** project thread "Add report-don't-fix rule to both plugins", 2026-12-15.
+- **Context:** agents using the plugin in other repos could edit or push the plugin repo, or its installed copy, when they hit a problem. The "HB and WS Plugins" project owns the plugin and is responsible for fixing it.
+- **Decision:** `memory/templates/plugin-problems.md` (marker `plugin-problems:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (Claude Code, Cursor, cloud), next to the question rule. An agent that finds a problem never edits, commits or pushes the plugin repo or its installed copy; it ends its reply with a short paste block (what broke, where, how to see it, suggested fix, versions) for the user to bring to the "HB and WS Plugins" project. Sessions changing the plugin in its own repo for that project follow CONTRIBUTING.md.
+- **Rejected:** a separate Cursor `rules/*.mdc` copy (Cursor already gets the rule from the sessionStart hook; two copies would drift); a handoff file in the plugin repo (the block lives in the reply, like the state-closeout handoff).
+- **Reopen if:** agents in Cursor sessions without hooks keep missing the rule.
+

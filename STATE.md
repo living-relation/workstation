@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 6fa4ea1
-Updated: 2026-12-14 -- Claude (repo stamped da07757c9623 + autopilot block)
+Updated: 2026-12-15 -- Claude (report plugin problems, don't fix; repo stamped + autopilot block from main)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1).
@@ -18,6 +18,6 @@ Updated: 2026-12-14 -- Claude (repo stamped da07757c9623 + autopilot block)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-14-claude-skips-commands
+- Latest_ADR: D-2026-12-15-plugin-problems-report
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)

@@ -23,6 +23,7 @@ Check 'claude: placeholders filled from workstation.json' ($r.Out -match [regex]
 Check 'claude: project key filled' ($r.Out -match 'C--Test-Projects')
 Check 'claude: no retired Fusion rule line' ($r.Out -notmatch 'official Fusion MCP')
 Check 'claude: prints the question-format rule' ($r.Out -match 'questions:v1' -and $r.Out -match 'one capital letter and one digit' -and $r.Out -match 'lower-case letter')
+Check 'claude: prints the plugin-problems rule' ($r.Out -match 'plugin-problems:v1' -and $r.Out -match 'HB and WS Plugins' -and $r.Out -match 'Plugin problem: workstation-core')
 
 Write-TestFile (Join-Path $home1 '.claude\CLAUDE.md') "# mine`n<!-- shared-memory:v1 -->`nold`n<!-- /shared-memory:v1 -->`n"
 $r = Start-Session
@@ -30,7 +31,7 @@ Check 'claude: memory part skipped when CLAUDE.md already has it' ($r.Out -notma
 Write-TestFile (Join-Path $home1 '.claude\CLAUDE.md') "<!-- shared-memory:v1 -->`n<!-- /shared-memory:v1 -->`n<!-- app-locks:v1 -->`n<!-- /app-locks:v1 -->`n"
 $r = Start-Session
 Check 'claude: only the question rule when CLAUDE.md has the memory block' ($r.Out -match 'questions:v1' -and $r.Out -notmatch 'shared-memory:v1')
-Write-TestFile (Join-Path $home1 '.claude\CLAUDE.md') "<!-- shared-memory:v1 -->`n<!-- /shared-memory:v1 -->`n<!-- app-locks:v1 -->`n<!-- /app-locks:v1 -->`n<!-- questions:v1 -->`n<!-- /questions:v1 -->`n"
+Write-TestFile (Join-Path $home1 '.claude\CLAUDE.md') "<!-- shared-memory:v1 -->`n<!-- /shared-memory:v1 -->`n<!-- app-locks:v1 -->`n<!-- /app-locks:v1 -->`n<!-- questions:v1 -->`n<!-- /questions:v1 -->`n<!-- plugin-problems:v1 -->`n<!-- /plugin-problems:v1 -->`n"
 $r = Start-Session
 Check 'claude: silent when CLAUDE.md has every block' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 
@@ -41,7 +42,8 @@ Check 'cursor: one additional_context JSON line' ($j -and $j.additional_context)
 Check 'cursor: uses the Cursor memory text' ($j -and $j.additional_context -match 'Shared Claude memory' -and $j.additional_context -notmatch 'alwaysApply')
 Check 'cursor: no app lock rule' ($j -and $j.additional_context -notmatch 'app-locks:v1')
 Check 'cursor: includes the question rule' ($j -and $j.additional_context -match 'questions:v1')
-Write-TestFile (Join-Path $home1 '.cursor\rules\claude-shared-memory.mdc') "---`nalwaysApply: true`n---`n<!-- shared-memory:v1 -->`nx`n<!-- /shared-memory:v1 -->`n<!-- app-locks:v1 -->`n<!-- /app-locks:v1 -->`n<!-- questions:v1 -->`n<!-- /questions:v1 -->`n"
+Check 'cursor: includes the plugin-problems rule' ($j -and $j.additional_context -match 'plugin-problems:v1')
+Write-TestFile (Join-Path $home1 '.cursor\rules\claude-shared-memory.mdc') "---`nalwaysApply: true`n---`n<!-- shared-memory:v1 -->`nx`n<!-- /shared-memory:v1 -->`n<!-- app-locks:v1 -->`n<!-- /app-locks:v1 -->`n<!-- questions:v1 -->`n<!-- /questions:v1 -->`n<!-- plugin-problems:v1 -->`n<!-- /plugin-problems:v1 -->`n"
 $r = Start-Session @{ CURSOR_VERSION = '1.7.0' } $cursorPayload
 Check 'cursor: silent when the rule file has every block' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 
