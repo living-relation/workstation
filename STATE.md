@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 6fa4ea1
-Updated: 2026-12-15 -- Grok (quote Chrome profile names that contain a space)
+Last_Verified_SHA: 40cbd0e
+Updated: 2026-12-15 -- Grok (Cursor copy check hashes every file the copier copies)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json).
@@ -18,6 +18,6 @@ Updated: 2026-12-15 -- Grok (quote Chrome profile names that contain a space)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-15-dc-chrome-profile-spaces
+- Latest_ADR: D-2026-12-15-cursor-copy-full-compare
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
