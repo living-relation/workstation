@@ -147,3 +147,18 @@ in this plugin's own repo (repo files), in a repo without `repo-profile.json`, a
 Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by
 `scripts/test_markers.py`: change a template or setup file, run `python scripts/markers.py write`, commit both.
 Claude Code only; Cursor does not run it yet.
+
+## Plugin auto-update (`plugin-autoupdate.py`, `run-py.sh`)
+
+Decision D-2026-12-16-plugin-autoupdate-hook: Claude Code's own catalog auto-update runs only in the config a session
+starts in and missed project-scope copies, so stale copies piled up. At SessionStart this hook starts a detached
+background pass (at most once every 30 minutes per PC; `WORKSTATION_PLUGIN_AUTOUPDATE_MINUTES`) and returns at once.
+The pass checks every Claude config folder on the PC (`CLAUDE_CONFIG_DIR`, `~/.claude`, `~/.claude-*`) and every copy
+(user, project and local scope) of each plugin from a catalog that has auto-update on, against `git ls-remote <catalog> HEAD`,
+and runs `claude plugin update <plugin>@<catalog> --scope <scope>` for each stale copy, one process each. It skips
+`.claude/worktrees` copies, missing project folders, catalogs with auto-update off and plugins that live in another repo.
+It only updates: never installs, uninstalls or deletes. The next session start shows one note (updated copies, or
+failures with the log path) and asks for `/reload-plugins`. Files in `%LOCALAPPDATA%\Workstation`:
+`plugin-autoupdate.json`, `.lock`, `.log`. Silent in cloud sessions, on a PC with no Workstation folder, and without
+`claude` on PATH. See what it would do: `python hooks/plugin-autoupdate.py run --dry-run`.
+Off switch for the owner only: `WORKSTATION_PLUGIN_AUTOUPDATE=off`. Claude Code only; Cursor copies are not covered.

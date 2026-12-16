@@ -496,6 +496,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_markers.py
+  - id: plugin-autoupdate
+    script: hooks/plugin-autoupdate.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_plugin_autoupdate.py]
+    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass
+    reads: ["each Claude config folder's plugins/installed_plugins.json, plugins/known_marketplaces.json and settings.json", "git ls-remote HEAD of each auto-update catalog (background pass only)"]
+    writes: ["claude plugin update for stale copies only (never install, uninstall or delete)", "LOCALAPPDATA Workstation plugin-autoupdate.json, .lock and .log"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_plugin_autoupdate.py
   - id: doctor
     script: scripts/doctor.py
     helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]

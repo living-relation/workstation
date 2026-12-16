@@ -1,11 +1,11 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 98f7076
+Last_Verified_SHA: a71817b
 Updated: 2026-12-16 -- Claude (agents watch every PR they open; PR guard scans all repos and worktrees)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). Every session starts watching each PR it opens (pr-watch rule).
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule).
 - Spec_Ref: DECISIONS.md D-2026-12-16-pr-watch
 
 ## Active Blocker

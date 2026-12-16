@@ -401,7 +401,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - No manual "update plugins" step after a merge and no `[BKLG]` line for it. pr-closeout step 2 and the state pack's `post-merge` message say copies update by themselves and how to reload now.
   - README and INSTALL tell command-line installs to turn on auto-update once; the manual commands stay as a fallback.
   - The open "update plugins" BACKLOG lines are closed. Lines with other after-merge PC steps keep those steps.
-- **Rejected:** keeping the manual step (it was not done reliably, and the skill it named did not exist); a hook that runs `claude plugin update` (rejected before, for the same reasons).
+- **Rejected:** keeping the manual step (it was not done reliably, and the skill it named did not exist); a hook that runs `claude plugin update` (rejected before, for the same reasons). *Reversed 2026-12-16 by D-2026-12-16-plugin-autoupdate-hook.*
 - **Supersedes:** D-2026-12-02-plugin-update-after-merge.
 - **Reopen if:** auto-update stops covering repo catalogs, or a plugin needs a restart that `/reload-plugins` cannot do.
 
@@ -689,6 +689,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `hooks/git/pre-commit` runs `gitleaks git --pre-commit --staged` itself (`gitleaks_step` in `state-hook-lib.sh`) and blocks on a finding. Binary order: `WORKSTATION_GITLEAKS`, the repo's `.tools`, the pack clone's `.tools` (setup's pinned copy), PATH. Missing gitleaks skips with a printed note, never a failure, and the hook installs nothing. When the repo's chained `pre-commit` already mentions gitleaks, the pack skips its scan (no double scan). A version other than `.gitleaks-version` warns only. No template file changes, so TEMPLATE-ID stays the same and no repo needs a refresh.
 - **Rejected:** making `run-gitleaks.sh` the pack's step (it fails hard when gitleaks is missing); adding `.githooks/pre-commit` to every repo (one more copy to drift); fetching gitleaks into each repo's `.tools` from the hook (an install from a commit hook, and `.tools/` is not git-ignored everywhere).
 - **Reopen if:** gitleaks changes its `git --pre-commit --staged` interface, or a repo needs the scan to fail when gitleaks is missing.
+
+## D-2026-12-16-plugin-autoupdate-hook: a SessionStart hook updates stale plugin copies by itself
+- **Status:** accepted, 2026-12-16 (the user: "make it auto update every time they're found in the future")
+- **Source:** the user, 2026-12-16, after six stale installs were found and updated by hand on two PCs.
+- **Context:** auto-update was on for both repo catalogs in every config on both PCs, yet copies went stale. Claude Code's catalog auto-update (code.claude.com/docs/en/plugins/loading) runs in the background only after a session starts in that config, so a second account's config that is rarely opened stays behind, and project-scope copies stayed days behind while the user copies moved. The 2026-12-08 reasons against an update hook no longer hold: the hook runs only on a PC with `claude` on PATH (not in WSL git hooks or cloud sessions), and `/reload-plugins` loads a new copy without a restart.
+- **Decision:**
+  - New SessionStart hook `hooks/plugin-autoupdate.py` (Claude Code, through `run-py.sh`). It returns at once and starts a detached background pass at most once every 30 minutes per PC.
+  - The pass covers every Claude config folder on the PC and every scope, for each catalog with auto-update on (its own setting, so the owner's on/off switch still rules) and a git source. A copy whose commit differs from `git ls-remote <catalog> HEAD` gets `claude plugin update <plugin>@<catalog> --scope <scope>` in its own process (300 s limit), with `CLAUDE_CONFIG_DIR` set and, for project scope, run from that folder. It is generic: it names no plugin.
+  - Update only: no install, uninstall, enable, disable or delete. It skips old `.claude/worktrees` copies, missing project folders, and plugins whose code lives in another repo.
+  - The next session start shows one note: what was updated (then `/reload-plugins`), or what failed and where the log is. Off switch for the owner only: `WORKSTATION_PLUGIN_AUTOUPDATE=off`.
+- **Rejected:** a scheduled task (D-2026-12-07-prune-caches-manual dropped them); updating inside the hook itself (it would hold the session start on the network); only telling the agent to ask (the user's standing rule is plugin updates without asking).
+- **Supersedes:** the "a hook that runs `claude plugin update`" rejection in D-2026-12-08-plugin-auto-update. The rest of that decision stands.
+- **Reopen if:** Claude Code's own auto-update starts covering every config and scope, or `claude plugin update` starts prompting.
 
 ## D-2026-12-16-pr-watch: agents start watching every PR they open, in the same turn
 - **Status:** accepted, 2026-12-16 (the user's plugin-problem report: "Agents are told to fix CI on their own pull requests, but not to start watching them, so a failure after the turn ends is never seen and I have to ask for the fix by hand.")

@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself
+(D-2026-12-16-plugin-autoupdate-hook). Claude Code runs it through hooks/run-py.sh.
+
+    python hooks/plugin-autoupdate.py          < SessionStart payload   (the hook: returns at once)
+    python hooks/plugin-autoupdate.py run                               (the background pass; the hook starts it)
+    python hooks/plugin-autoupdate.py run --dry-run                     (print what it would update, change nothing)
+
+The hook never waits on the network. It (1) prints one note when the last background pass updated or failed to
+update something and that note was not shown yet, and (2) starts the background pass, at most once every
+WORKSTATION_PLUGIN_AUTOUPDATE_MINUTES (default 30) per PC, as a detached process.
+
+The background pass looks at every Claude config folder on the PC (CLAUDE_CONFIG_DIR, ~/.claude, and each
+~/.claude-* folder that has plugins/installed_plugins.json). For each catalog (marketplace) that has auto-update
+on in that config (its settings.json extraKnownMarketplaces entry first, then plugins/known_marketplaces.json) and
+a github or git source, it reads the catalog's newest commit with `git ls-remote <url> HEAD`. Each installed copy
+from that catalog whose plugin lives in the catalog repo itself (a relative source such as "./") and whose
+gitCommitSha differs is updated with `claude plugin update <plugin>@<catalog> --scope <scope>`, one process per
+copy, CLAUDE_CONFIG_DIR set to that config and, for project and local scope, run from that project folder.
+Skipped: copies pinned to a .claude/worktrees folder (old agent worktrees), project folders that no longer exist,
+catalogs with auto-update off, and plugins whose source is another repo. It only updates: it never installs,
+uninstalls, enables, disables or deletes anything.
+
+Silent and does nothing on a machine without %LOCALAPPDATA%\\Workstation (cloud sessions, PCs where install.ps1
+never ran) or without `claude` on PATH. Fails open: any error is exit 0 with no output.
+Files (all in %LOCALAPPDATA%\\Workstation): plugin-autoupdate.json (last pass, and whether its note was shown),
+plugin-autoupdate.lock (one pass at a time), plugin-autoupdate.log (last 300 lines).
+Off switch for the owner only: WORKSTATION_PLUGIN_AUTOUPDATE=off.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+STATE_NAME = "plugin-autoupdate.json"
+LOCK_NAME = "plugin-autoupdate.lock"
+LOG_NAME = "plugin-autoupdate.log"
+LOCK_STALE_S = 30 * 60
+UPDATE_TIMEOUT_S = 300
+LS_REMOTE_TIMEOUT_S = 30
+LOG_KEEP = 300
+
+
+# ---------- small helpers ----------
+
+def _json(p: Path) -> dict:
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ws_folder() -> Path | None:
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return None
+    f = Path(local) / "Workstation"
+    return f if f.is_dir() else None
+
+
+def interval_s() -> float:
+    try:
+        return max(1.0, float(os.environ.get("WORKSTATION_PLUGIN_AUTOUPDATE_MINUTES", "30"))) * 60
+    except ValueError:
+        return 30 * 60
+
+
+def claude_exe() -> str | None:
+    return shutil.which("claude")
+
+
+def _no_window() -> int:
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+
+# ---------- what is installed, and where it should be ----------
+
+def config_dirs(home: Path | None = None) -> list[Path]:
+    home = home or Path.home()
+    found: list[Path] = []
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    cands = [Path(env)] if env else []
+    cands.append(home / ".claude")
+    try:
+        cands += sorted(p for p in home.glob(".claude-*") if p.is_dir())
+    except OSError:
+        pass
+    for c in cands:
+        try:
+            key = c.resolve()
+        except OSError:
+            continue
+        if (c / "plugins" / "installed_plugins.json").is_file() and key not in [f.resolve() for f in found]:
+            found.append(c)
+    return found
+
+
+def catalogs(config: Path) -> dict[str, dict]:
+    """Catalogs in this config with auto-update on and a git source: name -> {url, location}."""
+    known = _json(config / "plugins" / "known_marketplaces.json")
+    extra = _json(config / "settings.json").get("extraKnownMarketplaces") or {}
+    out: dict[str, dict] = {}
+    for name in set(known) | set(extra if isinstance(extra, dict) else {}):
+        k = known.get(name) if isinstance(known.get(name), dict) else {}
+        e = extra.get(name) if isinstance(extra, dict) and isinstance(extra.get(name), dict) else {}
+        auto = e.get("autoUpdate") if "autoUpdate" in e else k.get("autoUpdate")
+        if auto is not True:
+            continue
+        src = e.get("source") or k.get("source") or {}
+        url = ""
+        if src.get("source") == "github" and src.get("repo"):
+            url = "https://github.com/%s" % src["repo"]
+        elif src.get("source") == "git" and src.get("url"):
+            url = str(src["url"])
+        if url:
+            out[name] = {"url": url, "location": k.get("installLocation") or ""}
+    return out
+
+
+def in_catalog_repo(location: str, plugin: str) -> bool:
+    """True when the catalog lists the plugin with a relative source: it lives in the catalog repo, so its
+    commit is the catalog's commit. With no local catalog copy to read, assume it does."""
+    if not location:
+        return True
+    m = _json(Path(location) / ".claude-plugin" / "marketplace.json")
+    for p in m.get("plugins") or []:
+        if isinstance(p, dict) and p.get("name") == plugin:
+            src = p.get("source")
+            return isinstance(src, str) and src.startswith(".")
+    return False
+
+
+def is_worktree_path(p: str) -> bool:
+    n = p.replace("\\", "/").lower()
+    return "/.claude/worktrees/" in n or n.endswith("/.claude/worktrees")
+
+
+def remote_head(url: str) -> str:
+    try:
+        r = subprocess.run(["git", "ls-remote", url, "HEAD"], capture_output=True, text=True,
+                           timeout=LS_REMOTE_TIMEOUT_S, creationflags=_no_window())
+        out = r.stdout.split()
+        return out[0] if r.returncode == 0 and out else ""
+    except Exception:
+        return ""
+
+
+def stale_rows(configs: list[Path], head_of=remote_head) -> tuple[list[dict], list[str]]:
+    """Every installed copy that is behind its catalog's newest commit, plus notes on what was skipped."""
+    rows: list[dict] = []
+    notes: list[str] = []
+    heads: dict[str, str] = {}
+    for cfg in configs:
+        cats = catalogs(cfg)
+        if not cats:
+            continue
+        plugins = _json(cfg / "plugins" / "installed_plugins.json").get("plugins") or {}
+        for key, entries in plugins.items():
+            if "@" not in key or not isinstance(entries, list):
+                continue
+            plugin, cat = key.rsplit("@", 1)
+            if cat not in cats or not in_catalog_repo(cats[cat]["location"], plugin):
+                continue
+            url = cats[cat]["url"]
+            if url not in heads:
+                heads[url] = head_of(url)
+            want = heads[url]
+            if not want:
+                notes.append("%s: could not read the newest commit (offline?)" % cat)
+                continue
+            for e in entries:
+                if not isinstance(e, dict):
+                    continue
+                have = str(e.get("gitCommitSha") or "")
+                scope = str(e.get("scope") or "user")
+                proj = str(e.get("projectPath") or "")
+                if not have or have == want:
+                    continue
+                if proj and is_worktree_path(proj):
+                    continue
+                if scope in ("project", "local") and (not proj or not Path(proj).is_dir()):
+                    notes.append("%s %s copy for %s skipped: folder not found" % (key, scope, proj or "?"))
+                    continue
+                rows.append({"config": str(cfg), "plugin": key, "scope": scope, "project": proj,
+                             "from": have[:7], "to": want[:7], "want": want})
+    return rows, notes
+
+
+# ---------- doing the update ----------
+
+def run_update(row: dict, exe: str) -> tuple[bool, str]:
+    env = dict(os.environ)
+    env["CLAUDE_CONFIG_DIR"] = row["config"]
+    cmd = [exe, "plugin", "update", row["plugin"], "--scope", row["scope"]]
+    cwd = row["project"] if row["scope"] in ("project", "local") else str(Path.home())
+    try:
+        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=UPDATE_TIMEOUT_S,
+                           stdin=subprocess.DEVNULL, creationflags=_no_window())
+        out = " ".join((r.stdout + " " + r.stderr).split())[:300]
+        return r.returncode == 0, out
+    except subprocess.TimeoutExpired:
+        return False, "timed out after %d s" % UPDATE_TIMEOUT_S
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)[:300]
+
+
+def now_sha(row: dict) -> str:
+    plugins = _json(Path(row["config"]) / "plugins" / "installed_plugins.json").get("plugins") or {}
+    for e in plugins.get(row["plugin"]) or []:
+        if isinstance(e, dict) and str(e.get("scope") or "user") == row["scope"] \
+                and str(e.get("projectPath") or "") == row["project"]:
+            return str(e.get("gitCommitSha") or "")
+    return ""
+
+
+def _log(folder: Path, lines: list[str]) -> None:
+    p = folder / LOG_NAME
+    try:
+        old = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
+        stamp = _iso(_now())
+        new = old + ["%s %s" % (stamp, ln) for ln in lines]
+        p.write_text("\n".join(new[-LOG_KEEP:]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _lock(folder: Path) -> bool:
+    p = folder / LOCK_NAME
+    try:
+        if p.exists() and _now() - p.stat().st_mtime < LOCK_STALE_S:
+            return False
+        if p.exists():
+            p.unlink()
+        fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return True
+    except OSError:
+        return False
+
+
+def background_pass(folder: Path, dry_run: bool = False, exe: str | None = None, head_of=remote_head,
+                    configs: list[Path] | None = None, update=run_update) -> dict:
+    exe = exe or claude_exe()
+    rows, notes = stale_rows(configs if configs is not None else config_dirs(), head_of)
+    if dry_run:
+        for r in rows:
+            print("would update %s (%s%s) in %s: %s -> %s" % (
+                r["plugin"], r["scope"], " " + r["project"] if r["project"] else "", r["config"], r["from"], r["to"]))
+        for n in notes:
+            print("note: " + n)
+        if not rows:
+            print("nothing to update")
+        return {"rows": rows, "notes": notes}
+    results = []
+    for r in rows:
+        ok, out = update(r, exe) if exe else (False, "claude not on PATH")
+        got = now_sha(r)
+        ok = ok and got == r["want"]
+        results.append(dict({k: r[k] for k in ("config", "plugin", "scope", "project", "from")},
+                            to=(got or "?")[:7], ok=ok, output="" if ok else out))
+    state = {"last_run": _iso(_now()), "updated": results, "notes": notes,
+             "reported": not results}
+    _log(folder, ["%s %s %s%s: %s -> %s" % ("OK  " if x["ok"] else "FAIL", Path(x["config"]).name, x["plugin"],
+                                            " " + x["project"] if x["project"] else "", x["from"], x["to"])
+                  + ("" if x["ok"] else " (%s)" % x["output"]) for x in results] + ["note: " + n for n in notes]
+         or ["all plugin copies current"])
+    try:
+        (folder / STATE_NAME).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    return state
+
+
+# ---------- the hook ----------
+
+def pending_note(folder: Path) -> str:
+    p = folder / STATE_NAME
+    s = _json(p)
+    res = [x for x in s.get("updated") or [] if isinstance(x, dict)]
+    if not res or s.get("reported"):
+        return ""
+    good = [x for x in res if x.get("ok")]
+    bad = [x for x in res if not x.get("ok")]
+    lines = ["Plugin auto-update (%s):" % s.get("last_run", "?")]
+    for x in good:
+        lines.append("- updated %s (%s%s, %s) %s -> %s" % (x["plugin"], x["scope"],
+                     " " + Path(x["project"]).name if x.get("project") else "", Path(x["config"]).name,
+                     x["from"], x["to"]))
+    for x in bad:
+        lines.append("- FAILED %s (%s%s, %s): %s" % (x["plugin"], x["scope"],
+                     " " + Path(x["project"]).name if x.get("project") else "", Path(x["config"]).name,
+                     x.get("output") or "unknown error"))
+    if good:
+        lines.append("Run /reload-plugins to load the new copies in this session.")
+    if bad:
+        lines.append("Log: %s. Fix by hand: claude plugin update <plugin> --scope <scope> (CLAUDE_CONFIG_DIR "
+                     "set for that config; from the project folder for project scope)." % (folder / LOG_NAME))
+    s["reported"] = True
+    try:
+        p.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    return "\n".join(lines)
+
+
+def due(folder: Path) -> bool:
+    p = folder / STATE_NAME
+    lock = folder / LOCK_NAME
+    try:
+        if lock.exists() and _now() - lock.stat().st_mtime < LOCK_STALE_S:
+            return False
+        if p.is_file() and _now() - p.stat().st_mtime < interval_s():
+            return False
+    except OSError:
+        return False
+    return True
+
+
+def spawn_background() -> None:
+    cmd = [sys.executable, str(Path(__file__).resolve()), "run"]
+    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+                "close_fds": True, "cwd": str(Path.home())}
+    if os.name == "nt":
+        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(cmd, creationflags=flags | 0x01000000, **kw)  # + CREATE_BREAKAWAY_FROM_JOB
+            return
+        except OSError:
+            subprocess.Popen(cmd, creationflags=flags, **kw)
+            return
+    subprocess.Popen(cmd, start_new_session=True, **kw)
+
+
+def hook() -> int:
+    try:
+        sys.stdin.read() if not sys.stdin.isatty() else ""
+    except Exception:
+        pass
+    folder = ws_folder()
+    if folder is None or not claude_exe():
+        return 0
+    note = pending_note(folder)
+    if due(folder):
+        try:
+            spawn_background()
+        except Exception:
+            pass
+    if note:
+        sys.stdout.write(json.dumps({"systemMessage": note, "hookSpecificOutput": {
+            "hookEventName": "SessionStart", "additionalContext": "plugin-autoupdate (already shown to the user):\n" + note}}) + "\n")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if os.environ.get("WORKSTATION_PLUGIN_AUTOUPDATE", "").lower() == "off":
+        return 0
+    try:
+        if argv[:1] == ["run"]:
+            folder = ws_folder()
+            if folder is None:
+                return 0
+            if "--dry-run" in argv:
+                background_pass(folder, dry_run=True)
+                return 0
+            if not _lock(folder):
+                return 0
+            try:
+                background_pass(folder)
+            finally:
+                try:
+                    (folder / LOCK_NAME).unlink()
+                except OSError:
+                    pass
+            return 0
+        return hook()
+    except Exception:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
