@@ -152,7 +152,8 @@ starts in and missed project-scope copies, so stale copies piled up. At SessionS
 background pass (at most once every 30 minutes per PC; `WORKSTATION_PLUGIN_AUTOUPDATE_MINUTES`) and returns at once.
 The pass checks every Claude config folder on the PC (`CLAUDE_CONFIG_DIR`, `~/.claude`, `~/.claude-*`) and every copy
 (user, project and local scope) of each plugin from a catalog that has auto-update on, against `git ls-remote <catalog> HEAD`,
-and runs `claude plugin update <plugin>@<catalog> --scope <scope>` for each stale copy, one process each. It skips
+refreshes the catalog once per config (`claude plugin marketplace update <catalog>`; the update command trusts a stale
+local catalog copy), then runs `claude plugin update <plugin>@<catalog> --scope <scope>` for each stale copy, one process each. It skips
 `.claude/worktrees` copies, missing project folders, catalogs with auto-update off and plugins that live in another repo.
 It only updates: never installs, uninstalls or deletes. The next session start shows one note (updated copies, or
 failures with the log path) and asks for `/reload-plugins`. Files in `%LOCALAPPDATA%\Workstation`:
