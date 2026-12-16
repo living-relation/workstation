@@ -7,7 +7,8 @@ Every script and its test is listed in `automation.yml`.
 
 Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-global-memory-section.md`; Cursor:
 `claude-shared-memory.mdc` without its front matter), the question rule (`questions.md`) and the plugin-problems rule
-(`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report)
+(`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report) and the PR-watch rule
+(`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). A sandbox without PowerShell (likely Linux, such as a cloud session) cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
@@ -112,8 +113,8 @@ Tests: `powershell -NoProfile -File hooks/tests/test-state-protected-files-guard
 Decision D-2026-12-08-pr-ci-guard: the agent that opened a PR owns it until it merges. Python, not PowerShell, so it
 runs in Linux cloud sessions too; `run-py.sh` picks python3, else python, else `py -3`, and exits 0 quietly when none
 works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only.
-- **Stop** (Claude `Stop`, Cursor `stop` with `loop_limit` 1, one follow-up per stop): for the repo at the session's cwd (or each repo one
-  folder below it), the open PR of the checked-out branch blocks the turn from ending while a check or status on its
+- **Stop** (Claude `Stop`, Cursor `stop` with `loop_limit` 1, one follow-up per stop): for the repo at the session's cwd (or every repo one
+  folder below it, no cap) and each of its worktrees (`git worktree list`), the open PR of each checked-out branch blocks the turn from ending while a check or status on its
   head failed, it has a merge conflict, or its base moved since it was tested (`behind_by` > 0: green checks on an
   older base can hide a failure that another PR's merge caused). Pending checks never block. Each problem blocks at
   most `WORKSTATION_PR_GUARD_MAX_BLOCKS` (default 3) times per session; then one `systemMessage` tells the user and
@@ -127,6 +128,8 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
 - Branch mode (D-2026-12-08-branch-modes, `repo-profile.json` at the repo root or in the `workstation.stateDir` folder):
   in integration mode Stop also checks the batched PR of the integration branch from any branch, and merge blocks a
   squash or rebase merge of it.
+- Time budget: Stop starts no new GitHub lookup after `WORKSTATION_PR_GUARD_BUDGET` seconds (default 40, under the
+  60 s hook timeout), so a projects root with many repos never hangs a session (D-2026-12-16-pr-watch).
 - Off switch, for the owner only: `WORKSTATION_PR_GUARD=off`.
 - Wake-up after a base move: a hook runs only when a session acts. The optional workflow
   `skills/git-checker/hooks/pr-base-watch.yml` (this repo runs its own copy) comments once per PR head and problem when

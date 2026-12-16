@@ -1,9 +1,9 @@
-# SessionStart hook. Prints the workstation memory-store rules, the question-format rule (questions.md) and the
-# plugin-problems rule (plugin-problems.md: report, don't fix) from this
+# SessionStart hook. Prints the workstation memory-store rules, the question-format rule (questions.md), the
+# plugin-problems rule (plugin-problems.md: report, don't fix) and the PR-watch rule (pr-watch.md) from this
 # plugin's memory\templates, so they load from the workstation-core plugin instead of text appended to
 # ~\.claude\CLAUDE.md or ~\.cursor\rules\*.mdc (owner decision 2026-11-22, E3).
-# Claude Code: claude-global-memory-section.md + questions.md + plugin-problems.md as plain text on stdout.
-# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md as one
+# Claude Code: claude-global-memory-section.md + questions.md + plugin-problems.md + pr-watch.md as plain text on stdout.
+# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md + pr-watch.md as one
 # {"additional_context": ...} line.
 # A part is skipped when the user's own rule file already has that marked block (older installs appended
 # it), so nothing is loaded twice. Placeholders are filled from the projects root saved by install.ps1
@@ -70,7 +70,7 @@ function Format-RulesInjection {
     $own = @((Join-Path $cfgDir 'CLAUDE.md'))
   }
   $parts = New-Object 'System.Collections.Generic.List[string]'
-  foreach ($pair in @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'))) {
+  foreach ($pair in @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'), @('pr-watch.md', 'pr-watch'))) {
     if (Test-FileHasMarker $own $pair[1]) { continue }
     $path = Join-Path $TemplatesDir $pair[0]
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
@@ -80,7 +80,7 @@ function Format-RulesInjection {
     [void]$parts.Add(($block -replace "`r`n", "`n"))
   }
   if (-not $parts.Count) { return $null }
-  $head = 'rules-inject: workstation-core rules (memory store, question format and plugin problems). They apply to this session.'
+  $head = 'rules-inject: workstation-core rules (memory store, question format, plugin problems and PR watching). They apply to this session.'
   return (($head, ($parts -join "`n`n")) -join "`n")
 }
 
