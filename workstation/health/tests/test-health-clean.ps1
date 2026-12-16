@@ -51,16 +51,12 @@ New-Item -ItemType Directory -Path (Join-Path $install 'hooks') -Force | Out-Nul
 Set-Content (Join-Path $install 'hooks\rules-inject.ps1') '# hook'
 $installed = @{ version = 2; plugins = @{ 'workstation-core@workstation-plugins' = @(@{ scope = 'user'; installPath = $install; version = '0123456789ab'; gitCommitSha = $sha }) } }
 ($installed | ConvertTo-Json -Depth 8) | Set-Content (Join-Path $userDir '.claude\plugins\installed_plugins.json')
-# Cursor local copy equal to this clone's tracked plugin files.
+# Cursor local copy equal to this clone, using the same top-level skip list as install-plugins.ps1.
 $cursorCopy = Join-Path $userDir '.cursor\plugins\local\workstation-core'
 New-Item -ItemType Directory -Path $cursorCopy -Force | Out-Null
-$tracked = @(& git -C $repo ls-files -- hooks skills rules memory/templates .cursor-plugin | Where-Object { $_ -and ($_ -notmatch '\.zip$') })
-foreach ($rel in $tracked) {
-    $src = Join-Path $repo $rel
-    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }
-    $dst = Join-Path $cursorCopy $rel
-    New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force | Out-Null
-    Copy-Item -LiteralPath $src -Destination $dst -Force
+. (Join-Path $repo 'workstation\cursor-copy-lib.ps1')
+Get-WsCursorCopyTopLevel -Root $repo | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $cursorCopy -Recurse -Force
 }
 $dest = Join-Path $userDir '.claude\skills'
 New-Item -ItemType Directory -Path $dest | Out-Null

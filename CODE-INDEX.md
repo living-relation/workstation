@@ -124,6 +124,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/check-upstream.ps1` | Manual. For each skill whose SKILL.md has metadata.upstream: |
 | `workstation/claude-launch/claude-launch-lib.ps1` | Path and launch plan for the Claude Code shortcuts. Dot-sourced. Does not start a process. |
 | `workstation/claude-launch/start-claude-code.ps1` | Opens Claude Code for the personal or work account on this PC. No Startup item, no Run key, no scheduled task. |
+| `workstation/cursor-copy-lib.ps1` | Files the Cursor plugin copy includes. install-plugins.ps1 copies these; the health check hashes the same set. |
 | `workstation/cursor-worker/cursor-worker-lib.ps1` | Shared helpers for the manual Cursor worker. Dot-source only. |
 | `workstation/cursor-worker/start-cursor-worker.ps1` | Manual Start. Lists folders in <Projects>\active and starts one Cursor worker |
 | `workstation/cursor-worker/stop-cursor-worker.ps1` | Manual Stop. Lists Cursor workers this tool started and stops the one you pick, or all. |

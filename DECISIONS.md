@@ -671,6 +671,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the `-ArgumentList '--profile-directory=<dir>','<url>'` bullet of D-2026-12-15-dc-chrome-signin-profile. The rest of that decision stands.
 - **Reopen if:** the start script moves off Windows PowerShell 5.1, or Desktop Commander opens the link itself.
 
+## D-2026-12-15-cursor-copy-full-compare: the health check hashes every file the Cursor copy includes
+- **Status:** accepted, 2026-12-15 (bug report: the Plugins line said the Cursor copy matched when files outside a short git list differed)
+- **Source:** the user's report, 2026-12-15. The line `Cursor: workstation-core copy matches this clone (N files)` was `[ OK ]` on a PC whose `~/.cursor/plugins/local/workstation-core` was stale. A full content compare, skipping only `.git`, `.venv`, `.tools`, and `local.toml`, found 32 differing entries, including `workstation/desktop-commander-remote/*.ps1`, `dc-home-preload.cjs`, and the root `README.md`, `STATE.md`, `DECISIONS.md`, and `BACKLOG.md`.
+- **Context:** `install-plugins.ps1` wipes that folder and copies every top-level item except those four names (the same one-liner is in README.md and INSTALL.md). The health check instead hashed only git-tracked files under `hooks`, `skills`, `rules`, `memory/templates`, and `.cursor-plugin`. A stale file outside that list never counted.
+- **Decision:**
+  - One list, `Get-WsCursorCopySkipNames` in `workstation/cursor-copy-lib.ps1`. The copier and the health check both use it. The names stay top-level only, matching the documented copy.
+  - The check walks those files by relative path and SHA256. A different length is a change. The same length is still hashed, so a same-size stale file counts. It reports missing, extra, and changed counts, plus up to three example paths. It does not write anything.
+  - Files the copy skips (`.git`, `.venv`, `.tools`, `local.toml` at the top level) are not missing and not extra. A `local.toml` inside a copied folder is still compared.
+- **Rejected:** keeping the git-tracked plugin subset (that is what reported the false match); a second skip list in the health check; skipping `.zip` files unless the copier skips them.
+- **Supersedes:** the "Cursor copy vs this clone's tracked plugin files" bullet of D-2026-11-23-health-indicators. The rest of that decision stands.
+- **Reopen if:** the documented copy starts skipping more names, or hashing the whole copy gets too slow to run by hand.
 
 ## D-2026-12-15-hook-pack-gitleaks: the git hook pack's pre-commit runs gitleaks
 - **Status:** accepted, 2026-12-15 (plugin problem report from custom-pdm on DansPC)
