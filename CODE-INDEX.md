@@ -48,6 +48,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
 | `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/markers-check.py` | markers-check: SessionStart. Compares two pairs of short ids and speaks only when one pair differs |
+| `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
