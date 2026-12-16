@@ -64,7 +64,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         rows.append(("--", "Plugin", "copy %s (cache folder); latest main %s" % (mine, top[:12])))
     else:
         rows.append(("BEHIND", "Plugin", "copy %s, latest main %s" % (mine[:12], top[:12])))
-        fixes.append("Plugin: claude.ai sync updates it by itself; or `claude plugin update workstation-core@workstation-plugins`, then /reload-plugins.")
+        fixes.append("Plugin: updates by itself (claude.ai sync, or the plugin-autoupdate hook at the next session start on a PC); now: `claude plugin update workstation-core@workstation-plugins`, then /reload-plugins.")
 
     status, want, have = markers.repo_status(repo, WS)
     if repo == WS.resolve():
