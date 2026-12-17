@@ -23,7 +23,8 @@ function Get-SotRepoRoot {
   $dir = Split-Path $FullPath -Parent
   while ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { $dir = Split-Path $dir -Parent }
   if (-not $dir) { return $null }
-  $top = (& git -C $dir rev-parse --show-toplevel 2>$null)
+  $oldEncoding = Set-Utf8Output
+  try { $top = (& git -C $dir rev-parse --show-toplevel 2>$null) } finally { Restore-Utf8Output $oldEncoding }
   if ($LASTEXITCODE -ne 0 -or -not $top) { return $null }
   return [IO.Path]::GetFullPath(([string]$top).Trim())
 }

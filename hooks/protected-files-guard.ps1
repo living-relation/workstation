@@ -99,7 +99,8 @@ function Get-GuardRepoRoot {
   while ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { $dir = Split-Path $dir -Parent }
   if (-not $dir) { return $null }
   $top = $null
-  try { $top = (& git -C $dir rev-parse --show-toplevel 2>$null) } catch { $top = $null }
+  $oldEncoding = Set-Utf8Output
+  try { $top = (& git -C $dir rev-parse --show-toplevel 2>$null) } catch { $top = $null } finally { Restore-Utf8Output $oldEncoding }
   if ($LASTEXITCODE -ne 0 -or -not $top) { return $null }
   try { return [IO.Path]::GetFullPath(([string]$top).Trim()) } catch { return $null }
 }

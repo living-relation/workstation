@@ -52,6 +52,24 @@ Check 'unlock inside bash -c asks' (Test-Asks (Run-Shell "bash -c 'python delive
 Check 'a commit message about unlock is silent' (Test-Silent (Run-Shell 'git commit -m "docs: how deliverable_lock unlock works"' $claude))
 Check 'a search for the unlock command is silent' (Test-Silent (Run-Shell 'grep -rn "deliverable_lock.py unlock" docs/' $claude))
 
+# A repo in a non-ASCII folder: the payload is UTF-8 bytes and git prints the path as UTF-8.
+$accent = New-TestRepo $t ('proj-' + [char]0x00E9)
+Write-TestFile (Join-Path $accent 'STATE.md') (Get-GoodState 'main' 'GOAL' 0)
+Write-TestFile (Join-Path $accent 'SPEC.md') "# Spec`n"
+function Invoke-Utf8Hook($Payload) {
+  $psi = New-Object Diagnostics.ProcessStartInfo $script:HookShell, "-NoProfile -ExecutionPolicy Bypass -File `"$hook`""
+  $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+  $psi.EnvironmentVariables.Remove('CURSOR_VERSION')
+  $psi.EnvironmentVariables['WORKSTATION_STATE_TOOLS'] = $script:StateTools
+  $p = [Diagnostics.Process]::Start($psi)
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($Payload | ConvertTo-Json -Compress -Depth 8))
+  $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
+  $out = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
+  return $out
+}
+$out = Invoke-Utf8Hook @{ hook_event_name = 'PreToolUse'; tool_name = 'Edit'; cwd = $accent; tool_input = @{ file_path = (Join-Path $accent 'SPEC.md') } }
+Check 'SPEC.md in a non-ASCII repo folder asks' ($out -match '"ask"')
+
 Check "other branch's STATE-<slug>.md is denied" (Test-Denies (Edit-File (Join-Path $project 'STATE-feat-y.md') $claude 'Write'))
 $otherRepo = New-TestRepo $t 'other-proj'
 Check "another repo's STATE-<slug>.md is not this guard's (silent)" (Test-Silent (Edit-File (Join-Path $otherRepo 'STATE-feat-z.md') $claude 'Write'))
