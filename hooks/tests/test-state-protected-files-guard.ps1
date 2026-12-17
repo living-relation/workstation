@@ -45,6 +45,13 @@ Check 'deliverable_lock unlock without a phrase still asks' (Test-Asks (Run-Shel
 Check 'deliverable_lock verify is silent' (Test-Silent (Run-Shell 'python scripts/state/deliverable_lock.py verify' $claude))
 Check 'other shell command is silent' (Test-Silent (Run-Shell 'git status' $claude))
 
+Check 'unlock split with a backslash line asks' (Test-Asks (Run-Shell "python deliverable_lock.py \`n  unlock docs/out.txt" $claude))
+$r = Invoke-StateHook $hook @{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; cwd = $repo; tool_input = @{ command = "python deliverable_lock.py ```n  unlock docs/out.txt" } } $claude
+Check 'unlock split with a PowerShell backtick line asks' (Test-Asks $r)
+Check 'unlock inside bash -c asks' (Test-Asks (Run-Shell "bash -c 'python deliverable_lock.py unlock docs/out.txt'" $claude))
+Check 'a commit message about unlock is silent' (Test-Silent (Run-Shell 'git commit -m "docs: how deliverable_lock unlock works"' $claude))
+Check 'a search for the unlock command is silent' (Test-Silent (Run-Shell 'grep -rn "deliverable_lock.py unlock" docs/' $claude))
+
 Check "other branch's STATE-<slug>.md is denied" (Test-Denies (Edit-File (Join-Path $project 'STATE-feat-y.md') $claude 'Write'))
 $otherRepo = New-TestRepo $t 'other-proj'
 Check "another repo's STATE-<slug>.md is not this guard's (silent)" (Test-Silent (Edit-File (Join-Path $otherRepo 'STATE-feat-z.md') $claude 'Write'))
