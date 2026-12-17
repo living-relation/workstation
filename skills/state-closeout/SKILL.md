@@ -30,7 +30,7 @@ Live state lives in the repo (decision 2026-11-22). `python <workstation>/script
 | DECISIONS, `.claude/rules/`, SPEC, data | the repo, where the router's role table says | the repo, by PR |
 | preference, machine-fact and gotcha notes | the store's `<project>/INDEX.md` | anyone, signed; never project status |
 
-Write only your own STATE file. The root STATE's `Branch_States` line is generated from every branch's `STATE-<slug>.md` (`state_manager.py branches` reads pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md` and unpushed ones from each worktree): it reads `generated`, or the coordinator pastes that output; never type the list by hand. A worker never edits the root STATE, the router, SPEC or DECISIONS unless its brief says so. It appends findings to BACKLOG and reports.
+Write only your own STATE file. The root STATE's `Branch_States` line is generated from every branch's `STATE-<slug>.md` (`state_manager.py branches` reads pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md` and unpushed ones from each worktree): it reads `generated`, or the coordinator pastes that output; never type the list by hand. A worker never edits the root STATE, the router, SPEC or DECISIONS unless its brief says so; the one exception is pr-closeout's last commit on a PR, which rewrites the trunk `STATE.md` (D-2026-12-12-state-fresh-gate; ask first if a guard or rule says so). It appends findings to BACKLOG and reports.
 
 ## The seven tags
 | Tag | Means | Goes to |
@@ -67,7 +67,7 @@ If nothing fits, ask the user. Do not guess.
 4. **Check nothing was lost.** Every line that is not `[DONE]` now lives in exactly one home. For a big move, run `python <workstation>/scripts/state/move_integrity.py --before <copy> --after <files>`.
 5. **Rewrite STATE** (overwrite, never append) to the schema below. Add `(carried 1)` to a `[NEXT]` line kept from the last run.
 6. **Lint:** `python <workstation>/scripts/state/state_lint.py <file>`. Exit 2: fix it and run it again.
-7. **Commit** your STATE file, `BACKLOG.md` and the repo homes (DECISIONS, rules, SPEC, data) on the branch, following the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, the hooks, and CI. Never commit to the trunk directly; the root `STATE.md` changes through the coordinator's PR.
+7. **Commit** your STATE file, `BACKLOG.md` and the repo homes (DECISIONS, rules, SPEC, data) on the branch, following the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, the hooks, and CI. Never commit to the trunk directly; the root `STATE.md` changes only through a PR: the coordinator's, or the last commit pr-closeout adds to a PR.
 8. **Report** in a few lines: what moved where (counts per home), the STATE line count, and the lint result.
 
 ## Mode `handoff`
@@ -114,7 +114,7 @@ Updated: <YYYY-MM-DD> -- <agent>
 Optional Pointers lines (root STATE only): `- Last_Cleanup:`, `- Kept_Branches:`, `- Question_Counter:`. Any other Pointers key fails `state_lint.py`.
 
 ## Before merge: archive the state file
-pr-closeout's last commit on a branch archives the state file: `python <workstation>/scripts/state/state_manager.py archive-branch` runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`; commit and push it. The `state-files-gate` CI check blocks a PR into the trunk that still has a top-level `STATE-*.md`.
+pr-closeout's last commit on a branch archives the state file: `python <workstation>/scripts/state/state_manager.py archive-branch` runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`; commit and push it. The `state-files-gate` CI check blocks a PR into the trunk that still has a top-level `STATE-*.md`. The same last commit rewrites the trunk `STATE.md` (pr-closeout step 6); the `state-fresh` CI check blocks a code PR that leaves it unchanged.
 
 ## Store unreachable (PC offline, cloud session)
 Live state is in the repo, so close out as usual on the branch. Only notes are missing: put a new preference or fact note you would save in the final reply under "notes to save". Never create a store anywhere else.

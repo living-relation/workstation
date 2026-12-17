@@ -22,7 +22,7 @@ function Get-RulesProjectsRoot {
   if (-not $env:LOCALAPPDATA) { return $null }
   $cfg = Join-Path (Join-Path $env:LOCALAPPDATA 'Workstation') 'workstation.json'
   if (-not (Test-Path -LiteralPath $cfg -PathType Leaf)) { return $null }
-  try { $root = [string](Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json).projectsRoot } catch { return $null }
+  try { $root = [string](Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json).projectsRoot } catch { return $null }
   if (-not $root) { return $null }
   return $root.TrimEnd('\', '/')
 }

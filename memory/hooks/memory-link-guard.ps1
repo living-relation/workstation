@@ -39,7 +39,7 @@ function Expand-UserPath([string]$p) {
 # One stdin read: SessionStart (cwd) and PreToolUse Write/Edit (file_path + content).
 $hookIn = $null
 if ([Console]::IsInputRedirected) {
-  $rawIn = [Console]::In.ReadToEnd()
+  $rawIn = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd()
   if ($rawIn) { try { $hookIn = $rawIn | ConvertFrom-Json } catch { } }
 }
 # Cursor preToolUse: collect messages (sent to stderr) so stdout is only the one JSON allow line.
@@ -101,7 +101,7 @@ function Test-ProgressNote([string]$NotePath, [string]$Text) {
 # Link: the folder Claude Code reads for auto memory.
 $link = $null
 $userSettings = $null
-try { $userSettings = Get-Content -LiteralPath (Join-Path $claudeDir 'settings.json') -Raw | ConvertFrom-Json } catch { }
+try { $userSettings = Get-Content -LiteralPath (Join-Path $claudeDir 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
 if ($userSettings) { try { $link = Expand-UserPath ([string]$userSettings.autoMemoryDirectory) } catch { } }
 
 # Plugin copy: stay out of the way of an older wired copy, and stay silent on a PC with no memory setup.
@@ -123,7 +123,7 @@ $home_ = $null
 $storeOverride = $false
 if ("$env:WORKSTATION_MEMORY_STORE".Trim()) { $home_ = Expand-UserPath $env:WORKSTATION_MEMORY_STORE; $storeOverride = $true }
 $cfg = Join-Path $claudeDir 'hooks\memory-link-guard.config.json'
-if (-not $home_ -and (Test-Path -LiteralPath $cfg)) { try { $home_ = Expand-UserPath ((Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json).storePath) } catch { } }
+if (-not $home_ -and (Test-Path -LiteralPath $cfg)) { try { $home_ = Expand-UserPath ((Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json).storePath) } catch { } }
 if (-not $home_ -and $link) {
   $li = Get-Item -LiteralPath $link -Force
   if ($li -and $li.LinkType) { $home_ = Expand-UserPath (@($li.Target)[0]) }
@@ -220,7 +220,7 @@ try {
         # Use the main repo, so worktree sessions share the parent's memory folder
         # (matches Claude Code: all worktrees of a repo share one auto memory directory).
         if (Test-Path -LiteralPath $g -PathType Leaf) {
-          $gd = ((Get-Content -LiteralPath $g -TotalCount 1) -replace '^gitdir:\s*', '').Trim()
+          $gd = ((Get-Content -LiteralPath $g -TotalCount 1 -Encoding UTF8) -replace '^gitdir:\s*', '').Trim()
           if ($gd) {
             if (-not [IO.Path]::IsPathRooted($gd)) { $gd = Join-Path $d $gd }
             $gd = [IO.Path]::GetFullPath(($gd -replace '[\\/]', $sep))

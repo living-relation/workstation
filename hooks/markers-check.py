@@ -40,7 +40,8 @@ def _json(p: Path) -> dict:
 def _git_root(cwd: Path) -> Path | None:
     try:
         out = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True, timeout=5).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=5).stdout.strip()
     except Exception:
         return None
     return Path(out) if out else None
@@ -56,7 +57,8 @@ def _profile(root: Path) -> Path:
         return p
     try:
         sub = subprocess.run(["git", "-C", str(root), "config", "--get", "workstation.stateDir"],
-                             capture_output=True, text=True, timeout=5).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=5).stdout.strip()
     except Exception:
         sub = ""
     if sub and not Path(sub).is_absolute() and ".." not in Path(sub).parts:
