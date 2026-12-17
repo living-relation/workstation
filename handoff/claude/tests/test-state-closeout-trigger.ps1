@@ -2,6 +2,7 @@
 # state-closeout (closeout mode), not agent-handoff-pack; below the threshold they stay quiet; the
 # PreCompact keeps no transcript copy. Temp fake profile only. Usage: powershell -NoProfile -File <this>
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $guard = Join-Path $PSScriptRoot '..\context-guard.ps1'
 $cursorHook = Join-Path $PSScriptRoot '..\..\cursor\handoff-at-80.py'
 $t = Join-Path ([IO.Path]::GetTempPath()) ("closeout-" + [guid]::NewGuid().ToString('N').Substring(0, 8))

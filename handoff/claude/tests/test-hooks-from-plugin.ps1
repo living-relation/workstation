@@ -6,6 +6,7 @@
 # - the Cursor handoff is armed by default unless the disarmed file exists.
 # Temp fake profiles only. Usage: powershell -NoProfile -ExecutionPolicy Bypass -File <this>
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $here = $PSScriptRoot
 $ctx = Join-Path $here '..\context-guard.ps1'
 $nudge = Join-Path $here '..\pr-closeout-nudge.ps1'

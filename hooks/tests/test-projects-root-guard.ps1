@@ -2,6 +2,7 @@
 # Temp folders only. Does not read or write a real projects root.
 # Usage: pwsh -NoProfile -File hooks/tests/test-projects-root-guard.ps1
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $rootDir = Join-Path $PSScriptRoot '..'
 $common = Join-Path $rootDir 'projects-root-common.ps1'
 $guard = Join-Path $rootDir 'projects-root-guard.ps1'

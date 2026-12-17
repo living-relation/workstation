@@ -2,6 +2,7 @@
 # one line {"permission":"allow"} (warnings go to stderr); under Claude Code allow paths stay silent
 # and warnings print as before. Runs in a temp fake profile; touches nothing real. Usage: pwsh -File <this>
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $hook = Join-Path $PSScriptRoot '..\memory-link-guard.ps1'
 $t = Join-Path ([IO.Path]::GetTempPath()) ("mlg-cur-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $store = Join-Path $t 'Projects\_claude\mem'
