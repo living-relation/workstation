@@ -15,7 +15,8 @@ The background pass looks at every Claude config folder on the PC (CLAUDE_CONFIG
 on in that config (its settings.json extraKnownMarketplaces entry first, then plugins/known_marketplaces.json) and
 a github or git source, it reads the catalog's newest commit with `git ls-remote <url> HEAD`. Each installed copy
 from that catalog whose plugin lives in the catalog repo itself (a relative source such as "./") and whose
-gitCommitSha differs is updated with `claude plugin update <plugin>@<catalog> --scope <scope>`, one process per
+gitCommitSha differs is updated: first `claude plugin marketplace update <catalog>` once per config (the update
+command trusts the local catalog copy), then `claude plugin update <plugin>@<catalog> --scope <scope>`, one process per
 copy, CLAUDE_CONFIG_DIR set to that config and, for project and local scope, run from that project folder.
 Skipped: copies pinned to a .claude/worktrees folder (old agent worktrees), project folders that no longer exist,
 catalogs with auto-update off, and plugins whose source is another repo. It only updates: it never installs,
@@ -203,20 +204,30 @@ def stale_rows(configs: list[Path], head_of=remote_head) -> tuple[list[dict], li
 
 # ---------- doing the update ----------
 
-def run_update(row: dict, exe: str) -> tuple[bool, str]:
+def _claude(exe: str, config: str, args: list[str], cwd: str) -> tuple[bool, str]:
     env = dict(os.environ)
-    env["CLAUDE_CONFIG_DIR"] = row["config"]
-    cmd = [exe, "plugin", "update", row["plugin"], "--scope", row["scope"]]
-    cwd = row["project"] if row["scope"] in ("project", "local") else str(Path.home())
+    env["CLAUDE_CONFIG_DIR"] = config
     try:
-        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=UPDATE_TIMEOUT_S,
-                           stdin=subprocess.DEVNULL, creationflags=_no_window())
-        out = " ".join((r.stdout + " " + r.stderr).split())[:300]
+        r = subprocess.run([exe] + args, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=UPDATE_TIMEOUT_S, stdin=subprocess.DEVNULL,
+                           creationflags=_no_window())
+        out = " ".join(((r.stdout or "") + " " + (r.stderr or "")).split())[:300]
         return r.returncode == 0, out
     except subprocess.TimeoutExpired:
         return False, "timed out after %d s" % UPDATE_TIMEOUT_S
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)[:300]
+
+
+def refresh_catalog(config: str, catalog: str, exe: str) -> tuple[bool, str]:
+    """`claude plugin update` trusts the config's local catalog copy and says "already at the latest version" when
+    that copy is behind (seen on a PC, 2026-12-16), so the catalog is refreshed first, once per config."""
+    return _claude(exe, config, ["plugin", "marketplace", "update", catalog], str(Path.home()))
+
+
+def run_update(row: dict, exe: str) -> tuple[bool, str]:
+    cwd = row["project"] if row["scope"] in ("project", "local") else str(Path.home())
+    return _claude(exe, row["config"], ["plugin", "update", row["plugin"], "--scope", row["scope"]], cwd)
 
 
 def now_sha(row: dict) -> str:
@@ -255,7 +266,7 @@ def _lock(folder: Path) -> bool:
 
 
 def background_pass(folder: Path, dry_run: bool = False, exe: str | None = None, head_of=remote_head,
-                    configs: list[Path] | None = None, update=run_update) -> dict:
+                    configs: list[Path] | None = None, update=run_update, refresh=refresh_catalog) -> dict:
     exe = exe or claude_exe()
     rows, notes = stale_rows(configs if configs is not None else config_dirs(), head_of)
     if dry_run:
@@ -268,7 +279,14 @@ def background_pass(folder: Path, dry_run: bool = False, exe: str | None = None,
             print("nothing to update")
         return {"rows": rows, "notes": notes}
     results = []
+    refreshed: dict[tuple[str, str], str] = {}
     for r in rows:
+        key = (r["config"], r["plugin"].rsplit("@", 1)[1])
+        if exe and key not in refreshed:
+            ok_r, out_r = refresh(key[0], key[1], exe)
+            refreshed[key] = "" if ok_r else out_r
+            if not ok_r:
+                notes.append("%s: catalog refresh in %s failed: %s" % (key[1], Path(key[0]).name, out_r))
         ok, out = update(r, exe) if exe else (False, "claude not on PATH")
         got = now_sha(r)
         ok = ok and got == r["want"]

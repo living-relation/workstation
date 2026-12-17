@@ -104,8 +104,11 @@ class Pass(Base):
             write(cfg / "plugins" / "installed_plugins.json", data)
             return True, "ok"
 
-        state = pa.background_pass(folder, exe="claude", head_of=lambda url: NEW, configs=[cfg], update=fake_update)
+        refreshes = []
+        state = pa.background_pass(folder, exe="claude", head_of=lambda url: NEW, configs=[cfg], update=fake_update,
+                                   refresh=lambda c, cat, exe: refreshes.append((c, cat)) or (True, ""))
         self.assertEqual(len(seen), 2)
+        self.assertEqual(refreshes, [(str(cfg), "cat")], "catalog refreshed once per config, before updating")
         self.assertTrue(all(x["ok"] for x in state["updated"]))
         note = pa.pending_note(folder)
         self.assertIn("updated core@cat", note)
@@ -118,7 +121,7 @@ class Pass(Base):
         folder.mkdir()
         cfg = self.config(".claude", {"core@cat": [{"scope": "user", "gitCommitSha": OLD}]})
         pa.background_pass(folder, exe="claude", head_of=lambda url: NEW, configs=[cfg],
-                           update=lambda row, exe: (False, "boom"))
+                           update=lambda row, exe: (False, "boom"), refresh=lambda c, cat, exe: (True, ""))
         note = pa.pending_note(folder)
         self.assertIn("FAILED core@cat", note)
         self.assertIn("boom", note)
