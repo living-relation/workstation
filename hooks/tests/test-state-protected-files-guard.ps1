@@ -83,6 +83,9 @@ $ownState = Join-Path $project 'STATE-feat-x.md'
 $hadOwn = Test-Path -LiteralPath $ownState
 if ($hadOwn) { $ownText = [IO.File]::ReadAllText($ownState); Remove-Item -LiteralPath $ownState }
 Check 'branch session, own state file gone but not archived: root STATE.md still asks' (Test-Asks (Edit-File (Join-Path $project 'STATE.md') $claude))
+Write-TestFile (Join-Path $project 'archives\STATE-feat-x-more-20261217.md') "archived`n"
+Check "another branch's archive with a longer slug: root STATE.md still asks" (Test-Asks (Edit-File (Join-Path $project 'STATE.md') $claude))
+Remove-Item -LiteralPath (Join-Path $project 'archives\STATE-feat-x-more-20261217.md')
 Write-TestFile (Join-Path $project 'archives\STATE-feat-x-20261217.md') "archived`n"
 Check 'pr-closeout last commit (own state archived): root STATE.md is allowed' (Test-Silent (Edit-File (Join-Path $project 'STATE.md') $claude))
 Remove-Item -LiteralPath (Join-Path $project 'archives\STATE-feat-x-20261217.md')

@@ -224,7 +224,9 @@ function Find-RootStateFromBranch {
   if (-not (Test-Path -LiteralPath ([string]$info.state_file))) {
     $slug = [IO.Path]::GetFileNameWithoutExtension($mine) -replace '^(?i)STATE-', ''
     $arch = Join-Path ([string]$info.state_dir) 'archives'
-    if (@(Get-ChildItem -LiteralPath $arch -Filter "STATE-$slug-*.md" -File -ErrorAction SilentlyContinue).Count -gt 0) { return $null }
+    # exact slug: STATE-<slug>-<yyyymmdd>[-n].md, so branch 'feat' does not match the archive of 'feat/x'
+    $own = '^STATE-' + [regex]::Escape($slug) + '-\d{8}(-\d+)?\.md$'
+    if (@(Get-ChildItem -LiteralPath $arch -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $own }).Count -gt 0) { return $null }
   }
   return "$FullPath is the project's root STATE, owned by the coordinator. This session (branch '$($info.branch)') writes $mine; ask before touching the root STATE"
 }
