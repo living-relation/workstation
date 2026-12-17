@@ -86,6 +86,16 @@ function Get-TranscriptUsage([string]$Path) {
     } finally { $fs.Dispose() }
 }
 
+# False only when the folder is known and neither it nor a parent has .git or STATE.md (a "No folder" chat).
+function Test-HasRepo([string]$Dir) {
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) { return $true }
+    while ($Dir) {
+        if ((Test-Path -LiteralPath (Join-Path $Dir '.git')) -or (Test-Path -LiteralPath (Join-Path $Dir 'STATE.md'))) { return $true }
+        $Dir = Split-Path $Dir -Parent
+    }
+    return $false
+}
+
 $root  = Join-Path $claudeDir 'compaction-backups'
 $state = Join-Path $root '.state'
 New-Item -ItemType Directory -Force -Path $state | Out-Null
@@ -118,9 +128,10 @@ switch ($Mode) {
         if ([int]$used -lt [int]$trigger) { exit 0 }
         $pct = "$([int]([int]$used / 1000))K tokens"
         New-Item -ItemType File -Force -Path $fired | Out-Null
+        $noRepo = "CONTEXT PRESSURE: context is at $pct, near the compaction point. This chat's folder is not a git repo. If the work was in a repo, run the state-closeout skill there. If there is no repo, do not create STATE or BACKLOG files and do not commit: put lasting notes in the memory store and end with a paste-ready resume block (state-closeout handoff mode). Do not start new project work."
         @{
             decision = 'block'
-            reason   = "CONTEXT PRESSURE: context is at $pct, near the compaction point. Invoke the state-closeout skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit finished repo work on the task branch first. Do not push to main. Do not start new project work."
+            reason   = if (-not (Test-HasRepo ([string]$in.cwd))) { $noRepo } else { "CONTEXT PRESSURE: context is at $pct, near the compaction point. Invoke the state-closeout skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit finished repo work on the task branch first. Do not push to main. Do not start new project work." }
         } | ConvertTo-Json -Compress
         exit 0
     }

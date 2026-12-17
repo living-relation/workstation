@@ -79,6 +79,19 @@ def creates_pull_request(command, shell="any"):
     return False
 
 
+CONTEXT_REASON_NO_REPO = (
+    "CONTEXT PRESSURE: context is at {used}K tokens, near the compaction point. This chat's folder is not a git repo. If the work was in a repo, run the state-closeout skill there. If there is no repo, do not create STATE or BACKLOG files and do not commit: put lasting notes in the memory store and end with a paste-ready resume block (state-closeout handoff mode). Do not start new project work."
+)
+
+
+def has_repo(folder):
+    """False only when the folder is known and neither it nor a parent has .git or STATE.md."""
+    if not folder or not os.path.isdir(folder):
+        return True
+    path = Path(folder).resolve()
+    return any((p / ".git").exists() or (p / "STATE.md").exists() for p in (path, *path.parents))
+
+
 def read_payload(text):
     if not text.strip():
         return {}
@@ -239,7 +252,7 @@ def context_guard(payload, out):
         return 0
     state.mkdir(parents=True, exist_ok=True)
     fired.touch()
-    out.write(json.dumps({"decision": "block", "reason": CONTEXT_REASON.format(used=int(found[0] / 1000))}) + "\n")
+    out.write(json.dumps({"decision": "block", "reason": (CONTEXT_REASON if has_repo(payload.get("cwd")) else CONTEXT_REASON_NO_REPO).format(used=int(found[0] / 1000))}) + "\n")
     return 0
 
 
