@@ -5,6 +5,7 @@ repos only; nothing reaches the network.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -20,6 +21,13 @@ HOOK = ROOT / "hooks" / "pr-ci-guard.py"
 LAUNCHER = ROOT / "hooks" / "run-py.sh"
 TEMPLATE = ROOT / "skills" / "git-checker" / "hooks" / "pr-base-watch.yml"
 OWN_COPY = ROOT / ".github" / "workflows" / "pr-base-watch.yml"
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("pr_ci_guard", HOOK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 FAKE_GH = textwrap.dedent('''
     import json, os, subprocess, sys
@@ -272,6 +280,19 @@ class MergeMode(GuardBase):
         self.assertIn("Merge conflict", err)
         code, _, _ = self.merge(f"gh pr merge {N} -R {O}/{R} --squash")
         self.assertEqual(code, 2)
+
+    def test_a_mention_of_merge_is_not_a_merge(self):
+        guard = load_guard()
+        for command in ('git commit -m "docs: run gh pr merge later"', 'grep -rn "gh pr merge" docs/',
+                        "echo gh pr merge"):
+            self.assertEqual(guard.merge_targets({"tool_name": "Bash", "tool_input": {"command": command}}), [],
+                             command)
+
+    def test_repo_option_before_pr_merge_is_a_merge(self):
+        guard = load_guard()
+        for command, want in ((f"gh -R {O}/{R} pr merge {N}", (O, R, N)), (f"gh.exe pr merge {N}", ("", "", N))):
+            got = guard.merge_targets({"tool_name": "PowerShell", "tool_input": {"command": command}})
+            self.assertEqual(got, [want], command)
 
     def test_github_mcp_merge_tool(self):
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))

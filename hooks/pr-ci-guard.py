@@ -395,7 +395,6 @@ def run_stop(payload: dict) -> int:
 
 MERGE_API = re.compile(r"repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pulls/(\d+)/merge(?![\w/-])")
 PUT_FLAG = re.compile(r"(?:-X\s*|--method[=\s]+)['\"]?PUT\b", re.IGNORECASE)
-GH_PR_MERGE = re.compile(r"\bgh\s+pr\s+merge\b([^;&|\n]*)")
 
 
 SQUASH_OR_REBASE = re.compile(r"merge_method[=\s'\"]+(squash|rebase)|--(squash|rebase)\b", re.IGNORECASE)
@@ -418,17 +417,37 @@ def merge_targets(payload: dict) -> list[tuple[str, str, int | None]]:
         except (KeyError, TypeError, ValueError):
             return []
     cmd = str(ti.get("command") or "")
+    # Judge what each command in the line runs, so the words inside a commit message or a search do not count.
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import shell_words
+
     out: list[tuple[str, str, int | None]] = []
-    if PUT_FLAG.search(cmd):
-        out.extend((m.group(1), m.group(2), int(m.group(3))) for m in MERGE_API.finditer(cmd))
-    for m in GH_PR_MERGE.finditer(cmd):
-        args = m.group(1)
-        rm = re.search(r"(?:-R|--repo)[=\s]+['\"]?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", args)
-        nm = re.search(r"(?:^|\s)#?(\d+)(?=\s|$)", args)
-        if rm:
-            out.append((rm.group(1), rm.group(2), int(nm.group(1)) if nm else None))
+    for c in shell_words.commands(cmd, shell_words.shell_kind(tool)):
+        words = [c.name, *c.args]
+        if c.name in ("gh", "curl", "invoke-restmethod", "irm", "invoke-webrequest", "iwr"):
+            text = " ".join(words)
+            if PUT_FLAG.search(text) or re.search(r"(?i)\s-method\s+PUT\b", text):
+                out.extend((m.group(1), m.group(2), int(m.group(3))) for m in MERGE_API.finditer(text))
+        if c.name != "gh":
+            continue
+        repo, rest, args = None, [], iter(c.args)
+        for word in args:
+            if word in ("-R", "--repo"):
+                repo = next(args, "")
+            elif word.startswith("--repo=") or (word.startswith("-R") and len(word) > 2):
+                repo = word.split("=", 1)[1] if word.startswith("--") else word[2:].lstrip("=")
+            else:
+                rest.append(word)
+        if rest[:2] != ["pr", "merge"]:
+            continue
+        number = next((int(w.lstrip("#")) for w in rest[2:] if re.fullmatch(r"#?\d+", w)), None)
+        owner_repo = (repo or "").split("/")[-2:]
+        if len(owner_repo) == 2:
+            out.append((owner_repo[0], owner_repo[1], number))
         else:
-            out.append(("", "", int(nm.group(1)) if nm else None))
+            out.append(("", "", number))
     return out
 
 
