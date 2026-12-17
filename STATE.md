@@ -6,7 +6,7 @@ Updated: 2026-12-17 -- Claude (stop and start hook fixes: context handoff on 1M 
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths.
-- Spec_Ref: DECISIONS.md D-2026-12-16-pr-watch
+- Spec_Ref: DECISIONS.md D-2026-12-17-stop-hook-fixes
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-17 -- Claude (stop and start hook fixes: context handoff on 1M 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-16-pr-watch
+- Latest_ADR: D-2026-12-17-stop-hook-fixes
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
