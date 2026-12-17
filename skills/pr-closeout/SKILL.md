@@ -84,11 +84,13 @@ hygiene, and reports in a few lines. Any repo.
    counts as short-lived. An integration branch is never deleted; it is refreshed and reused. Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
-   - state: what moved where (or "no change"), with the commit, and the STATE lint result
+   - state: what moved where (or "no change"), and the STATE lint result
    - memory: the notes added or updated (or "none")
    - checks: pass/fail
    - the full PR link
    - anything left for the user (a conflict between rules, a decision, a SPEC/data yes)
+   Write it in plain words (`plain-reporting:v1`, D-2026-12-17-plain-reporting): say what the PR does for users
+   and what changed in the app or system, not file, function or table names or commit hashes. The PR link is fine.
 
 ## Where it runs
 One skill file for every agent. The workstation-core plugin runs `handoff/claude/pr-closeout-nudge.ps1`

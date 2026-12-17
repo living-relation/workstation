@@ -713,3 +713,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - `hooks/pr-ci-guard.py` Stop: no cap on child repos, every worktree's branch is checked, and a time budget (`WORKSTATION_PR_GUARD_BUDGET`, default 40 s) keeps it under the 60 s hook timeout.
 - **Rejected:** a separate Cursor `.mdc` copy (two copies drift, as in D-2026-12-15-plugin-problems-report); having the Stop hook start the watch itself (hooks cannot call session tools); always merging when green (repos on trust rung 1 leave merging to the owner).
 - **Reopen if:** Claude Code renames the PR-monitor tools, or a projects root grows past what the 40 s budget covers.
+
+## D-2026-12-17-plain-reporting: plain reporting to the owner, no code jargon
+- **Status:** accepted, 2026-12-17 (owner's rule request: "Plain reporting, no code jargon", for every repo and every report to the owner).
+- **Source:** project thread "Add plain reporting rule to workstation-core", 2026-12-17.
+- **Context:** the concise skill already asked for plain words, but only while concise mode is on, and nothing told agents to leave code names out of replies, PR summaries and handoffs. Reports kept naming files, functions, tables and commits the owner does not read.
+- **Decision:**
+  - `memory/templates/plain-reporting.md` (marker `plain-reporting:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (Claude Code, Cursor, cloud, claude.ai project threads), next to the other injected rules. Audience: an educated superior who doesn't read code. Say what changed in the app or system and why it matters; leave out function, file, table and column names, migration numbers, RPC, schema, commit hashes and stack traces; define an unavoidable technical word in one line; talk in screens, buttons, who can see or do what, test vs live server and saved data; PR links are fine, described by what they do for users. Applies to chat replies, PR summaries meant for the owner, status reports and handoffs.
+  - The concise skill's writing rules, the pr-closeout report and the state-closeout handoff point to it. Commit messages, code and agent-read files (STATE, DECISIONS, rules, the handoff block itself) keep exact names.
+- **Rejected:** putting it only in the concise skill (it is off in most sessions); a separate Cursor `.mdc` copy (two copies drift, as in D-2026-12-15-plugin-problems-report).
+- **Reopen if:** the owner wants code-level detail back in reports.

@@ -8,7 +8,8 @@ Every script and its test is listed in `automation.yml`.
 Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-global-memory-section.md`; Cursor:
 `claude-shared-memory.mdc` without its front matter), the question rule (`questions.md`) and the plugin-problems rule
 (`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report) and the PR-watch rule
-(`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch)
+(`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch) and the plain-reporting rule
+(`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). A sandbox without PowerShell (likely Linux, such as a cloud session) cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
