@@ -48,7 +48,10 @@ Set-Content (Join-Path $p.Link 'hidden.md') 'hidden note'
 (Get-Item (Join-Path $p.Link 'hidden.md')).Attributes = 'Hidden'
 $out = Run $p @{ hook_event_name = 'SessionStart'; cwd = $p.Home }
 Check 'notes move into the store' ((Test-Path (Join-Path $p.Store 'demo\n.md')) -and (Test-Path (Join-Path $p.Store 'hidden.md') ))
-Check 'the folder becomes a junction' ((Get-Item -LiteralPath $p.Link -Force).LinkType -eq 'Junction')
+# Junctions exist only on Windows; on Linux (CI) New-Item -ItemType Junction cannot make one, so skip that check there.
+if ($env:OS -eq 'Windows_NT') {
+  Check 'the folder becomes a junction' ((Get-Item -LiteralPath $p.Link -Force -ErrorAction SilentlyContinue).LinkType -eq 'Junction')
+} else { 'SKIP the folder becomes a junction (no junctions on this OS)' }
 
 $out = Run $p @{ hook_event_name = 'PreToolUse'; tool_name = 'Write'; cwd = $p.Home; tool_input = @{ file_path = (Join-Path $p.Store 'demo\STATE.md'); content = 'x' } }
 $o = $null; try { $o = $out | ConvertFrom-Json } catch { }
