@@ -1,5 +1,7 @@
 # Keeps Claude Code's memory folder pointed at the one shared store.
 # Silent when everything is fine under Claude Code (silence keeps its normal permission prompts).
+# Claude Code adds plain PreToolUse output to nothing the agent reads, so on PreToolUse the messages go out as
+# hookSpecificOutput.additionalContext (no permission decision). SessionStart output is plain text.
 # Under Cursor (CURSOR_VERSION set) a preToolUse run prints exactly one line, {"permission":"allow"},
 # because Cursor blocks the edit when a hook prints nothing; its messages go to stderr instead. Never deletes notes.
 # Also warns (never blocks, moves or deletes) when a write to the store is live state or looks like
@@ -44,14 +46,19 @@ if ([Console]::IsInputRedirected) {
 }
 # Cursor preToolUse: collect messages (sent to stderr) so stdout is only the one JSON allow line.
 $cursorPre = [bool]($env:CURSOR_VERSION -and $hookIn -and (("$($hookIn.hook_event_name)" -match '(?i)^preToolUse$') -or (-not "$($hookIn.hook_event_name)" -and $hookIn.tool_name)))
+$claudePre = [bool](-not $cursorPre -and $hookIn -and "$($hookIn.hook_event_name)" -eq 'PreToolUse')
 $script:hookMsgs = New-Object Collections.Generic.List[string]
-if ($cursorPre) {
+if ($cursorPre -or $claudePre) {
   function Write-Output { param([Parameter(ValueFromRemainingArguments = $true)]$InputObject) foreach ($x in $InputObject) { $script:hookMsgs.Add([string]$x) } }
 }
 function Exit-Hook {
   if ($cursorPre) {
     foreach ($m in $script:hookMsgs) { [Console]::Error.WriteLine($m) }
     [Console]::Out.WriteLine('{"permission":"allow"}')
+  } elseif ($claudePre -and $script:hookMsgs.Count) {
+    $text = $script:hookMsgs -join "`n"
+    $obj = [ordered]@{ systemMessage = $text; hookSpecificOutput = [ordered]@{ hookEventName = 'PreToolUse'; additionalContext = $text } }
+    [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 5))
   }
   exit 0
 }
@@ -174,19 +181,37 @@ if (-not $linkOk -and -not $sameAsStore -and -not $storeOverride) {
 $msg = @()
 if ($item -and -not $item.LinkType) {
   # A real folder appeared (an app recreated it). Move its notes into the shared store, never overwrite.
+  # A note leaves this folder only by being moved (or as an identical copy of the store's); if any move
+  # fails, the folder stays as it is and no junction is made.
   $base = (Get-Item -LiteralPath $link -Force).FullName.TrimEnd('\')
-  foreach ($f in Get-ChildItem -LiteralPath $base -File -Recurse) {
+  $kept = @()
+  foreach ($f in Get-ChildItem -LiteralPath $base -File -Recurse -Force) {
     $rel = $f.FullName.Substring($base.Length).TrimStart('\')
     $dest = Join-Path $home_ $rel
-    if (Test-Path -LiteralPath $dest) {
-      if ((Get-FileHash -LiteralPath $dest).Hash -eq (Get-FileHash -LiteralPath $f.FullName).Hash) { continue }
-      $dest = [IO.Path]::ChangeExtension($dest, ".conflict-$(Get-Date -Format yyyyMMddHHmmss)" + [IO.Path]::GetExtension($dest))
-      $msg += "kept a conflicting copy: $dest"
-    }
-    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-    Move-Item -LiteralPath $f.FullName -Destination $dest
+    try {
+      if (Test-Path -LiteralPath $dest -PathType Leaf) {
+        if ((Get-FileHash -LiteralPath $dest -ErrorAction Stop).Hash -eq (Get-FileHash -LiteralPath $f.FullName -ErrorAction Stop).Hash) {
+          Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+          continue
+        }
+        $dest = [IO.Path]::ChangeExtension($dest, ".conflict-$(Get-Date -Format yyyyMMddHHmmss)" + [IO.Path]::GetExtension($dest))
+        $msg += "kept a conflicting copy: $dest"
+      }
+      New-Item -ItemType Directory -Force -Path (Split-Path $dest) -ErrorAction Stop | Out-Null
+      Move-Item -LiteralPath $f.FullName -Destination $dest -ErrorAction Stop
+    } catch { $kept += $f.FullName }
   }
-  Remove-Item -LiteralPath $link -Recurse -Force
+  # Delete only empty folders, deepest first; Directory.Delete refuses a folder that still has anything in it.
+  if (-not $kept.Count) {
+    $dirs = @(Get-ChildItem -LiteralPath $base -Directory -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending)
+    foreach ($d in $dirs) { try { [IO.Directory]::Delete($d.FullName) } catch { } }
+    try { [IO.Directory]::Delete($base) } catch { }
+  }
+  if (Test-Path -LiteralPath $link) {
+    if (-not $kept.Count) { $kept = @($base) }
+    Write-Output ("MEMORY WARNING: could not move every note from $link into the shared store, so it was left in place and memory is NOT linked. Nothing was deleted. Move these by hand, then start a new session: " + ($kept -join '; '))
+    Exit-Hook
+  }
 } elseif ($item) {
   # A junction/link pointing somewhere else: remove only the link, never its target's contents.
   [IO.Directory]::Delete($link)
