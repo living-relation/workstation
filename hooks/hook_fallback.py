@@ -27,11 +27,6 @@ PLUGIN = HOOKS.parent
 THRESHOLD = 80
 HEADROOM = 40000
 
-PR_CREATE = re.compile(
-    r"(?is)\bgh\s+pr\s+create\b"
-    r"|\bgh\s+api\b(?=.*\brepos/[^\s/'\"]+/[^\s/'\"]+/pulls(?:[\s'\"?]|$))"
-    r"(?=.*(?:-X\s*['\"]?POST\b|--method[\s=]+['\"]?POST\b|\s-[fF]\s+['\"]?title=|--(?:raw-)?field[\s=]+['\"]?title=))"
-)
 PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 NUDGE = (
     "A pull request was just opened: {url}. Turn on CI auto-fix for it now, before anything else (the owner's standing rule: auto-fix every PR): in the desktop app call mcp__ccd_pr__bind_pr if get_status does not report this PR, then mcp__ccd_pr__set_monitor with auto_fix true; in a cloud session call subscribe_pr_activity. "
@@ -50,6 +45,38 @@ CONTEXT_REASON = (
     "STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit "
     "finished repo work on the task branch first. Do not push to main. Do not start new project work."
 )
+
+
+def creates_pull_request(command, shell="any"):
+    """A command in the line runs `gh pr create`/`new`, or a `gh api` POST to repos/<o>/<r>/pulls.
+
+    The same words inside a search or a message do not count. Same rule as handoff/claude/pr-closeout-nudge.ps1.
+    """
+    if not re.search(r"(?i)\bgh\b", command):
+        return False
+    if str(HOOKS) not in sys.path:
+        sys.path.insert(0, str(HOOKS))
+    import shell_words
+
+    for cmd in shell_words.commands(command, shell):
+        if cmd.name != "gh":
+            continue
+        words = []
+        args = iter(cmd.args)
+        for word in args:
+            if word in ("-R", "--repo", "--hostname"):
+                next(args, None)
+            elif not re.match(r"-R.|--(repo|hostname)=", word):
+                words.append(word)
+        if words[:1] == ["pr"] and words[1:2] in (["create"], ["new"]):
+            return True
+        if words[:1] == ["api"]:
+            rest = " " + " ".join(words[1:])
+            if re.search(r"(?i)\s/?repos/[^\s/]+/[^\s/]+/pulls(?=[\s?]|$)", rest) and re.search(
+                r"(?i)(\s(-X\s*|--method[\s=]+)POST\b|\s(-[fF]\s*|--(raw-)?field[\s=]+)title=)", rest
+            ):
+                return True
+    return False
 
 
 def read_payload(text):
@@ -222,7 +249,8 @@ def pr_closeout_nudge(payload, out):
     tool = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     if tool in ("Bash", "PowerShell"):
-        if not PR_CREATE.search(str(tool_input.get("command") or "")):
+        kind = {"Bash": "bash", "PowerShell": "powershell"}.get(tool, "any")
+        if not creates_pull_request(str(tool_input.get("command") or ""), kind):
             return 0
     elif not re.search(r"(?i)create_pull_request$", tool):
         return 0

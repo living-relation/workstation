@@ -56,7 +56,7 @@
         ]
       },
       {
-        "matcher": "*",
+        "matcher": "^(Bash|PowerShell)$|create_pull_request$",
         "hooks": [
           {
             "type": "command",

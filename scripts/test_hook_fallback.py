@@ -1,5 +1,6 @@
 """hooks/hook_fallback.py: the no-PowerShell Stop, PreCompact and PostToolUse hooks (cloud sessions)."""
 import io
+import importlib.util
 import json
 import os
 import shutil
@@ -39,6 +40,33 @@ def home(tmp_path, monkeypatch):
 
 
 # --- pr-closeout-nudge ---
+
+
+@pytest.mark.parametrize("command", [
+    'grep -rn "gh pr create" docs/',
+    'git log --grep="gh pr create"',
+    'echo "run gh pr create later"; gh pr view 7',
+])
+def test_pr_nudge_ignores_a_mention(command):
+    assert _hook_module().creates_pull_request(command, "bash") is False
+
+
+@pytest.mark.parametrize("command", [
+    "gh -R o/r pr create",
+    "gh pr new --fill",
+    "git push && gh pr create --fill",
+    "gh api repos/o/r/pulls -X POST -f title=T",
+])
+def test_pr_nudge_sees_a_create(command):
+    assert _hook_module().creates_pull_request(command, "bash") is True
+
+
+def _hook_module():
+    spec = importlib.util.spec_from_file_location("hook_fallback", ROOT / "hooks" / "hook_fallback.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 GOOD_RESPONSE = {"stdout": '{"html_url": "https://github.com/o/r/pull/12", "number": 12}'}
 
 

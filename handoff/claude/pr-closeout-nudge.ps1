@@ -31,10 +31,37 @@ $cursor = ($in.PSObject.Properties.Name -contains 'cursor_version') -or ($tool -
 # Claude sends tool_response (object); Cursor sends tool_output (a JSON string).
 $resp = if ($cursor) { "$($in.tool_output)" } else { $in.tool_response | ConvertTo-Json -Depth 6 -Compress }
 
+# True when a command in the line runs `gh pr create` (or `new`), or a `gh api` POST to repos/<o>/<r>/pulls
+# (cloud sessions; same rule as hooks/hook_fallback.py). The same words inside a search or a message do not count.
+function Test-CreatesPullRequest([string]$Command, [string]$Shell) {
+  if ($Command -notmatch '(?i)\bgh\b') { return $false }
+  . (Join-Path $PSScriptRoot '..\..\hooks\shell-words.ps1')
+  foreach ($c in (Get-ShellCommands $Command $Shell)) {
+    if ($c.Name -ne 'gh') { continue }
+    $words = New-Object 'System.Collections.Generic.List[string]'
+    $all = @($c.Args)
+    for ($k = 0; $k -lt $all.Count; $k++) {
+      $w = [string]$all[$k]
+      if ($w -ceq '-R' -or $w -ceq '--repo' -or $w -ceq '--hostname') { $k++; continue }
+      if ($w -cmatch '^(-R.+|--(repo|hostname)=)') { continue }
+      $words.Add($w)
+    }
+    if ($words.Count -ge 2 -and $words[0] -ceq 'pr' -and ($words[1] -ceq 'create' -or $words[1] -ceq 'new')) { return $true }
+    if ($words.Count -ge 2 -and $words[0] -ceq 'api') {
+      $rest = ' ' + (($words | Select-Object -Skip 1) -join ' ')
+      if ($rest -match '(?i)\s/?repos/[^\s/]+/[^\s/]+/pulls(?=[\s?]|$)' -and
+          $rest -match '(?i)(\s(-X\s*|--method[\s=]+)POST\b|\s(-[fF]\s*|--(raw-)?field[\s=]+)title=)') { return $true }
+    }
+  }
+  return $false
+}
+
 if ($tool -in 'Bash', 'PowerShell', 'Shell') {
-  # gh pr create, or gh api POST to repos/<owner>/<repo>/pulls (cloud sessions; same rule as hooks/hook_fallback.py).
-  $prCreate = '(?is)\bgh\s+pr\s+create\b|\bgh\s+api\b(?=.*\brepos/[^\s/''"]+/[^\s/''"]+/pulls(?:[\s''"?]|$))(?=.*(?:-X\s*[''"]?POST\b|--method[\s=]+[''"]?POST\b|\s-[fF]\s+[''"]?title=|--(?:raw-)?field[\s=]+[''"]?title=))'
-  if ("$($in.tool_input.command)" -notmatch $prCreate) { Exit-Quiet }
+  $command = "$($in.tool_input.command)"
+  $kind = if ($tool -eq 'Bash') { 'bash' } elseif ($tool -eq 'PowerShell') { 'powershell' } else { 'any' }
+  $creates = $false
+  try { $creates = Test-CreatesPullRequest $command $kind } catch { $creates = $command -match '(?i)\bgh\s+pr\s+create\b' }
+  if (-not $creates) { Exit-Quiet }
 } elseif ($tool -notmatch '(?i)create_pull_request$') { Exit-Quiet }
 
 $m = [regex]::Match("$resp", 'https://github\.com/[\w.-]+/[\w.-]+/pull/\d+')
