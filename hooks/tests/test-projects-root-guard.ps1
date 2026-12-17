@@ -92,6 +92,52 @@ Check 'absolute create under active is allowed' ([string]::IsNullOrEmpty($why))
 $why = Find-ProjectsRootViolation -Root 'C:\Users\alice\projects' -Text 'mkdir stuff' -Cwd '/c/Users/alice/projects' -Tool 'Shell'
 Check 'Shell relative create uses the user-profile root' ($why -match 'C:\\Users\\alice\\projects\\active')
 
+# --- judged by what a command creates, not by the words in it ---
+function Why([string]$Cmd, [string]$Cwd = 'C:\projects', [string]$Tool = 'Bash') { Find-ProjectsRootViolation -Root 'C:\projects' -Text $Cmd -Cwd $Cwd -Tool $Tool }
+$inProject = 'C:\projects\active\demo'
+foreach ($case in @(
+  @('cat AGENTS.md', 'C:\projects', 'Bash'),
+  @('git status 2>&1', 'C:\projects', 'Bash'),
+  @('ls /nope 2>/dev/null', 'C:\projects', 'Bash'),
+  @('Get-Content AGENTS.md 2>$null', 'C:\projects', 'PowerShell'),
+  @('grep -rn md active', 'C:\projects', 'Bash'),
+  @('python -c "print(1>0)"', 'C:\projects', 'Bash'),
+  @('git -C active/demo log --format="%an <%ae>"', 'C:\projects', 'Bash'),
+  @('cd active/demo && mkdir x', 'C:\projects', 'Bash'),
+  @('mkdir -p active/demo/x', 'C:\projects', 'Bash'),
+  @('Set-Location active\demo; New-Item x.txt', 'C:\projects', 'PowerShell'),
+  @('cp a.txt active/demo/', 'C:\projects', 'Bash'),
+  @('mkdir "$HOME/x"', 'C:\projects', 'Bash'),
+  @('cd "$REPO" && mkdir x', 'C:\projects', 'Bash'),
+  @('New-Item -Path (Join-Path $env:TEMP x)', 'C:\projects', 'PowerShell'),
+  @('mv C:/projects/stray.txt C:/projects/_archive/', 'C:\projects', 'Bash'),
+  @('Move-Item C:\projects\stray C:\projects\_archive\stray', $inProject, 'PowerShell'),
+  @('cat C:/projects/stray.txt > out.txt', $inProject, 'Bash'),
+  @('echo "mkdir junk" > notes.txt', $inProject, 'Bash'),
+  @('mkdir {a,b}', $inProject, 'Bash')
+)) { Check "allow $($case[0])" ([string]::IsNullOrEmpty((Why $case[0] $case[1] $case[2]))) }
+foreach ($case in @(
+  @('mkdir junk', 'C:\projects', 'Bash'),
+  @('echo hi > junk.txt', 'C:\projects', 'Bash'),
+  @('mkdir ../../junk', $inProject, 'Bash'),
+  @('cd ../.. && mkdir junk', $inProject, 'Bash'),
+  @('cp a.txt junk.txt', 'C:\projects', 'Bash'),
+  @('Copy-Item a b', 'C:\projects', 'PowerShell'),
+  @('mv x y', 'C:\projects', 'Bash'),
+  @('mv notes.md C:/projects', $inProject, 'Bash'),
+  @('mv notes.md C:/projects/', $inProject, 'Bash'),
+  @('New-Item -ItemType Directory -Path C:\projects\junk', $inProject, 'PowerShell'),
+  @('New-Item -Path C:\projects -Name junk -ItemType Directory', $inProject, 'PowerShell'),
+  @('Set-Content -Value x -Path C:\projects\junk.txt', $inProject, 'PowerShell'),
+  @('git clone https://example.invalid/o/junk.git', 'C:\projects', 'Bash'),
+  @('git -C C:/projects worktree add junk -b junk', $inProject, 'Bash'),
+  @('curl -o C:/projects/x.zip https://example.invalid/x', $inProject, 'Bash'),
+  @('bash -c "mkdir /c/projects/junk"', $inProject, 'Bash'),
+  @('mkdir "C:/projects/active stuff"', $inProject, 'Bash')
+)) { Check "deny $($case[0])" (-not [string]::IsNullOrEmpty((Why $case[0] $case[1] $case[2]))) }
+Check 'deny Write through ..' ((Find-ProjectsRootViolation -Root 'C:\projects' -Text 'C:\projects\active\..\junk\a.txt' -Tool 'Write') -match 'junk')
+Check 'deny Write to a folder name that only starts like an allowed one' ((Find-ProjectsRootViolation -Root 'C:\projects' -Text 'C:\projects\active stuff\a.txt' -Tool 'Write') -match 'active stuff')
+
 # --- process: allow, deny, missing root, env override ---
 $allowEnv = @{ WORKSTATION_PROJECTS_ROOT = $rootA; USERPROFILE = $profile }
 $r = Guard @{ tool_name = 'Write'; cwd = $rootA; tool_input = @{ file_path = (Join-Path $rootA 'active\demo.txt') } } $allowEnv
