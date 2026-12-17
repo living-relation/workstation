@@ -73,7 +73,8 @@ def profile_file(repo: Path) -> Path:
         return root
     try:
         out = subprocess.run(["git", "-C", str(repo), "config", "--get", "workstation.stateDir"],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=10).stdout.strip()
     except Exception:
         out = ""
     if out and not Path(out).is_absolute() and ".." not in Path(out).parts:

@@ -7,8 +7,9 @@ Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly
     python hooks/pr-ci-guard.py merge   < PreToolUse payload  (Claude PreToolUse on Bash and the GitHub MCP merge tool)
 
 stop: for each git repo at the session's cwd (or, when the cwd is not a repo, every repo one folder below it, with
-  no cap) and every worktree of those repos, finds the open PR whose head branch is checked out there, and blocks
-  the turn from ending when:
+  no cap) and every worktree of those repos, finds the open PR whose head branch is checked out there, adds the PRs
+  this session opened itself (read from its transcript and subagent transcripts, so PRs in other repos count), and
+  blocks the turn from ending when:
   - a check run or commit status on the PR head failed (failure, timed_out, cancelled, startup_failure,
     action_required, error),
   - the PR has a merge conflict with its base,
@@ -31,7 +32,8 @@ GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). 
 comments or re-runs anything. Fails open: no gh, no network, an unreachable repo (for example a repo the
 session's token cannot see) or any error means exit 0 with no output.
 Time budget: the stop scan stops starting new GitHub lookups after WORKSTATION_PR_GUARD_BUDGET seconds (default
-40, under the hook's 60 s timeout), so a projects root with many repos never hangs the session.
+40, under the hook's 60 s timeout), and each lookup's own timeout is cut to what is left, so a projects root with
+many repos or a slow GitHub never hangs the session.
 Off switch for the owner only: WORKSTATION_PR_GUARD=off. Test seam: WORKSTATION_PR_GUARD_GH (a gh
 command; a path ending in .py runs with this Python).
 """
@@ -52,6 +54,14 @@ BAD_CONCLUSIONS = {"failure", "timed_out", "cancelled", "startup_failure", "acti
 BAD_STATUSES = {"failure", "error"}
 TRUNKS = {"main", "master"}
 GH_TIMEOUT = 15
+MAX_SESSION_PRS = 10  # newest PRs the session opened; a merged one still costs one read
+_deadline: float | None = None  # set in stop mode only; merge mode reads everything
+# at a command position only, so a command that merely quotes "gh pr create" does not claim a PR
+_AT_COMMAND = r"(?:^|[;&|\n(=]\s*)\s*"
+PR_CREATE = re.compile(_AT_COMMAND + r"gh\s+pr\s+create\b|" + _AT_COMMAND +
+                       r"gh\s+api\b(?=.*\brepos/[^\s/'\"]+/[^\s/'\"]+/pulls(?:[\s'\"?]|$))"
+                       r"(?=.*(?:-X\s*['\"]?POST\b|--method[\s=]+['\"]?POST\b|\s-[fF]\s+['\"]?title=))", re.DOTALL)
+PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)")
 
 
 def _gh_cmd() -> list[str] | None:
@@ -66,10 +76,15 @@ def gh_api(path: str):
     cmd = _gh_cmd()
     if not cmd:
         return None
+    timeout = GH_TIMEOUT
+    if _deadline is not None:
+        timeout = min(timeout, _deadline - time.monotonic())
+        if timeout <= 0:
+            return None
     try:
         proc = subprocess.run(
             cmd + ["api", "-H", "Accept: application/vnd.github+json", path],
-            capture_output=True, text=True, timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -108,17 +123,19 @@ def parse_slug(url: str | None) -> tuple[str, str] | None:
 
 
 def find_repos(cwd: Path) -> list[Path]:
-    """The repo at cwd, or every repo one folder below it (no cap: a projects root can hold dozens)."""
+    """The repo at cwd, or every repo one folder below it, and below its active/ folder when cwd is the projects
+    root (no cap: a projects root can hold dozens)."""
     top = git(cwd, "rev-parse", "--show-toplevel")
     if top:
         return [Path(top)]
     out = []
-    try:
-        for child in sorted(cwd.iterdir()):
-            if child.is_dir() and (child / ".git").exists():
-                out.append(child)
-    except OSError:
-        pass
+    for parent in (cwd, cwd / "active"):
+        try:
+            for child in sorted(parent.iterdir()):
+                if child.is_dir() and (child / ".git").exists() and child not in out:
+                    out.append(child)
+        except OSError:
+            pass
     return out
 
 
@@ -133,6 +150,40 @@ def worktree_branches(repo_dir: Path) -> list[str]:
         branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
         if branch and branch != "HEAD":
             out.append(branch)
+    return out
+
+
+def session_prs(transcript: str | None) -> list[tuple[str, str, int]]:
+    """PRs this session opened: URLs in the results of its own create-PR calls."""
+    if not transcript:
+        return []
+    main_file = Path(transcript)
+    out: list[tuple[str, str, int]] = []
+    for path in [main_file, *sorted(main_file.with_suffix("").glob("subagents/**/*.jsonl"))]:
+        calls = set()
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    if '"tool_use"' not in line and not (calls and '"tool_result"' in line):
+                        continue
+                    try:
+                        content = json.loads(line)["message"]["content"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    for block in content if isinstance(content, list) else []:
+                        if not isinstance(block, dict):
+                            continue
+                        if block.get("type") == "tool_use":
+                            command = str((block.get("input") or {}).get("command") or "")
+                            if str(block.get("name") or "").endswith("create_pull_request") or PR_CREATE.search(command):
+                                calls.add(block.get("id"))
+                        elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
+                            for m in PR_URL.finditer(json.dumps(block.get("content"))):
+                                pr = (m.group(1), m.group(2), int(m.group(3)))
+                                if pr not in out:
+                                    out.append(pr)
+        except OSError:
+            continue
     return out
 
 
@@ -270,8 +321,18 @@ def disabled() -> bool:
 def run_stop(payload: dict) -> int:
     cwd = Path(payload.get("cwd") or os.getcwd())
     found = []
-    deadline = time.monotonic() + float(os.environ.get("WORKSTATION_PR_GUARD_BUDGET", "40") or 40)
+    global _deadline
+    deadline = _deadline = time.monotonic() + float(os.environ.get("WORKSTATION_PR_GUARD_BUDGET", "40") or 40)
     seen = set()
+    for owner, repo, number in reversed(session_prs(payload.get("transcript_path"))[-MAX_SESSION_PRS:]):  # newest first
+        if time.monotonic() > deadline:
+            break
+        seen.add((owner.lower(), repo.lower(), number))
+        info = inspect_pr(owner, repo, number)
+        if info and blocking(info):
+            prof = branch_profile(cwd)
+            info["integration"] = prof.get("mode") == "integration" and prof.get("integration_branch") == info["head_ref"]
+            found.append(info)
     for repo_dir in find_repos(cwd):
         if time.monotonic() > deadline:
             break
@@ -289,9 +350,9 @@ def run_stop(payload: dict) -> int:
             if time.monotonic() > deadline:
                 break
             number = open_pr_for_branch(slug[0], slug[1], head)
-            if number is None or (slug, number) in seen:
+            if number is None or (slug[0].lower(), slug[1].lower(), number) in seen:
                 continue
-            seen.add((slug, number))
+            seen.add((slug[0].lower(), slug[1].lower(), number))
             info = inspect_pr(slug[0], slug[1], number)
             if info and blocking(info):
                 info["integration"] = head == prof.get("integration_branch")

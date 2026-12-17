@@ -17,7 +17,7 @@ Read and follow the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, hooks, and
 | `BACKLOG.md` | anyone, append only |
 | `archives/` | each PR's last commit archives its state file there |
 
-Workers never write the root STATE, another worker's STATE-<slug>, the router, SPEC or DECISIONS unless the brief says so. No `HANDOFF` or `handoffs/` files: a worker's STATE-<slug> is its handoff.
+Workers never write the root STATE, another worker's STATE-<slug>, the router, SPEC or DECISIONS unless the brief says so; the one exception is pr-closeout's last commit on a PR, which rewrites the trunk `STATE.md` (D-2026-12-12-state-fresh-gate; ask first if a guard or rule says so). No `HANDOFF` or `handoffs/` files: a worker's STATE-<slug> is its handoff.
 
 ## The five tools
 
@@ -42,10 +42,10 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 
 1. **Take stock first.** Git status, worktrees, branches, open PRs, every worker's STATE file (`python <workstation>/scripts/state/state_manager.py branches --show`: pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed work from each worktree; the same works for a new coordinator session that did not start the workers), and any live files in outside apps. Other sessions may have changed things.
 2. **Checklist.** Write the user's asks into `SPEC_CHECKLIST.md`, including the implied ones (record decisions, clean up, verify).
-3. **Dispatch.** One agent, one worktree, one PR. Give each agent the full rules in its brief, because agents do not inherit this skill. The brief names its branch and its `STATE-<slug>.md`, and says: write only that file and commit it on the branch (push it so the coordinator can read it), append discoveries to BACKLOG, run state-closeout before reporting, and archive the state file as the PR's last commit before merge (pr-closeout step 6). Run independent jobs in parallel; jobs that touch the same files run in order.
+3. **Dispatch.** One agent, one worktree, one PR. Give each agent the full rules in its brief, because agents do not inherit this skill. The brief names its branch and its `STATE-<slug>.md`, and says: write only that file and commit it on the branch (push it so the coordinator can read it), append discoveries to BACKLOG, run state-closeout before reporting, and archive the state file and rewrite the trunk `STATE.md` as the PR's last commit before merge (pr-closeout step 6). Run independent jobs in parallel; jobs that touch the same files run in order.
 4. **Stop rules in every brief.** Stop and report when a change needs a source-of-truth edit the user has not approved, when anything physical or irreversible would change, or when the screen or repo is not what the brief described.
 5. **Before merge.** Gates green (including `state-files-gate`), `pr-closeout` run with the state file archived as the last commit, drift report clean or its gaps listed.
-6. **After merge.** The worker's state file is already in `archives/` (it was the PR's last commit). Update the root STATE through a PR (its `Branch_States` line comes from `state_manager.py branches`) and delete what the job replaced.
+6. **After merge.** The worker's state file is already in `archives/` (it was the PR's last commit). The merged PR already rewrote the root STATE; where more is needed (its `Branch_States` line comes from `state_manager.py branches`), update it through a PR, and delete what the job replaced.
 7. **Report.** One short reply: what changed, links to every changed artefact, what is next, blockers, open questions.
 
 ## Rules that keep a new session from asking again

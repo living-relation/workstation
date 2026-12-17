@@ -8,7 +8,8 @@ function Read-StateHookInput {
   $redirected = $true
   try { $redirected = [Console]::IsInputRedirected } catch { $redirected = $true }
   if ($redirected) {
-    try { $raw = [Console]::In.ReadToEnd() } catch { $raw = '' }
+    # Hook payloads are UTF-8; [Console]::In decodes with the OEM code page on Windows PowerShell 5.1.
+    try { $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() } catch { $raw = '' }
   }
   if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
   try { return ($raw | ConvertFrom-Json) } catch { return $null }

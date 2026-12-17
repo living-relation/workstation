@@ -12,7 +12,9 @@
 # A SPEC file asks only when the repo is migrated (its worktree root has STATE.md).
 # Deny a write to another branch's STATE-<slug>.md at a worktree root of the same repo (only
 #   STATE-<own slug>.md is this session's; archives/ are not judged here). Ask before a write to the
-#   root STATE.md when this session's own file is a STATE-<slug>.md (one writer: the coordinator).
+#   root STATE.md when this session's own file is a STATE-<slug>.md (one writer: the coordinator), unless
+#   that file is already archived (gone from the root, archives/STATE-<slug>-*.md present): that is pr-closeout's
+#   last commit, which rewrites the trunk STATE.md (D-2026-12-12-state-fresh-gate).
 # Allow everything else. Claude Code: only hookSpecificOutput; allow prints nothing. Cursor: only
 #   {"permission", "user_message", "agent_message"}, one line every run. Rule: agents may edit these
 #   files, only with the owner's explicit yes, and checks prove each edit; the one hard block is another
@@ -201,6 +203,11 @@ function Find-RootStateFromBranch {
   $mine = Split-Path ([string]$info.state_file) -Leaf
   if ($mine -ieq 'STATE.md') { return $null }
   if (-not (Get-SameRepoStateRootInfo $FullPath $info)) { return $null }
+  if (-not (Test-Path -LiteralPath ([string]$info.state_file))) {
+    $slug = [IO.Path]::GetFileNameWithoutExtension($mine) -replace '^(?i)STATE-', ''
+    $arch = Join-Path ([string]$info.state_dir) 'archives'
+    if (@(Get-ChildItem -LiteralPath $arch -Filter "STATE-$slug-*.md" -File -ErrorAction SilentlyContinue).Count -gt 0) { return $null }
+  }
   return "$FullPath is the project's root STATE, owned by the coordinator. This session (branch '$($info.branch)') writes $mine; ask before touching the root STATE"
 }
 

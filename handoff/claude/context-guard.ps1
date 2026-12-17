@@ -43,23 +43,47 @@ function Get-Trigger([double]$Window) {
     $compactAt = Get-CompactAt $Window
     return [Math]::Min($compactAt * $Threshold / 100, $compactAt - $Headroom)
 }
+# The window is not in the Stop payload: 200K until usage passes 200K. Above that the model has 1M, but Claude
+# Code still compacts 1M models near 400K by default, so assume a 400K compaction window unless usage is already
+# past it or CLAUDE_CODE_AUTO_COMPACT_WINDOW / autoCompactWindow says where to compact. Assuming the full 1M put
+# the trigger at 773K, so nothing fired between 200K and the compaction.
+function Get-Window([double]$Used) {
+    if ($Used -le 200000) { return 200000 }
+    if ($Used -gt 400000 -or $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -or ($userSettings -and $userSettings.autoCompactWindow)) { return 1000000 }
+    return 400000
+}
 # Context in use from the transcript: input + cache tokens of the newest assistant turn that reports usage.
-# The window is not in the Stop payload: 200K, or 1M once usage passes 200K (CLAUDE_CODE_AUTO_COMPACT_WINDOW
-# or autoCompactWindow sets the compaction point directly).
+# Reads backwards from the end of the file. Get-Content -Tail takes 45 s or more on transcripts with
+# multi-megabyte lines, which is past this hook's 15 s timeout, so the handoff never fired.
 function Get-TranscriptUsage([string]$Path) {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $null }
-    $lines = @(Get-Content -LiteralPath $Path -Tail 400 -ErrorAction SilentlyContinue)
-    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
-        if ($lines[$i] -notmatch '"usage"') { continue }
-        try { $o = $lines[$i] | ConvertFrom-Json } catch { continue }
-        $u = $null; if ($o.message -and $o.message.usage) { $u = $o.message.usage } elseif ($o.usage) { $u = $o.usage }
-        if (-not $u) { continue }
-        $used = [double]$u.input_tokens + [double]$u.cache_creation_input_tokens + [double]$u.cache_read_input_tokens
-        if ($used -le 0) { continue }
-        $window = if ($used -gt 200000) { 1000000 } else { 200000 }
-        return @{ Used = $used; Trigger = (Get-Trigger $window) }
-    }
-    return $null
+    try {
+        $full = (Resolve-Path -LiteralPath $Path).ProviderPath
+        $fs = New-Object IO.FileStream($full, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+    } catch { return $null }
+    try {
+        $size = [long]262144
+        while ($true) {
+            $take = [int][Math]::Min($size, $fs.Length)
+            $buf = New-Object byte[] $take
+            $null = $fs.Seek(-$take, [IO.SeekOrigin]::End)
+            $read = 0
+            while ($read -lt $take) { $n = $fs.Read($buf, $read, $take - $read); if ($n -le 0) { break }; $read += $n }
+            $lines = [Text.Encoding]::UTF8.GetString($buf, 0, $read).Split([char]10)
+            $first = if ($take -lt $fs.Length) { 1 } else { 0 }   # line 0 is cut off unless this is the whole file
+            for ($i = $lines.Length - 1; $i -ge $first; $i--) {
+                if (-not $lines[$i].Contains('"usage"')) { continue }
+                try { $o = $lines[$i] | ConvertFrom-Json } catch { continue }
+                $u = $null; if ($o.message -and $o.message.usage) { $u = $o.message.usage } elseif ($o.usage) { $u = $o.usage }
+                if (-not $u) { continue }
+                $used = [double]$u.input_tokens + [double]$u.cache_creation_input_tokens + [double]$u.cache_read_input_tokens
+                if ($used -le 0) { continue }
+                return @{ Used = $used; Trigger = (Get-Trigger (Get-Window $used)) }
+            }
+            if ($take -ge $fs.Length -or $size -ge 16MB) { return $null }
+            $size *= 4
+        }
+    } finally { $fs.Dispose() }
 }
 
 $root  = Join-Path $claudeDir 'compaction-backups'

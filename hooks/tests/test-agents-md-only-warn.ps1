@@ -230,5 +230,11 @@ if ($alone.Code -ne 0) {
 }
 Remove-Item -LiteralPath $lonely -Recurse -Force
 
+# The hook must not leave the console's code page changed: hook children in later tests would get a BOM on stdin.
+if ($env:OS -eq 'Windows_NT') {
+  cmd /c 'chcp 437' | Out-Null
+  $null = Invoke-Hook @{ cwd = $tmp } $envMap $tmp
+  Check 'leaves the console code page alone' ((cmd /c chcp) -match '437')
+}
 Remove-Item -LiteralPath $tmp -Recurse -Force
 if ($fail) { exit 1 } else { 'ALL PASS' }
