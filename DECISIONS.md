@@ -703,3 +703,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a scheduled task (D-2026-12-07-prune-caches-manual dropped them); updating inside the hook itself (it would hold the session start on the network); only telling the agent to ask (the user's standing rule is plugin updates without asking).
 - **Supersedes:** the "a hook that runs `claude plugin update`" rejection in D-2026-12-08-plugin-auto-update. The rest of that decision stands.
 - **Reopen if:** Claude Code's own auto-update starts covering every config and scope, or `claude plugin update` starts prompting.
+
+## D-2026-12-16-pr-watch: agents start watching every PR they open, in the same turn
+- **Status:** accepted, 2026-12-16 (the user's plugin-problem report: "Agents are told to fix CI on their own pull requests, but not to start watching them, so a failure after the turn ends is never seen and I have to ask for the fix by hand.")
+- **Source:** project thread "Make agents watch their PRs for CI", 2026-12-16. Seen on DANSPC; auto-fix was off on the PRs checked.
+- **Context:** the watch step lived only in `instructions/projects-AGENTS.md` (the projects-root guide), which claude.ai project threads and cloud sessions never read, and it did not name the tools. `pr-ci-guard` only runs while a session acts. Its Stop scan also stopped after 10 child repos and looked only at each main checkout, so repos late in the alphabet and PR branches in worktrees were never checked from a projects root.
+- **Decision:**
+  - `memory/templates/pr-watch.md` (marker `pr-watch:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (Claude Code, Cursor, cloud, claude.ai project threads), next to the plugin-problems rule. Right after opening a PR: desktop app binds it and calls `set_monitor` with `auto_fix` true; cloud sessions and project threads call `subscribe_pr_activity`; elsewhere a check-in is scheduled until the PR merges. Fix failures; merge when green on the current base where the repo lets agents merge, else tell the owner it is ready. No sleep or polling loops.
+  - `hooks/pr-ci-guard.py` Stop: no cap on child repos, every worktree's branch is checked, and a time budget (`WORKSTATION_PR_GUARD_BUDGET`, default 40 s) keeps it under the 60 s hook timeout.
+- **Rejected:** a separate Cursor `.mdc` copy (two copies drift, as in D-2026-12-15-plugin-problems-report); having the Stop hook start the watch itself (hooks cannot call session tools); always merging when green (repos on trust rung 1 leave merging to the owner).
+- **Reopen if:** Claude Code renames the PR-monitor tools, or a projects root grows past what the 40 s budget covers.

@@ -6,8 +6,9 @@ Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly
     python hooks/pr-ci-guard.py stop    < Stop payload        (Claude Stop, Cursor stop)
     python hooks/pr-ci-guard.py merge   < PreToolUse payload  (Claude PreToolUse on Bash and the GitHub MCP merge tool)
 
-stop: for each git repo at the session's cwd (or, when the cwd is not a repo, each repo one folder below it),
-  finds the open PR whose head branch is the checked-out branch, and blocks the turn from ending when:
+stop: for each git repo at the session's cwd (or, when the cwd is not a repo, every repo one folder below it, with
+  no cap) and every worktree of those repos, finds the open PR whose head branch is checked out there, and blocks
+  the turn from ending when:
   - a check run or commit status on the PR head failed (failure, timed_out, cancelled, startup_failure,
     action_required, error),
   - the PR has a merge conflict with its base,
@@ -29,6 +30,8 @@ blocks a squash or rebase merge of it (it must be a merge commit, so the branch 
 GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only: it never pushes,
 comments or re-runs anything. Fails open: no gh, no network, an unreachable repo (for example a repo the
 session's token cannot see) or any error means exit 0 with no output.
+Time budget: the stop scan stops starting new GitHub lookups after WORKSTATION_PR_GUARD_BUDGET seconds (default
+40, under the hook's 60 s timeout), so a projects root with many repos never hangs the session.
 Off switch for the owner only: WORKSTATION_PR_GUARD=off. Test seam: WORKSTATION_PR_GUARD_GH (a gh
 command; a path ending in .py runs with this Python).
 """
@@ -105,6 +108,7 @@ def parse_slug(url: str | None) -> tuple[str, str] | None:
 
 
 def find_repos(cwd: Path) -> list[Path]:
+    """The repo at cwd, or every repo one folder below it (no cap: a projects root can hold dozens)."""
     top = git(cwd, "rev-parse", "--show-toplevel")
     if top:
         return [Path(top)]
@@ -113,10 +117,22 @@ def find_repos(cwd: Path) -> list[Path]:
         for child in sorted(cwd.iterdir()):
             if child.is_dir() and (child / ".git").exists():
                 out.append(child)
-            if len(out) >= 10:
-                break
     except OSError:
         pass
+    return out
+
+
+def worktree_branches(repo_dir: Path) -> list[str]:
+    """Branches checked out in the repo and in each of its worktrees (git worktree list), in that order."""
+    out = []
+    listing = git(repo_dir, "worktree", "list", "--porcelain")
+    for line in (listing or "").splitlines():
+        if line.startswith("branch refs/heads/"):
+            out.append(line[len("branch refs/heads/"):])
+    if not listing:
+        branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
+        if branch and branch != "HEAD":
+            out.append(branch)
     return out
 
 
@@ -254,23 +270,28 @@ def disabled() -> bool:
 def run_stop(payload: dict) -> int:
     cwd = Path(payload.get("cwd") or os.getcwd())
     found = []
+    deadline = time.monotonic() + float(os.environ.get("WORKSTATION_PR_GUARD_BUDGET", "40") or 40)
+    seen = set()
     for repo_dir in find_repos(cwd):
+        if time.monotonic() > deadline:
+            break
         slug = parse_slug(git(repo_dir, "remote", "get-url", "origin"))
         if not slug:
             continue
         heads = []
-        branch = git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD")
-        if branch and branch != "HEAD" and branch not in TRUNKS:
-            heads.append(branch)
+        for branch in worktree_branches(repo_dir):
+            if branch not in TRUNKS and branch not in heads:
+                heads.append(branch)
         prof = branch_profile(repo_dir)
         if prof.get("mode") == "integration" and prof.get("integration_branch") not in ("", None, *heads):
             heads.append(prof["integration_branch"])  # the shared batched PR is every session's to keep green
-        seen = set()
         for head in heads:
+            if time.monotonic() > deadline:
+                break
             number = open_pr_for_branch(slug[0], slug[1], head)
-            if number is None or number in seen:
+            if number is None or (slug, number) in seen:
                 continue
-            seen.add(number)
+            seen.add((slug, number))
             info = inspect_pr(slug[0], slug[1], number)
             if info and blocking(info):
                 info["integration"] = head == prof.get("integration_branch")

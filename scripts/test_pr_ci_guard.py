@@ -189,6 +189,33 @@ class StopMode(GuardBase):
         payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop"}
         self.assertEqual(json.loads(self.run_hook("stop", payload)[1])["decision"], "block")
 
+    def test_cwd_above_repos_has_no_repo_cap(self):
+        # A projects root holds dozens of repos; the one with the PR sorts after ten others.
+        for i in range(12):
+            d = self.tmp / f"a{i:02d}"
+            d.mkdir()
+            subprocess.run(["git", "-C", str(d), "init", "-q", "-b", "main"], check=True, capture_output=True)
+        self.repo.rename(self.tmp / "zz-repo")
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        self.assertEqual(json.loads(self.run_hook("stop", payload)[1])["decision"], "block")
+
+    def test_pr_branch_in_a_worktree_is_checked(self):
+        # The main checkout sits on main; the PR branch is checked out in a worktree outside the projects root.
+        self._git("checkout", "-q", "main")
+        wt = self.tmp / "elsewhere" / "wt"
+        self._git("worktree", "add", "-q", str(wt), BR)
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        self.assertEqual(json.loads(self.stop()[1])["decision"], "block")
+        root = {"session_id": "s2", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        self.assertEqual(json.loads(self.run_hook("stop", root)[1])["decision"], "block")
+
+    def test_spent_time_budget_makes_no_github_calls(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        payload = {"session_id": "s1", "cwd": str(self.repo), "hook_event_name": "Stop"}
+        self.assertEqual(self.run_hook("stop", payload, {"WORKSTATION_PR_GUARD_BUDGET": "-1"}), (0, "", ""))
+        self.assertEqual(self.calls(), [])
+
     def test_cursor_gets_followup_message(self):
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
         payload = {"conversation_id": "c1", "cwd": str(self.repo), "loop_count": 0}
