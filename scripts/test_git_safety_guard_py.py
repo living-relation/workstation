@@ -26,12 +26,37 @@ DENIED = [
     ("git push origin +feat", ""),
     ("git push origin main", ""),
     ("git push origin HEAD:main", ""),
+    ("git push origin :", "feat"),
+    ("git push origin refs/heads/*:refs/heads/*", "main"),
+    ("git push origin feat:heads/main", "main"),
+    ("git push origin :main", "feat"),
     ("git push origin HEAD:refs/heads/master", ""),
     ("cd repo && git push --force", ""),
     ("git status; git push -f", ""),
     ("/usr/bin/git push --force origin x", ""),
     ("git commit -m x", "main"),
     ("git push origin", "master"),
+    ('git push "--force"', ""),
+    ('git push origin "HEAD:main"', ""),
+    ('git commit "--no-verify" -m x', ""),
+    ('git -c "core.hooksPath=/dev/null" commit -m x', ""),
+    ("git push --mirror", ""),
+    ("git push --all", ""),
+    ("bash -c 'git push -f'", ""),
+    ('pwsh -c "git push -f"', ""),
+    ("FOO=1 git push -f", ""),
+    ("command git push -f", ""),
+    ("sudo git push -f", ""),
+    ("(git push -f)", ""),
+    ("if ($true) { git push -f }", ""),
+    ("true & git push -f", ""),
+    ('echo "$(git push -f)"', ""),
+    ("git push \\\n  --force", ""),
+    ("git push `\n  --force", ""),
+    ("bash <<'EOF'\ngit push -f\nEOF", ""),
+    ("git switch main && git commit -m x", "feat"),
+    ("git push origin HEAD", "main"),
+    ("git switch -c feat/n; git commit -m x", "main"),
 ]
 ALLOWED = [
     ("git commit -m 'do not use --no-verify'", ""),
@@ -42,6 +67,17 @@ ALLOWED = [
     ("git log --oneline -n 5", ""),
     ("git pull --ff-only", ""),
     ("echo git push --force", ""),
+    ("git status # git push --force is banned", ""),
+    ("git commit -F - <<'EOF'\ndocs\n\ngit push --force is banned\nEOF", ""),
+    ('git commit -m "$(cat <<\'EOF\'\nan odd " quote\ngit commit --no-verify\nEOF\n)"', ""),
+    ("python - <<'EOF'\ngit push -f\nEOF", ""),
+    ("$m = @'\nit's done\ngit push -f is banned\n'@\ngit commit -m $m", ""),
+    ('git commit -m"note"', ""),
+    ("git commit -uno -m x", ""),
+    ("git stash push -m wip", "main"),
+    ("git log --grep commit", "main"),
+    ("git push -u origin feat/x", "main"),
+    ("git switch -c feat/n && git commit -m x", "main"),
 ]
 
 
@@ -79,6 +115,23 @@ def test_same_deny_reasons_as_the_powershell_guard():
                    "git commit -n skips the repo hooks (same as --no-verify)", "it is a force push",
                    "it pushes to main/master; open a pull request instead"):
         assert reason in ps1 and reason in py
+
+
+def test_branch_is_read_from_the_folder_git_runs_in(tmp_path):
+    main_repo, feat_repo = tmp_path / "on main", tmp_path / "on-feat"
+    for repo, branch in ((main_repo, "main"), (feat_repo, "feat")):
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/" + branch], check=True)
+    m, f = main_repo.as_posix(), feat_repo.as_posix()
+
+    def deny(cmd, cwd):
+        return guard.find_git_safety_issue(cmd, cwd=str(cwd), shell="bash")[0]
+
+    assert deny(f'git -C "{m}" commit -m x', feat_repo)
+    assert deny(f'cd "{m}" && git commit -m x', feat_repo)
+    assert deny(f'(cd "{f}" && git status); git commit -m x', main_repo)
+    assert not deny(f'git -C "{f}" commit -m x', main_repo)
+    assert not deny(f'cd "{f}" && git commit -m x', main_repo)
 
 
 def test_bad_stdin_allows():
