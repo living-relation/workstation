@@ -2,10 +2,10 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 80f21c1
-Updated: 2026-12-17 -- Claude (agents watch every PR they open; PR guard scans all repos and worktrees)
+Updated: 2026-12-17 -- Claude (stop and start hook fixes: context handoff on 1M models and big transcripts, PR guard checks the session's own PRs, UTF-8 hook input)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule).
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths.
 - Spec_Ref: DECISIONS.md D-2026-12-16-pr-watch
 
 ## Active Blocker

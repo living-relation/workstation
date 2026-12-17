@@ -222,17 +222,15 @@ if ($MyInvocation.InvocationName -ne '.') {
   try {
     try {
       $utf8 = New-Object System.Text.UTF8Encoding $false
-      [Console]::InputEncoding = $utf8
       [Console]::OutputEncoding = $utf8
     } catch { }
     $raw = ''
     $redirected = $false
     try { $redirected = [Console]::IsInputRedirected } catch { $redirected = $true }
     if ($redirected) {
-      try { $raw = [Console]::In.ReadToEnd() } catch { $raw = '' }
-    }
-    if ([string]::IsNullOrWhiteSpace($raw)) {
-      try { $raw = @($input | ForEach-Object { "$_" }) -join "`n" } catch { $raw = '' }
+      # Read stdin as UTF-8 without setting [Console]::InputEncoding, which changes the console's code
+      # page for every later process in that console.
+      try { $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() } catch { $raw = '' }
     }
     if ([string]::IsNullOrWhiteSpace($raw)) { exit 0 }
     $hookIn = $null

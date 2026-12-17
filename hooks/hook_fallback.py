@@ -34,7 +34,8 @@ PR_CREATE = re.compile(
 )
 PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 NUDGE = (
-    "A pull request was just opened: {url}. Run the pr-closeout skill now: live state (status, next step, "
+    "A pull request was just opened: {url}. Turn on CI auto-fix for it now, before anything else (the owner's standing rule: auto-fix every PR): in the desktop app call mcp__ccd_pr__bind_pr if get_status does not report this PR, then mcp__ccd_pr__set_monitor with auto_fix true; in a cloud session call subscribe_pr_activity. "
+    "Then run the pr-closeout skill: live state (status, next step, "
     "PR and branch state) goes in this branch's STATE file in the repo (STATE-<branch-slug>.md, committed "
     "on this branch), later work in BACKLOG.md, decisions in DECISIONS, via state-closeout; the last commit "
     "before merge archives the state file (state_manager.py archive-branch) and rewrites the trunk STATE.md "
@@ -135,13 +136,41 @@ def trigger_for(window):
     return min(point * THRESHOLD / 100, point - HEADROOM)
 
 
+def window_for(used):
+    """200K until usage passes 200K; then a 400K compaction window (the 1M default) unless usage or a setting says more."""
+    if used <= 200000:
+        return 200000
+    if (used > 400000 or os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+            or _settings().get("autoCompactWindow")):
+        return 1000000
+    return 400000
+
+
+def tail_lines(path):
+    """Lines from the end of a file, newest first, without reading the whole transcript."""
+    with open(path, "rb") as handle:
+        length = handle.seek(0, os.SEEK_END)
+        size = 262144
+        done = 0
+        while True:
+            take = min(size, length)
+            handle.seek(length - take)
+            lines = handle.read(take).split(b"\n")
+            if take < length:
+                lines = lines[1:]  # cut off
+            for line in reversed(lines[:len(lines) - done]):
+                yield line.decode("utf-8", errors="replace")
+            done = len(lines)
+            if take >= length or size >= 16 * 1024 * 1024:
+                return
+            size *= 4
+
+
 def transcript_usage(path):
-    """(used tokens, trigger) from the newest assistant turn with usage in the last 400 lines, or None."""
+    """(used tokens, trigger) from the newest assistant turn with usage, or None."""
     if not path or not Path(path).is_file():
         return None
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        lines = handle.readlines()[-400:]
-    for line in reversed(lines):
+    for line in tail_lines(path):
         if '"usage"' not in line:
             continue
         try:
@@ -156,8 +185,7 @@ def transcript_usage(path):
                    ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
         if used <= 0:
             continue
-        window = 1000000 if used > 200000 else 200000
-        return used, trigger_for(window)
+        return used, trigger_for(window_for(used))
     return None
 
 

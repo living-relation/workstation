@@ -23,9 +23,11 @@ from pathlib import Path
 
 WS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WS / "scripts"))
+sys.path.insert(0, str(WS / "scripts" / "state"))
 sys.path.insert(0, str(WS / "skills" / "git-checker"))
 import markers  # noqa: E402
 import repo_profile  # noqa: E402
+import state_paths  # noqa: E402
 import template_drift as td  # noqa: E402
 
 REMOTE = "https://github.com/living-relation/workstation"
@@ -55,6 +57,9 @@ def plugin_copy() -> str:
 def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
     rows: list[tuple[str, str, str]] = []
     fixes: list[str] = []
+    top_level = state_paths._git(repo, "rev-parse", "--show-toplevel")
+    if top_level:
+        repo = Path(top_level).resolve()  # run from a subfolder: still check the whole repo
     mine, top = plugin_copy(), latest_main()
     if not top:
         rows.append(("--", "Plugin", "copy %s; latest main not checked (offline?)" % mine[:12]))
@@ -76,7 +81,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
     else:
         rows.append(("BEHIND", "Repo files", "%s (plugin %s, repo %s)" % (
             "not stamped" if status == "UNSTAMPED" else "behind", want, have or "none")))
-        fixes.append("Repo files: run the state-init refresh in this repo (branch + PR), then `python scripts/markers.py stamp-repo --repo .`.")
+        fixes.append("Repo files: run the state-init refresh in this repo (branch + PR), then `python \"%s\" stamp-repo --repo .`." % (WS / "scripts" / "markers.py"))
     if status != "NO-PROFILE":
         for st, name, found in td.drift(repo):
             if st == "DIFFERS":
@@ -85,7 +90,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         block = repo_profile.read_autopilot(repo)
         if block is None:
             rows.append(("MISSING", "Autopilot", "no autopilot block in repo-profile.json"))
-            fixes.append("Autopilot: on a branch, `python <workstation>/scripts/repo_profile.py autopilot --repo . --default`, then PR.")
+            fixes.append("Autopilot: on a branch, `python \"%s\" autopilot --repo . --default`, then PR." % (WS / "scripts" / "repo_profile.py"))
         else:
             rows.append(("OK", "Autopilot", "trust rung %s, test: %s" % (block.get("trust_rung"), block.get("test") or "none (rung 0-1 only)")))
     local = os.environ.get("LOCALAPPDATA")
@@ -101,11 +106,11 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
     else:
         rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
     lint = WS / "scripts" / "state" / "state_lint.py"
-    if lint.is_file() and (repo / "STATE.md").is_file():
+    if lint.is_file() and state_paths.repo_migrated(state_paths.state_dir(repo)):
         r = subprocess.run([sys.executable, str(lint), "--repo", str(repo)], capture_output=True, text=True, timeout=60)
         rows.append(("OK" if r.returncode == 0 else "FAIL", "State", "state_lint " + ("passes" if r.returncode == 0 else "reports problems; run it for details")))
         if r.returncode != 0:
-            fixes.append("State: python scripts/state/state_lint.py --repo . and fix what it prints.")
+            fixes.append("State: run `python \"%s\" --repo .` and fix what it prints." % lint)
     return rows, fixes
 
 

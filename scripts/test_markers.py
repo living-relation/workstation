@@ -154,5 +154,22 @@ class Doctor(unittest.TestCase):
             self.assertNotIn("MISSING", r.stdout)
 
 
+class DoctorFromAnywhere(unittest.TestCase):
+    def test_subfolder_and_state_subdir_and_runnable_fix_commands(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t, "r")
+            git_repo(repo, {"template_id": "old"})
+            (repo / "src").mkdir()
+            (repo / "mod").mkdir()
+            (repo / "mod" / "STATE.md").write_text("junk\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "config", "workstation.stateDir", "mod"], check=True)
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo / "src")],
+                               capture_output=True, text=True, encoding="utf-8", timeout=90)
+            self.assertRegex(r.stdout, r"\[BEHIND\s*\] Repo files")
+            self.assertRegex(r.stdout, r"\[FAIL\s*\] State")
+            self.assertNotIn("python scripts/", r.stdout)
+            self.assertNotIn("<workstation>/", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

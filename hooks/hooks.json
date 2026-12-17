@@ -145,7 +145,7 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/handoff/claude/context-guard.ps1\" -Mode precompact -FromPlugin",
             "timeout": 60,
-            "statusMessage": "Backing up before compaction..."
+            "statusMessage": "Re-arming the context handoff..."
           }
         ]
       }
