@@ -163,6 +163,12 @@ class PrGuard(Base):
         self.make_repo(root / "workstation", "acme/widget", "feat/x")
         self.assertIn("acme/widget PR #7", self.stop(root))
 
+    def test_projects_root_finds_repos_under_active(self):
+        root = self.tmp / "projects"
+        (root / "_scratch").mkdir(parents=True)
+        self.make_repo(root / "active" / "widget", "acme/widget", "feat/x")
+        self.assertIn("acme/widget PR #7", self.stop(root))
+
     def transcript(self, command, sidechain=False):
         use = {"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
                                         "input": {"command": command}}]}}

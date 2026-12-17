@@ -123,17 +123,19 @@ def parse_slug(url: str | None) -> tuple[str, str] | None:
 
 
 def find_repos(cwd: Path) -> list[Path]:
-    """The repo at cwd, or every repo one folder below it (no cap: a projects root can hold dozens)."""
+    """The repo at cwd, or every repo one folder below it, and below its active/ folder when cwd is the projects
+    root (no cap: a projects root can hold dozens)."""
     top = git(cwd, "rev-parse", "--show-toplevel")
     if top:
         return [Path(top)]
     out = []
-    try:
-        for child in sorted(cwd.iterdir()):
-            if child.is_dir() and (child / ".git").exists():
-                out.append(child)
-    except OSError:
-        pass
+    for parent in (cwd, cwd / "active"):
+        try:
+            for child in sorted(parent.iterdir()):
+                if child.is_dir() and (child / ".git").exists() and child not in out:
+                    out.append(child)
+        except OSError:
+            pass
     return out
 
 
