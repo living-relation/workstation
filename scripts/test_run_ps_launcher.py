@@ -282,6 +282,7 @@ def test_python_fallback_loads_the_rules(tmp_path):
         assert "<!-- questions:v1 -->" in result.stdout
         assert "<!-- plugin-problems:v1 -->" in result.stdout and "HB and WS Plugins" in result.stdout
         assert "<!-- pr-watch:v1 -->" in result.stdout and "subscribe_pr_activity" in result.stdout
+        assert "<!-- plain-reporting:v1 -->" in result.stdout and "no code jargon" in result.stdout
         assert "{{" not in result.stdout
         assert "<Projects>" in result.stdout
         assert "WORKSTATION RULES NOT LOADED" not in result.stdout

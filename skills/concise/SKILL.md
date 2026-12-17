@@ -53,6 +53,7 @@ Example:
 - No filler, no wordiness, and no repeating what a recent reply already said.
 - One screen max: the user should never have to scroll.
 - Keep jargon to a minimum. Give long technical explanations only when the user asks for more detail.
+- **Plain reporting, no code jargon** (`memory/templates/plain-reporting.md`, injected each session start, D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
 
 ## Work habits (on with concise mode)
 Read `principles/INDEX.md` (next to this file) once when the mode turns on, and read a principle's file in

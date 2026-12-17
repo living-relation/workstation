@@ -84,7 +84,8 @@ Next: [NEXT] <one action, with file path>
 Task list: TASK.md step <n>, or none
 Run session-start, then confirm goal, last good commit and next step in 3 lines before acting.
 ```
-3. Change no file in this mode. The block is a copy; the STATE file is the record. No `HANDOFF` or `handoffs/` files; `STATE-<slug>.md` is the handoff.
+3. Any words for the owner around the block follow the plain-reporting rule (`plain-reporting:v1`, D-2026-12-17-plain-reporting): what changed for users and why it matters, no code names. The block itself keeps the exact paths and names the next agent needs.
+4. Change no file in this mode. The block is a copy; the STATE file is the record. No `HANDOFF` or `handoffs/` files; `STATE-<slug>.md` is the handoff.
 
 ## STATE schema v1
 ```
