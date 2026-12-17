@@ -58,6 +58,8 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/rules_fallback.py` | No-PowerShell fallback for the start-of-session hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/run-ps.sh` | Portable launcher for the PowerShell hooks: sh run-ps.sh <script.ps1> [args...] |
 | `hooks/run-py.sh` | Portable launcher for the Python hooks: sh run-py.sh <script.py> [args...] |
+| `hooks/shell-words.ps1` | Splits a Bash or PowerShell command line into simple commands for the guards (git-safety-guard, |
+| `hooks/shell_words.py` | Python twin of shell-words.ps1: split a Bash or PowerShell command line into simple commands. |
 | `hooks/sot-after-edit.ps1` | PostToolUse hook (Claude Code Write / Edit / NotebookEdit; Cursor postToolUse). Non-blocking. |
 | `hooks/state-common.ps1` | Shared helpers for the state hooks (state-inject, state-lint-stop, protected-files-guard). |
 | `hooks/state-inject.ps1` | SessionStart hook. Prints the project's live state from the repo so the agent starts from it: |
