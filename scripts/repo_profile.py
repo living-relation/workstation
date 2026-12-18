@@ -12,6 +12,9 @@ suggestion works from any repo.
   python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
   python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
   python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode no-git   (a plain folder with no git; no question)
+  python <workstation>/scripts/repo_profile.py cleanup --repo <dir>            (show; exit 2 when not set up yet)
+  python <workstation>/scripts/repo_profile.py cleanup --repo <dir> --default  (add the per-mode branch clean-up options)
+  python <workstation>/scripts/repo_profile.py cleanup --repo <dir> --owners a,b --trigger 2
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
@@ -27,6 +30,14 @@ state lives in a subfolder: then repo-profile.json sits in that state folder):
 - short-lived: one branch and one PR per change, deleted after merge.
 - no-git (D-2026-12-18-no-git-mode): a plain folder with no git. Not asked: saved as soon as the folder is seen to
   have no git. No branches, PRs, hooks or CI; state files sit at the folder root and state_lint still checks them.
+
+Branch clean-up (D-2026-12-18-sweep-owners-trigger) follows the branch mode. `cleanup --default` (also run when a
+git branch mode is saved) writes "sweep_trigger" (2: clean up once more than two merged branches are waiting) and
+"branch_owners" (the accounts whose branches may be deleted: git config workstation.branchOwners plus the account
+gh is signed in as). It never changes saved values. Branches opened by anyone else are never touched.
+- short-lived: the branch-sweep hook and the agents delete merged branches of the owners' accounts.
+- integration: the integration branch is never deleted; merged side branches and old worktrees are swept the same way.
+- no-git: nothing to clean.
 """
 import argparse
 import json
@@ -165,7 +176,8 @@ def write_profile(root, stores):
 
 
 def _write(path, payload):
-    order = ["version", "stores", "branch_mode", "integration_branch", "base_branch", "autopilot"]
+    order = ["version", "stores", "branch_mode", "integration_branch", "base_branch", "sweep_trigger",
+             "branch_owners", "autopilot"]
     ordered = {k: payload[k] for k in order if k in payload}
     ordered.update({k: v for k, v in payload.items() if k not in ordered})
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
@@ -231,6 +243,77 @@ def cmd_branch_mode(root, mode, branch, base, replace):
         data["base_branch"] = base
     _write(profile_path(root), data)
     print("wrote %s branch mode %s" % (PROFILE_NAME, mode))
+    if mode != "no-git":
+        cmd_cleanup(root, argparse.Namespace(default=True, owners=None, trigger=None))
+    return 0
+
+
+def _run_text(cmd, cwd):
+    try:
+        proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return proc.stdout if proc.returncode == 0 else ""
+
+
+def default_owners(root):
+    """git config workstation.branchOwners (repo or global) plus the account gh is signed in as; lower case."""
+    found = []
+    for line in _run_text(["git", "config", "--get-all", "workstation.branchOwners"], root).splitlines():
+        found += [x.strip().lower() for x in line.replace(";", ",").split(",") if x.strip()]
+    login = _run_text(["gh", "api", "user", "--jq", ".login"], root).strip().lower()
+    if login:
+        found.append(login)
+    return sorted(set(found))
+
+
+CLEANUP_BY_MODE = {
+    "short-lived": "merged branches of these accounts are deleted, local and on GitHub, by the agents and the "
+                   "branch-sweep hook",
+    "integration": "the integration branch is never deleted; merged side branches of these accounts and old "
+                   "worktrees are swept",
+}
+
+
+def cmd_cleanup(root, args):
+    mode = read_branch_mode(root)[0]
+    data = read_raw(root)
+    if mode == "no-git" or (mode is None and not in_git(root)):
+        print("branch clean-up: not used (no git)")
+        return 0
+    has = "sweep_trigger" in data and "branch_owners" in data
+    if not (args.default or args.owners is not None or args.trigger is not None):
+        if not has:
+            print("branch clean-up: not set up yet; run `%s cleanup --repo \"%s\" --default` on a branch "
+                  "(state-init step 1c, no question)" % (SELF_CMD, root))
+            return 2
+        print("branch clean-up: on; starts when more than %s merged branches are waiting; owners %s" % (
+            data["sweep_trigger"], ", ".join(data["branch_owners"]) or "the signed-in gh account"))
+        if data.get("branch_sweep") is False:
+            print("  branch-sweep hook turned off in this repo (branch_sweep false)")
+        if mode in CLEANUP_BY_MODE:
+            print("  %s mode: %s" % (mode, CLEANUP_BY_MODE[mode]))
+        return 0
+    new = dict(data)
+    if args.trigger is not None:
+        if args.trigger < 0:
+            print("--trigger must be 0 or more", file=sys.stderr)
+            return 2
+        new["sweep_trigger"] = args.trigger
+    new.setdefault("sweep_trigger", 2)
+    if args.owners is not None:
+        new["branch_owners"] = sorted({x.strip().lower() for x in args.owners.split(",") if x.strip()})
+    elif "branch_owners" not in new:
+        new["branch_owners"] = default_owners(root)
+    if new == data:
+        print("saved branch clean-up options already match")
+        return 0
+    new.setdefault("version", 1)
+    _write(profile_path(root), new)
+    print("wrote %s branch clean-up: starts when more than %s merged branches are waiting; owners %s" % (
+        PROFILE_NAME, new["sweep_trigger"], ", ".join(new["branch_owners"]) or
+        "none found yet (the hook uses the signed-in gh account)"))
     return 0
 
 
@@ -374,7 +457,7 @@ def cmd_autopilot(root, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Propose and save what a repo stores.")
-    parser.add_argument("command", choices=("scan", "save", "branch-mode", "autopilot"))
+    parser.add_argument("command", choices=("scan", "save", "branch-mode", "autopilot", "cleanup"))
     parser.add_argument("--repo", default=".", help="repo root (default: the current directory)")
     parser.add_argument("--stores", help="comma list: code,cad,docs,harness")
     parser.add_argument("--replace", action="store_true", help="overwrite a saved profile")
@@ -386,7 +469,10 @@ def main(argv=None):
     parser.add_argument("--typecheck", help="autopilot: the repo's type or lint check command")
     parser.add_argument("--ui", help="autopilot: the command that drives and checks the UI or rendered output")
     parser.add_argument("--default", action="store_true",
-                        help="autopilot: add the shipped default block (rung 1) and the checks the repo names")
+                        help="autopilot / cleanup: add the shipped default block and what the repo names")
+    parser.add_argument("--owners", help="cleanup: comma list of GitHub accounts whose merged branches may be deleted")
+    parser.add_argument("--trigger", type=int,
+                        help="cleanup: delete merged branches once more than this many are waiting (default 2)")
     args = parser.parse_args(argv)
     root = Path(args.repo)
     if not root.is_dir():
@@ -396,6 +482,8 @@ def main(argv=None):
         return cmd_scan(root)
     if args.command == "autopilot":
         return cmd_autopilot(root, args)
+    if args.command == "cleanup":
+        return cmd_cleanup(root, args)
     if args.command == "branch-mode":
         return cmd_branch_mode(root, args.mode, args.branch, args.base, args.replace)
     if not args.stores and args.stores != "":

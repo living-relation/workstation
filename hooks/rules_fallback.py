@@ -169,14 +169,15 @@ def state_text(payload):
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    if result.returncode != 0 or not result.stdout.strip():
+    if not result.stdout.strip():
         return None
     try:
-        info = json.loads(result.stdout)
+        info = json.loads(result.stdout)  # printed even with exit 1 (no git): a no-git folder keeps its mode line
     except ValueError:
         return None
+    mode_line = info.get("mode_line") if (info.get("state_ready") or info.get("has_profile")) else None
     if not info.get("project") or not info.get("state_dir") or not info.get("state_ready"):
-        return None
+        return ("state-inject: " + mode_line) if mode_line else None
     target = Path(str(info.get("state_file") or ""))
     note = None
     if not target.is_file():
@@ -188,13 +189,15 @@ def state_text(payload):
         target = root
     text = target.read_text(encoding="utf-8")
     if not text.strip():
-        return None
+        return ("state-inject: " + mode_line) if mode_line else None
     lines = [f"state-inject: live state from {target}"]
     if note:
         lines.append(note)
     lines += ["```", text.rstrip(), "```",
               "Before any other work, confirm in 3 lines: (1) the goal, (2) Last_Verified_SHA, (3) the next step, "
               "all from this STATE file. Ask only if it is missing or wrong."]
+    if mode_line:
+        lines.append(mode_line)
     return "\n".join(lines)
 
 

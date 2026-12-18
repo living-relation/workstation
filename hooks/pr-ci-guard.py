@@ -20,7 +20,10 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
   WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
   with one systemMessage, so a problem the agent cannot fix (needs the owner) never loops the session.
 merge: blocks (exit 2) a PR merge call while that PR has failing or pending checks, a conflict, or a base
-  that moved since its checks ran. Recognised: `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge`, and the
+  that moved since its checks ran. It also blocks when no check has started on the PR head while the base's
+  newest commit has checks (CI never ran), and names any check still unfinished after
+  WORKSTATION_PR_GUARD_STUCK_MINUTES (default 60) as stuck: a check that never runs or never finishes is a
+  problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks). Recognised: `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge`, and the
   GitHub MCP merge_pull_request tool.
 
 Branch mode (repo-profile.json at the repo root, or in the state folder named by git config workstation.stateDir /
@@ -47,6 +50,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -204,23 +208,55 @@ def branch_profile(repo_dir: Path) -> dict:
     return {}
 
 
+def _age_minutes(stamp: str | None) -> float:
+    try:
+        t = datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return 0.0
+    return (datetime.now(timezone.utc) - t).total_seconds() / 60
+
+
 def check_state(owner: str, repo: str, sha: str) -> tuple[list[str], list[str]]:
-    failing, pending = [], []
+    return check_details(owner, repo, sha)[:2]
+
+
+def check_details(owner: str, repo: str, sha: str) -> tuple[list[str], list[str], list[str], int]:
+    """failing, pending, stuck (pending past the stuck limit), and how many checks and statuses exist at all."""
+    failing, pending, stuck = [], [], []
+    try:
+        limit = float(os.environ.get("WORKSTATION_PR_GUARD_STUCK_MINUTES", "60"))
+    except ValueError:
+        limit = 60.0
     runs = gh_api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100")
+    status = gh_api(f"repos/{owner}/{repo}/commits/{sha}/status")
+    total = len((runs or {}).get("check_runs", []) or []) + len((status or {}).get("statuses", []) or [])
     for run in (runs or {}).get("check_runs", []) or []:
         name = run.get("name") or "check"
         if run.get("status") != "completed":
             pending.append(name)
+            if _age_minutes(run.get("started_at")) > limit:
+                stuck.append(name)
         elif (run.get("conclusion") or "") in BAD_CONCLUSIONS:
             failing.append(f"{name} ({run.get('conclusion')})")
-    status = gh_api(f"repos/{owner}/{repo}/commits/{sha}/status")
     for st in (status or {}).get("statuses", []) or []:
         name = st.get("context") or "status"
         if st.get("state") in BAD_STATUSES:
             failing.append(f"{name} ({st.get('state')})")
         elif st.get("state") == "pending":
             pending.append(name)
-    return failing, pending
+            if _age_minutes(st.get("created_at")) > limit:
+                stuck.append(name)
+    return failing, pending, stuck, total
+
+
+def base_has_checks(owner: str, repo: str, base: str) -> bool:
+    """True when the base branch's newest commit has any check run or commit status (the repo runs CI)."""
+    ref = quote(base, safe="")
+    runs = gh_api(f"repos/{owner}/{repo}/commits/{ref}/check-runs?per_page=1")
+    if (runs or {}).get("total_count") or (runs or {}).get("check_runs"):
+        return True
+    status = gh_api(f"repos/{owner}/{repo}/commits/{ref}/status")
+    return bool((status or {}).get("statuses"))
 
 
 def inspect_pr(owner: str, repo: str, number: int) -> dict | None:
@@ -234,14 +270,15 @@ def inspect_pr(owner: str, repo: str, number: int) -> dict | None:
     base = (pr.get("base") or {}).get("ref") or ""
     if not head or not base:
         return None
-    failing, pending = check_state(owner, repo, head)
+    failing, pending, stuck, total = check_details(owner, repo, head)
     cmp = gh_api(f"repos/{owner}/{repo}/compare/{quote(base, safe='/')}...{head}")
     behind = int((cmp or {}).get("behind_by") or 0)
     conflict = pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty"
     return {
         "owner": owner, "repo": repo, "number": number, "url": pr.get("html_url") or "",
         "head_sha": head, "head_ref": (pr.get("head") or {}).get("ref") or "", "base": base,
-        "failing": failing, "pending": pending, "conflict": conflict, "behind": behind,
+        "failing": failing, "pending": pending, "stuck": stuck, "total": total, "no_checks": False,
+        "conflict": conflict, "behind": behind,
     }
 
 
@@ -276,6 +313,14 @@ def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
                      "CI re-runs on the new result; fix anything it finds.")
     if for_merge and info["pending"] and not info["failing"]:
         lines.append(f"  * Checks still running: {', '.join(info['pending'][:8])}. Wait for them to finish green.")
+    if for_merge and info.get("stuck"):
+        lines.append(f"  * Not finished after a long wait: {', '.join(info['stuck'][:8])}. A check that never finishes "
+                     "is a problem to investigate (a stuck runner, a job waiting for approval, a hang), never a "
+                     "reason to merge (D-2026-12-18-merge-after-all-checks).")
+    if for_merge and info.get("no_checks"):
+        lines.append(f"  * No check has started on this PR head, though {base} runs checks. CI never ran: find out "
+                     "why (workflow file, path filters, Actions turned off, a run waiting for approval) and get it "
+                     "to run and pass before merging (D-2026-12-18-merge-after-all-checks).")
     return lines
 
 
@@ -479,7 +524,9 @@ def run_merge(payload: dict) -> int:
             styles.append(f"- {owner}/{repo} PR #{number} is the integration PR (branch {info['head_ref']}). Merge it "
                           f"with a merge commit (merge_method=merge), not {style}, so the integration branch can be "
                           f"refreshed from {info['base']} by fast-forward and is never deleted (D-2026-12-08-branch-modes).")
-        if blocking(info) or info["pending"]:
+        if not info["total"] and base_has_checks(owner, repo, info["base"]):
+            info["no_checks"] = True
+        if blocking(info) or info["pending"] or info["no_checks"]:
             problems.append(info)
     if not problems and not styles:
         return 0

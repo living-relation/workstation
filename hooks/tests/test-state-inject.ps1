@@ -47,6 +47,21 @@ $other = New-TestRepo $t 'unmigrated'
 $r = Start-Session $other $envOk
 Check 'repo with no STATE.md (not migrated): silent exit 0' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 
+# Branch mode line (D-2026-12-18-mode-footer)
+$r = Start-Session $repo $envOk
+Check 'mode: not set when the repo has no saved mode' ($r.Out -match 'Mode: not set')
+Write-TestFile (Join-Path $repo 'repo-profile.json') '{"version": 1, "branch_mode": "integration", "integration_branch": "feat/x"}'
+$r = Start-Session $repo $envOk
+Check 'mode: saved mode and the footer rule' ($r.Out -match 'Branch mode for this repo: integration' -and $r.Out -match 'Mode: integration' -and $r.Out -match 'MAIN-GOAL')
+Remove-Item -LiteralPath (Join-Path $repo 'repo-profile.json') -Force
+$nogit = Join-Path $t 'no-git-folder'
+New-Item -ItemType Directory -Force -Path $nogit | Out-Null
+Write-TestFile (Join-Path $nogit 'repo-profile.json') '{"version": 1, "branch_mode": "no-git"}'
+$r = Start-Session $nogit $envOk
+Check 'mode: no-git folder still gets its mode line' ($r.Out -match 'Mode: no-git' -and $r.Code -eq 0)
+$r = Start-Session $other $envOk
+Check 'mode: unmigrated repo with no profile stays silent' ($r.Out.Trim() -eq '')
+
 $r = Invoke-StateHook $hook $null $envOk
 Check 'empty stdin: exit 0' ($r.Code -eq 0)
 

@@ -6,6 +6,11 @@
   ],
   "branch_mode": "short-lived",
   "base_branch": "main",
+  "sweep_trigger": 2,
+  "branch_owners": [
+    "living-relation",
+    "research655"
+  ],
   "autopilot": {
     "tracker": "github",
     "spec_home": "github-issues",

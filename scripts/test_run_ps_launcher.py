@@ -334,6 +334,17 @@ def test_python_fallback_state_inject_prints_the_state_file(tmp_path):
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("state-inject: live state from ")
     assert "Repo: repo" in result.stdout
+    assert "Mode: not set" in result.stdout
+    (repo / "repo-profile.json").write_text('{"branch_mode": "short-lived"}', encoding="utf-8")
+    result = _run([folder, git_dir], payload, script=STATE, tmpdir=tmp_path)
+    assert "Mode: short-lived" in result.stdout
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "repo-profile.json").write_text('{"branch_mode": "no-git"}', encoding="utf-8")
+    payload = json.dumps({"session_id": "py-4", "hook_event_name": "SessionStart", "cwd": str(plain)})
+    result = _run([folder, git_dir], payload, script=STATE, tmpdir=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "Mode: no-git" in result.stdout
 
 
 @needs_sh

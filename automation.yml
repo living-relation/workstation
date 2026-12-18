@@ -310,7 +310,7 @@ automations:
     script: [hooks/state-inject.ps1, hooks/state-lint-stop.ps1, hooks/protected-files-guard.ps1, hooks/sot-after-edit.ps1]
     helpers: [hooks/state-common.ps1, hooks/hooks.json, hooks/cursor-hooks.json, hooks/tests/state-test-support.ps1, hooks/tests/test-state-inject.ps1, hooks/tests/test-state-lint-stop.ps1, hooks/tests/test-state-protected-files-guard.ps1, hooks/tests/test-state-sot-hooks.ps1]
     trigger: agent-hook:SessionStart+Stop+PreToolUse+PostToolUse (Claude hooks/hooks.json via hooks/run-ps.sh; Cursor hooks/cursor-hooks.json sessionStart+preToolUse+postToolUse+beforeShellExecution+stop)
-    reads: [hook payload on stdin, WORKSTATION_STATE_TOOLS, STATE.md and STATE-*.md at the root of the repo or worktree being edited (and its sibling worktrees), SPEC files, VERIFIED.lock, .claude/protected-paths.txt and .claude/sot.json of the repo being edited; calls scripts/state state_paths, state_lint and sot_guard (sot-after-edit runs the registry's fast checks)]
+    reads: [hook payload on stdin, WORKSTATION_STATE_TOOLS, STATE.md and STATE-*.md at the root of the repo or worktree being edited (and its sibling worktrees), SPEC files, VERIFIED.lock, .claude/protected-paths.txt and .claude/sot.json of the repo being edited, the branch mode in repo-profile.json (state-inject prints the Mode footer rule); calls scripts/state state_paths, state_lint and sot_guard (sot-after-edit runs the registry's fast checks)]
     writes: []
     committed: no
     auto_commit: false
@@ -521,7 +521,7 @@ automations:
     helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_branch_sweep.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass per repo
     reads: ["the session repo (or each repo under a projects root): branches, worktrees, repo-profile.json", "GitHub pull requests via gh api (background pass only)"]
-    writes: ["deletes merged branches (local, and on GitHub via gh api) and old clean worktrees of merged branches; never kept branches", "<git-common-dir>/workstation/branch-sweep.json, .lock and .log"]
+    writes: ["deletes merged branches (local, and on GitHub via gh api) of the branch_owners accounts once more than sweep_trigger are waiting, and old clean worktrees of merged branches; never kept branches or other people's branches", "<git-common-dir>/workstation/branch-sweep.json, .lock and .log"]
     committed: no
     auto_commit: false
     enabled: true

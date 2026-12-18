@@ -11,7 +11,7 @@
 . (Join-Path $PSScriptRoot 'state-common.ps1')
 
 function Format-StateInjection {
-  param([string]$Path, [string]$Text, [string]$Note)
+  param([string]$Path, [string]$Text, [string]$Note, [string]$ModeLine)
   $lines = New-Object 'System.Collections.Generic.List[string]'
   [void]$lines.Add("state-inject: live state from $Path")
   if ($Note) { [void]$lines.Add($Note) }
@@ -19,6 +19,7 @@ function Format-StateInjection {
   [void]$lines.Add($Text.TrimEnd())
   [void]$lines.Add('```')
   [void]$lines.Add('Before any other work, confirm in 3 lines: (1) the goal, (2) Last_Verified_SHA, (3) the next step, all from this STATE file. Ask only if it is missing or wrong.')
+  if ($ModeLine) { [void]$lines.Add($ModeLine) }
   return ($lines -join [Environment]::NewLine)
 }
 
@@ -35,18 +36,40 @@ if ($MyInvocation.InvocationName -ne '.') {
     $cwd = Get-StateHookCwd $hookIn
     if (-not $cwd) { exit 0 }
     $info = Get-StatePathInfo $cwd
-    if (-not $info -or -not $info.state_ready) { exit 0 }
+    if (-not $info) {
+      # A plain folder with no git (branch mode no-git) still gets its mode line: state_paths.py exits 1 there
+      # but still prints its JSON.
+      $raw = Invoke-StateTool 'state_paths.py' @('--repo', $cwd, '--json')
+      if (-not $raw -or -not $raw.Out) { exit 0 }
+      try { $info = $raw.Out | ConvertFrom-Json } catch { exit 0 }
+      if (-not $info.has_profile) { exit 0 }
+    }
+    # The repo's branch mode rides along with the state (D-2026-12-18-mode-footer).
+    $modeLine = $null
+    if ($info.state_ready -or $info.has_profile) { $modeLine = [string]$info.mode_line }
+    $emitOnly = {
+      param($HookIn, $Line)
+      if (-not $Line) { exit 0 }
+      $only = "state-inject: $Line"
+      if (Test-CursorHook $HookIn) {
+        [Console]::Out.WriteLine((@{ additional_context = $only } | ConvertTo-Json -Compress))
+      } else {
+        [Console]::Out.WriteLine($only)
+      }
+      exit 0
+    }
+    if (-not $info.state_ready -or -not $info.state_file) { & $emitOnly $hookIn $modeLine }
     $target = [string]$info.state_file
     $note = $null
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
       $root = Join-Path $info.state_dir 'STATE.md'
-      if ($target -ieq $root -or -not (Test-Path -LiteralPath $root -PathType Leaf)) { exit 0 }
+      if ($target -ieq $root -or -not (Test-Path -LiteralPath $root -PathType Leaf)) { & $emitOnly $hookIn $modeLine }
       $note = "No $(Split-Path $target -Leaf) for branch '$($info.branch)' yet; showing the root STATE.md. Create the branch file with: state_manager.py new-branch"
       $target = $root
     }
     $text = [IO.File]::ReadAllText($target)
-    if ([string]::IsNullOrWhiteSpace($text)) { exit 0 }
-    $injection = Format-StateInjection -Path $target -Text $text -Note $note
+    if ([string]::IsNullOrWhiteSpace($text)) { & $emitOnly $hookIn $modeLine }
+    $injection = Format-StateInjection -Path $target -Text $text -Note $note -ModeLine $modeLine
     if (Test-CursorHook $hookIn) {
       [Console]::Out.WriteLine((@{ additional_context = $injection } | ConvertTo-Json -Compress))
     } else {

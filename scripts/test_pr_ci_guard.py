@@ -267,6 +267,27 @@ class MergeMode(GuardBase):
         self.assertEqual(code, 2)
         self.assertIn("Checks still running: unit", err)
 
+    def test_merge_blocked_when_ci_never_started(self):
+        fx = pr_fixture(checks=())
+        fx[f"repos/{O}/{R}/commits/main/check-runs?per_page=1"] = {"total_count": 3, "check_runs": [{"name": "t"}]}
+        self.set_fixture(fx)
+        code, _, err = self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge")
+        self.assertEqual(code, 2)
+        self.assertIn("No check has started", err)
+
+    def test_repo_without_ci_can_merge(self):
+        self.set_fixture(pr_fixture(checks=()))
+        self.assertEqual(self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge")[0], 0)
+
+    def test_stuck_check_is_named(self):
+        fx = pr_fixture(checks=(("slow", "in_progress", None),))
+        fx[f"repos/{O}/{R}/commits/{SHA}/check-runs?per_page=100"]["check_runs"][0]["started_at"] = \
+            "2020-01-01T00:00:00Z"
+        self.set_fixture(fx)
+        code, _, err = self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge")
+        self.assertEqual(code, 2)
+        self.assertIn("Not finished after a long wait: slow", err)
+
     def test_read_only_merge_endpoint_is_not_checked(self):
         self.set_fixture(pr_fixture(behind=1))
         self.assertEqual(self.merge(f"gh api repos/{O}/{R}/pulls/{N}/merge")[0], 0)
