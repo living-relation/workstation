@@ -5,7 +5,10 @@ Usage: state_lint.py FILE | --repo DIR
   FILE       lint one file
   --repo     lint STATE.md and STATE-*.md in the state folder of the repo (or worktree) DIR: its root, or its
              workstation.stateDir / WORKSTATION_STATE_DIR subfolder (archives/ is skipped)
-Exit: 0 = OK (also when DIR is not a git repo or has no STATE.md yet: note on stderr), 2 = violation.
+             A plain folder with no git (branch mode no-git, D-2026-12-18-no-git-mode) is linted the same way:
+             its own STATE.md (and any STATE-*.md) at the folder root.
+             --repo also checks that BACKLOG.md, when present, starts with a '# BACKLOG' title line.
+Exit: 0 = OK (also when DIR has no STATE.md yet, or does not exist: note on stderr), 2 = violation.
 """
 import argparse
 import re
@@ -32,8 +35,10 @@ TAGS = ("[DONE]", "[NEXT]", "[TASK]", "[ADR]", "[RULE]", "[SOT]", "[BKLG]")
 CARRIED = re.compile(r"\(carried\s+(\d+)\)", re.I)
 STATUS = re.compile(r"^- Status:\s*(NONE|BLOCKED)\s*$")
 UPDATED = re.compile(r"^Updated:\s*\d{4}-\d{2}-\d{2}\s+--\s+\S")
-# Question IDs are one capital letter and one digit 1-9, never longer (D-2026-11-25-question-ids).
-QUESTION_COUNTER = re.compile(r"^- Question_Counter:\s*[A-Z][1-9]\s*$")
+# The counter is one capital letter and one or two digits (A1 ... U16), no leading zero
+# (D-2026-12-18-item-id-two-digits relaxes D-2026-11-25-question-ids for this STATE line only).
+QUESTION_COUNTER = re.compile(r"^- Question_Counter:\s*[A-Z][1-9][0-9]?\s*$")
+BACKLOG_TITLE = "# BACKLOG"
 
 
 def _sections(lines):
@@ -76,8 +81,8 @@ def lint_text(text):
             problems.append("line %d: unknown Pointers line '%s' (allowed: %s)"
                             % (number, stripped.split(":")[0] + ":", ", ".join(k[2:] for k in allowed_pointers)))
         if stripped.startswith("- Question_Counter:") and not QUESTION_COUNTER.match(stripped):
-            problems.append("line %d: '- Question_Counter:' must be one capital letter and one digit 1-9 "
-                            "(A1 to A9, then B1 ...), never longer" % number)
+            problems.append("line %d: '- Question_Counter:' must be one capital letter and one or two digits "
+                            "(A1 ... A9, U16), no leading zero" % number)
     blocker = [line.strip() for _, line in sections.get("## Active Blocker", [])]
     status_lines = [line for line in blocker if line.startswith("- Status:")]
     if status_lines and not STATUS.match(status_lines[0]):
@@ -105,6 +110,23 @@ def lint_file(path):
     return lint_text(text)
 
 
+def lint_backlog(path):
+    """BACKLOG.md shape: its first line is a '# BACKLOG' title. Missing file: no problem (a note)."""
+    try:
+        first = Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()[:1]
+    except OSError:
+        return []
+    if not first or not first[0].strip().startswith(BACKLOG_TITLE):
+        return ["line 1 must be a '%s ...' title" % BACKLOG_TITLE]
+    return []
+
+
+def plain_folder(repo):
+    """The folder itself when DIR is a plain folder with no git (no-git mode), else None."""
+    folder = Path(repo)
+    return folder.resolve() if folder.is_dir() else None
+
+
 def project_files(folder):
     folder = Path(folder)
     return sorted(p for p in folder.glob("STATE*.md")
@@ -128,14 +150,27 @@ def main(argv=None):
     else:
         folder = state_paths.state_dir(args.repo)
         if folder is None:
-            _note("not a git repo: %s; nothing linted" % args.repo)
-            return 0
+            folder = plain_folder(args.repo)
+            if folder is None:
+                _note("no such folder: %s; nothing linted" % args.repo)
+                return 0
+            _note("not a git repo: %s; linting it as a plain folder (no-git mode)" % args.repo)
         if not state_paths.repo_migrated(folder):
             _note("no %s in %s (repo not migrated); nothing linted" % (state_paths.ROOT_STATE, folder))
             return 0
         files = project_files(folder)
 
     failed = 0
+    if args.repo:
+        backlog = folder / state_paths.BACKLOG
+        if not backlog.is_file():
+            _note("no %s in %s" % (state_paths.BACKLOG, folder))
+        else:
+            problems = lint_backlog(backlog)
+            if problems:
+                failed += 1
+                for problem in problems:
+                    print("%s: %s" % (backlog, problem))
     for path in files:
         problems = lint_file(path)
         if problems:
@@ -143,7 +178,7 @@ def main(argv=None):
             for problem in problems:
                 print("%s: %s" % (path, problem))
     if failed:
-        print("state_lint: %d of %d file(s) violate STATE schema v1" % (failed, len(files)))
+        print("state_lint: %d file(s) violate STATE schema v1" % failed)
         return 2
     print("state_lint: OK (%d file(s))" % len(files))
     return 0

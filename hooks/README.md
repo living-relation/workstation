@@ -15,7 +15,7 @@ load from this hook in Claude Code (SessionStart and SubagentStart) and the Curs
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
 per session (unverified in a sandbox; see Launcher); a cloud session may not fire
 SessionStart at all (unverified). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
-and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat runs no hooks.
+and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
 `install.ps1` no longer creates or appends them in `~\.claude\CLAUDE.md` or `~\.cursor\rules`. If an older install
 already appended a marked block there, the hook skips that part so nothing loads twice. Placeholders come from
 `WORKSTATION_PROJECTS_ROOT` or `%LOCALAPPDATA%\Workstation\workstation.json`. No projects root: silent exit 0.
@@ -24,9 +24,10 @@ An unexpected error is a loud fail (still exit 0, so the session is not blocked)
 Cursor `sessionStart` cannot show a user message (`https://cursor.com/docs/hooks`), so the same instruction goes
 in `additional_context` only. The instruction tells the agent to open its reply with
 `WORKSTATION RULES NOT LOADED: <reason>`. `state-inject.ps1` uses the same loud fail.
-Chat on claude.ai runs no hooks and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
+Chat on claude.ai runs no plugin hooks (unified experience: unverified, see above) and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
 without hooks. The paste texts carry no header check (D-2026-12-03-no-paste-header-check): sessions with no hook
-(cloud, claude.ai chat) have no header to look for.
+(cloud, claude.ai chat) have no header to look for. Each paste text opens with a `## workstation-core` block that tells Claude to use the plugin, so a session
+with no hook still uses its skills (D-2026-12-18-paste-texts-name-plugin).
 
 ## Drift banner (`drift-banner.ps1`)
 
@@ -164,3 +165,36 @@ failures with the log path) and asks for `/reload-plugins`. Files in `%LOCALAPPD
 `plugin-autoupdate.json`, `.lock`, `.log`. Silent in cloud sessions, on a PC with no Workstation folder, and without
 `claude` on PATH. See what it would do: `python hooks/plugin-autoupdate.py run --dry-run`.
 Off switch for the owner only: `WORKSTATION_PLUGIN_AUTOUPDATE=off`. Claude Code only; Cursor copies are not covered.
+
+## Cursor copy refresh (`cursor-copy-refresh.py`)
+
+Decision D-2026-12-18-cursor-copy-refresh: the Cursor copy (`~/.cursor/plugins/local/workstation-core`) is a plain
+folder, so nothing updated it after a merge. Cursor's sessionStart runs this hook from that copy. It returns at once
+and, at most once every 30 minutes per PC (`WORKSTATION_CURSOR_REFRESH_MINUTES`), starts a detached background pass
+(from a copy of the script in `%LOCALAPPDATA%\Workstation`, because the pass replaces the folder it came from). The pass
+compares `.source-commit` in the copy with `git ls-remote <repository> HEAD`; when they differ it shallow-clones main to
+a temp folder, replaces the copy's top-level items (skip list from `workstation/cursor-copy-lib.ps1`; `local.toml` is
+kept), drops items main no longer has, writes `.source-commit` and deletes the temp clone. The next Cursor chat gets one
+note telling the agent to ask for **Developer: Reload Window** (or, after a failure, where the log is). Acts only from a
+Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workstation` or git. Touches no other plugin.
+Dry run: `python hooks/cursor-copy-refresh.py run --dest <copy> --dry-run`. Off switch for the owner only:
+`WORKSTATION_CURSOR_REFRESH=off`.
+
+## Branch sweep (`branch-sweep.py`, `run-py.sh`)
+
+Decision D-2026-12-18-branch-sweep: GitHub's "Automatically delete head branches" stays off (it would also delete an
+integration branch), so merged branches and old worktrees piled up. At SessionStart this hook starts a detached
+background pass for the session's repo (at a projects root: every repo below it), at most once every 12 hours per
+repo (`WORKSTATION_BRANCH_SWEEP_HOURS`), and returns at once. The pass fetches with prune, reads the pull requests with
+`gh api`, and deletes, without asking: a branch whose tip is the head of a merged pull request with no open one
+(local and on GitHub; covers squash merges), a local branch already inside the base with no activity for 7 days
+(`WORKSTATION_BRANCH_SWEEP_IDLE_DAYS`), and a worktree of such a branch that is clean (untracked files count),
+holds no non-empty `TASK.md` and was untouched for 24 hours (`WORKSTATION_BRANCH_SWEEP_IDLE_HOURS`); folders that are
+gone are pruned. It never touches the main worktree, a locked worktree, the session's own worktree, or a kept branch:
+the default branch, `base_branch`, `integration_branch`, `keep_branches` (names or globs) in `repo-profile.json`, and
+main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
+after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
+shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
+test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
+`python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
+`git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.

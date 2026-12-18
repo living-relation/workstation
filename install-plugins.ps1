@@ -93,9 +93,8 @@ Get-WsCursorCopyTopLevel -Root $fullSrc | ForEach-Object {
   # so a re-run never nests hooks\hooks or skills\skills.
   Copy-Item -LiteralPath $_.FullName -Destination $fullDest -Recurse -Force
 }
-# Shape stamp for the plugin auto-update's Cursor refresh: this is a whole-plugin copy.
-[IO.File]::WriteAllText((Join-Path $fullDest '.plugin-copy.json'), "{`n  `"entries`": `"all`"`n}`n", (New-Object Text.UTF8Encoding $false))
-Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor. The plugin auto-update keeps it current from now on."
+Remove-WsCursorCopyNested -Dest $fullDest
+Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor."
 
 # Cursor User Rules live in the account cloud (not a disk file). Prompt once when the source changes.
 $userRulesSrc = Join-Path $fullSrc 'instructions\cursor-user-rules.md'

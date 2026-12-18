@@ -9,6 +9,7 @@ Answers go in repo-profile.json. A later scan does not overwrite that file, so a
   python3 scripts/repo_profile.py branch-mode --repo <dir>        (show; exit 2 when not chosen yet)
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
   python3 scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
+  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode no-git   (a plain folder with no git; no question)
   python3 scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
   python3 scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
   python3 scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
@@ -22,9 +23,12 @@ state lives in a subfolder: then repo-profile.json sits in that state folder):
 - integration: one long-lived integration branch, one batched PR into the base, merged with a merge commit,
   refreshed from the base after each merge, never deleted.
 - short-lived: one branch and one PR per change, deleted after merge.
+- no-git (D-2026-12-18-no-git-mode): a plain folder with no git. Not asked: saved as soon as the folder is seen to
+  have no git. No branches, PRs, hooks or CI; state files sit at the folder root and state_lint still checks them.
 """
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,7 +52,17 @@ CAD_EXT = {
 CAD_DIR_NAMES = {"cad", "drawings"}
 HARNESS_DIR_NAMES = {"harness", "harnesses"}
 PROFILE_NAME = "repo-profile.json"
-BRANCH_MODES = ("integration", "short-lived")
+BRANCH_MODES = ("integration", "short-lived", "no-git")
+
+
+def in_git(root):
+    """True when root is inside a git work tree."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+                             capture_output=True, text=True)
+    except OSError:
+        return False
+    return out.returncode == 0 and out.stdout.strip() == "true"
 
 
 def _is_harness_file(name):
@@ -166,6 +180,10 @@ def cmd_branch_mode(root, mode, branch, base, replace):
     saved = read_branch_mode(root)
     if mode is None:
         if saved[0] is None:
+            if not in_git(root):
+                print("branch mode: not chosen yet; this is a plain folder with no git: save it with "
+                      "--mode no-git (no question; state-init step 1c)")
+                return 2
             print("branch mode: not chosen yet; ask the owner once (state-init step 1c), then save it")
             return 2
         line = "branch mode: %s" % saved[0]
@@ -184,6 +202,13 @@ def cmd_branch_mode(root, mode, branch, base, replace):
     if mode == "short-lived" and branch:
         print("short-lived mode takes no --branch", file=sys.stderr)
         return 2
+    if mode == "no-git":
+        if branch or base:
+            print("no-git mode takes no --branch or --base", file=sys.stderr)
+            return 2
+        if in_git(root):
+            print("this folder is in a git repo; use integration or short-lived", file=sys.stderr)
+            return 2
     wanted = (mode, branch or None, base or None)
     if saved[0] is not None and saved != wanted and not replace:
         print("saved branch mode stays (%s); pass --replace to change it" % saved[0], file=sys.stderr)
@@ -349,7 +374,7 @@ def main(argv=None):
     parser.add_argument("--repo", default=".", help="repo root (default: the current directory)")
     parser.add_argument("--stores", help="comma list: code,cad,docs,harness")
     parser.add_argument("--replace", action="store_true", help="overwrite a saved profile")
-    parser.add_argument("--mode", help="branch-mode: integration or short-lived")
+    parser.add_argument("--mode", help="branch-mode: integration, short-lived or no-git")
     parser.add_argument("--branch", help="branch-mode integration: the integration branch name")
     parser.add_argument("--base", help="branch-mode: the base (trunk) branch PRs go into")
     parser.add_argument("--rung", type=int, help="autopilot: trust rung 0-3 (0 plan, 1 PR, 2 merge when green, 3 batch)")

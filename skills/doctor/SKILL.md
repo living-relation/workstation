@@ -19,7 +19,7 @@ Three layers, three words (D-2026-12-14-two-markers):
    - **Repo files behind:** branch, run the state-init refresh (plan first, then copy the DIFFERS files), `python <plugin>/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
    - **Autopilot missing:** on a branch, `python <plugin>/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
    - **PC setup behind:** follow the workstation-core:pc-setup skill (dry run from this plugin copy, ask which parts, then the real run). Windows PC only; in a cloud session say "run this on your PC".
-   - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; on a PC the plugin-autoupdate hook also refreshes the Cursor copy, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
+   - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; the Cursor copy refreshes itself through its own Cursor hook, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.
 
 ## Hard rules

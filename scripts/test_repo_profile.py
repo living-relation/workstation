@@ -191,6 +191,30 @@ class BranchMode(unittest.TestCase):
             self.assertEqual(json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["branch_mode"],
                              "short-lived")
 
+    def test_plain_folder_hints_and_saves_no_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            show = run("branch-mode", "--repo", str(root))
+            self.assertEqual(show.returncode, 2)
+            self.assertIn("--mode no-git", show.stdout)
+            bad = run("branch-mode", "--repo", str(root), "--mode", "no-git", "--base", "main")
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            ok = run("branch-mode", "--repo", str(root), "--mode", "no-git")
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data, {"version": 1, "branch_mode": "no-git"})
+            show = run("branch-mode", "--repo", str(root))
+            self.assertEqual(show.returncode, 0)
+            self.assertIn("branch mode: no-git", show.stdout)
+
+    def test_no_git_refused_inside_a_git_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            bad = run("branch-mode", "--repo", str(root), "--mode", "no-git")
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("git repo", bad.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

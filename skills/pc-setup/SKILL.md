@@ -13,7 +13,7 @@ No clone is needed. `install.ps1` copies the package into its own fixed folder, 
 |---|---|
 | `memory` | Projects folders, the shared memory folder and its link, the Claude Code memory setting, the Projects AGENTS.md block |
 | `shortcuts` | Workstation setup, Health check, Desktop Commander and Claude Code shortcuts |
-| `cursor` | The Cursor copy of the plugin (the plugin auto-update keeps it current) |
+| `cursor` | The Cursor copy of the plugin (it refreshes itself from main afterwards) |
 | `cleanup` | Removes what older setups left: old backup folders, the old cache task, the extra command-line plugin copy |
 | `paste` | Opens each instruction text to paste into Claude and Cursor settings, one at a time |
 

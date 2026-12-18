@@ -442,7 +442,7 @@ if (-not $inClone -and -not $atHome -and -not $NoRelocate) {
 $PieceText = [ordered]@{
   memory    = 'Projects folders, the shared memory folder and its link, the Claude Code memory setting, the Projects AGENTS.md block'
   shortcuts = 'Toolkit and Desktop shortcuts (Workstation setup, Health check, Desktop Commander, Claude Code launchers)'
-  cursor    = 'Cursor copy of the plugin (kept current afterwards by the plugin auto-update)'
+  cursor    = 'Cursor copy of the plugin (it refreshes itself from main afterwards)'
   cleanup   = 'Remove what older setups left: old backup folders, the old cache task, the extra command-line plugin copy'
   paste     = 'Paste the instruction texts into each Claude and Cursor settings box, one at a time'
 }
@@ -796,7 +796,7 @@ else { Note 'OK' 'Cursor does not start at sign-in (install adds no autostart)' 
 #     D-2026-12-18-one-plugin-channel): chat, Cowork and every Claude Code session signed in to that account. This
 #     script does not copy skills into ~\.claude\skills and installs no command-line copy. The Plugins page opens
 #     only while the plugin is missing on claude.ai. Part "cursor" makes the Cursor copy (Cursor cannot read
-#     claude.ai); the plugin auto-update keeps it current afterwards. -WhatIf opens nothing and copies nothing.
+#     claude.ai); it refreshes itself from main afterwards (its own Cursor hook). -WhatIf opens nothing and copies nothing.
 . (Join-Path $PSScriptRoot 'workstation\health\claude-ai-plugin.ps1')
 $onClaudeAi = Test-WorkstationCoreOnClaudeAi -UserRoot $UserHome
 if ($onClaudeAi) { Note 'OK' $WsPluginPresentText }

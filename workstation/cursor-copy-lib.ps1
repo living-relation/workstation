@@ -1,19 +1,53 @@
 # Files the Cursor plugin copy includes. install-plugins.ps1 copies these; the health check hashes the same set.
 # Windows PowerShell 5.1 compatible. ASCII-only. Read-only: it lists and hashes, it does not copy.
-# The skip names are top-level only, the same names as the one-liner in README.md and INSTALL.md.
+# The skip names are top-level, the same names as the one-liner in README.md and INSTALL.md.
+# In a git clone only top-level names that git tracks are copied, so stray folders in the clone
+# (agent worktrees, a folder another program dropped there) never reach the Cursor copy.
+# Nested skips (agent worktrees under .claude) are dropped from the copy and from the health check.
 
 function Get-WsCursorCopySkipNames {
     '.git'
     '.venv'
     '.tools'
+    '.worktrees'
     'local.toml'
+    '.source-commit'  # stamp written by hooks/cursor-copy-refresh.py (D-2026-12-18-cursor-copy-refresh)
+}
+
+function Get-WsCursorCopySkipNested {
+    '.claude/worktrees'
+}
+
+function Get-WsCursorCopyTrackedTopNames {
+    param([Parameter(Mandatory = $true)][string]$Root)
+    if (-not (Test-Path -LiteralPath (Join-Path $Root '.git'))) { return $null }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    $lines = @(& git -C $Root ls-files 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $lines.Count -eq 0) { return $null }
+    $names = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in $lines) {
+        $text = ([string]$line).Trim('"')
+        if ($text) { [void]$names.Add(($text -split '/')[0]) }
+    }
+    return ,$names
 }
 
 function Get-WsCursorCopyTopLevel {
     param([Parameter(Mandatory = $true)][string]$Root)
     if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return }
     $skip = @(Get-WsCursorCopySkipNames)
-    Get-ChildItem -Force -LiteralPath $Root | Where-Object { $skip -notcontains $_.Name }
+    $tracked = Get-WsCursorCopyTrackedTopNames -Root $Root
+    Get-ChildItem -Force -LiteralPath $Root | Where-Object {
+        ($skip -notcontains $_.Name) -and (($null -eq $tracked) -or $tracked.Contains($_.Name))
+    }
+}
+
+function Remove-WsCursorCopyNested {
+    param([Parameter(Mandatory = $true)][string]$Dest)
+    foreach ($rel in @(Get-WsCursorCopySkipNested)) {
+        $path = Join-Path $Dest ($rel -replace '/', [IO.Path]::DirectorySeparatorChar)
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+    }
 }
 
 function Get-WsSha256Hex([string]$Path) {
@@ -43,6 +77,7 @@ function Get-WsCursorCopyFileMap {
     $map = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
     if ($Root -and (Test-Path -LiteralPath $Root -PathType Container)) {
         $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+        $nestedSkip = @(Get-WsCursorCopySkipNested)
         foreach ($item in @(Get-WsCursorCopyTopLevel -Root $rootFull)) {
             $files = @()
             if ($item.PSIsContainer) {
@@ -54,7 +89,12 @@ function Get-WsCursorCopyFileMap {
                 $full = [string]$f.FullName
                 if (-not $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
                 $rel = $full.Substring($rootFull.Length).TrimStart('\', '/').Replace('\', '/')
-                if ($rel) { $map[$rel] = $full }
+                if (-not $rel) { continue }
+                $nested = $false
+                foreach ($n in $nestedSkip) {
+                    if ($rel.StartsWith($n + '/', [System.StringComparison]::OrdinalIgnoreCase)) { $nested = $true; break }
+                }
+                if (-not $nested) { $map[$rel] = $full }
             }
         }
     }

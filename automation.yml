@@ -496,16 +496,36 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_markers.py
+  - id: cursor-copy-refresh
+    script: hooks/cursor-copy-refresh.py
+    helpers: [hooks/cursor-hooks.json, workstation/cursor-copy-lib.ps1, scripts/test_cursor_copy_refresh.py]
+    trigger: agent-hook:sessionStart (Cursor hooks/cursor-hooks.json); starts its own detached background pass
+    reads: ["the Cursor copy's .source-commit and .claude-plugin/plugin.json repository", "git ls-remote HEAD of that repository (background pass only)"]
+    writes: ["the Cursor copy ~/.cursor/plugins/local/workstation-core (top-level items replaced from a fresh main clone; local.toml kept)", "LOCALAPPDATA Workstation cursor-copy-refresh.json, .lock, .log, cursor-copy-refresh-run.py and a temp clone it deletes"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_cursor_copy_refresh.py
   - id: plugin-autoupdate
     script: hooks/plugin-autoupdate.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_plugin_autoupdate.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass
     reads: ["each Claude config folder's plugins/installed_plugins.json, plugins/known_marketplaces.json and settings.json", "git ls-remote HEAD of each auto-update catalog (background pass only)"]
-    writes: ["claude plugin update for stale copies only (never install, uninstall or delete a plugin)", "existing Cursor copies in ~/.cursor/plugins/local/<name> (rebuilt beside and swapped in when their files differ from the Claude copy; .plugin-copy.json stamp)", "LOCALAPPDATA Workstation plugin-autoupdate.json, .lock and .log"]
+    writes: ["claude plugin update for stale copies only (never install, uninstall or delete a plugin)", "LOCALAPPDATA Workstation plugin-autoupdate.json, .lock and .log"]
     committed: no
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_plugin_autoupdate.py
+  - id: branch-sweep
+    script: hooks/branch-sweep.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_branch_sweep.py]
+    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass per repo
+    reads: ["the session repo (or each repo under a projects root): branches, worktrees, repo-profile.json", "GitHub pull requests via gh api (background pass only)"]
+    writes: ["deletes merged branches (local, and on GitHub via gh api) and old clean worktrees of merged branches; never kept branches", "<git-common-dir>/workstation/branch-sweep.json, .lock and .log"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_branch_sweep.py
   - id: pc-setup
     script: workstation/pc-setup.ps1
     helpers: [skills/pc-setup/SKILL.md, commands/pc-setup.md, install.ps1]

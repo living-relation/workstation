@@ -25,9 +25,11 @@ CURSOR = (
     '$dest = "$env:USERPROFILE\\.cursor\\plugins\\local\\workstation-core"; '
     "if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; "
     "New-Item -ItemType Directory -Force -Path $dest | Out-Null; "
-    "Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', "
-    "'.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath "
-    "$_.FullName -Destination $dest -Recurse -Force }"
+    "$top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); "
+    "Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | "
+    "Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml', '.source-commit' } | "
+    "ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; "
+    "Remove-Item -LiteralPath \"$dest\\.claude\\worktrees\" -Recurse -Force -ErrorAction SilentlyContinue"
 )
 INSTALLER = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\install-plugins.ps1"
 WHATIF = INSTALLER + " -WhatIf"
@@ -122,7 +124,8 @@ class InstallPluginsDocs(unittest.TestCase):
             "Install the workstation-core Cursor plugin from "
             "https://github.com/living-relation/workstation: if it is not cloned yet, "
             "clone it into my projects folder; then delete ~/.cursor/plugins/local/workstation-core if it exists "
-            "and copy the repo (without .git, .venv, .tools and local.toml) into that path "
+            "and copy the repo (only the top-level names git tracks, without .git, .venv, .tools, "
+            ".worktrees, .claude/worktrees and local.toml) into that path "
             "so leftover skill folders cannot linger. "
             "Tell me when done so I can fully quit and reopen Cursor."
         )

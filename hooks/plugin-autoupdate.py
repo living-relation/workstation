@@ -20,16 +20,10 @@ command trusts the local catalog copy), then `claude plugin update <plugin>@<cat
 copy, CLAUDE_CONFIG_DIR set to that config and, for project and local scope, run from that project folder.
 Skipped: copies pinned to a .claude/worktrees folder (old agent worktrees), project folders that no longer exist,
 catalogs with auto-update off, and plugins whose source is another repo. It only updates: it never installs,
-uninstalls, enables or disables a plugin.
-
-Cursor copies (D-2026-12-18-cursor-copy-refresh): Cursor cannot read claude.ai plugins. After the Claude copies, the
-pass mirrors each folder that already exists in ~/.cursor/plugins/local/<name> from the Claude copy of that plugin on
-this PC (the claude.ai synced copy first, else a user-scope catalog copy), when their files differ. The new copy is
-built beside the old one and swapped in, keeping the copy's own shape (whole plugin, or only the folders it had;
-stamp .plugin-copy.json). It never adds a Cursor copy the user did not make. Works without `claude` on PATH.
+uninstalls, enables, disables or deletes anything.
 
 Silent and does nothing on a machine without %LOCALAPPDATA%\\Workstation (cloud sessions, PCs where install.ps1
-never ran), or with neither `claude` on PATH nor a Cursor plugins folder. Fails open: any error is exit 0 with no output.
+never ran) or without `claude` on PATH. Fails open: any error is exit 0 with no output.
 Files (all in %LOCALAPPDATA%\\Workstation): plugin-autoupdate.json (last pass, and whether its note was shown),
 plugin-autoupdate.lock (one pass at a time), plugin-autoupdate.log (last 300 lines).
 Off switch for the owner only: WORKSTATION_PLUGIN_AUTOUPDATE=off.
@@ -58,7 +52,7 @@ LOG_KEEP = 300
 
 def _json(p: Path) -> dict:
     try:
-        d = json.loads(p.read_text(encoding="utf-8"))
+        d = json.loads(p.read_text(encoding="utf-8-sig"))  # a BOM (Windows PowerShell 5.1 writes one) is fine
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -208,179 +202,6 @@ def stale_rows(configs: list[Path], head_of=remote_head) -> tuple[list[dict], li
     return rows, notes
 
 
-# ---------- Cursor copies (B1: D-2026-12-18-cursor-copy-refresh) ----------
-# Cursor cannot read claude.ai plugins, so each PC keeps a plain-folder copy in ~/.cursor/plugins/local/<name>.
-# The background pass mirrors each such folder from the Claude plugin copy of the same name on this PC: the
-# claude.ai synced copy first (newest updatedAt across accounts), else a user-scope catalog copy. Only folders
-# that already exist are refreshed (the user chose Cursor for that plugin); nothing is added for a plugin the user
-# did not copy. The copy keeps its own shape: a stamp file (.plugin-copy.json) records whether it mirrors the
-# whole plugin ("all") or a list of top-level entries; a copy with no stamp gets one inferred once.
-
-CURSOR_STAMP = ".plugin-copy.json"
-COPY_SKIP = {".git", ".venv", ".tools", "local.toml", "__pycache__", "node_modules", CURSOR_STAMP, ".DS_Store"}
-
-
-def cursor_root(home: Path | None = None) -> Path:
-    return (home or Path.home()) / ".cursor" / "plugins" / "local"
-
-
-def claude_dirs(home: Path | None = None) -> list[Path]:
-    """Every Claude config folder that has a plugins folder (with or without command-line installs)."""
-    home = home or Path.home()
-    out: list[Path] = []
-    cands = [Path(os.environ["CLAUDE_CONFIG_DIR"])] if os.environ.get("CLAUDE_CONFIG_DIR") else []
-    cands.append(home / ".claude")
-    try:
-        cands += sorted(p for p in home.glob(".claude-*") if p.is_dir())
-    except OSError:
-        pass
-    for c in cands:
-        try:
-            if (c / "plugins").is_dir() and c.resolve() not in [f.resolve() for f in out]:
-                out.append(c)
-        except OSError:
-            continue
-    return out
-
-
-def _plugin_name(folder: Path) -> str:
-    return str(_json(folder / ".claude-plugin" / "plugin.json").get("name") or "")
-
-
-def plugin_source(name: str, configs: list[Path]) -> Path | None:
-    """The newest Claude copy of plugin `name` on this PC: synced copies first, then user-scope catalog copies."""
-    synced: list[tuple[str, Path]] = []
-    for cfg in configs:
-        base = cfg / "plugins" / "synced"
-        try:
-            accounts = [p for p in base.iterdir() if p.is_dir()] if base.is_dir() else []
-        except OSError:
-            accounts = []
-        for acc in accounts:
-            for e in _json(acc / "manifest.json").get("plugins") or []:
-                if not isinstance(e, dict) or e.get("name") != name:
-                    continue
-                gen = e.get("generation")
-                folder = acc / (name if not gen or gen == 1 else "%s~g%s" % (name, gen))
-                if not folder.is_dir():
-                    alts = sorted((p for p in acc.glob(name + "~g*") if p.is_dir()),
-                                  key=lambda p: p.stat().st_mtime, reverse=True)
-                    folder = alts[0] if alts else acc / name
-                if folder.is_dir() and _plugin_name(folder) == name:
-                    synced.append((str(e.get("updatedAt") or ""), folder))
-    if synced:
-        return sorted(synced, key=lambda t: t[0])[-1][1]
-    cached: list[tuple[str, Path]] = []
-    for cfg in configs:
-        plugins = _json(cfg / "plugins" / "installed_plugins.json").get("plugins") or {}
-        for key, entries in plugins.items():
-            if not isinstance(entries, list) or key.rsplit("@", 1)[0] != name:
-                continue
-            for e in entries:
-                if isinstance(e, dict) and str(e.get("scope") or "user") == "user" and e.get("installPath"):
-                    p = Path(str(e["installPath"]))
-                    if p.is_dir() and _plugin_name(p) == name:
-                        cached.append((str(e.get("lastUpdated") or ""), p))
-    return sorted(cached, key=lambda t: t[0])[-1][1] if cached else None
-
-
-def _top(folder: Path) -> list[str]:
-    try:
-        return sorted(p.name for p in folder.iterdir() if p.name not in COPY_SKIP)
-    except OSError:
-        return []
-
-
-def copy_entries(dest: Path, src: Path) -> tuple[list[str], object]:
-    """Top-level entries this Cursor copy mirrors, and the stamp mode ("all" or that list). Stamp first; else
-    inferred once: a copy that holds any top-level file the source also has is a whole-plugin copy; otherwise it
-    mirrors only the folders it has."""
-    stamp = _json(dest / CURSOR_STAMP).get("entries")
-    have, src_top = _top(dest), _top(src)
-    if stamp == "all" or (stamp is None and any((src / n).is_file() for n in have if n in src_top)):
-        return src_top, "all"
-    names = stamp if isinstance(stamp, list) else have
-    keep = sorted(n for n in names if isinstance(n, str) and n in src_top)
-    return keep, keep
-
-
-def _files(root: Path, entries: list[str]):
-    for n in entries:
-        p = root / n
-        if p.is_file():
-            yield n, p
-        elif p.is_dir():
-            for dirpath, dirnames, filenames in os.walk(p):
-                dirnames[:] = sorted(d for d in dirnames if d not in COPY_SKIP)
-                for f in sorted(filenames):
-                    if f in COPY_SKIP or f.endswith(".pyc"):
-                        continue
-                    full = Path(dirpath) / f
-                    yield full.relative_to(root).as_posix(), full
-
-
-def fingerprint(root: Path, entries: list[str]) -> str:
-    import hashlib
-    h = hashlib.sha256()
-    for rel, full in sorted(_files(root, entries)):
-        try:
-            data = full.read_bytes()
-        except OSError:
-            data = b"?"
-        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha1(data).digest())
-    return h.hexdigest()[:16]
-
-
-def stale_cursor_copies(home: Path | None = None, configs: list[Path] | None = None) -> list[dict]:
-    root = cursor_root(home)
-    if not root.is_dir():
-        return []
-    configs = configs if configs is not None else claude_dirs(home)
-    out: list[dict] = []
-    for dest in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
-        src = plugin_source(dest.name, configs)
-        if src is None:
-            continue
-        entries, mode = copy_entries(dest, src)
-        if not entries:
-            continue
-        stale = fingerprint(dest, entries) != fingerprint(src, entries) or _top(dest) != entries
-        if stale:
-            out.append({"name": dest.name, "dest": str(dest), "src": str(src), "entries": entries, "mode": mode})
-    return out
-
-
-def refresh_cursor_copy(row: dict) -> tuple[bool, str]:
-    """Build the new copy beside the old one, then swap the two folders, so a failed copy leaves the old one."""
-    dest, src = Path(row["dest"]), Path(row["src"])
-    new, old = dest.parent / (".%s.new" % dest.name), dest.parent / (".%s.old" % dest.name)
-    try:
-        for p in (new, old):
-            if p.exists():
-                shutil.rmtree(p)
-        new.mkdir()
-        ignore = shutil.ignore_patterns(*COPY_SKIP, "*.pyc")
-        for n in row["entries"]:
-            s = src / n
-            if s.is_dir():
-                shutil.copytree(s, new / n, ignore=ignore)
-            elif s.is_file():
-                shutil.copy2(s, new / n)
-        (new / CURSOR_STAMP).write_text(json.dumps({"entries": row["mode"], "source": str(src)}, indent=2) + "\n",
-                                        encoding="utf-8")
-        dest.rename(old)
-        try:
-            new.rename(dest)
-        except OSError:
-            old.rename(dest)
-            raise
-        shutil.rmtree(old, ignore_errors=True)
-        return True, ""
-    except Exception as exc:  # noqa: BLE001
-        shutil.rmtree(new, ignore_errors=True)
-        return False, str(exc)[:300]
-
-
 # ---------- doing the update ----------
 
 def _claude(exe: str, config: str, args: list[str], cwd: str) -> tuple[bool, str]:
@@ -445,22 +266,18 @@ def _lock(folder: Path) -> bool:
 
 
 def background_pass(folder: Path, dry_run: bool = False, exe: str | None = None, head_of=remote_head,
-                    configs: list[Path] | None = None, update=run_update, refresh=refresh_catalog,
-                    home: Path | None = None) -> dict:
+                    configs: list[Path] | None = None, update=run_update, refresh=refresh_catalog) -> dict:
     exe = exe or claude_exe()
-    rows, notes = stale_rows(configs if configs is not None else config_dirs(home), head_of) if exe else ([], [])
+    rows, notes = stale_rows(configs if configs is not None else config_dirs(), head_of)
     if dry_run:
         for r in rows:
             print("would update %s (%s%s) in %s: %s -> %s" % (
                 r["plugin"], r["scope"], " " + r["project"] if r["project"] else "", r["config"], r["from"], r["to"]))
-        cur = stale_cursor_copies(home, configs)
-        for c in cur:
-            print("would refresh the Cursor copy %s from %s" % (c["dest"], c["src"]))
         for n in notes:
             print("note: " + n)
-        if not rows and not cur:
+        if not rows:
             print("nothing to update")
-        return {"rows": rows, "notes": notes, "cursor": cur}
+        return {"rows": rows, "notes": notes}
     results = []
     refreshed: dict[tuple[str, str], str] = {}
     for r in rows:
@@ -475,19 +292,11 @@ def background_pass(folder: Path, dry_run: bool = False, exe: str | None = None,
         ok = ok and got == r["want"]
         results.append(dict({k: r[k] for k in ("config", "plugin", "scope", "project", "from")},
                             to=(got or "?")[:7], ok=ok, output="" if ok else out))
-    # Cursor copies last, so they mirror the copies this pass just updated.
-    cursor = []
-    for c in stale_cursor_copies(home, configs):
-        ok, out = refresh_cursor_copy(c)
-        cursor.append({"name": c["name"], "dest": c["dest"], "ok": ok, "output": out})
-    state = {"last_run": _iso(_now()), "updated": results, "cursor": cursor, "notes": notes,
-             "reported": not results and not cursor}
+    state = {"last_run": _iso(_now()), "updated": results, "notes": notes,
+             "reported": not results}
     _log(folder, ["%s %s %s%s: %s -> %s" % ("OK  " if x["ok"] else "FAIL", Path(x["config"]).name, x["plugin"],
                                             " " + x["project"] if x["project"] else "", x["from"], x["to"])
-                  + ("" if x["ok"] else " (%s)" % x["output"]) for x in results]
-         + ["%s cursor %s%s" % ("OK  " if x["ok"] else "FAIL", x["name"], "" if x["ok"] else " (%s)" % x["output"])
-            for x in cursor]
-         + ["note: " + n for n in notes]
+                  + ("" if x["ok"] else " (%s)" % x["output"]) for x in results] + ["note: " + n for n in notes]
          or ["all plugin copies current"])
     try:
         (folder / STATE_NAME).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -502,8 +311,7 @@ def pending_note(folder: Path) -> str:
     p = folder / STATE_NAME
     s = _json(p)
     res = [x for x in s.get("updated") or [] if isinstance(x, dict)]
-    cur = [x for x in s.get("cursor") or [] if isinstance(x, dict)]
-    if (not res and not cur) or s.get("reported"):
+    if not res or s.get("reported"):
         return ""
     good = [x for x in res if x.get("ok")]
     bad = [x for x in res if not x.get("ok")]
@@ -516,13 +324,8 @@ def pending_note(folder: Path) -> str:
         lines.append("- FAILED %s (%s%s, %s): %s" % (x["plugin"], x["scope"],
                      " " + Path(x["project"]).name if x.get("project") else "", Path(x["config"]).name,
                      x.get("output") or "unknown error"))
-    for x in cur:
-        lines.append(("- refreshed the Cursor copy of %s" % x.get("name")) if x.get("ok") else
-                     "- FAILED to refresh the Cursor copy of %s: %s" % (x.get("name"), x.get("output") or "unknown error"))
     if good:
         lines.append("Run /reload-plugins to load the new copies in this session.")
-    if any(x.get("ok") for x in cur):
-        lines.append("Fully quit and reopen Cursor to load its new copy.")
     if bad:
         lines.append("Log: %s. Fix by hand: claude plugin update <plugin> --scope <scope> (CLAUDE_CONFIG_DIR "
                      "set for that config; from the project folder for project scope)." % (folder / LOG_NAME))
@@ -568,10 +371,11 @@ def hook() -> int:
     except Exception:
         pass
     folder = ws_folder()
-    if folder is None or (not claude_exe() and not cursor_root().is_dir()):
+    if folder is None or not claude_exe():
         return 0
+    run_now = due(folder)  # before pending_note, which rewrites the state file and so resets its age
     note = pending_note(folder)
-    if due(folder):
+    if run_now:
         try:
             spawn_background()
         except Exception:

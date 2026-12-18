@@ -748,6 +748,58 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** keeping text matching (false blocks and easy bypasses); prefix match on archived state files (branch `feat` matched `feat/x`).
 - **Reopen if:** a guard blocks a safe everyday command, or a command shape slips past the word splitter. Some shell commands run up to about 75 ms slower.
 
+## D-2026-12-18-no-git-mode: a plain folder with no git still gets checked state files
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report from repo rtr-v2-router).
+- **Context:** state-init and state_lint assumed git. In a plain folder `state_lint.py --repo` exited 0 with "not a git repo; nothing linted", `state_manager.py init` failed, and `repo_profile.py branch-mode` kept asking for a mode that needs branches. The state files were never checked.
+- **Decision:**
+  - New branch mode `no-git`, saved with no question when the folder has no git (`repo_profile.py branch-mode --mode no-git`; refused inside a git repo, takes no `--branch` or `--base`).
+  - `state_manager.py init` creates STATE.md (Branch `none (no git)`), BACKLOG.md and archives/ in a plain folder; its other commands still need git.
+  - `state_lint.py --repo <plain folder>` lints the folder's STATE files like a repo's. In `--repo` mode it also checks that BACKLOG.md, when present, starts with a `# BACKLOG` title (git repos too).
+  - state-init skips autopilot, hooks, CI gates, `.gitignore` and the template stamp there; state-closeout runs the lint and skips the commit.
+- **Rejected:** `git init` in every folder (owner's folder, owner's call); a separate no-git lint script (two copies of the schema).
+- **Reopen if:** a no-git folder needs a stamp or drift check, or the BACKLOG title check fails a repo whose BACKLOG is deliberately different.
+
+## D-2026-12-18-item-id-two-digits: STATE Question_Counter takes one or two digits
+- **Status:** accepted, 2026-12-18 (owner decision 2026-12-17 in the internal-apps-platform drift-check handoff: keep U16, relax the lint).
+- **Context:** `state_lint.py` failed a STATE.md whose `- Question_Counter:` was `U16`, because D-2026-11-25-question-ids allows one digit only. Changing the repo's STATE to fit would rewrite an ID the owner already uses.
+- **Decision:** the lint accepts one capital letter and one or two digits, no leading zero (`A1` ... `A9`, `A10` ... `Z99`). The question rule for new questions to the owner (questions:v1, one letter and one digit 1-9) is unchanged.
+- **Rejected:** renaming U16 (owner said keep it); dropping the counter check (three-digit or lower-case values would pass).
+- **Supersedes:** the `state_lint.py` bullet of D-2026-11-28-rec-marker ("exactly one capital letter and one digit 1-9") for the Question_Counter line only.
+- **Reopen if:** the owner wants new questions to use two digits too; then the questions:v1 rule changes with it.
+
+## D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report).
+- **Context:** the chat, project, cloud and Cursor paste texts never told Claude to use workstation-core, so a session with no hook (claude.ai chat, cloud, Cursor worker) found the skills only by matching. hooks/README.md said "chat runs no hooks"; the plugin platform page (claude.com/docs/plugins/platform-support, checked 2026-12-18) says chat ignores plugin hooks and Cowork loads them, and chat and Cowork are merging into one app.
+- **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
+- **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
+- **Reopen if:** the unified experience is tested and runs (or skips) plugin hooks: then replace "unverified" with the result.
+
+## D-2026-12-18-cursor-copy-refresh: the Cursor copy refreshes itself from main
+- **Status:** accepted, 2026-12-18 (the user: "Yes" to making Cursor copies update by themselves too)
+- **Source:** the user, 2026-12-18, follow-up to D-2026-12-16-plugin-autoupdate-hook, which covers Claude Code only.
+- **Context:** Cursor loads workstation-core from `~/.cursor/plugins/local/workstation-core`, a plain copy with no git and no update channel. It went stale after every merge until someone re-ran the copy. Cursor's own Auto Refresh works only for team marketplaces (Cursor docs, Plugins page), which this setup does not use. Cursor runs the copy's `hooks/cursor-hooks.json`, so the copy can refresh itself.
+- **Decision:**
+  - New Cursor sessionStart hook `hooks/cursor-copy-refresh.py`. It acts only when it runs from a `.cursor/plugins/local` folder with no `.git`, returns at once, and starts a detached background pass at most once every 30 minutes per PC.
+  - The pass compares the copy's `.source-commit` stamp with `git ls-remote <repository> HEAD` (repository from `.claude-plugin/plugin.json`). On a difference it shallow-clones main to `%LOCALAPPDATA%\Workstation\cursor-refresh-tmp`, replaces each top-level item of the copy, drops top-level items main no longer has, keeps the skip names (`.git`, `.venv`, `.tools`, `local.toml`, now also `.source-commit` in `Get-WsCursorCopySkipNames`), writes the stamp and deletes the temp clone. A failed clone leaves the copy untouched.
+  - The next Cursor chat gets one `additional_context` note: ask the user to reload the window, or where the log is after a failure. Off switch for the owner only: `WORKSTATION_CURSOR_REFRESH=off`.
+  - It touches only workstation-core's own copy. Another plugin's Cursor copy is that plugin's job.
+- **Rejected:** a Cursor team marketplace with Auto Refresh (needs a team plan and the Cursor GitHub App); wiping the whole folder like `install-plugins.ps1` (a longer window with no plugin while Cursor runs); refreshing from the PC's workstation clone (it may be on a branch or behind main).
+- **Reopen if:** Cursor adds update channels for personal marketplaces or local plugins, or the copy layout changes.
+
+## D-2026-12-18-branch-sweep: a SessionStart hook deletes merged branches and old clean worktrees by itself
+- **Status:** accepted, 2026-12-18 (the user)
+- **Source:** the user, project "HB and WS Plugins", 2026-12-18: "Auto cleanup of old worktrees and merged branches ... I don't turn on GitHub auto delete because that would hurt repos using integration mode. So it's got to be part of WS", and "I want that to be an automatic thing or hook that prompts you, built into ws". A project repo had two old worktrees, and merged agent branches had piled up on GitHub.
+- **Context:** D-2026-12-12-branch-delete-by-mode left deleting to the agent that opened or merged the PR (pr-closeout step 7). Agents end before the merge, or forget, so merged branches and worktrees stayed. The 2026-12-09 reason for not deleting after merge (long-lived branches get reused) still holds, so the sweep must never touch them.
+- **Decision:**
+  - New SessionStart hook `hooks/branch-sweep.py` (Claude Code, through `run-py.sh`). It returns at once and starts a detached background pass per repo (the session's repo, or each repo under a projects root), at most once every 12 hours per repo.
+  - Kept, never deleted: the default branch, `base_branch` and `integration_branch` from `repo-profile.json`, a new optional `keep_branches` list (names or globs) there, and main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*.
+  - Deleted without asking: a branch whose tip is the head of a merged pull request and with no open pull request (the D-2026-12-12 test; local, and on GitHub through `gh api`); a local branch whose tip is already in the base and that had no activity for 7 days; a worktree (not the main one, not locked, not the session's own) of such a branch, or with a detached HEAD inside the base, that `git status` shows clean (untracked files count), holds no non-empty `TASK.md` and was untouched for 24 hours (`git worktree remove`, no force). Worktree records whose folder is gone are pruned.
+  - Only listed, never deleted: a branch with commits pushed after its pull request merged, and an old merged worktree with uncommitted work or a `TASK.md`. The next session start shows what was cleaned and tells the agent to ask the owner about those, as an ID'd question.
+  - Without gh only the local inside-the-base test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): their clone is fresh and their GitHub proxy refuses branch deletes, so the PC does the sweeping (amended 2026-12-18 after the first real run). Off switches for the owner: `WORKSTATION_BRANCH_SWEEP=off`, `git config workstation.branchSweep off`, `"branch_sweep": false` in `repo-profile.json`.
+- **Rejected:** GitHub's "Automatically delete head branches" (also deletes an integration branch); a scheduled task (D-2026-12-07-prune-caches-manual dropped them); only prompting the agent to delete (it already had that rule and leftovers still piled up); deleting worktrees with uncommitted work.
+- **Supersedes:** the "only the agent that opened or merged it" limit of D-2026-12-12-branch-delete-by-mode (its tests and kept branches stand), and finishes D-2026-12-09-agent-cleanup-scope's long-lived-branch protection with the kept list above.
+- **Reopen if:** the sweep deletes a branch or worktree that held work, or GitHub can auto-delete head branches except named ones.
+
 ## D-2026-12-18-one-plugin-channel: claude.ai sync is the only way the plugin arrives
 - **Status:** accepted, 2026-12-18 (the owner: A1 a, "as long as the sync reaches every Claude surface, and Cursor").
 - **Source:** project thread "Install plugins without cloning", 2026-12-18; simplify plan pick A1 a (2026-12-13).
@@ -759,13 +811,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** keeping both channels (two copies to update, and the command-line one hides the synced one); `marketplace remove` with no scope (it would edit project settings files too).
 - **Supersedes:** D-2026-11-24-install-runs-catalog; the Claude Code part of D-2026-11-23-claude-code-catalog.
 - **Reopen if:** a Claude surface the owner uses stops getting synced plugins.
-
-## D-2026-12-18-cursor-copy-refresh: the plugin auto-update also keeps the Cursor copies current
-- **Status:** accepted, 2026-12-18 (the owner: B1 a).
-- **Context:** Cursor cannot read claude.ai plugins. Its own "add from GitHub" stays pinned to the first commit (Cursor forum, staff reply 2026-07), and team auto-refresh needs a paid team plan. So each PC keeps a plain-folder copy in `~/.cursor/plugins/local/<name>`, refreshed by hand until now.
-- **Decision:** after updating Claude copies, the `plugin-autoupdate.py` background pass mirrors each folder that already exists in `~/.cursor/plugins/local/` from the Claude copy of the same plugin on this PC (the synced copy first, newest `updatedAt` across accounts; else a user-scope catalog copy), when their files differ. The new copy is built beside the old one and swapped in, so a failure leaves the old copy. It keeps the copy's shape (stamp `.plugin-copy.json`: `"all"` or the list of top-level entries; a copy with no stamp is a whole copy when it holds any top-level file the plugin has). It never adds a copy the user did not make, never names a plugin, and runs even without `claude` on PATH. The one-time note says to reopen Cursor.
-- **Rejected:** Cursor's GitHub install (pinned); a Cursor team marketplace (paid plan); a Cursor-side hook (Cursor hooks cannot change files before Cursor loads the plugin).
-- **Reopen if:** Cursor gains a working auto-update for GitHub plugins.
 
 ## D-2026-12-18-no-clone-setup: PC setup runs from the plugin copy, and every part is optional
 - **Status:** accepted, 2026-12-18 (the owner: B2 a, "install must be optional for any piece the user doesn't want").

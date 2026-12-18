@@ -107,7 +107,7 @@ PHASES = (
             "user-scope command-line copy where the synced copy is already there (INSTALL.md, Claude Code "
             "section).\n"
             "Part cursor copies the package to %USERPROFILE%\\.cursor\\plugins\\local\\workstation-core; "
-            "the plugin auto-update keeps it current afterwards. Reload Cursor "
+            "it refreshes itself from main afterwards. Reload Cursor "
             "after that. A dry run opens nothing, copies nothing, and runs no claude command. "
             "Stop and wait until the plugin is confirmed on. It adds no autostart (nothing starts at "
             "sign-in). For github it reads GITHUB_PERSONAL_ACCESS_TOKEN (or GITHUB_TOKEN) from env, or "
