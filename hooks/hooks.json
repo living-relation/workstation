@@ -43,6 +43,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "^AskUserQuestion$|^mcp__hearthbot__(reply|post_message|this_task)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" pre",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -86,6 +96,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" stop",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" stop",
+            "timeout": 20
           }
         ]
       }

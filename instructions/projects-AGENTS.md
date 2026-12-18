@@ -8,7 +8,7 @@ Before starting work or asking the maintainer anything, read in order: (1) this 
 the repo: `STATE.md` and this branch's `STATE-<slug>.md` at the repo root, (4) the project's notes in
 the shared store, `<Projects>\_claude\Claude Projects\Working Memory\memory\<project>\INDEX.md`
 (WSL: that same folder under the Windows Projects root). If a rule or note already answers a question,
-act on it and cite it - never ask the maintainer something the rules already answer. Claude desktop
+act on it and cite it - never ask the maintainer something the rules already answer (the ask-guard hook checks each question against the repo docs and earlier messages, D-2026-12-18-read-before-asking). Claude desktop
 online Memory is a separate account-level list and is not this store.
 
 ## 0b. Where things live

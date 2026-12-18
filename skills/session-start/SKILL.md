@@ -136,6 +136,8 @@ Report the findings first, then ask one question per step below, in order, each 
 ### 9. Tell the user, then start the real work
 Show the note. Then follow the user's instructions for the actual task.
 
+The docs read in step 1 are where the answers are. Before any question to the owner later in the session, look there again (and in the owner's earlier messages) for that question; `hooks/ask-guard.py lookup` helps, and the ask-guard hook holds a question they already answer (D-2026-12-18-read-before-asking).
+
 ---
 
 ## Rules for the working session (after session start)
@@ -144,7 +146,8 @@ Tell the agent these, and follow them:
 2. **Give the path** of any saved output (plan, report, file) in the `[NEXT]` line or the report.
 3. **After opening a PR**, run pr-closeout.
 4. **Every task card gets a status line** (`Status: open` / `Status: done <date>`).
-5. **Decisions go in DECISIONS** as `[ADR]` entries; how-to constraints go in `.claude/rules/` as `[RULE]`s.
+5. **Decisions go in DECISIONS** as `[ADR]` entries; how-to constraints go in `.claude/rules/` as `[RULE]`s. An answer the owner gives in chat goes there too (through state-closeout), so the next session finds it instead of asking again.
+5b. **Read before asking:** look up every question in the repo docs and the owner's earlier messages first; ask only what is still open, with a `Checked:` line (question rule, D-2026-12-18-read-before-asking).
 6. **Handoffs:** run `state-closeout handoff`. No `HANDOFF` or `handoffs/` files; `STATE-<slug>.md` is the handoff.
 7. **Finished to-dos:** delete them from `TASK.md`.
 8. Before ending a turn at a milestone, or opening a PR, run state-closeout; if nothing changed, end with "State: no change."

@@ -28,6 +28,7 @@ One reply per turn, sent only once the information is in hand: never several rep
 - **❓ Open**: every unanswered question (earlier ones too), at the very end. One line each, in this exact shape:
   `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
   - IDs, choices and the ⭐ follow the question rule (`memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
+  - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <docs you read> - no answer`.
 
 Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
 

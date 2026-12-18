@@ -52,7 +52,7 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 
 - Record every user answer in its home in the same turn it is given, with the date: a decision in DECISIONS, a how-to in rules, a value in data or SPEC (after the yes).
 - Question IDs come from one counter, the root STATE Pointers line `- Question_Counter: <last ID>`; cite the date when an ID could repeat. ID shape, lettered choices, ⭐ and clear-winner picks follow the question rule (`memory/templates/questions.md`, injected each session start).
-- Never ask what the repo or STATE already answers. Re-ask only questions the user has not answered.
+- Never ask what the repo, STATE or the owner's earlier messages already answer (look first; the ask-guard hook holds a question they answer, D-2026-12-18-read-before-asking). Re-ask only questions the user has not answered.
 - After compaction or a restart: read the root STATE, then every STATE-<slug> (`state_manager.py branches --show`). Check PRs and worktrees, then continue. Resume stopped agents from their transcripts and STATE files; never restart a job without checking what it already did.
 - Only one agent at a time drives a shared desktop app. Use the app's lock if the project has one.
 - At 80% context: run state-closeout, then its `handoff` mode, and tell the user.
