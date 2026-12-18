@@ -1,0 +1,202 @@
+"""ask-guard: questions to the owner are looked up in the repo docs first (D-2026-12-18-read-before-asking)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+GUARD = ROOT / "hooks" / "ask-guard.py"
+RUN_PY = ROOT / "hooks" / "run-py.sh"
+
+
+@pytest.fixture()
+def repo(tmp_path):
+    r = tmp_path / "proj"
+    r.mkdir()
+    (r / ".git").mkdir()
+    (r / "AGENTS.md").write_text("# Agent guide\nRead DECISIONS first.\n", encoding="utf-8")
+    (r / "DECISIONS.md").write_text(
+        "# Decisions\n\n## D-1-no-backups: no backups anywhere\n"
+        "- **Decision:** never make backup copies before moving or renaming files; git history is the backup.\n\n"
+        "## D-2-stencil: framed stencil only\n- The pick and place machine runs a framed stencil only.\n",
+        encoding="utf-8")
+    (r / "STATE.md").write_text("# STATE\n## Current Goal\n- Objective: ship the board order\n", encoding="utf-8")
+    return r
+
+
+def transcript(tmp_path, entries):
+    path = tmp_path / "t.jsonl"
+    path.write_text("\n".join(json.dumps(e) for e in entries) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def owner(text, stamp="2026-12-18T10:00:00Z"):
+    return {"type": "user", "timestamp": stamp, "message": {"role": "user", "content": text}}
+
+
+def run(mode, payload, tmp_path, *args, **env):
+    full = dict(os.environ, TMPDIR=str(tmp_path / "tmp"), TEMP=str(tmp_path / "tmp"), TMP=str(tmp_path / "tmp"),
+                **env)
+    (tmp_path / "tmp").mkdir(exist_ok=True)
+    proc = subprocess.run([sys.executable, str(GUARD), mode, *args], input=json.dumps(payload), capture_output=True,
+                          text=True, encoding="utf-8", env=full, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout) if proc.stdout.strip() else None
+
+
+def pre(tool, data, cwd, session="s1", tpath=None):
+    return {"session_id": session, "cwd": str(cwd), "tool_name": tool, "tool_input": data,
+            "transcript_path": tpath or "", "hook_event_name": "PreToolUse"}
+
+
+def reason(out):
+    assert out and out["hookSpecificOutput"]["permissionDecision"] == "deny", out
+    return out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+Q = "- **A1 Backups:** should I make backup copies before moving the files? a) ⭐ no backups · b) back up"
+
+
+def test_answered_question_is_held_with_the_line(repo, tmp_path):
+    out = run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path)
+    text = reason(out)
+    assert "DECISIONS.md" in text and "no backups" in text
+
+
+def test_each_hit_holds_once_then_checked_line_lets_it_through(repo, tmp_path):
+    run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path)
+    second = run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path)
+    assert "Checked:" in reason(second)  # hit seen, but an ID'd question must show where it looked
+    third = run("pre", pre("mcp__hearthbot__reply", {"text": Q + "\nChecked: DECISIONS.md - no answer"}, repo),
+                tmp_path)
+    assert third is None
+
+
+def test_checked_block_stops_after_two(repo, tmp_path):
+    q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green"
+    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(3)]
+    assert outs[0] and outs[1] and outs[2] is None
+
+
+def test_unanswered_question_with_checked_line_passes(repo, tmp_path):
+    q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer"
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path) is None
+
+
+def test_owner_earlier_chat_answer_is_found(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("For the filament cabinet always use the 24 volt PTC heater, never mains."),
+                                  owner("now add the shelf", "2026-12-18T11:00:00Z")])
+    data = {"questions": [{"question": "Which heater should the filament cabinet use, 24 volt PTC or mains?",
+                           "header": "Heater", "options": [{"label": "24V PTC"}, {"label": "Mains"}]}]}
+    text = reason(run("pre", pre("AskUserQuestion", data, tmp_path, tpath=tpath), tmp_path))
+    assert "this chat" in text and "PTC" in text
+
+
+def test_latest_owner_message_is_not_an_answer(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("Which heater should the filament cabinet use, 24 volt PTC or mains?")])
+    data = {"questions": [{"question": "Which heater should the filament cabinet use, 24 volt PTC or mains?"}]}
+    assert run("pre", pre("AskUserQuestion", data, tmp_path, tpath=tpath), tmp_path) is None
+
+
+def test_repo_found_from_tool_calls_when_cwd_is_not_a_repo(repo, tmp_path):
+    other = tmp_path / "home"
+    other.mkdir()
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "1", "name": "Bash", "input": {"command": f"cd {repo} && git status"}}]}}])
+    out = run("pre", pre("mcp__hearthbot__reply", {"text": Q}, other, tpath=tpath), tmp_path)
+    assert "DECISIONS.md" in reason(out)
+
+
+def test_task_question_is_checked(repo, tmp_path):
+    data = {"needs_you": True, "question": "Should the pick and place machine use a framed stencil?",
+            "options": "Framed\nFrameless"}
+    assert "framed stencil" in reason(run("pre", pre("mcp__hearthbot__this_task", data, repo), tmp_path))
+    assert run("pre", pre("mcp__hearthbot__this_task", {"needs_you": False}, repo, session="s2"), tmp_path) is None
+
+
+def test_other_tools_and_non_questions_pass(repo, tmp_path):
+    assert run("pre", pre("mcp__Gmail__reply", {"text": Q}, repo), tmp_path) is None
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": "Done: no backups made, files moved."}, repo), tmp_path) is None
+    quoted = "> should I make backup copies before moving the files?\nDone."
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": quoted}, repo), tmp_path) is None
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": "Should I merge?"}, repo), tmp_path) is None
+
+
+def test_outside_a_repo_nothing_is_checked(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": Q}, plain), tmp_path) is None
+
+
+def test_lookup_run_this_turn_counts_as_seen(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "1", "name": "Bash",
+         "input": {"command": f'python {GUARD} lookup "backup copies" --repo {repo}'}}]}}])
+    text = Q + "\nChecked: DECISIONS.md - covers moves, not this rename"
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, tpath=tpath), tmp_path) is None
+
+
+def test_stop_blocks_once_for_claude_and_cursor(repo, tmp_path):
+    payload = {"session_id": "st", "cwd": str(repo), "last_assistant_message": Q}
+    out = run("stop", payload, tmp_path)
+    assert out["decision"] == "block" and "no backups" in out["reason"]
+    assert run("stop", payload, tmp_path) is None  # seen
+    assert run("stop", dict(payload, session_id="st2", stop_hook_active=True), tmp_path) is None
+    cur = run("stop", dict(payload, session_id=None, conversation_id="c1"), tmp_path)
+    assert "followup_message" in cur
+
+
+def test_stop_reads_last_reply_from_transcript(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "text", "text": Q}]}}])
+    out = run("stop", {"session_id": "st3", "cwd": str(repo), "transcript_path": tpath}, tmp_path)
+    assert out and out["decision"] == "block"
+
+
+def test_off_switch_and_bad_input(repo, tmp_path):
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path, WORKSTATION_ASK_GUARD="off") is None
+    proc = subprocess.run([sys.executable, str(GUARD), "pre"], input="not json", capture_output=True, text=True)
+    assert proc.returncode == 0 and not proc.stdout.strip()
+
+
+def test_word_forms_match(repo):
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "should I make backups before I move the files",
+                           "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")
+    assert "DECISIONS.md" in proc.stdout, proc.stdout
+
+
+def test_lookup_cli(repo):
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "make backup copies before moving files",
+                           "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")
+    assert proc.returncode == 0 and "DECISIONS.md" in proc.stdout
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "paint colour for the lobby wall", "--repo", str(repo)],
+                          capture_output=True, text=True, encoding="utf-8")
+    assert "no possible answer" in proc.stdout
+
+
+def test_hooks_are_wired():
+    claude = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    pre_groups = [g for g in claude["PreToolUse"] if any("ask-guard.py\" pre" in h["command"] for h in g["hooks"])]
+    assert len(pre_groups) == 1
+    assert pre_groups[0]["matcher"] == "^AskUserQuestion$|^mcp__hearthbot__(reply|post_message|this_task)$"
+    assert any("ask-guard.py\" stop" in h["command"] and "run-py.sh" in h["command"]
+               for g in claude["Stop"] for h in g["hooks"])
+    cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert any("ask-guard.py\" stop" in g["command"] and g.get("loop_limit") == 1 for g in cursor["stop"])
+
+
+def test_runs_through_the_launcher(repo, tmp_path):
+    import shutil
+    sh = shutil.which("sh")
+    if not sh:
+        pytest.skip("no sh")
+    proc = subprocess.run([sh, str(RUN_PY), str(GUARD), "pre"],
+                          input=json.dumps(pre("mcp__hearthbot__reply", {"text": Q}, repo, session="launch")),
+                          capture_output=True, text=True, encoding="utf-8", timeout=60,
+                          env=dict(os.environ, TMPDIR=str(tmp_path), TEMP=str(tmp_path), TMP=str(tmp_path)))
+    assert proc.returncode == 0 and "permissionDecision" in proc.stdout

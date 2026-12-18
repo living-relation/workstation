@@ -10,7 +10,8 @@ files; STATE-<slug> is the handoff. Archive the state file as the PR's last comm
 Project memory: <Projects>\_claude\Claude Projects\Working Memory\memory\workstation\INDEX.md
 (WSL: that same folder under the Windows Projects root). If a rule or
 note already answers a question, act on it and cite it - never ask the maintainer something the
-rules already answer. Claude desktop online Memory is a separate account-level list and is not this
+rules already answer. The ask-guard hook enforces it: it searches these docs and the owner's earlier messages for each
+question and holds one they may already answer (D-2026-12-18-read-before-asking). Claude desktop online Memory is a separate account-level list and is not this
 store (work-account behavior unverified).
 
 ## Where things are (role table)

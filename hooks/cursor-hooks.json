@@ -68,6 +68,11 @@
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" stop",
         "timeout": 60,
         "loop_limit": 1
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/ask-guard.py\" stop",
+        "timeout": 20,
+        "loop_limit": 1
       }
     ],
     "preCompact": [

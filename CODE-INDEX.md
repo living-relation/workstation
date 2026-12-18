@@ -42,6 +42,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | File | What it does |
 |---|---|
 | `hooks/agents-md-only-warn.ps1` | SessionStart hook. Warns when CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md |
+| `hooks/ask-guard.py` | ask-guard: look in the repo's own docs before asking the owner anything (D-2026-12-18-read-before-asking). |
 | `hooks/branch-sweep.py` | branch-sweep: SessionStart. Deletes merged branches and old, clean worktrees by itself, and tells the agent |
 | `hooks/cursor-copy-refresh.py` | cursor-copy-refresh: Cursor sessionStart. Keeps this plugin's Cursor copy (~/.cursor/plugins/local/workstation-core) |
 | `hooks/drift-banner.ps1` | SessionStart hook (Claude Code): banner of the drift check's WARN findings; reads only drift.json. |

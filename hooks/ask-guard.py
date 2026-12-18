@@ -1,0 +1,712 @@
+#!/usr/bin/env python3
+"""ask-guard: look in the repo's own docs before asking the owner anything (D-2026-12-18-read-before-asking).
+
+Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly.
+
+    python hooks/ask-guard.py pre    < PreToolUse payload  (Claude: AskUserQuestion and the Duet hearthbot
+                                                              reply, post_message and this_task tools)
+    python hooks/ask-guard.py stop   < Stop payload        (Claude Stop, Cursor stop)
+    python hooks/ask-guard.py lookup "<question text>" [--repo DIR]   (the agent runs this itself, any time)
+
+What it does: when an agent is about to ask the owner a question (an ID'd question such as `A1 ...: a) ...`, a
+line ending in "?", an AskUserQuestion call, or a Duet task question), it pulls the question's key words and
+searches, itself, the docs of every repo the session works in (the repo at the cwd, plus repos the session's
+tool calls touched): AGENTS.md, DECISIONS.md (and decisions/ or docs/adr/ folders), STATE.md and STATE-*.md,
+BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/rules/, docs/, archives/,
+the memory store notes for that repo when the PC has a projects root, and the owner's own earlier messages in
+this chat (from the transcript). Sections that share most of the question's rarer words are "possible answers".
+
+pre: denies the call (the agent sees the reason, the owner sees nothing) when
+  - possible answers were found that this session has not been shown yet: the reason lists them (file:line and
+    the line itself) and says to act on the answer and cite it, or re-send with a Checked: line;
+  - a text question (reply, post_message) carries an ID'd decision question but no `Checked:` line naming the
+    docs looked at.
+stop: blocks the turn once (Claude `decision: block`, Cursor `followup_message`) when the final reply asked a
+  question and possible answers this session has not been shown exist; the reply already reached the owner, so
+  the agent corrects itself in one line if a hit answers it. Never blocks when stop_hook_active is set.
+lookup: prints the same possible answers. Running it before asking (it shows in the transcript) counts as having
+  seen the current hits, so the guard does not block for them again.
+
+Loops cannot happen: a hit blocks once per session (seen hits are kept in the temp folder
+workstation-ask-guard/<session>.json), and the Checked: block stops after WORKSTATION_ASK_GUARD_MAX_BLOCKS
+(default 2) in a row. Short questions (fewer than 3 key words, such as "Should I merge?") are not searched.
+Outside a repo or doc folder nothing is checked. Fails open: any error means exit 0 with no output.
+Off switch for the owner only: WORKSTATION_ASK_GUARD=off.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+TOP_DOCS = ("AGENTS.md", "DECISIONS.md", "STATE.md", "BACKLOG.md", "GLOSSARY.md", "TASK.md", "CONTRIBUTING.md",
+            "README.md")
+TOP_GLOBS = ("STATE-*.md", "SPEC*.md", "ADR*.md", "DECISION*.md")
+DIR_GLOBS = ((".claude/rules", "*.md"), ("decisions", "**/*.md"), ("docs", "**/*.md"), ("adr", "**/*.md"),
+             ("archives", "*.md"))
+MAX_FILES = 400
+MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_TOTAL_BYTES = 12 * 1024 * 1024
+MAX_HITS = 6
+MIN_KEYWORDS = 3
+MIN_MATCHED = 3
+MIN_COVERAGE = 0.5
+CHUNK_LINES = 30
+ITEM_LINES = 6  # a long section is cut into pieces of about this many lines, at item starts
+TRANSCRIPT_TAIL = 8 * 1024 * 1024
+TIME_BUDGET = 8.0  # seconds; hooks.json gives 20
+
+STOP = set("""
+a about above after again against all also am an and any are aren as at be because been before being below
+between both but by can cannot could couldn did didn do does doesn doing don down during each either else
+etc even ever every few for from further get gets got had has have having he her here hers him his how i if
+in into is isn it its itself just keep let like ll made make many may me might mine more most much must my
+need needs no nor not now of off on once one only or other our ours out over own per please put quite rather
+re really s same say says see seem she should shall so some still such sure t than that the their theirs them
+then there these they this those though through to too under until up upon us use used using ve very via want
+wants was wasn way we well were weren what when where whether which while who whom whose why will with won
+would wouldn yes yet you your yours
+ok okay go going choose chose choice choices option options pick picked recommend recommended recommendation
+question questions answer answers ask asking asked decide decision decided default thing things something
+anything everything now new old good best better right left next first last also either both
+claude agent owner user dan daniel thanks thank hi hey
+""".split())
+
+ID_LINE = re.compile(r"^\s*(?:[-*>]\s*)?(?:\*\*|__)?\s*(?:❓\s*)?([A-Z][1-9])\b(?!\.\d)")
+CHOICES = re.compile(r"(?:^|[\s(·|])[a-c]\)\s")
+CHECKED = re.compile(r"(?im)^[\s>*_-]*(?:\*\*)?\s*checked\s*(?:\*\*)?\s*[:\-]")
+FENCE = re.compile(r"^\s*(```|~~~)")
+WORD = re.compile(r"[a-z0-9]+")
+HEADING = re.compile(r"^\s{0,3}#{1,6}\s+\S")
+PATHISH = re.compile(r"(?:(?<=\s)|^|(?<=[\"'=]))((?:[A-Za-z]:[\\/]|/)[^\s\"'`;|&<>()]+)")
+
+
+# ---------- words ----------
+
+def stem(word: str) -> str:
+    """A crude stem, the same for move, moves, moved and moving (mov), or stop and stopped (stop)."""
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(word) - len(suffix) >= 3 and word.endswith(suffix):
+            word = word[: -len(suffix)]
+            if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "aeiouls":
+                word = word[:-1]
+            break
+    if len(word) > 3 and word.endswith("e") and not word.endswith("ee"):
+        word = word[:-1]
+    return word
+
+
+def words(text: str) -> list[str]:
+    out = []
+    for piece in WORD.findall(text.lower()):
+        if len(piece) < 3 or piece in STOP or piece.isdigit():
+            continue
+        piece = stem(piece)
+        if piece not in STOP:
+            out.append(piece)
+    return out
+
+
+def keywords(text: str, limit: int = 20) -> list[str]:
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"\b[A-Z][1-9]\b", " ", text)  # question IDs
+    text = re.sub(r"(?:^|\s)[a-c]\)\s", " ", text)  # choice letters
+    seen: list[str] = []
+    for w in words(text):
+        if w not in seen and w not in STOP:
+            seen.append(w)
+        if len(seen) >= limit:
+            break
+    return seen
+
+
+# ---------- questions ----------
+
+def visible_lines(text: str) -> list[str]:
+    """Lines outside code fences and block quotes."""
+    out, fenced = [], False
+    for line in (text or "").splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced or line.lstrip().startswith(">"):
+            continue
+        out.append(line)
+    return out
+
+
+def text_questions(text: str) -> tuple[list[str], bool]:
+    """(question units, has an ID'd decision question) found in a reply's text."""
+    lines = visible_lines(text)
+    units: list[str] = []
+    has_id = False
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if ID_LINE.match(stripped) and (CHOICES.search(stripped) or "⭐" in stripped or stripped.rstrip("*_ )").endswith("?")):
+            units.append(stripped)
+            has_id = True
+            continue
+        bare = stripped.rstrip("*_)` ")
+        if bare.endswith("?") and len(bare) > 3:
+            unit = stripped
+            if len(stripped.split()) < 8:
+                for back in range(i - 1, -1, -1):
+                    if lines[back].strip():
+                        unit = lines[back].strip() + " " + stripped
+                        break
+            units.append(unit)
+    return units, has_id
+
+
+def tool_questions(tool: str, data: dict) -> tuple[list[str], bool, bool]:
+    """(question units, has an ID'd question, is a text message the owner reads) for a PreToolUse call."""
+    name = tool.rsplit("__", 1)[-1]
+    if tool == "AskUserQuestion":
+        units = []
+        for q in data.get("questions") or []:
+            if not isinstance(q, dict):
+                continue
+            opts = " ".join(str((o or {}).get("label") or "") for o in q.get("options") or [] if isinstance(o, dict))
+            units.append(" ".join(str(q.get(k) or "") for k in ("header", "question")) + " " + opts)
+        return [u for u in units if u.strip()], False, False
+    if name == "this_task":
+        if not data.get("needs_you") or not str(data.get("question") or "").strip():
+            return [], False, False
+        unit = " ".join(str(data.get(k) or "") for k in ("question", "options", "facts"))
+        return [unit], False, False
+    if name in ("reply", "post_message"):
+        units, has_id = text_questions(str(data.get("text") or ""))
+        return units, has_id, True
+    return [], False, False
+
+
+# ---------- where to look ----------
+
+def doc_root(start: Path) -> Path | None:
+    """The repo (a .git folder) or doc folder (AGENTS.md with DECISIONS.md or STATE.md) holding start."""
+    try:
+        p = start if start.is_dir() else start.parent
+    except OSError:
+        return None
+    for d in [p, *p.parents]:
+        try:
+            if (d / ".git").exists():
+                return d if any((d / n).is_file() for n in ("AGENTS.md", "DECISIONS.md", "STATE.md")) else None
+            if (d / "AGENTS.md").is_file() and ((d / "DECISIONS.md").is_file() or (d / "STATE.md").is_file()):
+                return d
+        except OSError:
+            return None
+    return None
+
+
+def iter_entries(transcript: str | None):
+    """Transcript entries, oldest first, from the last TRANSCRIPT_TAIL bytes."""
+    if not transcript:
+        return []
+    try:
+        with open(transcript, "rb") as handle:
+            size = handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, size - TRANSCRIPT_TAIL))
+            raw = handle.read()
+    except OSError:
+        return []
+    lines = raw.split(b"\n")
+    if len(raw) >= TRANSCRIPT_TAIL:
+        lines = lines[1:]
+    out = []
+    for line in lines:
+        try:
+            entry = json.loads(line.decode("utf-8", errors="replace"))
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            out.append(entry)
+    return out
+
+
+def _content(entry: dict):
+    msg = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+    return msg.get("content") if msg else entry.get("content")
+
+
+def user_text(entry: dict) -> str | None:
+    """The text of a message the owner wrote (not a tool result, hook note or command), else None."""
+    if entry.get("type") != "user" and (entry.get("role") != "user"):
+        return None
+    if entry.get("isMeta") or entry.get("isSidechain"):
+        return None
+    content = _content(entry)
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return None
+        text = "\n".join(str(b.get("text") or "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    else:
+        return None
+    text = text.strip()
+    if not text or text.startswith(("<command-", "<local-command", "Caveat:")):
+        return None
+    return text
+
+
+def tool_uses(entry: dict) -> list[dict]:
+    content = _content(entry)
+    if entry.get("type") not in ("assistant", None) or not isinstance(content, list):
+        return []
+    return [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"]
+
+
+def split_turn(entries: list[dict]):
+    """(earlier owner messages with timestamps, tool uses since the newest owner message)."""
+    last_user = -1
+    owner: list[tuple[str, str]] = []
+    for i, entry in enumerate(entries):
+        text = user_text(entry)
+        if text is not None:
+            owner.append((str(entry.get("timestamp") or ""), text))
+            last_user = i
+    uses = [u for e in entries[last_user + 1:] for u in tool_uses(e)]
+    return owner[:-1], uses
+
+
+def repos_from_tools(entries: list[dict], limit: int = 4) -> list[Path]:
+    roots: list[Path] = []
+    checked: set[str] = set()
+    for entry in reversed(entries):
+        for use in reversed(tool_uses(entry)):
+            data = use.get("input") if isinstance(use.get("input"), dict) else {}
+            cands = [str(data.get(k)) for k in ("file_path", "path", "notebook_path", "directory", "repo_path")
+                     if data.get(k)]
+            command = str(data.get("command") or "")
+            cands += PATHISH.findall(command)
+            for cand in cands:
+                if cand in checked or len(checked) > 400:
+                    continue
+                checked.add(cand)
+                root = doc_root(Path(cand))
+                if root and root not in roots:
+                    roots.append(root)
+                    if len(roots) >= limit:
+                        return roots
+    return roots
+
+
+def projects_root() -> str | None:
+    root = os.environ.get("WORKSTATION_PROJECTS_ROOT")
+    if root:
+        return root.rstrip("\\/")
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        cfg = Path(local) / "Workstation" / "workstation.json"
+        try:
+            root = str(json.loads(cfg.read_text(encoding="utf-8-sig")).get("projectsRoot") or "")
+        except (OSError, ValueError, AttributeError):
+            root = ""
+        if root:
+            return root.rstrip("\\/")
+    return None
+
+
+def doc_files(root: Path) -> list[Path]:
+    files: list[Path] = []
+
+    def add(p: Path):
+        if p.is_file() and p not in files and len(files) < MAX_FILES:
+            files.append(p)
+
+    try:
+        names = {p.name.lower(): p for p in root.iterdir() if p.is_file()}
+    except OSError:
+        return files
+    for name in TOP_DOCS:
+        if name.lower() in names:
+            add(names[name.lower()])
+    for pattern in TOP_GLOBS:
+        for p in sorted(root.glob(pattern)):
+            add(p)
+    for sub, pattern in DIR_GLOBS:
+        base = root / sub
+        if base.is_dir():
+            found = sorted(base.glob(pattern), key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
+            for p in found:
+                if "node_modules" not in p.parts:
+                    add(p)
+    proot = projects_root()
+    if proot:
+        notes = Path(proot) / "_claude" / "Claude Projects" / "Working Memory" / "memory" / root.name
+        if notes.is_dir():
+            for p in sorted(notes.glob("*.md")):
+                add(p)
+    return files
+
+
+# ---------- search ----------
+
+def sections(path: Path, label: str) -> list[dict]:
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return []
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    out, start, heading = [], 0, ""
+
+    def close(end: int):
+        if end - start <= CHUNK_LINES:
+            pieces = [(start, end)]
+        else:  # a long section (a heading-less backlog, a big list): one piece per top-level item, grouped
+            cuts = [start] + [i for i in range(start + 1, end) if re.match(r"^(?:[-*] |\d+\. |\S)", lines[i])
+                              and not lines[i - 1].rstrip().endswith(",")] + [end]
+            pieces, s = [], start
+            for c in cuts[1:]:
+                if c - s >= ITEM_LINES or c == end:
+                    pieces.append((s, c))
+                    s = c
+        for s, e in pieces:
+            for s2 in range(s, e, CHUNK_LINES):
+                chunk = lines[s2:min(e, s2 + CHUNK_LINES)]
+                if any(c.strip() for c in chunk):
+                    out.append({"label": label, "line": s2 + 1, "heading": heading, "lines": chunk})
+
+    for i, line in enumerate(lines):
+        if HEADING.match(line):
+            close(i)
+            start, heading = i, line.strip()
+    close(len(lines))
+    return out
+
+
+def gather(roots: list[Path], owner_msgs: list[tuple[str, str]]) -> tuple[list[dict], int]:
+    secs: list[dict] = []
+    total = 0
+    nfiles = 0
+    for root in roots:
+        for path in doc_files(root):
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+            if total > MAX_TOTAL_BYTES:
+                break
+            nfiles += 1
+            try:
+                label = path.relative_to(root).as_posix()
+            except ValueError:
+                label = "notes/" + path.name
+            if len(roots) > 1:
+                label = f"{root.name}/{label}"
+            secs.extend(sections(path, label))
+    for stamp, text in owner_msgs:
+        secs.append({"label": "this chat, your message" + (f" of {stamp[:16].replace('T', ' ')}" if stamp else ""),
+                     "line": 0, "heading": "", "lines": text[:6000].splitlines(), "chat": True})
+    for sec in secs:
+        sec["words"] = set(words("\n".join([sec["heading"], *sec["lines"]])))
+    return secs, nfiles
+
+
+def search(question: str, secs: list[dict]) -> list[dict]:
+    keys = keywords(question)
+    if len(keys) < MIN_KEYWORDS or not secs:
+        return []
+    n = len(secs)
+    weight = {}
+    for k in keys:
+        df = sum(1 for s in secs if k in s["words"])
+        weight[k] = math.log(1 + n / (1 + df)) if df else 0.0
+    total = sum(weight.values()) or 1.0
+    # a key word no doc uses still counts in the total: the docs do not cover that part of the question
+    for k in keys:
+        if weight[k] == 0.0:
+            total += math.log(1 + n)
+    hits = []
+    for sec in secs:
+        matched = [k for k in keys if k in sec["words"]]
+        if len(matched) < min(MIN_MATCHED, len(keys)):
+            continue
+        cov = sum(weight[k] for k in matched) / total
+        if cov < MIN_COVERAGE:
+            continue
+        rank = cov * source_weight(sec["label"], bool(sec.get("chat")))
+        best_i, best = 0, -1
+        for i, line in enumerate(sec["lines"]):
+            score = len(set(words(line)) & set(matched))
+            if score > best:
+                best_i, best = i, score
+        snippet = re.sub(r"\s+", " ", sec["lines"][best_i]).strip() if sec["lines"] else ""
+        if len(snippet) > 220:
+            snippet = snippet[:217] + "..."
+        line_no = sec["line"] + best_i if sec["line"] else 0
+        hits.append({"label": sec["label"], "line": line_no, "heading": sec["heading"][:90], "snippet": snippet,
+                     "cov": rank, "matched": matched, "chat": bool(sec.get("chat")),
+                     "id": hashlib.sha1(f"{sec['label']}|{sec['heading']}|{sec['line']}|{snippet}".encode()).hexdigest()[:16]})
+    hits.sort(key=lambda h: (-h["cov"], -len(h["matched"])))
+    return hits
+
+
+def source_weight(label: str, chat: bool) -> float:
+    """Owner answers and decisions first, history last."""
+    low = label.lower()
+    if chat:
+        return 1.15
+    if "decision" in low or "/adr" in low or low.startswith("adr"):
+        return 1.15
+    if "agents.md" in low or ".claude/rules" in low or "spec" in low:
+        return 1.1
+    if "state" in low and "archives/" not in low:
+        return 1.05
+    if "archives/" in low:
+        return 0.8
+    return 0.95
+
+
+def find_hits(units: list[str], secs: list[dict], deadline: float) -> list[dict]:
+    out: list[dict] = []
+    for unit in units[:8]:
+        if time.monotonic() > deadline:
+            break
+        for hit in search(unit, secs)[:3]:
+            if hit["id"] not in {h["id"] for h in out}:
+                out.append(hit)
+    out.sort(key=lambda h: (-h["cov"], -len(h["matched"])))
+    return out[:MAX_HITS]
+
+
+def render(hits: list[dict]) -> str:
+    rows = []
+    for h in hits:
+        where = h["label"] + (f":{h['line']}" if h["line"] else "")
+        head = f" ({h['heading']})" if h["heading"] else ""
+        rows.append(f"- {where}{head}: \"{h['snippet']}\"")
+    return "\n".join(rows)
+
+
+# ---------- session state ----------
+
+def state_path(session: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", session or "no-session")[:120]
+    return Path(tempfile.gettempdir()) / "workstation-ask-guard" / f"{safe}.json"
+
+
+def load_state(session: str) -> dict:
+    try:
+        data = json.loads(state_path(session).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"seen": [], "checked_blocks": 0}
+
+
+def save_state(session: str, data: dict) -> None:
+    path = state_path(session)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data["seen"] = list(dict.fromkeys(data.get("seen") or []))[-2000:]
+        path.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def max_blocks() -> int:
+    try:
+        return max(0, int(os.environ.get("WORKSTATION_ASK_GUARD_MAX_BLOCKS", "2")))
+    except ValueError:
+        return 2
+
+
+def looked_up(uses: list[dict]) -> bool:
+    for use in uses:
+        command = str((use.get("input") or {}).get("command") or "") if isinstance(use.get("input"), dict) else ""
+        if "ask-guard.py" in command and "lookup" in command:
+            return True
+    return False
+
+
+# ---------- modes ----------
+
+LOOKUP_HINT = 'python "{script}" lookup "<your question>"'
+
+ANSWER_STEPS = (
+    "If a line answers it, do not ask: act on that answer and cite it in one line (file and line, or your earlier "
+    "message). If none answers it, send the question again with one line `Checked: <docs you read> - no answer` "
+    "(say in a few words why the hit does not answer it)."
+)
+
+
+def context(payload: dict):
+    entries = iter_entries(str(payload.get("transcript_path") or ""))
+    roots: list[Path] = []
+    cwd = str(payload.get("cwd") or os.getcwd())
+    root = doc_root(Path(cwd))
+    if root:
+        roots.append(root)
+    for r in repos_from_tools(entries):
+        if r not in roots:
+            roots.append(r)
+    owner, uses = split_turn(entries)
+    return roots, owner, uses
+
+
+def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: dict, mode: str) -> str | None:
+    """The block reason, or None to let the question through."""
+    if not units:
+        return None
+    deadline = time.monotonic() + TIME_BUDGET
+    roots, owner, uses = context(payload)
+    if not roots and not owner:
+        return None
+    secs, nfiles = gather(roots, owner)
+    hits = find_hits(units, secs, deadline)
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
+    seen = set(state.get("seen") or [])
+    if looked_up(uses):
+        seen.update(h["id"] for h in hits)
+    fresh = [h for h in hits if h["id"] not in seen]
+    state["seen"] = list(seen | {h["id"] for h in hits})
+    script = Path(__file__).resolve()
+    where = ", ".join(r.name for r in roots) or "this chat"
+    if fresh:
+        state["checked_blocks"] = 0
+        save_state(session, state)
+        lead = ("your reply asked the owner a question, and these lines" if mode == "stop"
+                else "question held (not sent). These lines")
+        msg = (f"ask-guard (read before asking, D-2026-12-18-read-before-asking): {lead} in {where} may already "
+               f"answer it:\n{render(fresh)}\n")
+        if mode == "stop":
+            msg += ("Your reply already reached the owner. If a line answers the question, send one short line that "
+                    "you found the answer (cite it) and are going ahead, then carry on. If none does, end with one "
+                    "line: `Checked: <docs> - no answer`.")
+        else:
+            msg += ANSWER_STEPS
+        return msg
+    if mode == "pre" and is_text and has_id and not CHECKED.search(text or ""):
+        if state.get("checked_blocks", 0) >= max_blocks():
+            state["checked_blocks"] = 0
+            save_state(session, state)
+            return None
+        state["checked_blocks"] = state.get("checked_blocks", 0) + 1
+        save_state(session, state)
+        return ("ask-guard (read before asking, D-2026-12-18-read-before-asking): a decision question to the owner "
+                "must show where you looked. Read AGENTS.md, DECISIONS.md, STATE and BACKLOG for it first (or run "
+                + LOOKUP_HINT.format(script=script) + f"; it searched {nfiles} docs in {where}), then "
+                "add one line `Checked: <docs you read> - no answer` and send it again.")
+    state["checked_blocks"] = 0
+    save_state(session, state)
+    return None
+
+
+def is_cursor(payload: dict) -> bool:
+    return bool(os.environ.get("CURSOR_VERSION") or "cursor_version" in payload or "conversation_id" in payload)
+
+
+def last_reply(payload: dict) -> str:
+    text = payload.get("last_assistant_message")
+    if isinstance(text, str) and text.strip():
+        return text
+    for entry in reversed(iter_entries(str(payload.get("transcript_path") or ""))):
+        if entry.get("type") == "user" and user_text(entry) is not None:
+            return ""
+        content = _content(entry)
+        role = entry.get("type") or entry.get("role")
+        if role != "assistant":
+            continue
+        if isinstance(content, str) and content.strip():
+            return content
+        if isinstance(content, list):
+            texts = [str(b.get("text") or "") for b in content if isinstance(b, dict) and b.get("type") == "text"]
+            if any(t.strip() for t in texts):
+                return "\n".join(texts)
+    return ""
+
+
+def run_pre(payload: dict) -> int:
+    tool = str(payload.get("tool_name") or "")
+    data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    if not (tool == "AskUserQuestion" or re.match(r"^mcp__hearthbot__(reply|post_message|this_task)$", tool)):
+        return 0
+    units, has_id, is_text = tool_questions(tool, data)
+    reason = decide(units, has_id, is_text, str(data.get("text") or ""), payload, "pre")
+    if reason:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": reason}}))
+    return 0
+
+
+def run_stop(payload: dict) -> int:
+    if payload.get("stop_hook_active") or (payload.get("loop_count") or 0) > 0:
+        return 0
+    text = last_reply(payload)
+    units, has_id = text_questions(text)
+    reason = decide(units, has_id, True, text, payload, "stop")
+    if reason:
+        print(json.dumps({"followup_message": reason} if is_cursor(payload) else {"decision": "block", "reason": reason}))
+    return 0
+
+
+def run_lookup(argv: list[str]) -> int:
+    repo = None
+    if "--repo" in argv:
+        i = argv.index("--repo")
+        repo = argv[i + 1] if i + 1 < len(argv) else None
+        argv = argv[:i] + argv[i + 2:]
+    question = " ".join(argv).strip()
+    if not question:
+        print('usage: ask-guard.py lookup "<question text>" [--repo DIR]')
+        return 2
+    root = doc_root(Path(repo or os.getcwd()))
+    if not root:
+        print(f"ask-guard lookup: no repo or doc folder at {repo or os.getcwd()} (pass --repo DIR)")
+        return 1
+    secs, nfiles = gather([root], [])
+    keys = keywords(question)
+    if len(keys) < MIN_KEYWORDS:
+        print(f"ask-guard lookup: too few key words ({', '.join(keys) or 'none'}); add the subject words")
+        return 0
+    hits = find_hits([question], secs, time.monotonic() + 30)
+    if not hits:
+        print(f"ask-guard lookup: no possible answer in {nfiles} docs in {root} (key words: {', '.join(keys)}). "
+              "Read DECISIONS.md and STATE yourself too; then you may ask, with a Checked: line.")
+        return 0
+    print(f"ask-guard lookup: {len(hits)} possible answer(s) in {root} ({nfiles} docs; key words: {', '.join(keys)}):")
+    print(render(hits))
+    print("Read each one in full. " + ANSWER_STEPS)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    mode = argv[1] if len(argv) > 1 else ""
+    if mode == "lookup":
+        return run_lookup(argv[2:])
+    if os.environ.get("WORKSTATION_ASK_GUARD", "").lower() == "off":
+        return 0
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        if not isinstance(payload, dict):
+            return 0
+        if mode == "pre":
+            return run_pre(payload)
+        if mode == "stop":
+            return run_stop(payload)
+    except Exception:  # fail open: a broken guard must never block or loop a session
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+    sys.exit(main(sys.argv))

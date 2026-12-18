@@ -111,6 +111,29 @@ Tests: `powershell -NoProfile -File hooks/tests/test-state-protected-files-guard
 `powershell -NoProfile -File hooks/tests/test-state-sot-hooks.ps1`,
 `python -m pytest -q scripts/test_run_ps_launcher.py`.
 
+## Read before asking (`ask-guard.py`, `run-py.sh`)
+
+Decision D-2026-12-18-read-before-asking: agents kept asking the owner questions the repo docs or his earlier
+messages already answered. The rule is in the question rule (`questions.md`); this hook enforces it. Python, so it
+runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
+- **What counts as a question:** an AskUserQuestion call; a Duet `mcp__hearthbot__reply` or `post_message` text with
+  an ID'd question (`A1 ...: a) ...`) or a line ending in `?`; a Duet `this_task` call with `needs_you` and a question;
+  and (Stop) the turn's last reply. Quoted lines and code blocks are skipped. Other tools named `reply` (mail) are not
+  questions to the owner and are never checked.
+- **Where it looks:** the repo at the cwd and repos the session's tool calls touched (cloud clones outside the cwd
+  included): `AGENTS.md`, `DECISIONS.md`, `STATE.md`, `STATE-*.md`, `BACKLOG.md`, `GLOSSARY.md`, `SPEC*.md`, `TASK.md`,
+  `CONTRIBUTING.md`, `README.md`, `.claude/rules/`, `decisions/`, `docs/`, `adr/`, `archives/`, the store notes for that
+  repo on a PC, and the owner's earlier messages in the transcript. A section that holds most of the question's rarer
+  words is a possible answer.
+- **PreToolUse (`pre`):** denies the call, with the lines, while there are possible answers this session was not shown
+  yet; and denies an ID'd text question with no `Checked:` line (at most twice in a row). The owner sees nothing.
+- **Stop (`stop`):** the reply already reached the owner, so it blocks once and has the agent correct itself in one line
+  when a hit answers the question. Silent when `stop_hook_active` is set (Cursor: `loop_limit` 1).
+- **`lookup`:** `python hooks/ask-guard.py lookup "<question>" [--repo DIR]` prints the same hits; running it in a
+  turn counts as having seen them.
+- Each hit blocks once per session (`<temp>/workstation-ask-guard/<session>.json`); questions with fewer than three key
+  words are not searched; fails open (no output) on any error. Owner-only off switch: `WORKSTATION_ASK_GUARD=off`.
+
 ## PR CI guard (`pr-ci-guard.py`, `run-py.sh`)
 
 Decision D-2026-12-08-pr-ci-guard: the agent that opened a PR owns it until it merges. Python, not PowerShell, so it

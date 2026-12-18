@@ -16,16 +16,16 @@ description: >-
 - A choice the repo's rules or decisions answer, or a common-sense winner that can be changed later. Take it.
 
 ## Steps
-1. **Read first.** `AGENTS.md`, `DECISIONS.md`, `GLOSSARY.md` (if any), STATE, the issue and its comments. Look up every fact you can.
+1. **Read first.** `AGENTS.md`, `DECISIONS.md`, `GLOSSARY.md` (if any), STATE, `BACKLOG.md`, the issue and its comments, and the owner's earlier messages in this chat. Look up every fact you can. For each draft question, run `python <workstation-core>/hooks/ask-guard.py lookup "<question>"` and read every hit (D-2026-12-18-read-before-asking).
 2. **Draw the design tree.** List the decisions. Mark each one: answered by a rule (cite it), clear winner (take it), or real fork.
 3. **Take the clear winners.** Write each as one line under `## Assumptions` on the issue (or in the reply): what you picked and why. The owner can veto later.
-4. **Ask the real forks, once.** Questions follow the owner's format: each has an ID of one capital letter and one digit (A1, B2), lettered choices a) b) c), and ⭐ on your pick right after the letter. Word each so "yes" accepts your pick. Offer them as clickable choices where the tool allows (a decision card), one at a time when the owner asks for that.
+4. **Ask the real forks, once.** Put one line under them: `Checked: <docs you read> - no answer` (the ask-guard hook holds an ID'd question without it). Questions follow the owner's format: each has an ID of one capital letter and one digit (A1, B2), lettered choices a) b) c), and ⭐ on your pick right after the letter. Word each so "yes" accepts your pick. Offer them as clickable choices where the tool allows (a decision card), one at a time when the owner asks for that.
 5. **Stop.** Do not run a second round. Answers that open a new fork become an assumption unless they hit a decision gate (below).
 6. **Record.** New words go to `GLOSSARY.md` (`domain-glossary`). A hard-to-reverse, surprising, real-trade-off decision goes to DECISIONS.md through `state-closeout`.
 
 ## Hard rules
 - Questions to the owner only as ID'd lettered choices with ⭐. No numbered choices, no essay questions.
-- Never ask what the rules already answer.
+- Never ask what the rules, decisions, STATE or the owner's earlier messages already answer. When the ask-guard hook holds a question and shows lines, read them; act on the answer if they give one.
 - One round. If you are unsure after it, pick, log it, and keep going.
 - No edits to the repo from this skill except the issue text and GLOSSARY.md.
 
