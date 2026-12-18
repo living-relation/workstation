@@ -96,6 +96,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and wait for Enter. |
 | `scripts/repo_profile.py` | Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode. |
 | `scripts/retire-cli-copy.ps1` | Remove the extra command-line copy of workstation-core that older installs added (A1 a, D-2026-12-18-one-plugin-channel). |
+| `scripts/retire-cli-copy.py` | Remove the extra command-line copy of the plugin on Linux and inside WSL (one plugin channel). |
 | `scripts/run-gitleaks.sh` | Runs the pinned gitleaks on staged changes. Fails (never skips) if gitleaks is missing. |
 | `scripts/run_repo_tests.py` | Run this repo's Python and PowerShell test suites (living-relation/workstation only). |
 | `scripts/setup_guide.py` | Print the PC setup guide, one numbered phase at a time in the output. |
