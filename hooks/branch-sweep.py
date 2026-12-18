@@ -39,9 +39,10 @@ Never deleted, only listed for the agent to raise with the owner: a branch with 
 request merged, a branch that two or more merged pull requests came from (a reused, long-lived branch), an old worktree of a done branch that still holds uncommitted work or a TASK.md.
 A branch with no merged pull request, or with an open one, is left alone without a note.
 
-Without gh (or gh not signed in) only the local inside-the-base test runs. Silent in cloud sessions
-(CLAUDE_CODE_REMOTE=true): their clone is fresh and their GitHub proxy refuses branch deletes. Fails open: any
-error is exit 0.
+Without gh (or gh not signed in) only the local inside-the-base test runs. Cloud sessions run it too
+(D-2026-12-18-cloud-full-capability): a GitHub delete is tried with gh api, then with `git push origin --delete`; when
+both are refused (the cloud network blocks branch deletes), the note tells the agent to delete it on the owner's PC
+through Remote Desktop Commander. Fails open: any error is exit 0.
 Files, in the repo's git folder (git rev-parse --git-common-dir)/workstation/: branch-sweep.json (last pass, and
 whether its note was shown), branch-sweep.lock, branch-sweep.log (last 300 lines).
 Off switch for the owner only: WORKSTATION_BRANCH_SWEEP=off, or `git config workstation.branchSweep off`, or
@@ -203,9 +204,6 @@ def profile(repo: Path) -> dict:
 
 def disabled(repo: Path | None = None) -> bool:
     if os.environ.get("WORKSTATION_BRANCH_SWEEP", "").lower() == "off":
-        return True
-    # Cloud sessions: a fresh, short-lived clone, and the GitHub proxy refuses branch deletes there. The PC sweeps.
-    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true" and "--dry-run" not in sys.argv:
         return True
     if repo is None:
         return False
@@ -521,8 +519,10 @@ def apply(repo: Path, p: dict) -> list[str]:
         if not slug:
             break
         ok = gh_api("repos/%s/%s/git/refs/heads/%s" % (slug[0], slug[1], b["branch"]), method="DELETE")
+        if not ok:  # another route: git's own credentials (a cloud network may refuse both)
+            ok = git(repo, "push", "--quiet", "origin", "--delete", b["branch"], timeout=60)[0] == 0
         done.append(("deleted GitHub branch %s (was %s)" % (b["branch"], b["sha"][:7])) if ok else
-                    "FAILED to delete GitHub branch %s" % b["branch"])
+                    "FAILED to delete GitHub branch %s (GitHub refused it here)" % b["branch"])
     if p["delete_remote"]:
         git(repo, "fetch", "--prune", "--quiet", "origin")
     return done
@@ -599,6 +599,13 @@ def pending_note(repo: Path) -> str:
         return ""
     lines = ["Branch sweep in %s (%s):" % (Path(s.get("repo") or repo).name, s.get("last_run", "?"))]
     lines += ["- " + d for d in s.get("done") or []]
+    refused = [d.split("FAILED to delete GitHub branch ", 1)[1].split(" ", 1)[0]
+               for d in s.get("done") or [] if d.startswith("FAILED to delete GitHub branch ")]
+    if refused:
+        lines.append("GitHub refused those deletes from this machine. Delete them from the owner's PC through Remote "
+                     "Desktop Commander (D-2026-12-18-cloud-full-capability): `git -C <the PC's clone> push origin "
+                     "--delete <branch>` for %s, or `python <workstation>/hooks/branch-sweep.py run <the PC's clone>`."
+                     % ", ".join(refused))
     if s.get("ask"):
         lines.append("Needs the owner's yes before anything is deleted (raise it with them as an ID'd question; "
                      "never delete these without a yes):")
