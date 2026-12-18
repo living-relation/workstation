@@ -284,5 +284,46 @@ class PackageCopy(unittest.TestCase):
             self.assertFalse((state / "package").exists())
 
 
+class RetireCliCopyLinux(unittest.TestCase):
+    """retire-cli-copy.py: the same cleanup on Linux and inside WSL (the Windows script runs it there)."""
+
+    def run_py(self, home: Path, args=()):
+        log = home / "claude.log"
+        (home / "bin").mkdir(exist_ok=True)
+        write_claude_shim(home / "bin")
+        env = os.environ.copy()
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        env["PATH"] = str(home / "bin") + os.pathsep + env.get("PATH", "")
+        env["CLAUDE_LOG"] = str(log)
+        proc = subprocess.run(["python3" if os.name != "nt" else "python", str(ROOT / "scripts" / "retire-cli-copy.py"),
+                               "--home", str(home), *args], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        return proc.stdout, (log.read_text(encoding="utf-8").splitlines() if log.exists() else [])
+
+    @unittest.skipIf(os.name == "nt", "the shim is a POSIX script")
+    def test_same_rules_as_windows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            fake_config(home, ".claude", {"workstation-core@workstation-plugins": [
+                {"scope": "user"}, {"scope": "project", "projectPath": "/p/repo"}]}, synced=True)
+            fake_config(home, ".claude-personal", {"workstation-core@workstation-plugins": [{"scope": "user"}]},
+                        synced=False)
+            out, calls = self.run_py(home, ["--dry-run"])
+            self.assertEqual(calls, [])
+            self.assertIn("WOULD .claude: claude plugin uninstall", out)
+            out, calls = self.run_py(home)
+            self.assertIn("plugin uninstall workstation-core@workstation-plugins --scope user", calls)
+            self.assertEqual(len([c for c in calls if "uninstall" in c]), 1)
+            self.assertNotIn("--scope project", "\n".join(calls))
+            self.assertIn("SKIP .claude keeps the project-scope copy", out)
+            self.assertIn("WARN .claude-personal kept its command-line copy", out)
+
+    def test_windows_script_runs_it_in_wsl(self):
+        text = RETIRE.read_text(encoding="utf-8")
+        self.assertIn("retire-cli-copy.py", text)
+        self.assertIn("[switch]$NoWsl", text)
+        self.assertIn("if ($NoWsl -or $TestHome) { return }", text, "tests with -UserHome never reach the real WSL")
+
+
 if __name__ == "__main__":
     unittest.main()
