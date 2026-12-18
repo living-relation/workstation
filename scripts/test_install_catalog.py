@@ -204,7 +204,9 @@ class PasteHelper(unittest.TestCase):
             proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\ns\n\n\n\n\n")
             out = proc.stdout + proc.stderr
             self.assertEqual(proc.returncode, 0, out)
-            self.assertIn("Pasted? Enter = yes, s = skip", out)
+            # Windows PowerShell does not echo a Read-Host prompt when stdin is redirected: check the script text.
+            self.assertIn("Pasted? Enter = yes, s = skip", PASTE.read_text(encoding="utf-8"))
+            self.assertIn("Skipped: not recorded as pasted.", out)
             ack = json.loads((hook / "paste-ack.json").read_text(encoding="utf-8"))["texts"]
             self.assertEqual(ack["instructions-for-claude.md"]["id"], ids["instructions-for-claude.md"])
             self.assertNotIn("claude-project-instructions.md", ack)
