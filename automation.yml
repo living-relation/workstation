@@ -506,6 +506,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_plugin_autoupdate.py
+  - id: branch-sweep
+    script: hooks/branch-sweep.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_branch_sweep.py]
+    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass per repo
+    reads: ["the session repo (or each repo under a projects root): branches, worktrees, repo-profile.json", "GitHub pull requests via gh api (background pass only)"]
+    writes: ["deletes merged branches (local, and on GitHub via gh api) and old clean worktrees of merged branches; never kept branches", "<git-common-dir>/workstation/branch-sweep.json, .lock and .log"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_branch_sweep.py
   - id: doctor
     script: scripts/doctor.py
     helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]
