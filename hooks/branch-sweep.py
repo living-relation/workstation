@@ -31,7 +31,9 @@ Never deleted, only listed for the agent to raise with the owner: a branch with 
 request merged, an old worktree of a done branch that still holds uncommitted work or a TASK.md.
 A branch with no merged pull request, or with an open one, is left alone without a note.
 
-Without gh (or gh not signed in) only the local inside-the-base test runs. Fails open: any error is exit 0.
+Without gh (or gh not signed in) only the local inside-the-base test runs. Silent in cloud sessions
+(CLAUDE_CODE_REMOTE=true): their clone is fresh and their GitHub proxy refuses branch deletes. Fails open: any
+error is exit 0.
 Files, in the repo's git folder (git rev-parse --git-common-dir)/workstation/: branch-sweep.json (last pass, and
 whether its note was shown), branch-sweep.lock, branch-sweep.log (last 300 lines).
 Off switch for the owner only: WORKSTATION_BRANCH_SWEEP=off, or `git config workstation.branchSweep off`, or
@@ -193,6 +195,9 @@ def profile(repo: Path) -> dict:
 
 def disabled(repo: Path | None = None) -> bool:
     if os.environ.get("WORKSTATION_BRANCH_SWEEP", "").lower() == "off":
+        return True
+    # Cloud sessions: a fresh, short-lived clone, and the GitHub proxy refuses branch deletes there. The PC sweeps.
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
         return True
     if repo is None:
         return False
