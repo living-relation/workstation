@@ -1,11 +1,11 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: ab9e058
-Updated: 2026-12-18 -- Claude (no-git mode, two-digit counter, paste texts)
+Last_Verified_SHA: 549a602
+Updated: 2026-12-18 -- Claude (paste texts carry the plugin rules)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths. Every report to the owner is in plain words, no code jargon (plain-reporting rule). Guards read commands as words and memory-link-guard never deletes a note. A plain folder with no git gets checked state files (branch mode no-git); the STATE question counter takes one or two digits; every paste text tells Claude to use workstation-core; the Cursor copy skips stray clone folders.
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths. Every report to the owner is in plain words, no code jargon (plain-reporting rule). Guards read commands as words and memory-link-guard never deletes a note. A plain folder with no git gets checked state files (branch mode no-git); the STATE question counter takes one or two digits; every paste text tells Claude to use workstation-core (hookless texts also carry PR-watch, plain reporting and plugin problems; the paste helper prints the setup checklist); the Cursor copy skips stray clone folders.
 - Spec_Ref: DECISIONS.md D-2026-12-17-guard-hardening, D-2026-12-18-no-git-mode
 
 ## Active Blocker
@@ -13,11 +13,11 @@ Updated: 2026-12-18 -- Claude (no-git mode, two-digit counter, paste texts)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Re-paste the four paste texts (instructions/README.md table) on each account, project and cloud environment. On each PC run install.cmd once (writes the PC setup stamp). Autopilot Phase 0 audit of the spark CAD module (a module inside Internal App Platform), then pilot issue-run there at rung 1 (BACKLOG.md 2026-12-14); add the shipped autopilot block to each state-template repo in its next refresh PR (doctor shows MISSING); roll state-fresh into the other state-template repos (BACKLOG.md 2026-12-12); PC catch-up (BACKLOG.md 2026-12-09 line). Optional on each PC: chrome-profiles.json so a Desktop Commander sign-in opens in that account's Chrome profile (README; BACKLOG.md 2026-12-15). Retry the work sign-in after this quoting fix is on main; delete the empty Chrome folder named Profile if it is still there.
+- [NEXT] Re-paste the paste texts on each account, project, cloud environment and PC (install prints the checklist; instructions/README.md). On each PC run install.cmd once (writes the PC setup stamp). Autopilot Phase 0 audit of the spark CAD module (a module inside Internal App Platform), then pilot issue-run there at rung 1 (BACKLOG.md 2026-12-14); add the shipped autopilot block to each state-template repo in its next refresh PR (doctor shows MISSING); roll state-fresh into the other state-template repos (BACKLOG.md 2026-12-12); PC catch-up (BACKLOG.md 2026-12-09 line). Optional on each PC: chrome-profiles.json so a Desktop Commander sign-in opens in that account's Chrome profile (README; BACKLOG.md 2026-12-15). Retry the work sign-in after this quoting fix is on main; delete the empty Chrome folder named Profile if it is still there.
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-18-paste-texts-name-plugin
+- Latest_ADR: D-2026-12-17-paste-texts-name-the-plugin
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
