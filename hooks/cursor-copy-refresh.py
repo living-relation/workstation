@@ -49,7 +49,7 @@ LOG_KEEP = 300
 
 def _json(p: Path) -> dict:
     try:
-        d = json.loads(p.read_text(encoding="utf-8"))
+        d = json.loads(p.read_text(encoding="utf-8-sig"))  # a BOM (Windows PowerShell 5.1 writes one) is fine
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
