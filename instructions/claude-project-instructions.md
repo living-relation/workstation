@@ -28,7 +28,9 @@ These are standing rules for this project. Every new thread reads and follows th
 ## Repos and git
 - Branch + PR, commit often, `git pull --ff-only`, never force-push, one repo at a time.
 - Never bypass hooks or CI (`--no-verify`) without my yes. Never `git init` a plain folder.
-- Fix valid PR review comments and CI failures. Don't merge without my yes unless these instructions say so.
+- Fix valid PR review comments and CI failures.
+- Merge your own PR once every check has passed on the current base. Never wait for my yes. Follow the repo's branch mode and its GitHub settings.
+- Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it on my PC through Remote Desktop Commander.
 - After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
 - Merge only after every check has finished and passed on the current base. A check that never starts or never finishes is a problem to investigate, never a reason to merge.
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.

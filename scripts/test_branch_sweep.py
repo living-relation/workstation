@@ -249,6 +249,36 @@ class Branches(Base):
         finally:
             os.environ["WORKSTATION_BRANCH_SWEEP_TRIGGER"] = "0"
 
+    def test_refused_github_delete_points_to_the_pc(self):
+        sha = self.branch("feat/r")
+        self.pr("feat/r", sha)
+        fake = self.tmp / "refuse_gh.py"
+        fake.write_text("import sys, runpy\nif 'DELETE' in sys.argv: sys.exit(1)\nsys.argv = [sys.argv[0]] + sys.argv[1:]\n"
+                        "runpy.run_path(%r, run_name='__main__')\n" % str(self.gh), encoding="utf-8")
+        os.environ["WORKSTATION_BRANCH_SWEEP_GH"] = str(fake)
+        try:
+            run(self.repo, "remote", "set-url", "--push", "origin", str(self.tmp / "no-such-remote.git"))
+            self.sweep()
+        finally:
+            os.environ["WORKSTATION_BRANCH_SWEEP_GH"] = str(self.gh)
+        self.assertIn("feat/r", self.remote_branches())
+        note = bs.pending_note(self.repo)
+        self.assertIn("Remote Desktop Commander", note)
+        self.assertIn("feat/r", note)
+
+    def test_git_push_delete_is_the_second_route(self):
+        sha = self.branch("feat/g")
+        self.pr("feat/g", sha)
+        fake = self.tmp / "refuse_gh2.py"
+        fake.write_text("import sys, runpy\nif 'DELETE' in sys.argv: sys.exit(1)\n"
+                        "runpy.run_path(%r, run_name='__main__')\n" % str(self.gh), encoding="utf-8")
+        os.environ["WORKSTATION_BRANCH_SWEEP_GH"] = str(fake)
+        try:
+            self.sweep()
+        finally:
+            os.environ["WORKSTATION_BRANCH_SWEEP_GH"] = str(self.gh)
+        self.assertNotIn("feat/g", self.remote_branches())
+
     def test_dry_run_changes_nothing(self):
         sha = self.branch("feat/d")
         self.pr("feat/d", sha)
@@ -345,7 +375,7 @@ class Hook(Base):
         self.assertFalse(bs.due(self.repo))
         self.assertFalse(bs.disabled(self.repo))
         os.environ["CLAUDE_CODE_REMOTE"] = "true"
-        self.assertTrue(bs.disabled())
+        self.assertFalse(bs.disabled(self.repo))  # cloud sessions sweep too (D-2026-12-18-cloud-full-capability)
         os.environ.pop("CLAUDE_CODE_REMOTE")
         run(self.repo, "config", "workstation.branchSweep", "off")
         self.assertTrue(bs.disabled(self.repo))

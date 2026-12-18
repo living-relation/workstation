@@ -28,7 +28,7 @@ hygiene, and reports in a few lines. Any repo.
   machine facts, gotchas and external pointers.
 - **SPEC and data change only after the owner's yes.**
 - **Sign every memory note and index line** `-- <agent>, YYYY-MM-DD` (ET dates).
-- **Never force-push, never skip hooks, never merge.** The user merges (unless a repo rule such as merge-when-green says otherwise).
+- **Never force-push, never skip hooks.** Merge your own PR once every check has finished and passed on the current base; never wait for the owner's yes (D-2026-12-18-merge-without-asking). Follow the branch mode and the repo's GitHub settings (required reviews, rulesets): when they need a person, say the PR is ready.
 - **Branch mode** (`repo_profile.py branch-mode`, D-2026-12-08-branch-modes). In integration mode the PR is the one batched PR: run this closeout each time a batch of work lands on it, keep its `State:` line current, and archive the state file only right before the batch merges (step 6). After the merge, refresh the integration branch from the base and start a new `STATE-<slug>.md` on it for the next batch. The batch merges with a merge commit, and the branch is never deleted.
 - **Skip what doesn't apply.** A PR that changes no state (a typo fix, a bot regen) needs no
   graduation. Write `State: no change` and move on.
@@ -86,7 +86,8 @@ hygiene, and reports in a few lines. Any repo.
    you missed; raise the leftovers it lists as needing a yes. When more than two merged branches are still
    open in the repo (`sweep_trigger`), delete all of them that pass the same test, but only those whose PR an
    account in `branch_owners` opened; never another person's branch (D-2026-12-18-sweep-owners-trigger). Where
-   GitHub refuses the delete (cloud sessions), say so: the PC's sweep does it. Leave
+   GitHub refuses the delete from a cloud session, delete it on the owner's PC through Remote Desktop Commander
+   (`git -C <the PC's clone> push origin --delete <branch>`; D-2026-12-18-cloud-full-capability). Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), and the STATE lint result
