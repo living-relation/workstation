@@ -67,6 +67,7 @@ If nothing fits, ask the user. Do not guess.
 4. **Check nothing was lost.** Every line that is not `[DONE]` now lives in exactly one home. For a big move, run `python <workstation>/scripts/state/move_integrity.py --before <copy> --after <files>`.
 5. **Rewrite STATE** (overwrite, never append) to the schema below. Add `(carried 1)` to a `[NEXT]` line kept from the last run.
 6. **Lint:** `python <workstation>/scripts/state/state_lint.py <file>`. Exit 2: fix it and run it again.
+   In a plain folder with no git (branch mode `no-git`), run `state_lint.py --repo <folder>` here, and skip step 7's commit: nothing else checks those files.
 7. **Commit** your STATE file, `BACKLOG.md` and the repo homes (DECISIONS, rules, SPEC, data) on the branch, following the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, the hooks, and CI. Never commit to the trunk directly; the root `STATE.md` changes only through a PR: the coordinator's, or the last commit pr-closeout adds to a PR.
 8. **Report** in a few lines: what moved where (counts per home), the STATE line count, and the lint result.
 
@@ -111,7 +112,7 @@ Updated: <YYYY-MM-DD> -- <agent>
 - Backlog: BACKLOG.md
 - Latest_ADR: <id or none>
 ```
-Optional Pointers lines (root STATE only): `- Last_Cleanup:`, `- Kept_Branches:`, `- Question_Counter:`. Any other Pointers key fails `state_lint.py`.
+Optional Pointers lines (root STATE only): `- Last_Cleanup:`, `- Kept_Branches:`, `- Question_Counter:`. `Question_Counter` is one capital letter and one or two digits (an older counter such as `U16` passes); new questions to the owner still use one digit (questions rule). Any other Pointers key fails `state_lint.py`.
 
 ## Before merge: archive the state file
 pr-closeout's last commit on a branch archives the state file: `python <workstation>/scripts/state/state_manager.py archive-branch` runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`; commit and push it. The `state-files-gate` CI check blocks a PR into the trunk that still has a top-level `STATE-*.md`. The same last commit rewrites the trunk `STATE.md` (pr-closeout step 6); the `state-fresh` CI check blocks a code PR that leaves it unchanged.

@@ -82,6 +82,7 @@ Get-WsCursorCopyTopLevel -Root $fullSrc | ForEach-Object {
   # so a re-run never nests hooks\hooks or skills\skills.
   Copy-Item -LiteralPath $_.FullName -Destination $fullDest -Recurse -Force
 }
+Remove-WsCursorCopyNested -Dest $fullDest
 Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor."
 
 # Cursor User Rules live in the account cloud (not a disk file). Prompt once when the source changes.

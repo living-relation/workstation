@@ -747,3 +747,29 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Hook tests ignore CLAUDE_CONFIG_DIR.
 - **Rejected:** keeping text matching (false blocks and easy bypasses); prefix match on archived state files (branch `feat` matched `feat/x`).
 - **Reopen if:** a guard blocks a safe everyday command, or a command shape slips past the word splitter. Some shell commands run up to about 75 ms slower.
+
+## D-2026-12-18-no-git-mode: a plain folder with no git still gets checked state files
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report from repo rtr-v2-router).
+- **Context:** state-init and state_lint assumed git. In a plain folder `state_lint.py --repo` exited 0 with "not a git repo; nothing linted", `state_manager.py init` failed, and `repo_profile.py branch-mode` kept asking for a mode that needs branches. The state files were never checked.
+- **Decision:**
+  - New branch mode `no-git`, saved with no question when the folder has no git (`repo_profile.py branch-mode --mode no-git`; refused inside a git repo, takes no `--branch` or `--base`).
+  - `state_manager.py init` creates STATE.md (Branch `none (no git)`), BACKLOG.md and archives/ in a plain folder; its other commands still need git.
+  - `state_lint.py --repo <plain folder>` lints the folder's STATE files like a repo's. In `--repo` mode it also checks that BACKLOG.md, when present, starts with a `# BACKLOG` title (git repos too).
+  - state-init skips autopilot, hooks, CI gates, `.gitignore` and the template stamp there; state-closeout runs the lint and skips the commit.
+- **Rejected:** `git init` in every folder (owner's folder, owner's call); a separate no-git lint script (two copies of the schema).
+- **Reopen if:** a no-git folder needs a stamp or drift check, or the BACKLOG title check fails a repo whose BACKLOG is deliberately different.
+
+## D-2026-12-18-item-id-two-digits: STATE Question_Counter takes one or two digits
+- **Status:** accepted, 2026-12-18 (owner decision 2026-12-17 in the internal-apps-platform drift-check handoff: keep U16, relax the lint).
+- **Context:** `state_lint.py` failed a STATE.md whose `- Question_Counter:` was `U16`, because D-2026-11-25-question-ids allows one digit only. Changing the repo's STATE to fit would rewrite an ID the owner already uses.
+- **Decision:** the lint accepts one capital letter and one or two digits, no leading zero (`A1` ... `A9`, `A10` ... `Z99`). The question rule for new questions to the owner (questions:v1, one letter and one digit 1-9) is unchanged.
+- **Rejected:** renaming U16 (owner said keep it); dropping the counter check (three-digit or lower-case values would pass).
+- **Supersedes:** the `state_lint.py` bullet of D-2026-11-28-rec-marker ("exactly one capital letter and one digit 1-9") for the Question_Counter line only.
+- **Reopen if:** the owner wants new questions to use two digits too; then the questions:v1 rule changes with it.
+
+## D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report).
+- **Context:** the chat, project, cloud and Cursor paste texts never told Claude to use workstation-core, so a session with no hook (claude.ai chat, cloud, Cursor worker) found the skills only by matching. hooks/README.md said "chat runs no hooks"; the plugin platform page (claude.com/docs/plugins/platform-support, checked 2026-12-18) says chat ignores plugin hooks and Cowork loads them, and chat and Cowork are merging into one app.
+- **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
+- **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
+- **Reopen if:** the unified experience is tested and runs (or skips) plugin hooks: then replace "unverified" with the result.

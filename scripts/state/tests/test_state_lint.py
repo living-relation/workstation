@@ -56,13 +56,14 @@ class LintTextTests(unittest.TestCase):
                                            "- Kept_Branches: feat/x (2026-11-18)\n- Question_Counter: Q2\n")
         self.assertEqual(state_lint.lint_text(text), [])
 
-    def test_question_counter_must_be_two_characters(self):
-        for bad in ("Q22", "A0", "a1", "1", "AB1", "A10"):
+    def test_question_counter_is_a_letter_and_one_or_two_digits(self):
+        for bad in ("A0", "A01", "a1", "1", "AB1", "U100", "U16x"):
             text = VALID_STATE.rstrip("\n") + "\n- Question_Counter: %s\n" % bad
             problems = state_lint.lint_text(text)
             self.assertTrue(any("Question_Counter" in p for p in problems), (bad, problems))
-        text = VALID_STATE.rstrip("\n") + "\n- Question_Counter: B7\n"
-        self.assertEqual(state_lint.lint_text(text), [])
+        for good in ("B7", "A10", "U16", "Q22"):
+            text = VALID_STATE.rstrip("\n") + "\n- Question_Counter: %s\n" % good
+            self.assertEqual(state_lint.lint_text(text), [], good)
 
     def test_unknown_pointer_line_is_a_violation(self):
         text = VALID_STATE.rstrip("\n") + "\n- Random_Pointer: somewhere\n"
@@ -94,6 +95,31 @@ class LintCliTests(TempDirCase):
 
     def test_cli_missing_file_exits_2(self):
         self.assertEqual(run_tool("state_lint.py", self.tmp / "absent.md").returncode, 2)
+
+    def test_plain_folder_is_linted_without_git(self):
+        folder = self.tmp / "Plain_Folder"
+        folder.mkdir()
+        result = run_tool("state_lint.py", "--repo", folder)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("not migrated", result.stderr)
+        (folder / "STATE.md").write_text(VALID_STATE.replace("Branch: main", "Branch: none (no git)"),
+                                         encoding="utf-8")
+        (folder / "BACKLOG.md").write_text("# BACKLOG (append-only queue; newest at the bottom)\n", encoding="utf-8")
+        result = run_tool("state_lint.py", "--repo", folder)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("no-git mode", result.stderr)
+        self.assertIn("OK (1 file(s))", result.stdout)
+        (folder / "STATE.md").write_text(VALID_STATE + "- [TASK] leftover\n", encoding="utf-8")
+        self.assertEqual(run_tool("state_lint.py", "--repo", folder).returncode, 2)
+
+    def test_backlog_needs_its_title(self):
+        folder = self.tmp / "Backlog_Folder"
+        folder.mkdir()
+        (folder / "STATE.md").write_text(VALID_STATE, encoding="utf-8")
+        (folder / "BACKLOG.md").write_text("- some item\n", encoding="utf-8")
+        result = run_tool("state_lint.py", "--repo", folder)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("BACKLOG.md: line 1", result.stdout)
 
     def test_unmigrated_repo_exits_0_with_note(self):
         repo = make_repo(self.tmp, "Plain_Repo")
