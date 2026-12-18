@@ -157,4 +157,15 @@ foreach ($section in $sections) {
   Open-InstructionFile $path
   Read-Host 'Press Enter when this paste is done' | Out-Null
 }
+
+# Setup checklist: one copy, in instructions/README.md between the setup-checklist markers.
+$readme = Join-Path $PackageRoot 'instructions\README.md'
+if (Test-Path -LiteralPath $readme) {
+  $m = [regex]::Match([IO.File]::ReadAllText($readme), '(?s)<!-- setup-checklist -->\s*(.*?)\s*<!-- /setup-checklist -->')
+  if ($m.Success) {
+    Write-Output ''
+    Write-Output 'Setup checklist (each place, once):'
+    $m.Groups[1].Value -split "\r?\n" | ForEach-Object { Write-Output $_ }
+  }
+}
 exit 0
