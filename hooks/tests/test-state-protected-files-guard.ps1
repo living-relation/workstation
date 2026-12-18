@@ -45,6 +45,31 @@ Check 'deliverable_lock unlock without a phrase still asks' (Test-Asks (Run-Shel
 Check 'deliverable_lock verify is silent' (Test-Silent (Run-Shell 'python scripts/state/deliverable_lock.py verify' $claude))
 Check 'other shell command is silent' (Test-Silent (Run-Shell 'git status' $claude))
 
+Check 'unlock split with a backslash line asks' (Test-Asks (Run-Shell "python deliverable_lock.py \`n  unlock docs/out.txt" $claude))
+$r = Invoke-StateHook $hook @{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; cwd = $repo; tool_input = @{ command = "python deliverable_lock.py ```n  unlock docs/out.txt" } } $claude
+Check 'unlock split with a PowerShell backtick line asks' (Test-Asks $r)
+Check 'unlock inside bash -c asks' (Test-Asks (Run-Shell "bash -c 'python deliverable_lock.py unlock docs/out.txt'" $claude))
+Check 'a commit message about unlock is silent' (Test-Silent (Run-Shell 'git commit -m "docs: how deliverable_lock unlock works"' $claude))
+Check 'a search for the unlock command is silent' (Test-Silent (Run-Shell 'grep -rn "deliverable_lock.py unlock" docs/' $claude))
+
+# A repo in a non-ASCII folder: the payload is UTF-8 bytes and git prints the path as UTF-8.
+$accent = New-TestRepo $t ('proj-' + [char]0x00E9)
+Write-TestFile (Join-Path $accent 'STATE.md') (Get-GoodState 'main' 'GOAL' 0)
+Write-TestFile (Join-Path $accent 'SPEC.md') "# Spec`n"
+function Invoke-Utf8Hook($Payload) {
+  $psi = New-Object Diagnostics.ProcessStartInfo $script:HookShell, "-NoProfile -ExecutionPolicy Bypass -File `"$hook`""
+  $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+  $psi.EnvironmentVariables.Remove('CURSOR_VERSION')
+  $psi.EnvironmentVariables['WORKSTATION_STATE_TOOLS'] = $script:StateTools
+  $p = [Diagnostics.Process]::Start($psi)
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($Payload | ConvertTo-Json -Compress -Depth 8))
+  $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
+  $out = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
+  return $out
+}
+$out = Invoke-Utf8Hook @{ hook_event_name = 'PreToolUse'; tool_name = 'Edit'; cwd = $accent; tool_input = @{ file_path = (Join-Path $accent 'SPEC.md') } }
+Check 'SPEC.md in a non-ASCII repo folder asks' ($out -match '"ask"')
+
 Check "other branch's STATE-<slug>.md is denied" (Test-Denies (Edit-File (Join-Path $project 'STATE-feat-y.md') $claude 'Write'))
 $otherRepo = New-TestRepo $t 'other-proj'
 Check "another repo's STATE-<slug>.md is not this guard's (silent)" (Test-Silent (Edit-File (Join-Path $otherRepo 'STATE-feat-z.md') $claude 'Write'))
@@ -58,6 +83,9 @@ $ownState = Join-Path $project 'STATE-feat-x.md'
 $hadOwn = Test-Path -LiteralPath $ownState
 if ($hadOwn) { $ownText = [IO.File]::ReadAllText($ownState); Remove-Item -LiteralPath $ownState }
 Check 'branch session, own state file gone but not archived: root STATE.md still asks' (Test-Asks (Edit-File (Join-Path $project 'STATE.md') $claude))
+Write-TestFile (Join-Path $project 'archives\STATE-feat-x-more-20261217.md') "archived`n"
+Check "another branch's archive with a longer slug: root STATE.md still asks" (Test-Asks (Edit-File (Join-Path $project 'STATE.md') $claude))
+Remove-Item -LiteralPath (Join-Path $project 'archives\STATE-feat-x-more-20261217.md')
 Write-TestFile (Join-Path $project 'archives\STATE-feat-x-20261217.md') "archived`n"
 Check 'pr-closeout last commit (own state archived): root STATE.md is allowed' (Test-Silent (Edit-File (Join-Path $project 'STATE.md') $claude))
 Remove-Item -LiteralPath (Join-Path $project 'archives\STATE-feat-x-20261217.md')

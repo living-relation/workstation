@@ -76,6 +76,23 @@ class ContextGuard(Base):
             self.assertTrue(self.fire(runner, "big-" + runner, path), runner)
             self.assertLess(time.monotonic() - start, 10, runner)  # hooks.json timeout is 15 s
 
+    def test_wording_fits_a_chat_with_no_repo(self):
+        path = self.transcript(160_000)
+        repo, scratch = self.tmp / "repo", self.tmp / "scratch"
+        (repo / ".git").mkdir(parents=True)
+        (repo / "sub").mkdir()
+        scratch.mkdir()
+        for runner in self.runners():
+            for n, (cwd, no_repo) in enumerate([(repo / "sub", False), (scratch, True)]):
+                with self.subTest(runner=runner, cwd=cwd.name):
+                    payload = {"session_id": f"w{runner}{n}", "transcript_path": str(path),
+                               "hook_event_name": "Stop", "cwd": str(cwd)}
+                    cmd = ([SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(GUARD), "-Mode", "stop"]
+                           if runner == "ps" else [sys.executable, str(FALLBACK), "context-guard"])
+                    out = self.run_cmd(cmd, payload).stdout
+                    self.assertIn("CONTEXT PRESSURE", out)
+                    self.assertEqual("not a git repo" in out, no_repo)
+
     def test_thresholds(self):
         cases = [  # used, env, fires
             (140_000, {}, False),

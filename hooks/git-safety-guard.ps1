@@ -3,10 +3,14 @@
 # (--force, --force-with-lease, -f, +refspec), commits while on main/master, and pushes to main/master.
 # Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only, and `git branch -D` /
 # `git worktree remove --force` (merged-branch cleanup is left to GitHub/Claude; only your own merged leftovers).
-# Quoted text is ignored, so a commit message that mentions --no-verify is allowed.
+# The command is split into words by shell-words.ps1, so a quoted option such as "--force" counts, while a
+# commit message, comment or heredoc body that mentions --no-verify is allowed. bash -c, pwsh -Command and
+# $( ) are read too. The branch checked is the one of the folder the git command runs in (cd, git -C, or a
+# `git switch -c name &&` earlier on the line).
 # Only the owner can run a blocked command, outside the agent. There is no bypass switch.
 # Usage (tests): pipe a hook payload JSON on stdin.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'shell-words.ps1')
 
 function Exit-Allow {
   if ($env:CURSOR_VERSION) { [Console]::Out.WriteLine('{"permission":"allow"}') }
@@ -45,17 +49,6 @@ function Write-Warn {
   exit 0
 }
 
-# Remove quoted text so messages and paths in quotes do not trigger a match.
-function Remove-QuotedText([string]$Text) {
-  $t = [regex]::Replace($Text, '"(?:[^"\\]|\\.)*"', '""')
-  return [regex]::Replace($t, "'[^']*'", "''")
-}
-
-# Split a command line into simple commands on ; && || | and new lines.
-function Get-CommandParts([string]$Text) {
-  return @([regex]::Split($Text, '\r?\n|;|&&|\|\||\|') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-}
-
 function Get-CurrentBranch([string]$Cwd) {
   if ([string]::IsNullOrWhiteSpace($Cwd) -or -not (Test-Path -LiteralPath $Cwd)) { return '' }
   try {
@@ -65,47 +58,164 @@ function Get-CurrentBranch([string]$Cwd) {
   } catch { return '' }
 }
 
-# Returns @{ Deny = <reason or ''>; Warn = <reason or ''> } for one command line.
+# The folder a path names, or $null when it cannot be known (a variable, a wildcard, `cd -`).
+function Resolve-GuardDir([string]$Base, [string]$Path) {
+  if (-not $Path -or $Path -eq '-' -or $Path -match '[$`*?]') { return $null }
+  $p = $Path
+  if ($p -eq '~' -or $p -match '^~[\\/]') {
+    $userHome = $env:USERPROFILE; if (-not $userHome) { $userHome = $HOME }
+    $p = $userHome + $p.Substring(1)
+  }
+  if ($env:OS -eq 'Windows_NT' -and $p -match '^/(?:mnt/)?([a-zA-Z])(/.*)?$') { $p = $Matches[1] + ':' + $(if ($Matches[2]) { $Matches[2] } else { '/' }) }
+  try {
+    if (-not [IO.Path]::IsPathRooted($p)) {
+      if (-not $Base) { return $null }
+      $p = [IO.Path]::Combine($Base, $p)
+    }
+    return [IO.Path]::GetFullPath($p)
+  } catch { return $null }
+}
+
+# Reads the words after `git <sub>`: option values (a message, a push option) are never read as options.
+function Read-GitOptions([string]$Sub, $Words) {
+  $all = @($Words)
+  $r = @{ NoVerify = $false; Force = $false; Plus = $false; Long = @{}; Short = ''; Positional = (New-Object 'System.Collections.Generic.List[string]') }
+  $longValue = @('--message', '--file', '--reuse-message', '--reedit-message', '--template', '--author', '--date', '--fixup', '--squash', '--trailer', '--pathspec-from-file', '--push-option', '--repo', '--receive-pack', '--exec')
+  $takesValue = ''
+  $attached = ''
+  if ($Sub -eq 'commit') { $takesValue = 'mFCct'; $attached = 'Su' }
+  elseif ($Sub -eq 'push') { $takesValue = 'o' }
+  elseif ($Sub -eq 'merge' -or $Sub -eq 'tag') { $takesValue = 'mF' }
+  $k = 0
+  $done = $false
+  while ($k -lt $all.Count) {
+    $w = [string]$all[$k]
+    $k++
+    if ($done -or -not $w.StartsWith('-') -or $w.Length -lt 2) {
+      if ($w.StartsWith('+') -and $w.Length -gt 1) { $r.Plus = $true }
+      $r.Positional.Add($w)
+      continue
+    }
+    if ($w -eq '--') { $done = $true; continue }
+    if ($w.StartsWith('--')) {
+      if ($w -match '(?i)^--no-veri(f|fy)?(=|$)') { $r.NoVerify = $true }
+      if ($w -match '(?i)^--force(-with-lease|-if-includes)?(=|$)') { $r.Force = $true }
+      $r.Long[($w -split '=')[0].ToLowerInvariant()] = $true
+      if ($longValue -contains $w) { $k++ }
+      continue
+    }
+    for ($j = 1; $j -lt $w.Length; $j++) {
+      $letter = [string]$w[$j]
+      if ($takesValue.Contains($letter)) { if ($j -eq $w.Length - 1) { $k++ }; break }
+      if ($attached.Contains($letter)) { break }
+      $r.Short += $letter
+    }
+  }
+  if ($Sub -eq 'push' -and $r.Short.Contains('f')) { $r.Force = $true }
+  return $r
+}
+
+# Returns @{ Deny = <reason or ''>; Warn = <reason or ''> } for one command line. -Branch is the branch of
+# -Cwd when the caller knows it; other folders (cd, git -C) are asked with git.
 function Find-GitSafetyIssue {
-  param([string]$Command, [string]$Branch)
+  param([string]$Command, [string]$Branch, [string]$Cwd, [string]$Shell = 'any')
   $deny = ''
   $warn = ''
-  $clean = Remove-QuotedText $Command
-  foreach ($part in (Get-CommandParts $clean)) {
-    $m = [regex]::Match($part, '(?i)^(&\s*)?([^\s]*[/\\])?git(\.exe)?\s')
-    if (-not $m.Success) { continue }
-    $git = ' ' + $part.Substring($m.Index + $m.Length).Trim() + ' '
-    if ($git -match '(?i)\s-c\s+core\.hooksPath\s*=') { $deny = 'it overrides core.hooksPath, which skips the repo hooks'; break }
-    if ($git -match '(?i)\s--no-verify(\s|=)') { $deny = 'it uses --no-verify, which skips the repo hooks'; break }
-    $isCommit = $git -match '(?i)\scommit\s'
-    $isPush = $git -match '(?i)\spush\s'
-    $isPull = $git -match '(?i)\spull\s'
-    if ($isCommit -and $git -match '\s-[a-zA-Z]*n[a-zA-Z]*\s') { $deny = 'git commit -n skips the repo hooks (same as --no-verify)'; break }
-    if ($isPush) {
-      if ($git -match '(?i)\s--force(-with-lease|-if-includes)?(\s|=)' -or $git -match '\s-[a-zA-Z]*f[a-zA-Z]*\s' -or $git -match '\s\+[^\s]+') {
-        $deny = 'it is a force push'; break
-      }
-      if ($git -match '(?i)\s(\S*:)?(refs/heads/)?(main|master)\s') { $deny = 'it pushes to main/master; open a pull request instead'; break }
-      if ($Branch -match '^(main|master)$' -and $git -notmatch '(?i)\s(--tags|--delete|-d)\s') {
-        $deny = "the current branch is $Branch; push a feature branch and open a pull request"; break
+  $branches = @{}
+  if ($PSBoundParameters.ContainsKey('Branch')) { $branches["$Cwd"] = $Branch }
+  $dir = "$Cwd"
+  $switched = $null
+  $stack = New-Object 'System.Collections.Generic.Stack[object]'
+  foreach ($c in (Get-ShellCommands $Command $Shell)) {
+    if ($c.Mark -eq 'push') { $stack.Push(@($dir, $switched)); continue }
+    if ($c.Mark -eq 'pop') { if ($stack.Count) { $saved = $stack.Pop(); $dir = $saved[0]; $switched = $saved[1] }; continue }
+    $words = @($c.Args)
+    if (@('cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location') -contains $c.Name) {
+      $to = @($words | Where-Object { -not ([string]$_).StartsWith('-') -and $_ -ne '/d' })
+      if ($to.Count) {
+        $new = Resolve-GuardDir $dir ([string]$to[0])
+        if ($new -and ($c.Sep -eq '&&' -or (Test-Path -LiteralPath $new -PathType Container))) { $dir = $new; $switched = $null }
       }
     }
-    if ($isCommit -and $Branch -match '^(main|master)$') {
-      $deny = "the current branch is $Branch; make a feature branch first (git switch -c <name>)"; break
+    if ($c.Name -ne 'git') {
+      if ($switched -and $c.Sep -ne '&&' -and $c.Sep -ne '|' -and $switched.Branch -notmatch '^(main|master)$') { $switched = $null }
+      continue
     }
-    if ($git -cmatch '\sbranch\s(.*\s)?(-D|--delete\s+--force|--force\s+--delete)\s' -or $git -match '(?i)\sworktree\s+remove\s(.*\s)?(--force|-f)\s') {
+    # Global options come before the subcommand.
+    $gitDir = $dir
+    $k = 0
+    while ($k -lt $words.Count -and ([string]$words[$k]).StartsWith('-')) {
+      $opt = [string]$words[$k]
+      $value = ''
+      if (($k + 1) -lt $words.Count) { $value = [string]$words[$k + 1] }
+      if ($opt -ceq '-C') { $new = Resolve-GuardDir $gitDir $value; if ($new) { $gitDir = $new }; $k += 2; continue }
+      if (($opt -ceq '-c' -and $value -match '(?i)^core\.hooksPath(=|$)') -or $opt -match '(?i)^--config-env=core\.hooksPath=') { $deny = 'it overrides core.hooksPath, which skips the repo hooks' }
+      if (@('-c', '--git-dir', '--work-tree', '--namespace', '--config-env') -ccontains $opt) { $k += 2; continue }
+      $k++
+    }
+    if ($deny) { break }
+    if ($k -ge $words.Count) { continue }
+    $sub = ([string]$words[$k]).ToLowerInvariant()
+    $rest = @()
+    if (($k + 1) -lt $words.Count) { $rest = @($words[($k + 1)..($words.Count - 1)]) }
+    $o = Read-GitOptions $sub $rest
+    if ($o.NoVerify) { $deny = 'it uses --no-verify, which skips the repo hooks'; break }
+    if ($sub -eq 'commit' -and $o.Short.Contains('n')) { $deny = 'git commit -n skips the repo hooks (same as --no-verify)'; break }
+
+    $current = ''
+    if ($sub -eq 'commit' -or $sub -eq 'push') {
+      if ($switched -and $switched.Dir -eq $gitDir) { $current = $switched.Branch }
+      else {
+        if (-not $branches.ContainsKey($gitDir)) { $branches[$gitDir] = Get-CurrentBranch $gitDir }
+        $current = [string]$branches[$gitDir]
+      }
+    }
+    if ($sub -eq 'push') {
+      # main/master by any spelling, or a refspec that takes every branch with it (`:` or a wildcard).
+      $toMain = '(?i)^\+?(:|([^:]*:)?((refs/)?heads/)?(main|master)|([^:]*:)?(refs/heads/)?\*)$'
+      if ($o.Force -or $o.Plus -or $o.Long.ContainsKey('--mirror')) { $deny = 'it is a force push'; break }
+      if ($o.Long.ContainsKey('--all') -or $o.Long.ContainsKey('--branches') -or @($o.Positional | Where-Object { $_ -match $toMain }).Count) {
+        $deny = 'it pushes to main/master; open a pull request instead'; break
+      }
+      if ($current -match '^(main|master)$' -and -not ($o.Long.ContainsKey('--tags') -or $o.Long.ContainsKey('--delete') -or $o.Short.Contains('d'))) {
+        # From main, only a push that names what it sends is safe.
+        $specs = @($o.Positional | Select-Object -Skip 1)
+        if (-not $specs.Count -or @($specs | Where-Object { $_ -match '^(HEAD|@)$|[$`]' }).Count) {
+          $deny = "the current branch is $current; push a feature branch and open a pull request"; break
+        }
+      }
+    }
+    if ($sub -eq 'commit' -and $current -match '^(main|master)$') {
+      $deny = "the current branch is $current; make a feature branch first (git switch -c <name>)"; break
+    }
+    $forced = $o.Short.Contains('f') -or $o.Long.ContainsKey('--force')
+    if (($sub -eq 'branch' -and ($o.Short.Contains('D') -or (($o.Short.Contains('d') -or $o.Long.ContainsKey('--delete')) -and $forced))) -or
+        ($sub -eq 'worktree' -and $o.Positional.Count -and $o.Positional[0] -eq 'remove' -and $forced)) {
       $warn = 'force-deleting a branch or worktree loses unmerged work; delete only a branch or worktree you made whose PR merged, never in bulk (no /clean_gone)'
     }
-    if ($isPull -and $git -notmatch '(?i)\s--ff-only(\s|=)') {
+    if ($sub -eq 'pull' -and -not $o.Long.ContainsKey('--ff-only')) {
       $warn = 'git pull without --ff-only can create a merge commit or rewrite local work; the workstation rule is git pull --ff-only'
     }
+
+    # A branch switch earlier on the line decides what a later commit lands on. A new or other branch counts
+    # only along an && chain (if the switch fails nothing else runs); a switch to main always counts.
+    if ($sub -eq 'switch' -or $sub -eq 'checkout') {
+      $target = $null
+      for ($j = 0; $j -lt $rest.Count - 1; $j++) {
+        if (@('-c', '-C', '-b', '-B', '--create', '--force-create', '--orphan') -ccontains [string]$rest[$j]) { $target = [string]$rest[$j + 1]; break }
+      }
+      if (-not $target -and $o.Positional.Count -eq 1 -and ($sub -eq 'switch' -or $o.Positional[0] -match '^(main|master)$')) { $target = $o.Positional[0] }
+      if ($target -and $target -ne '-' -and ($c.Sep -eq '&&' -or $target -match '^(main|master)$')) { $switched = @{ Dir = $gitDir; Branch = $target } }
+    }
+    if ($switched -and $c.Sep -ne '&&' -and $c.Sep -ne '|' -and $switched.Branch -notmatch '^(main|master)$') { $switched = $null }
   }
   return @{ Deny = $deny; Warn = $warn }
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
   $raw = ''
-  try { $raw = [Console]::In.ReadToEnd() } catch { Exit-Allow }
+  # Hook payloads are UTF-8; [Console]::In decodes with the OEM code page, which broke non-ASCII cwd paths.
+  try { $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() } catch { Exit-Allow }
   if ([string]::IsNullOrWhiteSpace($raw)) { Exit-Allow }
   $in = $null
   try { $in = $raw | ConvertFrom-Json } catch { Exit-Allow }
@@ -114,8 +224,7 @@ if ($MyInvocation.InvocationName -ne '.') {
   if ($shellTools -notcontains $tool) { Exit-Allow }
   $cmd = [string]$in.tool_input.command
   if ($cmd -notmatch '(?i)\bgit\b') { Exit-Allow }
-  $branch = Get-CurrentBranch ([string]$in.cwd)
-  $r = Find-GitSafetyIssue -Command $cmd -Branch $branch
+  $r = Find-GitSafetyIssue -Command $cmd -Cwd ([string]$in.cwd) -Shell (Get-ShellKind $tool)
   if ($r.Deny) {
     Write-Deny "Blocked by git-safety-guard: $($r.Deny). Only the owner can run this, outside the agent. Rules: CONTRIBUTING.md (branch -> PR -> owner's yes; no --no-verify; no force-push)."
   }

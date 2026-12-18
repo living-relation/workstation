@@ -2,6 +2,7 @@
 # test needs one via WORKSTATION_MEMORY_STORE); never reads or writes the real store or the real profile.
 # The state tools come from WORKSTATION_STATE_TOOLS, else this repo's scripts/state.
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $script:fail = 0
 $script:HooksDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $script:StateTools = $env:WORKSTATION_STATE_TOOLS

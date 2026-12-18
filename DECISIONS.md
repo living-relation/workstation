@@ -731,3 +731,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The concise skill's writing rules, the pr-closeout report and the state-closeout handoff point to it. Commit messages, code and agent-read files (STATE, DECISIONS, rules, the handoff block itself) keep exact names.
 - **Rejected:** putting it only in the concise skill (it is off in most sessions); a separate Cursor `.mdc` copy (two copies drift, as in D-2026-12-15-plugin-problems-report).
 - **Reopen if:** the owner wants code-level detail back in reports.
+
+## D-2026-12-17-guard-hardening: hooks read commands as words, never delete notes, and ask on exact matches
+- **Status:** accepted, 2026-12-17 (owner's plugin-problem report, follow-up to PR 190; owner accepted the loosenings below the same day).
+- **Source:** project thread "Apply missing WS fixes after stop-and-start", 2026-12-17 (patches 0001-0010 tested on 54b8d01).
+- **Context:** a review after PR 190 found guards that matched raw text: quoted, wrapped or split commands slipped through and mere mentions were blocked. memory-link-guard could delete notes when a move failed and its PreToolUse warnings never reached the agent. PR 190's trunk STATE.md rule matched archived state files by prefix.
+- **Decision:**
+  - memory-link-guard moves each note or leaves the folder in place (no junction, warning lists what was kept); never deletes a note that did not move. On PreToolUse its warnings go out as additionalContext.
+  - git-safety-guard (ps1 + py) splits commands into words (`shell-words.ps1`, `shell_words.py`) and follows `cd` and `git -C`. Allowed from main: pushing another named branch or tag.
+  - pr-ci-guard merge gate runs for PowerShell too, reads `gh -R ... pr merge`, any GitHub host, and ignores mere mentions.
+  - protected-files-guard catches an unlock split over two lines and ignores text that only mentions unlock; non-ASCII repo folders still ask on SPEC.md; trunk STATE.md lets pr-closeout's rewrite through only when `archives/STATE-<exact slug>-<yyyymmdd>[-n].md` exists.
+  - projects-root-guard judges what a command creates (cp, mv, mkdir with `..` paths); reads are allowed. Items made by tar, dd or inline code are not checked.
+  - PR-opened reminder runs only after shell and create-PR calls (`gh pr create` and `gh pr new`), not on mentions.
+  - Context reminder in a chat with no repo says to keep notes in the memory store and give a resume block, not to write STATE or BACKLOG or commit. Early trigger (about 155K) kept.
+  - Hook tests ignore CLAUDE_CONFIG_DIR.
+- **Rejected:** keeping text matching (false blocks and easy bypasses); prefix match on archived state files (branch `feat` matched `feat/x`).
+- **Reopen if:** a guard blocks a safe everyday command, or a command shape slips past the word splitter. Some shell commands run up to about 75 ms slower.

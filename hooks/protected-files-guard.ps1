@@ -23,6 +23,7 @@
 #   Cursor beforeShellExecution does enforce "ask": the unlock command asks there.
 # Any error allows.
 . (Join-Path $PSScriptRoot 'state-common.ps1')
+. (Join-Path $PSScriptRoot 'shell-words.ps1')
 
 $script:IsCursor = $false
 $script:IsCursorShellEvent = $false
@@ -53,9 +54,25 @@ function Write-GuardDecision {
 $script:UnlockMessage = 'protected-files-guard: this command unlocks a verified deliverable (deliverable_lock unlock). Only the owner may approve it, in their own words.'
 $script:UnlockChecks = 'deliverable_lock.py logs the owner phrase in VERIFIED.lock _history; Cursor asks the owner in beforeShellExecution'
 
+# True when a command in the line runs deliverable_lock with `unlock`, however it is split over lines.
+# The words inside a quoted message or a search pattern are one word, so they do not count.
 function Test-GuardUnlockCommand {
-  param([string]$Command)
-  return ($Command -match '(?i)deliverable_lock(\.py)?\b[^\r\n;|&]*\bunlock\b')
+  param([string]$Command, [string]$Shell = 'any')
+  if ($Command -notmatch '(?i)deliverable_lock') { return $false }
+  try {
+    foreach ($c in (Get-ShellCommands $Command $Shell)) {
+      $tool = $false
+      foreach ($w in (@($c.Name) + @($c.Args))) {
+        if ($tool -and [string]$w -ieq 'unlock') { return $true }
+        if ([string]$w -match '(?i)(^|[\\/])deliverable_lock(\.py)?$') { $tool = $true }
+      }
+      # python -c "... deliverable_lock ... unlock ..."
+      if ($c.Name -match '^(python[\d.]*|py)$' -and (@($c.Args) -join ' ') -match '(?is)deliverable_lock.*\bunlock\b') { return $true }
+    }
+    return $false
+  } catch {
+    return ($Command -match '(?is)deliverable_lock(\.py)?\b.*\bunlock\b')
+  }
 }
 
 function Exit-GuardAllow {
@@ -82,7 +99,8 @@ function Get-GuardRepoRoot {
   while ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { $dir = Split-Path $dir -Parent }
   if (-not $dir) { return $null }
   $top = $null
-  try { $top = (& git -C $dir rev-parse --show-toplevel 2>$null) } catch { $top = $null }
+  $oldEncoding = Set-Utf8Output
+  try { $top = (& git -C $dir rev-parse --show-toplevel 2>$null) } catch { $top = $null } finally { Restore-Utf8Output $oldEncoding }
   if ($LASTEXITCODE -ne 0 -or -not $top) { return $null }
   try { return [IO.Path]::GetFullPath(([string]$top).Trim()) } catch { return $null }
 }
@@ -206,7 +224,9 @@ function Find-RootStateFromBranch {
   if (-not (Test-Path -LiteralPath ([string]$info.state_file))) {
     $slug = [IO.Path]::GetFileNameWithoutExtension($mine) -replace '^(?i)STATE-', ''
     $arch = Join-Path ([string]$info.state_dir) 'archives'
-    if (@(Get-ChildItem -LiteralPath $arch -Filter "STATE-$slug-*.md" -File -ErrorAction SilentlyContinue).Count -gt 0) { return $null }
+    # exact slug: STATE-<slug>-<yyyymmdd>[-n].md, so branch 'feat' does not match the archive of 'feat/x'
+    $own = '^STATE-' + [regex]::Escape($slug) + '-\d{8}(-\d+)?\.md$'
+    if (@(Get-ChildItem -LiteralPath $arch -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $own }).Count -gt 0) { return $null }
   }
   return "$FullPath is the project's root STATE, owned by the coordinator. This session (branch '$($info.branch)') writes $mine; ask before touching the root STATE"
 }
@@ -246,7 +266,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $shellTools = @('Bash', 'PowerShell', 'Shell')
     if ($shellTools -contains $tool) {
       $command = [string]$ti.command
-      if (Test-GuardUnlockCommand $command) {
+      if (Test-GuardUnlockCommand $command (Get-ShellKind $tool)) {
         Write-GuardDecision 'ask' $script:UnlockMessage $script:UnlockChecks
       }
       Exit-GuardAllow

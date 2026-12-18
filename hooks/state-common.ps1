@@ -39,6 +39,15 @@ function Get-StatePython {
   return $null
 }
 
+# git and python print UTF-8, but PowerShell decodes a program's output with the console code page, which
+# garbles a non-ASCII repo path. Returns the old encoding for Restore-Utf8Output.
+function Set-Utf8Output {
+  try { $old = [Console]::OutputEncoding; [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; return $old } catch { return $null }
+}
+function Restore-Utf8Output($Old) {
+  if ($Old) { try { [Console]::OutputEncoding = $Old } catch { } }
+}
+
 function Invoke-StateTool {
   param([string]$Script, [string[]]$Arguments)
   $tools = Get-StateToolsDir
@@ -53,6 +62,7 @@ function Invoke-StateTool {
   $ErrorActionPreference = 'Continue'
   $env:PYTHONIOENCODING = 'utf-8'
   $errFile = [IO.Path]::GetTempFileName()
+  $oldEncoding = Set-Utf8Output
   try {
     $out = & $exe @args_ 2> $errFile
     $code = $LASTEXITCODE
@@ -61,6 +71,7 @@ function Invoke-StateTool {
   } catch {
     return $null
   } finally {
+    Restore-Utf8Output $oldEncoding
     $ErrorActionPreference = $oldPref
     Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
   }

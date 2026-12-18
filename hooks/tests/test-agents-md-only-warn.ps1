@@ -2,6 +2,7 @@
 # Temp folders only. Does not delete or edit a real instruction file.
 # Usage: pwsh -NoProfile -File hooks/tests/test-agents-md-only-warn.ps1
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue  # never read or repair a real second-account config
 $rootDir = Join-Path $PSScriptRoot '..'
 $hook = Join-Path $rootDir 'agents-md-only-warn.ps1'
 $hooksJson = Join-Path $rootDir 'hooks.json'

@@ -23,10 +23,8 @@ function Write-Deny {
 
 if ($MyInvocation.InvocationName -ne '.') {
   $raw = ''
-  try { $raw = [Console]::In.ReadToEnd() } catch { Exit-Allow }
-  if ([string]::IsNullOrWhiteSpace($raw)) {
-    $raw = @($input | ForEach-Object { "$_" }) -join "`n"
-  }
+  # Hook payloads are UTF-8; [Console]::In decodes with the OEM code page.
+  try { $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() } catch { Exit-Allow }
   $in = $null
   try { $in = $raw | ConvertFrom-Json } catch { Exit-Allow }
   $tool = [string]$in.tool_name
@@ -34,9 +32,11 @@ if ($MyInvocation.InvocationName -ne '.') {
   if (-not $ti) { Exit-Allow }
   $fileTools = @('Write', 'Edit', 'NotebookEdit')
   $shellTools = @('Bash', 'PowerShell', 'Shell')
-  $createAny = '(?i)\b(mkdir|md|New-Item|ni|mv|move|Move-Item|cp|copy|Copy-Item|Out-File|Set-Content|Add-Content|tee|touch|Expand-Archive|git\s+clone|git\s+worktree\s+add)\b|>'
+  # Cheap pre-filter: nothing below can create anything without one of these.
+  $createAny = '(?i)\b(mkdir|md|New-Item|ni|mv|move|Move-Item|mi|cp|copy|Copy-Item|cpi|Out-File|Set-Content|Add-Content|ac|tee|Tee-Object|Export-Csv|Export-Clixml|touch|Expand-Archive|unzip|ln|rsync|xcopy|robocopy|curl|wget|Invoke-WebRequest|iwr|Invoke-RestMethod|irm|clone|worktree|init)\b|>'
   if ($fileTools -contains $tool) {
-    $text = "$($ti.file_path) $($ti.notebook_path) $($ti.path)"
+    $text = [string](@($ti.file_path, $ti.notebook_path, $ti.path) | Where-Object { $_ } | Select-Object -First 1)
+    if (-not $text) { Exit-Allow }
   } elseif ($shellTools -contains $tool) {
     $text = "$($ti.command)"
     if ($text -notmatch $createAny) { Exit-Allow }

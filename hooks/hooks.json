@@ -35,7 +35,7 @@
         ]
       },
       {
-        "matcher": "Bash|mcp__github__merge_pull_request",
+        "matcher": "^(Bash|PowerShell)$|^mcp__.*__merge_pull_request$",
         "hooks": [
           {
             "type": "command",
@@ -56,7 +56,7 @@
         ]
       },
       {
-        "matcher": "*",
+        "matcher": "^(Bash|PowerShell)$|create_pull_request$",
         "hooks": [
           {
             "type": "command",

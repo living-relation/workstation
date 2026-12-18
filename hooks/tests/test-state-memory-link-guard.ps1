@@ -33,7 +33,8 @@ Check 'project INDEX.md with preferences only is quiet' (Test-Quiet (Write-Note 
 Check 'other progress note still warns' (Test-Warns (Write-Note (Join-Path $p 'session-notes.md') $progress))
 Check 'STATE.md at the store root (not a project folder) still warns' (Test-Warns (Write-Note (Join-Path $store 'STATE.md') $progress))
 Check 'nested STATE.md below a project subfolder still warns' (Test-Warns (Write-Note (Join-Path $p 'notes\STATE.md') $progress))
-Check 'warning names the repo STATE / BACKLOG homes' ((Write-Note (Join-Path $p 'INDEX.md') $progress).Out -match 'STATE-<branch-slug>\.md \(a branch\) at the repo root' )
+$told = (Write-Note (Join-Path $p 'INDEX.md') $progress).Out | ConvertFrom-Json
+Check 'warning names the repo STATE / BACKLOG homes' ($told.hookSpecificOutput.additionalContext -match 'STATE-<branch-slug>\.md \(a branch\) at the repo root')
 
 $alt = Join-Path $t 'alt-store'
 New-Item -ItemType Directory -Force -Path $alt | Out-Null

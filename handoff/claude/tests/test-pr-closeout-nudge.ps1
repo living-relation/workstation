@@ -87,4 +87,25 @@ $rCursor = Invoke-Hook @{
 }
 Check 'cursor Shell uses additional_context' ($rCursor.Out -match 'additional_context' -and $rCursor.Out -match '/pull/3' -and $rCursor.Out -notmatch 'hookSpecificOutput')
 
+function Run-Command([string]$Command, [string]$Tool = 'Bash') {
+  (Invoke-Hook @{ hook_event_name = 'PostToolUse'; tool_name = $Tool; tool_input = @{ command = $Command }; tool_response = 'https://github.com/org/repo/pull/5' }).Out
+}
+foreach ($cmd in @(
+  'grep -rn "gh pr create" docs/',
+  'git log --grep="gh pr create"',
+  'echo "run gh pr create later"; gh pr view 5',
+  'git commit -m "docs: when to run gh pr create"',
+  'gh pr view 5 # not gh pr create'
+)) { Check "mention only is quiet: $cmd" (Is-Quiet (Run-Command $cmd)) }
+foreach ($cmd in @(
+  'gh -R org/repo pr create --fill',
+  'gh pr new --fill',
+  'git push -u origin feat && gh pr create --fill',
+  'url=$(gh pr create --fill); echo "$url"',
+  "gh pr create --body `"`$(cat <<'EOF'`nbody`nEOF`n)`"",
+  'gh api -X POST repos/org/repo/pulls --input body.json',
+  'gh api repos/org/repo/pulls --method=POST -F title=T'
+)) { Check "create nudges: $cmd" ((Run-Command $cmd) -match 'pr-closeout') }
+Check 'PowerShell create nudges' ((Run-Command 'gh.exe pr create --fill' 'PowerShell') -match 'pr-closeout')
+
 if ($fail) { exit 1 } else { 'ALL PASS' }
