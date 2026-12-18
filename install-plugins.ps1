@@ -17,11 +17,17 @@
   GitHub owner/repo pasted into Add marketplace. Default: living-relation/workstation.
 .PARAMETER UserHome
   Testing only. Cursor copy destination root. Also skips the browser.
+.PARAMETER NoCursor
+  Make no Cursor copy (install.ps1 passes it when the "cursor" part is not chosen).
+.PARAMETER NoBrowser
+  Do not open the Plugins page (install.ps1 passes it when the plugin is already on claude.ai).
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
   [string]$Catalog = 'living-relation/workstation',
-  [string]$UserHome
+  [string]$UserHome,
+  [switch]$NoCursor,
+  [switch]$NoBrowser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,7 +58,7 @@ Write-Output '7. Turn Sync automatically on.'
 Write-Output '8. Confirm the add.'
 Write-Output '9. Turn on workstation-core.'
 Write-Output 'That covers chat signed in to this account.'
-Write-Output 'Claude Code: install from the workstation-plugins catalog with the commands in INSTALL.md (Claude Code section). That copy takes precedence over the claude.ai one.'
+Write-Output 'That also covers every Claude Code session signed in to this account (claude.ai sync is the only plugin channel). No command-line install is needed. See INSTALL.md (Claude Code section).'
 Write-Output 'Updates later: updates arrive automatically after merges to main. Check for updates in the catalog forces it sooner.'
 
 $dest = Join-Path $copyHome '.cursor\plugins\local\workstation-core'
@@ -70,6 +76,11 @@ if ($dry) {
   Write-Output 'WhatIf: browser was not opened. Nothing was copied. Cursor User Rules paste skipped. Nothing was scheduled.'
   exit 0
 }
+if ($NoCursor) {
+  Write-Output 'Cursor copy skipped (not chosen). Cursor User Rules paste skipped.'
+  if (-not $NoBrowser -and -not $UserHome -and $env:OS -eq 'Windows_NT') { try { Start-Process $Page; Write-Output "Opened $Page" } catch { Write-Output "Open this page yourself: $Page" } }
+  exit 0
+}
 
 # Wipe the destination first so renamed/removed skills (and other leftovers) cannot linger.
 # Skip names come from cursor-copy-lib.ps1 (the health check uses that same list).
@@ -82,7 +93,9 @@ Get-WsCursorCopyTopLevel -Root $fullSrc | ForEach-Object {
   # so a re-run never nests hooks\hooks or skills\skills.
   Copy-Item -LiteralPath $_.FullName -Destination $fullDest -Recurse -Force
 }
-Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor."
+# Shape stamp for the plugin auto-update's Cursor refresh: this is a whole-plugin copy.
+[IO.File]::WriteAllText((Join-Path $fullDest '.plugin-copy.json'), "{`n  `"entries`": `"all`"`n}`n", (New-Object Text.UTF8Encoding $false))
+Write-Output "Copied workstation-core to $fullDest. Fully quit and reopen Cursor. The plugin auto-update keeps it current from now on."
 
 # Cursor User Rules live in the account cloud (not a disk file). Prompt once when the source changes.
 $userRulesSrc = Join-Path $fullSrc 'instructions\cursor-user-rules.md'
@@ -105,7 +118,8 @@ if ($UserHome) {
 }
 
 $opened = $false
-try {
+if ($NoBrowser) { Write-Output 'Plugins page not opened: the plugin is already on claude.ai.' }
+else { try {
   if ($env:OS -eq 'Windows_NT') {
     Start-Process $Page
     $opened = $true
@@ -120,7 +134,7 @@ try {
   $opened = $false
 }
 if ($opened) { Write-Output "Opened $Page" }
-else { Write-Output "Could not open a browser. Open this page yourself: $Page" }
+else { Write-Output "Could not open a browser. Open this page yourself: $Page" } }
 
 Write-Output 'Cursor User Rules: paste instructions\cursor-user-rules.md into Cursor > Settings > Rules > User Rules (account cloud; a script cannot write it).'
 if (-not $wantHash) {

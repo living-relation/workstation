@@ -747,3 +747,33 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Hook tests ignore CLAUDE_CONFIG_DIR.
 - **Rejected:** keeping text matching (false blocks and easy bypasses); prefix match on archived state files (branch `feat` matched `feat/x`).
 - **Reopen if:** a guard blocks a safe everyday command, or a command shape slips past the word splitter. Some shell commands run up to about 75 ms slower.
+
+## D-2026-12-18-one-plugin-channel: claude.ai sync is the only way the plugin arrives
+- **Status:** accepted, 2026-12-18 (the owner: A1 a, "as long as the sync reaches every Claude surface, and Cursor").
+- **Source:** project thread "Install plugins without cloning", 2026-12-18; simplify plan pick A1 a (2026-12-13).
+- **Context:** install.ps1 also ran `claude plugin marketplace add` and `claude plugin install workstation-core@workstation-plugins`. That command-line copy outranks the claude.ai synced copy, so a PC had two copies to keep current. claude.ai docs (plugins platform-support page, 2026-12): a plugin added on the account syncs to chat, Cowork and every Claude Code session signed in to that account (terminal, desktop Code tab, IDE). Cursor cannot read it (handled by D-2026-12-18-cursor-copy-refresh).
+- **Decision:**
+  - install.ps1 and install-plugins.ps1 run no `claude plugin` install command. `scripts/install-catalog-plugin.ps1` is gone.
+  - Part `cleanup` runs `scripts/retire-cli-copy.ps1`: in each Claude config folder that already has the synced copy, `claude plugin uninstall workstation-core@workstation-plugins --scope user`, then `claude plugin marketplace remove workstation-plugins --scope user` when nothing else uses it. A config with no synced copy keeps its command-line copy (WARN: add the plugin on claude.ai for that account first). Project and local scope copies are only reported, because removing them edits that project's settings file.
+  - INSTALL.md keeps the catalog commands only as a fallback for a machine not signed in to the account.
+- **Rejected:** keeping both channels (two copies to update, and the command-line one hides the synced one); `marketplace remove` with no scope (it would edit project settings files too).
+- **Supersedes:** D-2026-11-24-install-runs-catalog; the Claude Code part of D-2026-11-23-claude-code-catalog.
+- **Reopen if:** a Claude surface the owner uses stops getting synced plugins.
+
+## D-2026-12-18-cursor-copy-refresh: the plugin auto-update also keeps the Cursor copies current
+- **Status:** accepted, 2026-12-18 (the owner: B1 a).
+- **Context:** Cursor cannot read claude.ai plugins. Its own "add from GitHub" stays pinned to the first commit (Cursor forum, staff reply 2026-07), and team auto-refresh needs a paid team plan. So each PC keeps a plain-folder copy in `~/.cursor/plugins/local/<name>`, refreshed by hand until now.
+- **Decision:** after updating Claude copies, the `plugin-autoupdate.py` background pass mirrors each folder that already exists in `~/.cursor/plugins/local/` from the Claude copy of the same plugin on this PC (the synced copy first, newest `updatedAt` across accounts; else a user-scope catalog copy), when their files differ. The new copy is built beside the old one and swapped in, so a failure leaves the old copy. It keeps the copy's shape (stamp `.plugin-copy.json`: `"all"` or the list of top-level entries; a copy with no stamp is a whole copy when it holds any top-level file the plugin has). It never adds a copy the user did not make, never names a plugin, and runs even without `claude` on PATH. The one-time note says to reopen Cursor.
+- **Rejected:** Cursor's GitHub install (pinned); a Cursor team marketplace (paid plan); a Cursor-side hook (Cursor hooks cannot change files before Cursor loads the plugin).
+- **Reopen if:** Cursor gains a working auto-update for GitHub plugins.
+
+## D-2026-12-18-no-clone-setup: PC setup runs from the plugin copy, and every part is optional
+- **Status:** accepted, 2026-12-18 (the owner: B2 a, "install must be optional for any piece the user doesn't want").
+- **Context:** PC setup needed a clone of this repo because the toolkit, shortcuts and stamp pointed at it. The synced plugin copy already holds every file setup needs, but its folder name changes with each version.
+- **Decision:**
+  - `install.ps1` run from anything that is not a git clone copies the package into `%LOCALAPPDATA%\Workstation\package` (the package home) and runs from there with the same parameters. A clone stays the package. uninstall.ps1 removes the package home (manifest kind `package-home`).
+  - Parts: `memory`, `shortcuts`, `cursor`, `cleanup`, `paste` (`-Pieces`, `-Skip`, or a menu when a person double-clicks). Default: the parts saved in the PC setup stamp (`pieces`), else all. Preflight, the runtime config, the stamp and Health check always run.
+  - Start it with the `pc-setup` skill (dry run, ask which parts, run), the new **Workstation setup** Desktop shortcut (`workstation/pc-setup.ps1`: newest synced copy, else catalog copy, else a download of main, else the package home), or the INSTALL.md one-liner on a brand-new PC.
+  - The "PC setup is behind" notice and the doctor point at the pc-setup skill and this plugin copy's install.ps1, not at a clone and a pull. SETUP-ID also covers pc-setup.ps1, install-plugins.ps1 and retire-cli-copy.ps1.
+- **Rejected:** running straight from the plugin cache (path changes each version, shortcuts would break); a hook that runs setup (D-2026-12-14-two-markers still stands); removing the clone route (needed to change this repo).
+- **Reopen if:** a synced copy on Windows turns out to be incomplete, or the package home and a clone fight over the shortcuts.

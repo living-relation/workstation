@@ -3,8 +3,21 @@
 ## Three words used everywhere
 
 - **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
-- **PC setup**: running `install.cmd` (below) on a computer. Once per PC, not per repo. A session-start notice says when it is behind (`SETUP-ID`), and the `doctor` skill shows it.
+- **PC setup**: the setup below, once per PC, not per repo. No clone needed. A session-start notice says when it is behind (`SETUP-ID`), and the `doctor` skill shows it.
 - **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); the agent offers a refresh PR.
+
+## PC setup (no clone needed)
+
+PC setup needs no clone (decision D-2026-12-18-no-clone-setup). Add the plugin first (the Claude section below), then do one of these on the PC:
+
+- Ask Claude Code on that PC: "set up this PC". It runs the `workstation-core:pc-setup` skill: a dry run, then it asks which parts you want.
+- Or paste this one line into a normal PowerShell window (not admin). It downloads the setup launcher, which uses the newest workstation-core already on the PC (else a fresh download of main) and shows a menu of parts.
+
+```powershell
+$f = "$env:TEMP\ws-pc-setup.ps1"; Invoke-WebRequest https://raw.githubusercontent.com/living-relation/workstation/main/workstation/pc-setup.ps1 -OutFile $f -UseBasicParsing; powershell -NoProfile -ExecutionPolicy Bypass -File $f; Remove-Item $f
+```
+
+Every part is optional: `memory` (Projects folders and the shared memory link), `shortcuts`, `cursor` (the Cursor copy), `cleanup` (leftovers of older setups, including the extra command-line plugin copy), `paste` (the instruction texts, one at a time). The package is copied to `%LOCALAPPDATA%\Workstation\package`, so nothing points at a folder that changes. Later re-runs: double-click **Workstation setup** on the Desktop. A clone is only needed to change this repo.
 
 ## Claude
 
@@ -23,9 +36,9 @@ Updates arrive automatically after merges to main.
 
 Skip this if you don't use Claude Code.
 
-Claude Code installs workstation-core straight from this repo's catalog. That copy (`workstation-core@workstation-plugins`) takes precedence over the copy synced from claude.ai; `claude plugin list` then shows the synced one as not loaded. Claude desktop and chat still get the plugin from claude.ai (the Claude section above).
+Nothing to install. Every Claude Code session signed in to the same claude.ai account (terminal, the desktop app's Code tab, the IDE extensions) gets the synced workstation-core copy at session start, from the Claude section above. claude.ai sync is the only plugin channel (decision D-2026-12-18-one-plugin-channel). A command-line copy would outrank the synced one, so PC setup (part `cleanup`) removes the older command-line copy (`workstation-core@workstation-plugins`) wherever the synced copy is already there.
 
-`install.ps1` runs the add command and the install command below. `install.cmd` runs `install.ps1`. If the `claude` CLI is missing, those two are skipped and the install continues. Nothing is uninstalled or disabled. Refresh and update stay manual.
+Fallback, only for a machine that is not signed in to your claude.ai account (for example a shared build box): install from the catalog with the commands below. PC setup never runs them.
 
 **Terminal:** Windows PowerShell 5.1. **Mode:** normal window, not admin.
 

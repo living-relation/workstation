@@ -90,10 +90,10 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/gen-code-index.py` | Generate CODE-INDEX.md: one line per tracked script with its first comment line (run from anywhere). |
 | `scripts/gen-inventory.py` | Generate INVENTORY.md from workstation.lock.yaml (run from the repo root). |
 | `scripts/guard-staged.sh` | Pre-commit guard: blocks part/model files, archives, files over 1 MB, and .env files. |
-| `scripts/install-catalog-plugin.ps1` | Run the two Claude Code catalog commands for workstation-core. |
 | `scripts/markers.py` | Two short markers that say "is this copy behind the plugin?" (D-2026-12-14-two-markers). |
 | `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and wait for Enter. |
 | `scripts/repo_profile.py` | Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode. |
+| `scripts/retire-cli-copy.ps1` | Remove the extra command-line copy of workstation-core that older installs added (A1 a, D-2026-12-18-one-plugin-channel). |
 | `scripts/run-gitleaks.sh` | Runs the pinned gitleaks on staged changes. Fails (never skips) if gitleaks is missing. |
 | `scripts/run_repo_tests.py` | Run this repo's Python and PowerShell test suites (living-relation/workstation only). |
 | `scripts/setup_guide.py` | Print the PC setup guide, one numbered phase at a time in the output. |
@@ -148,5 +148,6 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `workstation/maintenance/register-prune-task.ps1` | Removes the Workstation-PruneCaches scheduled task. It does not register one. |
 | `workstation/make-shortcuts.ps1` | Creates the manual shortcuts in -LinkDir. No Startup item, no Run key, no scheduled task. |
 | `workstation/paths.ps1` | Shared paths for the Workstation toolkit. Dot-sourced by health\workstation-common.ps1 |
+| `workstation/pc-setup.ps1` | Workstation PC setup with no clone (D-2026-12-18-no-clone-setup): finds the newest workstation-core on this PC and |
 | `workstation/repo-branch.ps1` | Shared git branch helpers for the status shortcuts. Dot-sourced. Read-only: |
 | `workstation/repo-status.ps1` | Report git status for every entry under Projects\active\ |

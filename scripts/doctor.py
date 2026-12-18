@@ -102,7 +102,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             rows.append(("OK", "PC setup", "setup_id %s matches the plugin" % have_s))
         else:
             rows.append(("BEHIND", "PC setup", "plugin %s, this PC %s" % (want_s, have_s or "none")))
-            fixes.append("PC setup: git pull --ff-only in the workstation clone, then install.cmd (dry run first with -WhatIf). Once per PC.")
+            fixes.append("PC setup: ask Claude to run the workstation-core:pc-setup skill, or double-click the Workstation setup shortcut (dry run first with -WhatIf). No clone needed. Once per PC.")
     else:
         rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
     lint = WS / "scripts" / "state" / "state_lint.py"

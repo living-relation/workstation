@@ -500,6 +500,19 @@ elseif (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
   } else { Note 'OK' "scheduled task $PruneTask is not registered" }
 } else { Note 'INFO' "scheduled tasks cannot be read in this PowerShell; $PruneTask not checked" }
 
+# 6c. Package home (D-2026-12-18-no-clone-setup): the copy of this package install made in
+#     %LOCALAPPDATA%\Workstation\package when it ran from a plugin copy or a download. Owned by this package, so it
+#     goes as a whole, but only while it still looks like this package (install.ps1 and toolkit.psd1 inside).
+foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'package-home' })) {
+  $p = [string]$m.path
+  if (-not (Test-Path -LiteralPath $p -PathType Container)) { continue }
+  if (-not ((Test-Path -LiteralPath (Join-Path $p 'install.ps1')) -and (Test-Path -LiteralPath (Join-Path $p 'toolkit.psd1')))) { Note 'WARN' "package home $p does not look like this package any more; left alone"; continue }
+  Invoke-Change "remove the package home (copied there by install): $p" {
+    if ((Get-Location).Path -like "$p*") { Set-Location -LiteralPath ([IO.Path]::GetTempPath()) }
+    Remove-Item -LiteralPath $p -Recurse -Force
+  }
+}
+
 # 7. Older memory-sync task, if a previous install left one. Admin PowerShell.
 Write-Host ''
 Write-Host 'Older installs only: if task Claude-Memory-To-Cursor-Sync exists, remove it in an admin PowerShell:' -ForegroundColor White
@@ -507,7 +520,7 @@ Write-Host "  Unregister-ScheduledTask -TaskName 'Claude-Memory-To-Cursor-Sync' 
 Write-Host 'A PC that still has the old local web UI should run cleanup-legacy.ps1 ( -WhatIf first ).'
 
 Write-Host ''
-Write-Host 'Kept on purpose: memory store, the legacy Cursor Notes folder if it is still there (and any old Cursor copy), every note, the Projects layout folders, all projects, the workstation repo clone (the toolkit runs from it), and any toolkit / _claude script that was there before install.'
+Write-Host 'Kept on purpose: memory store, the legacy Cursor Notes folder if it is still there (and any old Cursor copy), every note, the Projects layout folders, all projects, a workstation repo clone, and any toolkit / _claude script that was there before install.'
 if ($WhatIf) { Write-Host 'Dry run only. Nothing was changed.' -ForegroundColor Cyan }
 if (@($Summary | Where-Object Status -eq 'ERROR').Count) { exit 1 }
 exit 0

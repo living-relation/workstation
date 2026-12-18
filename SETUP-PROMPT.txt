@@ -12,4 +12,4 @@ Setup is not finished until this exits 0:
 
 python3 scripts/setup_verify.py
 
-The printed phases are the only setup steps. Claude Code plugin commands are in INSTALL.md (Claude Code section). install.ps1 runs the add and install commands.
+The printed phases are the only setup steps. No clone is needed: Claude Code runs the workstation-core:pc-setup skill from the plugin copy (INSTALL.md, PC setup). The plugin itself comes only from claude.ai sync; install.ps1 adds no command-line copy (INSTALL.md (Claude Code section)).

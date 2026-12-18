@@ -33,6 +33,12 @@ class Base(unittest.TestCase):
                                            {"name": "outside", "source": {"source": "github", "repo": "o/x"}}]})
         self.proj = self.tmp / "proj"
         self.proj.mkdir()
+        # Never look at the real ~/.cursor from these tests.
+        self._cursor_root = pa.cursor_root
+        pa.cursor_root = lambda home=None: (home or self.tmp) / "no-cursor"
+
+    def tearDown(self):
+        pa.cursor_root = self._cursor_root
 
     def config(self, name: str, rows: dict, auto=True, extra=None) -> Path:
         cfg = self.tmp / name
@@ -145,6 +151,98 @@ class Pass(Base):
         self.assertTrue(pa.due(folder))
         (folder / "plugin-autoupdate.lock").write_text("1", encoding="utf-8")
         self.assertFalse(pa.due(folder))
+
+
+def plugin_tree(root: Path, name: str, files: dict) -> Path:
+    write(root / ".claude-plugin" / "plugin.json", {"name": name})
+    for rel, text in files.items():
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+    return root
+
+
+class Cursor(Base):
+    def setUp(self):
+        super().setUp()
+        self.home = self.tmp / "home"
+        pa.cursor_root = lambda home=None: (home or self.home) / ".cursor" / "plugins" / "local"
+        self.cfg = self.home / ".claude"
+        acc = self.cfg / "plugins" / "synced" / "acct"
+        write(acc / "manifest.json", {"plugins": [
+            {"name": "core", "updatedAt": "2026-12-18T00:00:00Z"},
+            {"name": "cad", "updatedAt": "2026-12-18T00:00:00Z", "generation": 2}]})
+        plugin_tree(acc / "core", "core", {"README.md": "new", "skills/a/SKILL.md": "A2", "hooks/h.py": "h"})
+        plugin_tree(acc / "cad~g2", "cad", {"README.md": "cad", "skills/s/SKILL.md": "S2", "tools/big.py": "x"})
+        # An older catalog copy of core: the synced copy must win.
+        old = plugin_tree(self.tmp / "cache" / "core", "core", {"README.md": "old"})
+        write(self.cfg / "plugins" / "installed_plugins.json", {"plugins": {"core@cat": [
+            {"scope": "user", "installPath": str(old), "lastUpdated": "2026-12-01"}]}})
+        self.local = self.home / ".cursor" / "plugins" / "local"
+
+    def test_synced_copy_wins_and_generation_folder_found(self):
+        self.assertEqual(pa.plugin_source("core", [self.cfg]).name, "core")
+        self.assertTrue(str(pa.plugin_source("core", [self.cfg])).endswith("acct/core") or
+                        str(pa.plugin_source("core", [self.cfg])).endswith("acct\\core"))
+        self.assertEqual(pa.plugin_source("cad", [self.cfg]).name, "cad~g2")
+        self.assertIsNone(pa.plugin_source("other", [self.cfg]))
+
+    def test_whole_copy_is_mirrored(self):
+        dest = plugin_tree(self.local / "core", "core", {"README.md": "old", "skills/a/SKILL.md": "A1",
+                                                          "skills/gone/SKILL.md": "x", "stray.txt": "x"})
+        rows = pa.stale_cursor_copies(self.home, [self.cfg])
+        self.assertEqual([r["name"] for r in rows], ["core"])
+        ok, out = pa.refresh_cursor_copy(rows[0])
+        self.assertTrue(ok, out)
+        self.assertEqual((dest / "skills" / "a" / "SKILL.md").read_text(encoding="utf-8"), "A2")
+        self.assertTrue((dest / "hooks" / "h.py").is_file(), "new top-level folders arrive in a whole copy")
+        self.assertFalse((dest / "skills" / "gone").exists())
+        self.assertFalse((dest / "stray.txt").exists())
+        self.assertEqual(json.loads((dest / ".plugin-copy.json").read_text(encoding="utf-8"))["entries"], "all")
+        self.assertEqual(pa.stale_cursor_copies(self.home, [self.cfg]), [], "current after one refresh")
+        self.assertEqual(sorted(p.name for p in self.local.iterdir()), ["core"], "no temp folders left")
+
+    def test_partial_copy_keeps_its_shape(self):
+        dest = plugin_tree(self.local / "cad", "cad", {"skills/s/SKILL.md": "S1"})
+        (dest / ".claude-plugin" / "plugin.json").unlink()
+        (dest / ".claude-plugin").rmdir()
+        (dest / ".cursor-plugin").mkdir()
+        rows = pa.stale_cursor_copies(self.home, [self.cfg])
+        self.assertEqual(rows[0]["entries"], ["skills"])
+        self.assertTrue(pa.refresh_cursor_copy(rows[0])[0])
+        self.assertEqual((dest / "skills" / "s" / "SKILL.md").read_text(encoding="utf-8"), "S2")
+        self.assertFalse((dest / "tools").exists(), "a partial copy never grows the whole plugin")
+        self.assertEqual(json.loads((dest / ".plugin-copy.json").read_text(encoding="utf-8"))["entries"], ["skills"])
+
+    def test_unknown_and_missing_copies_left_alone(self):
+        plugin_tree(self.local / "someone-else", "someone-else", {"README.md": "x"})
+        self.assertEqual(pa.stale_cursor_copies(self.home, [self.cfg]), [])
+        self.assertFalse((self.local / "cad").exists(), "never adds a copy the user did not make")
+
+    def test_pass_refreshes_and_notes_without_claude(self):
+        folder = self.tmp / "Workstation"
+        folder.mkdir()
+        plugin_tree(self.local / "core", "core", {"README.md": "old"})
+        pa.claude_exe_saved = pa.claude_exe
+        try:
+            pa.claude_exe = lambda: None
+            state = pa.background_pass(folder, head_of=lambda url: self.fail("no claude: no catalog reads"),
+                                       configs=[self.cfg], home=self.home)
+        finally:
+            pa.claude_exe = pa.claude_exe_saved
+        self.assertTrue(state["cursor"][0]["ok"])
+        note = pa.pending_note(folder)
+        self.assertIn("Cursor copy of core", note)
+        self.assertIn("reopen Cursor", note)
+
+    def test_dry_run_lists_cursor_copy(self):
+        folder = self.tmp / "Workstation"
+        folder.mkdir()
+        plugin_tree(self.local / "core", "core", {"README.md": "old"})
+        state = pa.background_pass(folder, dry_run=True, exe="claude", head_of=lambda url: NEW,
+                                   configs=[self.cfg], home=self.home)
+        self.assertEqual([c["name"] for c in state["cursor"]], ["core"])
+        self.assertEqual((self.local / "core" / "README.md").read_text(encoding="utf-8"), "old")
 
 
 class Hook(unittest.TestCase):
