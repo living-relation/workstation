@@ -1,5 +1,5 @@
 # Tests for pr-closeout-nudge.ps1. No files written to the real profile.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File handoff/claude/tests/test-pr-closeout-nudge.ps1
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File context/claude/tests/test-pr-closeout-nudge.ps1
 $ErrorActionPreference = 'Stop'
 $hook = Join-Path $PSScriptRoot '..\pr-closeout-nudge.ps1'
 $fail = 0

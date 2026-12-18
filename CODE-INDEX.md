@@ -28,14 +28,14 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `.github/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
 | `.github/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
 
-## handoff
+## context
 
 | File | What it does |
 |---|---|
-| `handoff/claude/context-guard.ps1` | context-guard.ps1 — Claude Code context-pressure handoff. |
-| `handoff/claude/pr-closeout-nudge.ps1` | PostToolUse nudge (2026-10-28): after a shell call that ran `gh pr create` and printed a |
-| `handoff/cursor/handoff-at-80.py` | Arm the state-closeout (closeout mode) run when chat context is at or above 80%. |
-| `handoff/cursor/run-handoff-at-80.ps1` | Launcher for the Cursor plugin hook (hooks/cursor-hooks.json preCompact and stop). |
+| `context/claude/context-guard.ps1` | context-guard.ps1 — Claude Code context-pressure handoff. |
+| `context/claude/pr-closeout-nudge.ps1` | PostToolUse nudge (2026-10-28): after a shell call that ran `gh pr create` and printed a |
+| `context/cursor/handoff-at-80.py` | Arm the state-closeout (closeout mode) run when chat context is at or above 80%. |
+| `context/cursor/run-handoff-at-80.ps1` | Launcher for the Cursor plugin hook (hooks/cursor-hooks.json preCompact and stop). |
 
 ## hooks
 

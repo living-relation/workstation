@@ -105,7 +105,7 @@ automations:
     script: install.ps1
     helpers: [preflight.ps1, ownership-notes.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
     trigger: manual
-    reads: [toolkit.psd1, memory/templates/**, instructions/**, handoff/**, memory/hooks/**, skills/**, claude/**]
+    reads: [toolkit.psd1, memory/templates/**, instructions/**, context/**, memory/hooks/**, skills/**, claude/**]
     writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, deletes old workstation backup copies (step 9f), removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
     committed: no
     auto_commit: false
@@ -170,8 +170,8 @@ automations:
     auto_commit: false
     enabled: true
   - id: handoff-hooks
-    script: [handoff/claude/context-guard.ps1, handoff/claude/pr-closeout-nudge.ps1, handoff/cursor/handoff-at-80.py, handoff/cursor/run-handoff-at-80.ps1]
-    helpers: [handoff/claude/tests/test-pr-closeout-nudge.ps1, handoff/claude/tests/test-state-closeout-trigger.ps1, handoff/claude/tests/test-hooks-from-plugin.ps1, scripts/test_hooks_in_plugin.py]
+    script: [context/claude/context-guard.ps1, context/claude/pr-closeout-nudge.ps1, context/cursor/handoff-at-80.py, context/cursor/run-handoff-at-80.ps1]
+    helpers: [context/claude/tests/test-pr-closeout-nudge.ps1, context/claude/tests/test-state-closeout-trigger.ps1, context/claude/tests/test-hooks-from-plugin.ps1, scripts/test_hooks_in_plugin.py]
     trigger: agent-hook:Stop+PreCompact+PostToolUse (workstation-core plugin hooks/hooks.json and hooks/cursor-hooks.json)
     reads: [agent session context usage; PostToolUse payload for pr-closeout-nudge]
     writes: [context-guard state files under USERPROFILE .claude compaction-backups .state (no transcript copies); no files for pr-closeout-nudge]
@@ -449,7 +449,7 @@ automations:
     script: .github/workflows/repo-tests.yml
     helpers: [scripts/run_repo_tests.py, scripts/test_install_catalog.py, scripts/paste-instructions.ps1, scripts/find_git_bash.py, scripts/test_state_files_gate.py, scripts/test_find_git_bash.py, workstation/health/tests/test-cleanup-settings.ps1]
     trigger: pr-check
-    reads: [scripts/**, workstation/**/tests/**, hooks/tests/**, handoff/claude/tests/**, memory/hooks/tests/**, claude/tests/**]
+    reads: [scripts/**, workstation/**/tests/**, hooks/tests/**, context/claude/tests/**, memory/hooks/tests/**, claude/tests/**]
     writes: []
     committed: no
     auto_commit: false

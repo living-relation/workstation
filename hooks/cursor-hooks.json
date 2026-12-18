@@ -36,7 +36,7 @@
         "matcher": "Write|Edit"
       },
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/claude/pr-closeout-nudge.ps1\" -FromPlugin"
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1\" -FromPlugin"
       }
     ],
     "beforeShellExecution": [
@@ -55,7 +55,7 @@
         "loop_limit": 1
       },
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/cursor/run-handoff-at-80.ps1\"",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/context/cursor/run-handoff-at-80.ps1\"",
         "timeout": 10,
         "loop_limit": 1
       },
@@ -67,7 +67,7 @@
     ],
     "preCompact": [
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/cursor/run-handoff-at-80.ps1\"",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/context/cursor/run-handoff-at-80.ps1\"",
         "timeout": 10
       }
     ]

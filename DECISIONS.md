@@ -773,3 +773,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
 - **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
 - **Reopen if:** the unified experience is tested and runs (or skips) plugin hooks: then replace "unverified" with the result.
+
+## D-2026-12-18-context-folder: the 80% context hooks live in `context/`
+- **Status:** accepted, 2026-12-18 (the owner's W2 a from the 2026-12-09 deep clean, run as R2 a).
+- **Context:** the hooks that start state-closeout near the context limit lived in `handoff/`, a name the state rules retire ("no HANDOFF or handoffs files"). D-2026-12-09-deep-clean kept the name and queued the rename in BACKLOG.
+- **Decision:** the folder is now `context/` (`context/claude/`, `context/cursor/`, tests under `context/claude/tests/`). Plugin manifests (`hooks/hooks.json`, `hooks/cursor-hooks.json`), tests, `automation.yml`, `CODE-INDEX.md`, READMEs and the pr-closeout skill point there. File names stay (`handoff-at-80.py` and its `~\.cursor\hooks\state\handoff-at-80\` state folder on each PC), so no PC needs a migration step: installed copies pick up the new path with the next plugin update. Older decision entries keep the old path as history.
+- **Rejected:** renaming the files and the per-PC state folder too (each PC's `disarmed` flag would be lost for no gain).
+- **Reopen if:** the Cursor hook is retired or rebuilt.
