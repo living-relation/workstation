@@ -851,3 +851,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The "PC setup is behind" notice and the doctor point at the pc-setup skill and this plugin copy's install.ps1, not at a clone and a pull. SETUP-ID also covers pc-setup.ps1, install-plugins.ps1 and retire-cli-copy.ps1.
 - **Rejected:** running straight from the plugin cache (path changes each version, shortcuts would break); a hook that runs setup (D-2026-12-14-two-markers still stands); removing the clone route (needed to change this repo).
 - **Reopen if:** a synced copy on Windows turns out to be incomplete, or the package home and a clone fight over the shortcuts.
+
+## D-2026-12-18-context-folder: the 80% context hooks live in `context/`
+- **Status:** accepted, 2026-12-18 (the owner's W2 a from the 2026-12-09 deep clean, run as R2 a).
+- **Context:** the hooks that start state-closeout near the context limit lived in `handoff/`, a name the state rules retire ("no HANDOFF or handoffs files"). D-2026-12-09-deep-clean kept the name and queued the rename in BACKLOG.
+- **Decision:** the folder is now `context/` (`context/claude/`, `context/cursor/`, tests under `context/claude/tests/`). Plugin manifests (`hooks/hooks.json`, `hooks/cursor-hooks.json`), tests, `automation.yml`, `CODE-INDEX.md`, READMEs and the pr-closeout skill point there. File names stay (`handoff-at-80.py` and its `~\.cursor\hooks\state\handoff-at-80\` state folder on each PC), so no PC needs a migration step: installed copies pick up the new path with the next plugin update. Older decision entries keep the old path as history.
+- **Rejected:** renaming the files and the per-PC state folder too (each PC's `disarmed` flag would be lost for no gain).
+- **Reopen if:** the Cursor hook is retired or rebuilt.

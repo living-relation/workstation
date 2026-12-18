@@ -95,7 +95,7 @@ hygiene, and reports in a few lines. Any repo.
    and what changed in the app or system, not file, function or table names or commit hashes. The PR link is fine.
 
 ## Where it runs
-One skill file for every agent. The workstation-core plugin runs `handoff/claude/pr-closeout-nudge.ps1`
+One skill file for every agent. The workstation-core plugin runs `context/claude/pr-closeout-nudge.ps1`
 as a PostToolUse hook in Claude Code (`hooks/hooks.json`) and Cursor (`hooks/cursor-hooks.json`).
 Skills get in from the workstation-core plugin in the workstation-plugins catalog (`INSTALL.md`): turned on at claude.ai
 for Claude desktop and chat (Sync automatically on, so updates arrive after merges to main), and installed with

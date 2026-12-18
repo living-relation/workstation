@@ -23,6 +23,6 @@ hook files and writes no hook entries, `statusLine` or `~\.cursor\hooks.json`.
   `handoff-at-80.py` fires in Cursor.
 - The skill never runs `git init`, never pushes to main, and never commits memory or
   memory pointer files (`CLAUDE.local.md`).
-- Tests: `powershell -NoProfile -File handoff/claude/tests/test-state-closeout-trigger.ps1`,
-  `powershell -NoProfile -File handoff/claude/tests/test-hooks-from-plugin.ps1`, `python -m pytest -q scripts/test_hooks_in_plugin.py`.
+- Tests: `powershell -NoProfile -File context/claude/tests/test-state-closeout-trigger.ps1`,
+  `powershell -NoProfile -File context/claude/tests/test-hooks-from-plugin.ps1`, `python -m pytest -q scripts/test_hooks_in_plugin.py`.
 - `uninstall.ps1` removes only what an install added (listed in `<Projects>\_claude\automation-installed-files.txt`).

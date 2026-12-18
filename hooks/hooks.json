@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/handoff/claude/pr-closeout-nudge.ps1\" -FromPlugin",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1\" -FromPlugin",
             "timeout": 15
           }
         ]
@@ -79,7 +79,7 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/handoff/claude/context-guard.ps1\" -Mode stop -FromPlugin",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/context-guard.ps1\" -Mode stop -FromPlugin",
             "timeout": 15
           },
           {
@@ -148,7 +148,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/handoff/claude/context-guard.ps1\" -Mode precompact -FromPlugin",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/context-guard.ps1\" -Mode precompact -FromPlugin",
             "timeout": 60,
             "statusMessage": "Re-arming the context handoff..."
           }
