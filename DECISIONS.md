@@ -892,6 +892,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a separate hook (state-inject already runs at every start and after compaction); a per-session mode setting (the owner wants one per project).
 - **Reopen if:** the footer clutters short replies, or a surface ignores SessionStart output.
 
+## D-2026-12-18-sweep-reused-branches: a branch that several merged pull requests came from is never swept
+- **Status:** accepted, 2026-12-18 (fix after the first owner-filtered run)
+- **Context:** the first run after D-2026-12-18-sweep-owners-trigger, on the work PC, deleted a company repo's long-lived feature branch (its tip was its last merged PR's head, and that repo had no saved branch mode or `keep_branches`). It was restored at the same commit within minutes. The same run failed to delete six local branches already inside the remote base, because `git branch -d` compares with the local HEAD.
+- **Decision:** a branch with two or more merged pull requests is "reused": the sweep never deletes it (remote, local or its worktree) and lists it for the owner, suggesting `keep_branches`. Local deletes use `git branch -D` once the plan has proved the branch done.
+- **Rejected:** keeping every branch in a repo with no saved mode (merged agent branches would pile up again); keeping `feat/*` by name (names differ per repo).
+- **Reopen if:** a long-lived branch with only one merged pull request is deleted, or reused agent branch names keep too many leftovers.
+
 ## D-2026-12-17-paste-prompt: a third marker says which paste texts changed since the owner pasted them
 - **Why:** paste steps were left to memory, and the texts did not name the plugin (fixed by D-2026-12-17-paste-texts-name-the-plugin). After an auto-update changed a text, nothing told the owner to paste it again. A hook cannot read the claude.ai account Instructions, Project instructions, a cloud environment's Setup script or Cursor's User Rules, and an agent-side header check in the paste texts was removed for false alarms (D-2026-12-03-no-paste-header-check), so the PC records what the owner confirmed pasting and compares it with the shipped texts.
 - **Decision:** extends D-2026-12-14-two-markers with a third marker.
