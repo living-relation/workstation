@@ -45,9 +45,9 @@ class Autopilot(unittest.TestCase):
 
 
 class AutopilotDefault(unittest.TestCase):
-    def test_shipped_template_is_rung_1(self):
+    def test_shipped_template_is_rung_3(self):
         data = json.loads((ROOT / "templates" / "autopilot-profile.json").read_text(encoding="utf-8"))
-        self.assertEqual(data["trust_rung"], 1)
+        self.assertEqual(data["trust_rung"], 3)
         self.assertEqual(data["tracker"], "github")
         self.assertIn("ready-for-agent", data["labels"])
 
@@ -60,7 +60,7 @@ class AutopilotDefault(unittest.TestCase):
             proc = run("autopilot", "--repo", tmp, "--default")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             block = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))["autopilot"]
-            self.assertEqual(block["trust_rung"], 1)
+            self.assertEqual(block["trust_rung"], 3)
             self.assertEqual(block["test"], "pnpm test")
             self.assertEqual(block["typecheck"], "pnpm typecheck")
             self.assertIsNone(block["ui"])
