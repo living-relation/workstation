@@ -129,6 +129,19 @@ class Branches(Base):
         self.assertIn("feat/b", self.local_branches())
         self.assertTrue(any("feat/b" in a for a in state["ask"]))
 
+    def test_reused_branch_is_kept_and_asked(self):
+        first = self.branch("feat/long")
+        self.pr("feat/long", first)
+        run(self.repo, "checkout", "-q", "feat/long")
+        tip = self.commit("second-batch")
+        run(self.repo, "push", "-q", "origin", "feat/long")
+        run(self.repo, "checkout", "-q", "main")
+        self.pr("feat/long", tip)
+        state = self.sweep()
+        self.assertIn("feat/long", self.remote_branches())
+        self.assertIn("feat/long", self.local_branches())
+        self.assertTrue(any("feat/long" in a and "long-lived" in a for a in state["ask"]))
+
     def test_open_pr_and_no_pr_are_left_alone(self):
         sha = self.branch("feat/open")
         self.pr("feat/open", sha, state="open", merged=False)
