@@ -7,6 +7,7 @@ function Get-WsCursorCopySkipNames {
     '.venv'
     '.tools'
     'local.toml'
+    '.source-commit'  # stamp written by hooks/cursor-copy-refresh.py (D-2026-12-18-cursor-copy-refresh)
 }
 
 function Get-WsCursorCopyTopLevel {
