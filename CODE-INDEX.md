@@ -49,7 +49,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
 | `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
-| `hooks/markers-check.py` | markers-check: SessionStart. Compares two pairs of short ids and speaks only when one pair differs |
+| `hooks/markers-check.py` | markers-check: SessionStart. Compares short ids and speaks only when one differs |
 | `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
@@ -93,7 +93,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/gen-inventory.py` | Generate INVENTORY.md from workstation.lock.yaml (run from the repo root). |
 | `scripts/guard-staged.sh` | Pre-commit guard: blocks part/model files, archives, files over 1 MB, and .env files. |
 | `scripts/markers.py` | Two short markers that say "is this copy behind the plugin?" (D-2026-12-14-two-markers). |
-| `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and wait for Enter. |
+| `scripts/paste-instructions.ps1` | Copy each instruction file to the clipboard, open it, and ask whether it was pasted. |
 | `scripts/repo_profile.py` | Scan a repo and save what it stores (code, CAD, docs, harness) and its branch mode. |
 | `scripts/retire-cli-copy.ps1` | Remove the extra command-line copy of workstation-core that older installs added (A1 a, D-2026-12-18-one-plugin-channel). |
 | `scripts/retire-cli-copy.py` | Remove the extra command-line copy of the plugin on Linux and inside WSL (one plugin channel). |

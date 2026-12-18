@@ -478,19 +478,19 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_pr_ci_guard.py
   - id: markers
     script: scripts/markers.py
-    helpers: [scripts/test_markers.py, TEMPLATE-ID, SETUP-ID, skills/git-checker/template_drift.py]
+    helpers: [scripts/test_markers.py, TEMPLATE-ID, SETUP-ID, PASTE-ID.json, skills/git-checker/template_drift.py]
     trigger: manual
-    reads: [the template files named in skills/git-checker/template_drift.py, the PC setup files named in scripts/markers.py, a repo's repo-profile.json]
-    writes: [TEMPLATE-ID, SETUP-ID (write), a repo's repo-profile.json template_id (stamp-repo)]
+    reads: [the template files named in skills/git-checker/template_drift.py, the PC setup files named in scripts/markers.py, the paste texts listed in scripts/paste-instructions.ps1, a repo's repo-profile.json, "LOCALAPPDATA Workstation paste-ack.json (paste-status)"]
+    writes: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json (write), a repo's repo-profile.json template_id (stamp-repo)]
     committed: yes
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/markers.py show
   - id: markers-check
     script: hooks/markers-check.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, scripts/test_markers.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, PASTE-ID.json, scripts/markers.py, scripts/test_markers.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh)
-    reads: [TEMPLATE-ID and SETUP-ID in the plugin, repo-profile.json template_id of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json and workstation.json (Windows PC)"]
+    reads: [TEMPLATE-ID, SETUP-ID and PASTE-ID.json in the plugin, repo-profile.json template_id of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json, paste-ack.json and workstation.json (Windows PC)"]
     writes: [nothing; prints one systemMessage only when an id differs]
     committed: no
     auto_commit: false
@@ -540,7 +540,7 @@ automations:
     script: scripts/doctor.py
     helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]
     trigger: manual
-    reads: [TEMPLATE-ID, SETUP-ID, the repo's repo-profile.json and template copies, the PC setup stamp, git ls-remote of the plugin repo, state_lint]
+    reads: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json, the repo's repo-profile.json and template copies, the PC setup stamp, paste-ack.json, git ls-remote of the plugin repo, state_lint]
     writes: [nothing]
     committed: no
     auto_commit: false

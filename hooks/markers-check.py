@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""markers-check: SessionStart. Compares two pairs of short ids and speaks only when one pair differs
-(D-2026-12-14-two-markers). Claude Code runs it through hooks/run-py.sh.
+"""markers-check: SessionStart. Compares short ids and speaks only when one differs
+(D-2026-12-14-two-markers, D-2026-12-17-paste-prompt). Claude Code runs it through hooks/run-py.sh.
 
-  Repo files  plugin TEMPLATE-ID  vs  `template_id` in the working repo's repo-profile.json
-  PC setup    plugin SETUP-ID     vs  %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs that ran install.ps1)
+  Repo files   plugin TEMPLATE-ID     vs  `template_id` in the working repo's repo-profile.json
+  PC setup     plugin SETUP-ID        vs  %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs that ran install.ps1)
+  Paste texts  plugin PASTE-ID.json   vs  %LOCALAPPDATA%\\Workstation\\paste-ack.json (same PCs; what the owner
+               confirmed pasting). Quiet while a snooze in paste-ack.json is active.
 
-It reads at most four small files and runs nothing else. Silent when the ids match, when the repo has no
+It reads a few small files and runs nothing else. Silent when the ids match, when the repo has no
 repo-profile.json (state-init not run), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
 It never installs or edits anything. The agent is told to ask the user first, then run a dry run from this plugin
@@ -97,7 +99,40 @@ def findings(cwd: Path) -> list[str]:
                     "run it without a yes. It is once per PC, not per repo."
                     % (want_s, have_s or "none", PLUGIN / "install.ps1",
                        ", ".join(stamp.get("pieces") or []) or "all"))
+    # Paste texts: only on a PC that ran install.ps1 (workstation.json), after the two checks above.
+    if local and (Path(local) / "Workstation" / "workstation.json").is_file():
+        try:
+            out.extend(_paste_finding(Path(local) / "Workstation"))
+        except Exception:
+            pass
     return out
+
+
+def _paste_finding(folder: Path) -> list[str]:
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import markers  # noqa: E402  (plugin script; stdlib only)
+
+    st = markers.paste_status(folder, PLUGIN)
+    if not st["behind"] or st["snoozed_until"]:
+        return []
+    where = {name: w for name, w, _ in st["texts"]}
+    status = {name: s for name, _, s in st["texts"]}
+    lines = "; ".join("%s (%s; paste into %s)" % (n, "never confirmed" if status[n] == "MISSING" else "changed since you pasted it",
+                                                  where[n]) for n in st["behind"])
+    script = PLUGIN / "scripts" / "paste-instructions.ps1"
+    names = ",".join(st["behind"])
+    run = ("Start-Process powershell -ArgumentList '-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-File',"
+           "'\"%s\"'" % script)
+    return [
+        "Paste texts need pasting on this PC's accounts: %s. Every Claude Code project and every cloud environment "
+        "needs the same text, not just one. Ask the user once, as an ID'd question with clickable choices: "
+        "a) \u2b50 open them now: run `%s,'-Only','%s'` (a window opens each text in turn and asks the user after "
+        "each one whether it was pasted; only their Enter records it); "
+        "b) already done on another PC or account: `powershell -NoProfile -ExecutionPolicy Bypass -File \"%s\" "
+        "-Ack %s`; "
+        "c) later: the same with `-Snooze` in place of `-Ack ...` (quiet for 24 hours). "
+        "Do not run any of them without a yes."
+        % (lines, run, names, script, names)]
 
 
 def main() -> int:

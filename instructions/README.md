@@ -33,6 +33,7 @@ How:
 1. Open the file in a text editor (Notepad is fine), select all, copy.
 2. Paste it into the place named above, replacing what is there, and save.
 3. `scripts/paste-instructions.ps1` (run at the end of install.ps1) does the copy and open for you, one file at a time.
+4. After each text it asks "Pasted? Enter = yes, s = skip" and remembers your yes on this PC. When a plugin update changes a text, the next session on each PC names the changed texts and offers to open just those (`-Only <names>`), to record them as already done on another PC (`-Ack <names>`), or to remind you in 24 hours (`-Snooze`) (D-2026-12-17-paste-prompt).
 
 ## Setup checklist
 `scripts/paste-instructions.ps1` prints this list after the last paste (and with `-WhatIf`).
