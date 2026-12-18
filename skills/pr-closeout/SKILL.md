@@ -83,7 +83,10 @@ hygiene, and reports in a few lines. Any repo.
    (its head is the merged PR's `head.sha`; this also covers squash merges); a feeder branch merged into an integration branch
    counts as short-lived. An integration branch is never deleted; it is refreshed and reused. The
    branch-sweep SessionStart hook (D-2026-12-18-branch-sweep) catches any merged branch or old clean worktree
-   you missed; raise the leftovers it lists as needing a yes. Leave
+   you missed; raise the leftovers it lists as needing a yes. When more than two merged branches are still
+   open in the repo (`sweep_trigger`), delete all of them that pass the same test, but only those whose PR an
+   account in `branch_owners` opened; never another person's branch (D-2026-12-18-sweep-owners-trigger). Where
+   GitHub refuses the delete (cloud sessions), say so: the PC's sweep does it. Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), and the STATE lint result

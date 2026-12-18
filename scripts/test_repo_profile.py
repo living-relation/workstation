@@ -174,8 +174,10 @@ class BranchMode(unittest.TestCase):
             ok = run("branch-mode", "--repo", str(root), "--mode", "integration", "--branch", "feat/x", "--base", "dev")
             self.assertEqual(ok.returncode, 0, ok.stderr)
             data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            owners = data.pop("branch_owners")
+            self.assertIsInstance(owners, list)
             self.assertEqual(data, {"version": 1, "stores": ["code"], "branch_mode": "integration",
-                                    "integration_branch": "feat/x", "base_branch": "dev"})
+                                    "integration_branch": "feat/x", "base_branch": "dev", "sweep_trigger": 2})
             show = run("branch-mode", "--repo", str(root))
             self.assertEqual(show.returncode, 0)
             self.assertIn("integration (integration branch feat/x), base dev", show.stdout)
@@ -214,6 +216,42 @@ class BranchMode(unittest.TestCase):
             bad = run("branch-mode", "--repo", str(root), "--mode", "no-git")
             self.assertEqual(bad.returncode, 2)
             self.assertIn("git repo", bad.stderr)
+
+
+class Cleanup(unittest.TestCase):
+    """Per-mode branch clean-up options (D-2026-12-18-sweep-owners-trigger)."""
+
+    def test_missing_then_default_then_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "workstation.branchOwners", "Alpha, beta"], check=True)
+            (root / "repo-profile.json").write_text(json.dumps({"version": 1, "branch_mode": "short-lived"}),
+                                                    encoding="utf-8")
+            self.assertEqual(run("cleanup", "--repo", str(root)).returncode, 2)
+            self.assertEqual(run("cleanup", "--repo", str(root), "--default").returncode, 0)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["sweep_trigger"], 2)
+            self.assertTrue({"alpha", "beta"} <= set(data["branch_owners"]))
+            show = run("cleanup", "--repo", str(root))
+            self.assertEqual(show.returncode, 0)
+            self.assertIn("more than 2", show.stdout)
+            self.assertIn("short-lived mode", show.stdout)
+            self.assertEqual(run("cleanup", "--repo", str(root), "--owners", "Gamma", "--trigger", "3").returncode, 0)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual((data["sweep_trigger"], data["branch_owners"]), (3, ["gamma"]))
+            self.assertEqual(run("cleanup", "--repo", str(root), "--default").returncode, 0)
+            data = json.loads((root / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertEqual((data["sweep_trigger"], data["branch_owners"]), (3, ["gamma"]))
+
+    def test_no_git_folder_has_nothing_to_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(run("branch-mode", "--repo", tmp, "--mode", "no-git").returncode, 0)
+            out = run("cleanup", "--repo", tmp)
+            self.assertEqual(out.returncode, 0)
+            self.assertIn("not used", out.stdout)
+            data = json.loads((Path(tmp) / "repo-profile.json").read_text(encoding="utf-8"))
+            self.assertNotIn("sweep_trigger", data)
 
 
 class SuggestionsUseTheFullPath(unittest.TestCase):

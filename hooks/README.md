@@ -124,6 +124,9 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
 - **Merge** (Claude `PreToolUse` on `Bash`, `PowerShell` and any server's `merge_pull_request` tool): exit 2 blocks
   `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
   checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).
+  It also blocks when no check has started on the PR head while the base's newest commit has checks (CI never ran),
+  and names checks unfinished after `WORKSTATION_PR_GUARD_STUCK_MINUTES` (default 60) as stuck: a check that never
+  runs or finishes is a problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks).
 - Fails open: no gh, no network, a repo the token cannot see, or any error is exit 0 with no output. A repo the session
   cannot reach (for example a company repo worked through another PC) is not guarded by the hook there; see the
   check-in rule in `instructions/projects-AGENTS.md` section 2.
@@ -195,6 +198,11 @@ the default branch, `base_branch`, `integration_branch`, `keep_branches` (names 
 main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
 after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
 shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
-test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
+test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes
+(`--dry-run` still works there, to count what is waiting).
+Whose and when (D-2026-12-18-sweep-owners-trigger): a branch whose pull request was opened by anyone outside
+`branch_owners` (`repo-profile.json`; also `WORKSTATION_BRANCH_OWNERS` and `git config workstation.branchOwners`; with
+none set, the signed-in gh account) is never touched. Branches are deleted only once more than `sweep_trigger`
+(default 2) done branches are waiting; then all of them go. `repo_profile.py cleanup --default` writes both per repo. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
 `python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
 `git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.

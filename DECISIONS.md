@@ -859,6 +859,39 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** renaming the files and the per-PC state folder too (each PC's `disarmed` flag would be lost for no gain).
 - **Reopen if:** the Cursor hook is retired or rebuilt.
 
+## D-2026-12-18-merge-after-all-checks: merge only after every check has finished and passed
+- **Status:** accepted, 2026-12-18 (the owner)
+- **Source:** the owner, 2026-12-18: "I will not merge until CI completes and if it doesn't that means there's an issue".
+- **Context:** pr-watch:v1 said "merge when every check passed", and pr-ci-guard blocked merges while checks were pending or failing. A PR head where CI never started (zero checks) passed the guard, and nothing named a check that ran for hours.
+- **Decision:**
+  - The shipped rules (pr-watch:v1, `instructions/projects-AGENTS.md` section 2, the project, Cursor and cloud paste texts) say: merge only after every check on the current head has finished and passed on the current base; a check that never starts or never finishes is a problem to investigate, never a reason to merge.
+  - pr-ci-guard (merge) also blocks when the PR head has no check runs and no statuses while the base's newest commit has some (CI never ran), and names checks unfinished after `WORKSTATION_PR_GUARD_STUCK_MINUTES` (default 60) as stuck. A repo with no CI at all is not blocked.
+- **Rejected:** blocking every merge with zero checks (repos with no CI could never merge); reading required checks from branch protection (needs admin rights the token often lacks).
+- **Reopen if:** a repo's CI runs only on some paths, so a PR legitimately gets no checks while the base has them.
+
+## D-2026-12-18-sweep-owners-trigger: the branch sweep deletes only the owner's branches, once more than two are waiting
+- **Status:** accepted, 2026-12-18 (the owner)
+- **Source:** the owner, 2026-12-18: "Always make sure working threads clean up their merged branches if they are not using workstation integration mode. I would trigger this anytime there is more than two merged branches that are still open. This is restricted to feature branches that we have created under the username living relation or research 655 branches opened by any other user do not apply and should not be touched", and "make it set up options based on the working mode".
+- **Decision:**
+  - `repo-profile.json` gets `sweep_trigger` (default 2) and `branch_owners` (GitHub accounts, lower case). `repo_profile.py cleanup --default` writes them with no question, and saving a git branch mode runs it: owners come from `git config workstation.branchOwners` (set once per PC, global) plus the signed-in gh account. The plugin names no account; each repo's file does.
+  - branch-sweep never touches a branch with a pull request opened by an account outside the owners (also `WORKSTATION_BRANCH_OWNERS`; none set: the signed-in gh account; none known: nothing with a pull request is deleted). A local branch with no pull request was made on that PC and counts as the owner's.
+  - Branches are deleted only once more than `sweep_trigger` done branches are waiting; then all of them go. Worktree clean-up is not counted or delayed.
+  - Per mode: short-lived, agents (pr-closeout step 7, pr-watch:v1) and the hook delete merged branches. Integration: the integration branch is never deleted, and agents do not delete it after its batch merges; merged side branches and old worktrees are still swept (reading of "if they are not using integration mode" that keeps the 2026-12-17 rule "auto-clean merged feature branches ... never delete trunk/integration/long-lived branches"). No-git: nothing to clean.
+  - Cloud sessions cannot delete branches (the GitHub proxy answers 403, checked again 2026-12-18), so they say so and the PC's sweep does it. `--dry-run` now runs in cloud sessions to count what is waiting.
+- **Rejected:** hard-coding the two account names in the plugin (the plugin stays generic); deleting at the first merged branch (the owner set the trigger at more than two).
+- **Supersedes:** extends D-2026-12-18-branch-sweep (its kept list and tests stand).
+- **Reopen if:** a branch the owner made under another account is skipped, or someone else's branch is deleted.
+
+## D-2026-12-18-mode-footer: every session gets the repo's branch mode, and every reply ends with it
+- **Status:** accepted, 2026-12-18 (the owner)
+- **Source:** the owner, 2026-12-18: "Make sure mode is listed at the bottom of every response where ws is used and is set up. Or list "not set" if not set yet ... It should apply per project, not allow threads or sessions in other chats or agents to use a different mode while one is already set. So it needs to poll the mode in every new chat."
+- **Context:** the SessionStart hooks (no matcher, so new chats, resumes, clears and every compaction) load the rules and the STATE file, but none told the agent the repo's mode; only pr-ci-guard read it.
+- **Decision:**
+  - `state_paths.py --json` adds `has_profile`, `branch_mode` and `mode_line`. state-inject (PowerShell, and `rules_fallback.py` with no PowerShell) prints the mode line after the STATE text in a set-up repo (STATE.md or repo-profile.json present), and alone in a no-git folder that has a profile: "Branch mode for this repo: X ... End every reply to the owner with a last line `Mode: X`", or `Mode: not set` with a reminder that the owner can set it.
+  - The mode is the one saved answer in `repo-profile.json`; every session, thread and agent works in it, and only the owner changes it (`branch-mode --replace`). session-start, `projects-AGENTS.md` and the hookless paste texts say the same.
+- **Rejected:** a separate hook (state-inject already runs at every start and after compaction); a per-session mode setting (the owner wants one per project).
+- **Reopen if:** the footer clutters short replies, or a surface ignores SessionStart output.
+
 ## D-2026-12-17-paste-prompt: a third marker says which paste texts changed since the owner pasted them
 - **Why:** paste steps were left to memory, and the texts did not name the plugin (fixed by D-2026-12-17-paste-texts-name-the-plugin). After an auto-update changed a text, nothing told the owner to paste it again. A hook cannot read the claude.ai account Instructions, Project instructions, a cloud environment's Setup script or Cursor's User Rules, and an agent-side header check in the paste texts was removed for false alarms (D-2026-12-03-no-paste-header-check), so the PC records what the owner confirmed pasting and compares it with the shipped texts.
 - **Decision:** extends D-2026-12-14-two-markers with a third marker.

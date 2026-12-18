@@ -30,6 +30,9 @@ These are standing rules for this project. Every new thread reads and follows th
 - Never bypass hooks or CI (`--no-verify`) without my yes. Never `git init` a plain folder.
 - Fix valid PR review comments and CI failures. Don't merge without my yes unless these instructions say so.
 - After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
+- Merge only after every check has finished and passed on the current base. A check that never starts or never finishes is a problem to investigate, never a reason to merge.
+- When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
+- In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (from repo-profile.json), or `Mode: not set`. One mode per repo. Only I change it.
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
 
