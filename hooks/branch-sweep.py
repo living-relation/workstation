@@ -23,7 +23,7 @@ In integration mode the integration branch is kept and feeder branches merged in
 
 Done remote branches are deleted on GitHub (gh api DELETE git/refs). Done local branches are deleted with git.
 A worktree (never the main one, a locked one, or the one this session runs in) is removed with
-`git worktree remove` (no --force) when its branch is done or gone (or its detached HEAD is inside the base),
+`git worktree remove` (no --force) when its branch is done (or its detached HEAD is inside the base or is a merged pull request's head),
 `git status` shows nothing to commit (untracked files count), it holds no non-empty TASK.md, and nothing in it
 changed for WORKSTATION_BRANCH_SWEEP_IDLE_HOURS (default 24) hours. Worktrees whose folder is gone are pruned.
 
@@ -88,8 +88,8 @@ def _json(p: Path) -> dict:
 
 def git(cwd: Path, *args: str, timeout: int = 60) -> tuple[int, str]:
     try:
-        proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=timeout,
-                              stdin=subprocess.DEVNULL)
+        proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)
     return proc.returncode, (proc.stdout if proc.returncode == 0 else (proc.stderr or proc.stdout)).strip()
@@ -117,8 +117,9 @@ def gh_api(path: str, method: str = "GET"):
     if method != "GET":
         args += ["-X", method]
     try:
-        proc = subprocess.run(args + [path], capture_output=True, text=True, timeout=GH_TIMEOUT,
-                              stdin=subprocess.DEVNULL)
+        # UTF-8 always: on Windows the default code page cannot read pull request titles with emoji.
+        proc = subprocess.run(args + [path], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
@@ -261,7 +262,7 @@ def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
         for page in range(1, MAX_PR_PAGES + 1):
             data = gh_api("repos/%s/pulls?state=%s&per_page=100&page=%d" % (full, state, page))
             if not isinstance(data, list):
-                return None if page == 1 and state == "open" else out
+                return None  # a partial list could hide an open pull request
             for pr in data:
                 head = pr.get("head") or {}
                 if ((head.get("repo") or {}).get("full_name") or "").lower() != full.lower():
@@ -409,7 +410,9 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             v = pr_verdict(prs, b, w.get("sha", ""))
             branch_done = b in done_local or v == "done" or (v != "open" and inside(repo, w.get("sha", ""), base))
         else:
-            branch_done = inside(repo, w.get("sha", ""), base)
+            sha = w.get("sha", "")
+            branch_done = inside(repo, sha, base) or any(
+                r["merged"] and r["sha"] == sha for rows in (prs or {}).values() for r in rows)
         if not branch_done:
             continue
         if _now() - newest_change(path) < idle_hours * 3600:

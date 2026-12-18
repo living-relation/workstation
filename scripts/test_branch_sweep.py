@@ -164,6 +164,14 @@ class Branches(Base):
         self.assertNotIn("old", self.local_branches())
         self.assertTrue(state["notes"])
 
+    def test_failed_pr_page_deletes_nothing_on_github(self):
+        sha = self.branch("feat/e")
+        self.pr("feat/e", sha)
+        self.gh.write_text("import sys\nsys.exit(0 if 'state=open' in sys.argv[-1] else 1)\n", encoding="utf-8")
+        state = self.sweep()
+        self.assertIn("feat/e", self.remote_branches())
+        self.assertTrue(state["notes"])
+
     def test_dry_run_changes_nothing(self):
         sha = self.branch("feat/d")
         self.pr("feat/d", sha)
@@ -217,6 +225,14 @@ class Worktrees(Base):
         os.environ["WORKSTATION_BRANCH_SWEEP_IDLE_HOURS"] = "24"
         self.sweep()
         self.assertTrue(path.exists())
+
+    def test_detached_worktree_at_merged_head_removed(self):
+        sha = self.branch("feat/det")
+        self.pr("feat/det", sha)
+        path = self.tmp / "wt-det"
+        run(self.repo, "worktree", "add", "-q", "--detach", str(path), sha)
+        self.sweep()
+        self.assertFalse(path.exists())
 
     def test_gone_folder_is_pruned(self):
         sha, path = self.add_wt("feat/gone")
