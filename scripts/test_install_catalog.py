@@ -180,6 +180,15 @@ class PasteHelper(unittest.TestCase):
             self.assertNotIn("Cowork", text, path.name)
         self.assertFalse((ROOT / "instructions" / "cowork-global-instructions.md").exists())
 
+    def test_whatif_prints_the_setup_checklist(self):
+        proc = run_ps(PASTE, ["-WhatIf", "-PackageRoot", str(ROOT)])
+        out = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertIn("Setup checklist (each place, once):", out)
+        self.assertIn("Sync automatically for the workstation-plugins marketplace", out)
+        self.assertIn("30-second test", out)
+        self.assertNotIn("setup-checklist -->", out)
+
     def test_ci_without_hook_dir_refuses_side_effects(self):
         with tempfile.TemporaryDirectory() as tmp:
             side = Path(tmp) / "side-effects.log"
@@ -205,6 +214,36 @@ class PasteHelper(unittest.TestCase):
         self.assertGreater(start_proc, hook_at)
         self.assertIn("Write-SideEffectLog", text)
         self.assertIn("PYTEST_CURRENT_TEST", text)
+
+
+
+class PasteTextsNamePlugin(unittest.TestCase):
+    """D-2026-12-17-paste-texts-name-the-plugin: every handed-out text tells Claude to use workstation-core."""
+
+    def test_each_text_names_the_plugin_and_session_start(self):
+        for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("workstation-core", text, path.name)
+            self.assertIn("session-start", text, path.name)
+
+    def test_hookless_surfaces_carry_the_pr_watch_rule(self):
+        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue("set_monitor" in text or "subscribe_pr_activity" in text, path.name)
+
+    def test_project_and_cloud_texts_carry_reporting_and_plugin_problem_rules(self):
+        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("Plugin problem: workstation-core", text, path.name)
+            self.assertIn("No function names, file names or commit hashes", text, path.name)
+
+    def test_project_text_fits_its_box(self):
+        self.assertLess(len(INSTRUCTIONS_PROJECT.read_text(encoding="utf-8")), 16000)
+
+    def test_readme_holds_one_setup_checklist(self):
+        text = (ROOT / "instructions" / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(text.count("<!-- setup-checklist -->"), 1)
+        self.assertEqual(text.count("<!-- /setup-checklist -->"), 1)
 
 
 if __name__ == "__main__":

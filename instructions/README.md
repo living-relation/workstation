@@ -18,7 +18,9 @@ What goes in Project memory and what does not:
 - Stays out: working rules (those go in Project instructions), live status or task lists (those live in the repo's `STATE.md` and `BACKLOG.md`), secrets, anything a PC-specific path would break.
 - Auto memory is notes Claude writes itself while it works in the project. You can edit it by hand any time.
 
-All five texts hold no names and no PC paths, so they work on any computer and both accounts. The Projects folder is found by the plugin, not written into the texts.
+All the texts hold no personal names or PC paths (the plugin name, workstation-core, is allowed), so they work on any computer and both accounts. The Projects folder is found by the plugin, not written into the texts.
+
+Every text except the Project memory one tells Claude to use workstation-core (D-2026-12-17-paste-texts-name-the-plugin). Where hooks may not run (project threads, cloud sessions, Cursor workers), the project, cloud and Cursor texts also carry the PR-watch rule, and the project and cloud texts carry the plain-reporting and plugin-problem rules. The Claude Code text leaves those out: its SessionStart hook injects them.
 
 Why this split (Claude docs, checked 2026-12-10):
 - Account Instructions apply to all chats; Project instructions apply only inside that Project (help center, "personalization features").
@@ -31,6 +33,18 @@ How:
 1. Open the file in a text editor (Notepad is fine), select all, copy.
 2. Paste it into the place named above, replacing what is there, and save.
 3. `scripts/paste-instructions.ps1` (run at the end of install.ps1) does the copy and open for you, one file at a time.
+
+## Setup checklist
+`scripts/paste-instructions.ps1` prints this list after the last paste (and with `-WhatIf`).
+<!-- setup-checklist -->
+- Both claude.ai accounts: turn on Sync automatically for the workstation-plugins marketplace (claude.ai/customize/plugins).
+- Both accounts: paste instructions-for-claude.md into Settings > Your Claude > Instructions.
+- Each Code project: paste claude-project-instructions.md into Settings > General > Project instructions, and pick the cloud environment under Settings > Environment (a thread uses a default one until you do).
+- Each cloud environment you own: paste claude-cloud-environment-setup-script.sh into Setup script.
+- Each PC: paste claude-code-user-claude-md.md into Settings > Code > Personal instructions. Cursor: paste cursor-user-rules.md into User Rules.
+- Another PC with no plugin: claude plugin marketplace add living-relation/workstation, then claude plugin install workstation-core@workstation-plugins, then turn on auto-update for that marketplace.
+- 30-second test, in a new chat, a project thread and a cloud session: ask "Quote any instruction text you were given that is marked shared-memory:v1 or questions:v1, and list the workstation-core skills you can see. If none, say none. Do not search files." Text quoted = hooks ran. Skills listed but no text = the plugin loads but its hooks did not. None = the plugin is not loaded.
+<!-- /setup-checklist -->
 
 ## Memory split (verified 2026-11-03, personal account)
 
