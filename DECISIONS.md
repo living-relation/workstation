@@ -899,6 +899,28 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** keeping every branch in a repo with no saved mode (merged agent branches would pile up again); keeping `feat/*` by name (names differ per repo).
 - **Reopen if:** a long-lived branch with only one merged pull request is deleted, or reused agent branch names keep too many leftovers.
 
+## D-2026-12-18-cloud-full-capability: cloud sessions try everything first, and reach the owner's PC through Remote Desktop Commander
+- **Status:** accepted, 2026-12-18 (the owner)
+- **Source:** the owner, 2026-12-18: "How do we get hooks to run in cloud sessions? Cloud sessions can delete branches. They have to use remote desktop commander. Cloud sessions can access and do anything a local session can. Never assume a cloud session is less capable. Always try it first."
+- **Context:** plugin hooks already run in cloud sessions (SessionStart output seen in a project-thread cloud session, 2026-12-18), but the PowerShell hooks there fell back to Python copies, and seven have none. branch-sweep went silent in the cloud because the cloud network refuses GitHub branch deletes (checked again 2026-12-18: `gh api -X DELETE .../git/refs/...` and `git push origin --delete` both answer 403, even for the session's own branch). Several texts said "cloud can't".
+- **Decision:**
+  - The shipped rules (pr-watch:v1, `projects-AGENTS.md` section 2, the project, Cursor and cloud paste texts) say: cloud sessions are as capable as local ones; never assume a step can't run there; try it first; when the cloud network refuses, do it on the owner's PC through Remote Desktop Commander and say so.
+  - The cloud setup script installs PowerShell 7 (Linux tarball, x64 or arm64) when it is missing, so every `.ps1` hook runs in full; a failed install leaves the Python copies.
+  - branch-sweep runs in cloud sessions too. A GitHub delete tries `gh api`, then `git push origin --delete`; when both are refused, the session-start note names the branches and gives the Desktop Commander command for the owner's PC.
+  - Hooks that check the PC itself (markers PC row, plugin auto-update) still skip cloud sessions: the cloud box is not the PC, and its plugin copy comes from claude.ai sync. An agent there checks the PC through Desktop Commander when needed.
+- **Rejected:** keeping the sweep quiet in the cloud (leftovers waited for a PC session); asking the owner to delete by hand.
+- **Supersedes:** the "silent in cloud sessions" part of D-2026-12-18-branch-sweep.
+- **Reopen if:** the cloud network starts allowing branch deletes (then the PC step is not needed), or PowerShell install slows cloud start-up noticeably.
+
+## D-2026-12-18-merge-without-asking: agents merge their own PRs once every check passes, without waiting for the owner
+- **Status:** accepted, 2026-12-18 (the owner)
+- **Source:** the owner, 2026-12-18: "Never wait for my yes to merge. Always follow the workstation rules and setup mode and respect GitHub repo settings."
+- **Decision:**
+  - pr-watch:v1, `projects-AGENTS.md`, pr-closeout and the paste texts: once every check has finished and passed on the current base (D-2026-12-18-merge-after-all-checks), the agent merges its own PR. It follows the branch mode (integration PRs merge with a merge commit) and the repo's GitHub settings; when those need a person (a required review), it says the PR is ready.
+  - The shipped autopilot default is trust rung 3 (`templates/autopilot-profile.json`). A saved rung 1 came from the old default and is raised to 3 in the repo's next PR, unless the repo's own rules say the owner merges. A repo with no automated test still runs issue-run at rung 0 or 1.
+- **Supersedes:** the rung 1 default of D-2026-12-14-autopilot-default.
+- **Reopen if:** an agent merge ships a break that a person's review would have caught.
+
 ## D-2026-12-17-paste-prompt: a third marker says which paste texts changed since the owner pasted them
 - **Why:** paste steps were left to memory, and the texts did not name the plugin (fixed by D-2026-12-17-paste-texts-name-the-plugin). After an auto-update changed a text, nothing told the owner to paste it again. A hook cannot read the claude.ai account Instructions, Project instructions, a cloud environment's Setup script or Cursor's User Rules, and an agent-side header check in the paste texts was removed for false alarms (D-2026-12-03-no-paste-header-check), so the PC records what the owner confirmed pasting and compares it with the shipped texts.
 - **Decision:** extends D-2026-12-14-two-markers with a third marker.

@@ -3,7 +3,7 @@
   "spec_home": "github-issues",
   "labels": ["needs-info", "ready-for-agent", "in-progress", "needs-human", "wontfix"],
   "glossary": "GLOSSARY.md",
-  "trust_rung": 1,
+  "trust_rung": 3,
   "test": null,
   "typecheck": null,
   "ui": null

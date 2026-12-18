@@ -263,7 +263,7 @@ class Doctor(unittest.TestCase):
                             "--default"], check=True, capture_output=True, timeout=30)
             r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
                                timeout=120)
-            self.assertIn("[OK    ] Autopilot  trust rung 1", r.stdout)
+            self.assertIn("[OK    ] Autopilot  trust rung 3", r.stdout)
             self.assertNotIn("MISSING", r.stdout)
 
 

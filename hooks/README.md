@@ -11,10 +11,11 @@ Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-glob
 (`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch) and the plain-reporting rule
 (`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
-`additional_context`). A sandbox without PowerShell (likely Linux, such as a cloud session) cannot run the `.ps1` hooks, so `run-ps.sh`
+`additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
+(`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there
+(D-2026-12-18-cloud-full-capability). A sandbox still without PowerShell cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
-per session (unverified in a sandbox; see Launcher); a cloud session may not fire
-SessionStart at all (unverified). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
+per session (see Launcher). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
 and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
 `install.ps1` no longer creates or appends them in `~\.claude\CLAUDE.md` or `~\.cursor\rules`. If an older install
 already appended a marked block there, the hook skips that part so nothing loads twice. Placeholders come from
@@ -198,8 +199,9 @@ the default branch, `base_branch`, `integration_branch`, `keep_branches` (names 
 main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
 after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
 shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
-test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes
-(`--dry-run` still works there, to count what is waiting).
+test runs. Cloud sessions run it too (D-2026-12-18-cloud-full-capability): a GitHub delete is tried with `gh api`, then
+with `git push origin --delete`; when the cloud network refuses both, the note names the branches and tells the agent
+to delete them on the owner's PC through Remote Desktop Commander.
 Whose and when (D-2026-12-18-sweep-owners-trigger): a branch whose pull request was opened by anyone outside
 `branch_owners` (`repo-profile.json`; also `WORKSTATION_BRANCH_OWNERS` and `git config workstation.branchOwners`; with
 none set, the signed-in gh account) is never touched. Branches are deleted only once more than `sweep_trigger`

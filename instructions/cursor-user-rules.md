@@ -65,6 +65,8 @@ Keep track of these, and flag changes. Record project status in the repo's STATE
 - Don't start or stop the workstation workers. I run those myself.
 - After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
 - Merge only after every check has finished and passed on the current base. A check that never starts or never finishes is a problem to investigate, never a reason to merge.
+- Merge your own PR once every check has passed on the current base. Never wait for my yes. Follow the repo's branch mode and its GitHub settings.
+- Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it on my PC through Remote Desktop Commander.
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
 - In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (from repo-profile.json), or `Mode: not set`. One mode per repo. Only I change it.
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
