@@ -891,3 +891,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The mode is the one saved answer in `repo-profile.json`; every session, thread and agent works in it, and only the owner changes it (`branch-mode --replace`). session-start, `projects-AGENTS.md` and the hookless paste texts say the same.
 - **Rejected:** a separate hook (state-inject already runs at every start and after compaction); a per-session mode setting (the owner wants one per project).
 - **Reopen if:** the footer clutters short replies, or a surface ignores SessionStart output.
+
+## D-2026-12-18-sweep-reused-branches: a branch that several merged pull requests came from is never swept
+- **Status:** accepted, 2026-12-18 (fix after the first owner-filtered run)
+- **Context:** the first run after D-2026-12-18-sweep-owners-trigger, on the work PC, deleted a company repo's long-lived feature branch (its tip was its last merged PR's head, and that repo had no saved branch mode or `keep_branches`). It was restored at the same commit within minutes. The same run failed to delete six local branches already inside the remote base, because `git branch -d` compares with the local HEAD.
+- **Decision:** a branch with two or more merged pull requests is "reused": the sweep never deletes it (remote, local or its worktree) and lists it for the owner, suggesting `keep_branches`. Local deletes use `git branch -D` once the plan has proved the branch done.
+- **Rejected:** keeping every branch in a repo with no saved mode (merged agent branches would pile up again); keeping `feat/*` by name (names differ per repo).
+- **Reopen if:** a long-lived branch with only one merged pull request is deleted, or reused agent branch names keep too many leftovers.

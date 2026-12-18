@@ -203,6 +203,8 @@ test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, an
 Whose and when (D-2026-12-18-sweep-owners-trigger): a branch whose pull request was opened by anyone outside
 `branch_owners` (`repo-profile.json`; also `WORKSTATION_BRANCH_OWNERS` and `git config workstation.branchOwners`; with
 none set, the signed-in gh account) is never touched. Branches are deleted only once more than `sweep_trigger`
-(default 2) done branches are waiting; then all of them go. `repo_profile.py cleanup --default` writes both per repo. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
+(default 2) done branches are waiting; then all of them go. `repo_profile.py cleanup --default` writes both per repo.
+A branch that two or more merged pull requests came from is a reused, long-lived branch: never deleted, only listed
+for the owner (D-2026-12-18-sweep-reused-branches). Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
 `python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
 `git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.

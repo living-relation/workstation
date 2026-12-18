@@ -36,7 +36,7 @@ A worktree (never the main one, a locked one, or the one this session runs in) i
 changed for WORKSTATION_BRANCH_SWEEP_IDLE_HOURS (default 24) hours. Worktrees whose folder is gone are pruned.
 
 Never deleted, only listed for the agent to raise with the owner: a branch with commits pushed after its pull
-request merged, an old worktree of a done branch that still holds uncommitted work or a TASK.md.
+request merged, a branch that two or more merged pull requests came from (a reused, long-lived branch), an old worktree of a done branch that still holds uncommitted work or a TASK.md.
 A branch with no merged pull request, or with an open one, is left alone without a note.
 
 Without gh (or gh not signed in) only the local inside-the-base test runs. Silent in cloud sessions
@@ -315,11 +315,13 @@ def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
 
 
 def pr_verdict(prs: dict[str, list[dict]] | None, branch: str, sha: str) -> str:
-    """done | later (commits after its merge) | open | none."""
+    """done | later (commits after its merge) | reused (two or more merged pull requests) | open | none."""
     rows = (prs or {}).get(branch) or []
     if any(r["state"] == "open" for r in rows):
         return "open"
     merged = [r for r in rows if r["merged"]]
+    if len(merged) >= 2:
+        return "reused"  # a branch that keeps landing work is a long-lived one: never deleted without a yes
     if any(r["sha"] == sha for r in merged):
         return "done"
     return "later" if merged else "none"
@@ -430,11 +432,14 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             res["delete_remote"].append({"branch": b, "sha": sha})
         elif v == "later":
             res["ask"].append("branch %s: its pull request merged, but commits were pushed to it after" % b)
+        elif v == "reused":
+            res["ask"].append("branch %s: several pull requests merged from it, so it looks long-lived; add it to "
+                              "keep_branches in repo-profile.json, or delete it on the owner's yes" % b)
     for b, sha in sorted(local.items()):
         if is_kept(b, keep) or others_pr(prs, b, mine):
             continue
         v = pr_verdict(prs, b, sha)
-        if v == "open":
+        if v in ("open", "reused"):
             continue
         # "later" here is only the local copy: an older tip already in the base has nothing to lose.
         if v == "done" or (inside(repo, sha, base) and idle_s(repo, b) >= idle_days * 86400):
@@ -454,7 +459,8 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             if is_kept(b, keep) or others_pr(prs, b, mine):
                 continue
             v = pr_verdict(prs, b, w.get("sha", ""))
-            branch_done = b in done_local or v == "done" or (v != "open" and inside(repo, w.get("sha", ""), base))
+            branch_done = b in done_local or v == "done" or (
+                v not in ("open", "reused") and inside(repo, w.get("sha", ""), base))
         else:
             sha = w.get("sha", "")
             branch_done = inside(repo, sha, base) or any(
@@ -506,8 +512,9 @@ def apply(repo: Path, p: dict) -> list[str]:
         git(repo, "worktree", "prune")
         done.append("pruned worktree records whose folder is gone")
     for b in p["delete_local"]:
-        # -D only when the tip is the merged pull request's head (a squash merge): plan() proved it is done.
-        rc, out = git(repo, "branch", "-d" if b["inside"] else "-D", b["branch"])
+        # -D: plan() proved it is done (its tip is inside the remote base or is a merged pull request's head).
+        # Plain -d compares with the local HEAD or upstream instead, and refused branches already on origin's base.
+        rc, out = git(repo, "branch", "-D", b["branch"])
         done.append(("deleted local branch %s (was %s)" % (b["branch"], b["sha"][:7])) if rc == 0 else
                     "FAILED to delete local branch %s: %s" % (b["branch"], out[:200]))
     for b in p["delete_remote"]:
