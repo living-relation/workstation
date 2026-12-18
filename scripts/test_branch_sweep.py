@@ -219,6 +219,20 @@ class Worktrees(Base):
         self.sweep(cwd=path)
         self.assertTrue(path.exists() and path2.exists())
 
+    def test_git_status_does_not_reset_idle_clock(self):
+        sha, path = self.add_wt("feat/st")
+        self.pr("feat/st", sha)
+        old = 1_000_000_000
+        for root, dirs, files in os.walk(path):
+            for n in files + dirs:
+                os.utime(os.path.join(root, n), (old, old))
+        os.utime(path, (old, old))
+        gitdir = Path(run(path, "rev-parse", "--absolute-git-dir"))
+        for n in ("HEAD", "logs/HEAD"):
+            os.utime(gitdir / n, (old, old))
+        run(path, "status", "--porcelain")
+        self.assertLess(bs.newest_change(path), old + 10)
+
     def test_recent_worktree_waits(self):
         sha, path = self.add_wt("feat/new")
         self.pr("feat/new", sha)

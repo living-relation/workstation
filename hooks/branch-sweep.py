@@ -322,13 +322,14 @@ def newest_change(path: Path, limit: int = 4000) -> float:
     best = 0.0
     try:
         gd = path / ".git"
-        cands = [path, gd]
+        cands = [path]
         if gd.is_file():
             txt = gd.read_text(encoding="utf-8", errors="replace").strip()
             if txt.startswith("gitdir:"):
                 real = Path(txt[7:].strip())
                 real = real if real.is_absolute() else (path / real)
-                cands += [real / "HEAD", real / "index", real / "logs" / "HEAD"]
+                # Not the index: a plain `git status` (this sweep's own, or an editor's) rewrites it.
+                cands += [real / "HEAD", real / "logs" / "HEAD"]
         for c in cands:
             if c.exists():
                 best = max(best, c.stat().st_mtime)
