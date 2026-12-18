@@ -30,7 +30,13 @@ TEMPLATES = PLUGIN / "memory" / "templates"
 
 
 def _read_payload():
-    raw = sys.stdin.read()
+    # Hook input is UTF-8 JSON. Read bytes, not text: on Windows sys.stdin uses the console code page,
+    # which garbles a non-ASCII folder name in "cwd".
+    stream = getattr(sys.stdin, "buffer", None)
+    data = stream.read() if stream is not None else sys.stdin.read()
+    raw = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
+    if raw.startswith("\ufeff"):
+        raw = raw[1:]
     if not raw.strip():
         return {}
     try:

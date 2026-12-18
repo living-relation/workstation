@@ -109,9 +109,15 @@ def find_store(env=None, home=None):
         return _expand(config["storePath"], home)
     settings = _read_json(home / ".claude" / "settings.json")
     if str(settings.get("autoMemoryDirectory") or "").strip():
-        target = _link_target(_expand(settings["autoMemoryDirectory"], home))
+        link = _expand(settings["autoMemoryDirectory"], home)
+        target = _link_target(link)
         if target is not None:
             return target
+        # autoMemoryDirectory set straight to a custom store (a plain folder) while the default store does
+        # not exist: that folder is the store (same rule as memory-link-guard.ps1).
+        default = home.joinpath(*DEFAULT_STORE_PARTS)
+        if not default.exists() and link.is_dir():
+            return link
     return home.joinpath(*DEFAULT_STORE_PARTS)
 
 

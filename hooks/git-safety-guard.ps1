@@ -58,6 +58,41 @@ function Get-CurrentBranch([string]$Cwd) {
   } catch { return '' }
 }
 
+# A throwaway test repo (D-2026-12-18-throwaway-repos): its top folder sits under the system temp folder and it
+# has no remote. Commits and pushes on main are allowed there; force pushes and hook skips are still denied.
+function Test-UnderTemp([string]$Path) {
+  if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+  $temps = @([IO.Path]::GetTempPath(), $env:TEMP, $env:TMP, $env:TMPDIR) | Where-Object { $_ }
+  $p = ([string]$Path -replace '\\', '/').TrimEnd('/') + '/'
+  foreach ($t in $temps) {
+    $full = $t
+    try { $full = [IO.Path]::GetFullPath($t) } catch { }
+    $tt = ([string]$full -replace '\\', '/').TrimEnd('/') + '/'
+    if ($tt -eq '/') { continue }
+    foreach ($cand in @($tt, ('/private' + $tt))) { if ($p.StartsWith($cand, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+  }
+  return $false
+}
+function Test-ThrowawayRepo([string]$Dir) {
+  if ([string]::IsNullOrWhiteSpace($Dir) -or -not (Test-Path -LiteralPath $Dir -PathType Container)) { return $false }
+  try {
+    $top = & git -C $Dir rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-UnderTemp ([string]$top).Trim())) { return $false }
+    $remotes = @(& git -C $Dir remote 2>$null)
+    if ($LASTEXITCODE -ne 0) { return $false }
+    return (@($remotes | Where-Object { "$_".Trim() }).Count -eq 0)
+  } catch { return $false }
+}
+# A push from a throwaway repo stays local: no destination, or a folder under the temp folder (not a URL).
+function Test-LocalTempDestination([string]$Base, $Positional) {
+  $dest = @($Positional)
+  if (-not $dest.Count) { return $true }
+  $d = [string]$dest[0]
+  if ($d -match '://|^[^/\\:]+@[^:]+:') { return $false }
+  $full = Resolve-GuardDir $Base $d
+  return [bool]($full -and (Test-UnderTemp $full))
+}
+
 # The folder a path names, or $null when it cannot be known (a variable, a wildcard, `cd -`).
 function Resolve-GuardDir([string]$Base, [string]$Path) {
   if (-not $Path -or $Path -eq '-' -or $Path -match '[$`*?]') { return $null }
@@ -170,14 +205,19 @@ function Find-GitSafetyIssue {
         $current = [string]$branches[$gitDir]
       }
     }
+    $throwaway = $false
+    if (($sub -eq 'commit' -or $sub -eq 'push') -and (Test-ThrowawayRepo $gitDir)) {
+      $throwaway = ($sub -eq 'commit') -or (Test-LocalTempDestination $gitDir $o.Positional)
+    }
     if ($sub -eq 'push') {
       # main/master by any spelling, or a refspec that takes every branch with it (`:` or a wildcard).
       $toMain = '(?i)^\+?(:|([^:]*:)?((refs/)?heads/)?(main|master)|([^:]*:)?(refs/heads/)?\*)$'
       if ($o.Force -or $o.Plus -or $o.Long.ContainsKey('--mirror')) { $deny = 'it is a force push'; break }
-      if ($o.Long.ContainsKey('--all') -or $o.Long.ContainsKey('--branches') -or @($o.Positional | Where-Object { $_ -match $toMain }).Count) {
+      if ($throwaway) { }
+      elseif ($o.Long.ContainsKey('--all') -or $o.Long.ContainsKey('--branches') -or @($o.Positional | Where-Object { $_ -match $toMain }).Count) {
         $deny = 'it pushes to main/master; open a pull request instead'; break
       }
-      if ($current -match '^(main|master)$' -and -not ($o.Long.ContainsKey('--tags') -or $o.Long.ContainsKey('--delete') -or $o.Short.Contains('d'))) {
+      elseif ($current -match '^(main|master)$' -and -not ($o.Long.ContainsKey('--tags') -or $o.Long.ContainsKey('--delete') -or $o.Short.Contains('d'))) {
         # From main, only a push that names what it sends is safe.
         $specs = @($o.Positional | Select-Object -Skip 1)
         if (-not $specs.Count -or @($specs | Where-Object { $_ -match '^(HEAD|@)$|[$`]' }).Count) {
@@ -185,7 +225,7 @@ function Find-GitSafetyIssue {
         }
       }
     }
-    if ($sub -eq 'commit' -and $current -match '^(main|master)$') {
+    if ($sub -eq 'commit' -and $current -match '^(main|master)$' -and -not $throwaway) {
       $deny = "the current branch is $current; make a feature branch first (git switch -c <name>)"; break
     }
     $forced = $o.Short.Contains('f') -or $o.Long.ContainsKey('--force')

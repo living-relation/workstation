@@ -216,5 +216,22 @@ class BranchMode(unittest.TestCase):
             self.assertIn("git repo", bad.stderr)
 
 
+class SuggestionsUseTheFullPath(unittest.TestCase):
+    """Printed commands work from another repo: they name the plugin script by its full path."""
+
+    def test_scan_and_autopilot_print_the_full_script_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "main.py").write_text("print(1)\n", encoding="utf-8")
+            scan = run("scan", "--repo", tmp)
+            auto = run("autopilot", "--repo", tmp)
+            for out in (scan.stdout, auto.stdout):
+                self.assertNotIn("python3 scripts/repo_profile.py", out)
+            self.assertIn(str(SCRIPT.resolve()), scan.stdout + auto.stdout)
+            self.assertIn(str(SCRIPT.resolve()), auto.stdout)
+
+    def test_usage_text_names_no_relative_path(self):
+        self.assertNotIn("python3 scripts/repo_profile.py", SCRIPT.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

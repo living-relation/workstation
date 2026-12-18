@@ -55,6 +55,9 @@ class Check(unittest.TestCase):
         for event in ("sessionStart", "preToolUse"):
             self._has(self.cursor, event, "memory/hooks/memory-link-guard.ps1", "-FromPlugin", "${CURSOR_PLUGIN_ROOT}")
         self._has(self.cursor, "postToolUse", "handoff/claude/pr-closeout-nudge.ps1", "-FromPlugin")
+        # The PR-opened reminder runs only after Cursor's Shell tool and a GitHub create-PR tool, not every call.
+        nudge = [g for g in self.cursor["postToolUse"] if "pr-closeout-nudge.ps1" in g.get("command", "")]
+        self.assertEqual(nudge[0].get("matcher"), "Shell|create_pull_request")
         for event in ("preCompact", "stop"):
             self._has(self.cursor, event, "handoff/cursor/run-handoff-at-80.ps1", "${CURSOR_PLUGIN_ROOT}")
         self.assertNotIn("context-guard", json.dumps(self.cursor), "context-guard ignores Cursor payloads")

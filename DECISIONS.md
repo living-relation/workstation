@@ -811,3 +811,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a second copy of the checklist in install.ps1 or SETUP-PROMPT.txt (two copies drift).
 - **Supersedes:** widens D-2026-12-18-paste-texts-name-plugin (which added only snippet 1).
 - **Reopen if:** hooks are confirmed to run on every surface; then snippets 2-4 can leave the paste texts.
+
+## D-2026-12-18-handoff-blocks-stand-alone: every plugin-problem handoff stands on its own
+- **Why:** the owner often does not remember whether a block was pasted into the HB and WS Plugins project. A block that only corrects an earlier one fails if the earlier one never arrived; one that ignores earlier work duplicates a PR.
+- **Decision:** `memory/templates/plugin-problems.md` (plugin-problems:v1) adds one bullet: write every handoff complete (why, full end state, exact text), start each part with a Check so the receiver skips what exists, assume nothing about earlier blocks, never write a correction-only block or tell the owner to wait or skip pasting.
+- **Extends:** D-2026-12-15-plugin-problems-report.
+
+## D-2026-12-18-custom-memory-store: autoMemoryDirectory may point straight at a custom store
+- **Why:** a test thread saw "shared memory folder is missing" when `autoMemoryDirectory` named an existing plain folder (no junction, no config). Reproduced 2026-12-18: the hook fell back to the default store path and warned.
+- **Decision:** supported. With no `WORKSTATION_MEMORY_STORE`, no `memory-link-guard.config.json`, and no default store on disk, an existing plain folder named by `autoMemoryDirectory` is the store: no warning, nothing moved, no junction made. `state_paths.find_store` follows the same rule. When the default store exists, the old repair (move notes in, make the junction) still runs.
+- **Reopen if:** an app recreates the link folder as a plain folder while the default store is missing, and notes end up split.
+
+## D-2026-12-18-throwaway-repos: commit and push on main are allowed in throwaway temp test repos
+- **Why:** git-safety-guard denied `git commit` on main in a brand-new repo under the system temp folder (checked 2026-12-18), so agents building test fixtures had to make a feature branch for nothing. Owner's pick, 2026-12-18 (card, option a).
+- **Decision:** a repo whose top folder is under the system temp folder and that has no remote is a throwaway. There, git-safety-guard (PowerShell and Python twin) allows a commit on main, and a push on main or to main when it has no destination or its destination is a folder under the temp folder. Still denied there: force pushes, `--mirror`, `--no-verify` / `commit -n`, `core.hooksPath` overrides, and any push to a URL or `user@host:` address. Every other repo keeps the D-2026-12-02-git-safety-guard rules.
+- **Rejected:** keep blocking everywhere (owner chose a); allowing any repo with no remote (a real repo before its first push would lose the guard).
+- **Reopen if:** a real working repo is made under the temp folder, or an agent pushes a throwaway repo somewhere real.
