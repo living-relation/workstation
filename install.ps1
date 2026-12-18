@@ -391,7 +391,7 @@ function Invoke-StatusCheck {
 # shortcuts need a fixed home. Not a git clone (and not already the home): copy the package into
 # %LOCALAPPDATA%\Workstation\package and run the copy there, with the same parameters. A clone stays the package.
 $PkgHome = Join-Path $StateDir 'package'
-$CopySkip = @('.git', '.venv', '.tools', 'local.toml', '__pycache__', 'shortcuts', '.pytest_cache')
+$CopySkip = @('.git', '.in_use', '.venv', '.tools', 'local.toml', '__pycache__', 'shortcuts', '.pytest_cache')
 $inClone = Test-Path -LiteralPath (Join-Path $PkgRoot '.git')
 $atHome = ([IO.Path]::GetFullPath($PkgRoot).TrimEnd('\')) -ieq ([IO.Path]::GetFullPath($PkgHome).TrimEnd('\'))
 if (-not $inClone -and -not $atHome -and -not $NoRelocate) {
