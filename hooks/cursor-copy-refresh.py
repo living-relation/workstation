@@ -273,8 +273,9 @@ def hook() -> int:
     folder = ws_folder()
     if folder is None or not shutil.which("git") or not is_cursor_copy(PLUGIN):
         return 0
+    run_now = due(folder)  # before pending_note, which rewrites the state file and so resets its age
     note = pending_note(folder)
-    if due(folder):
+    if run_now:
         try:
             spawn_background(folder, PLUGIN)
         except Exception:

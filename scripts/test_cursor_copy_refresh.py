@@ -93,6 +93,30 @@ class Pass(Base):
         self.assertFalse((self.folder / cr.STATE_NAME).exists())
 
 
+class HookOrder(Base):
+    def test_note_and_background_pass_in_the_same_start(self):
+        cr.background_pass(self.folder, self.dest, head_of=lambda u: NEW, clone_to=self.fake_clone)
+        old = __import__("time").time() - 7200
+        os.utime(self.folder / cr.STATE_NAME, (old, old))
+        spawned = []
+        saved = (cr.ws_folder, cr.is_cursor_copy, cr.spawn_background)
+        cr.ws_folder, cr.is_cursor_copy = (lambda: self.folder), (lambda root: True)
+        cr.spawn_background = lambda folder, dest: spawned.append(dest)
+        try:
+            import io
+            out, stdin = io.StringIO(), io.StringIO("{}")
+            old_out, old_in = sys.stdout, sys.stdin
+            sys.stdout, sys.stdin = out, stdin
+            try:
+                cr.hook()
+            finally:
+                sys.stdout, sys.stdin = old_out, old_in
+        finally:
+            cr.ws_folder, cr.is_cursor_copy, cr.spawn_background = saved
+        self.assertIn("Reload Window", out.getvalue())
+        self.assertEqual(len(spawned), 1, "showing the note must not reset the 30-minute timer")
+
+
 class Hook(unittest.TestCase):
     def run_hook(self, env_extra):
         env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_CURSOR_REFRESH")}
