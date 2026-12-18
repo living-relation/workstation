@@ -2,10 +2,8 @@
 """The plugin installer prints claude.ai clicks on -WhatIf and does not schedule.
 
 The commands are the same single-line blocks as README.md and INSTALL.md.
-Claude Code installs workstation-core from the workstation-plugins catalog with the
-CLAUDE_CODE commands below (decision D-2026-11-23-claude-code-catalog).
-install.ps1 runs the add and install commands (D-2026-11-24-install-runs-catalog).
-install-plugins.ps1 still does not run them. Refresh and update stay manual.
+claude.ai sync is the only plugin channel (D-2026-12-18-one-plugin-channel): the CLAUDE_CODE commands below are a
+documented fallback for a machine not signed in to the account. install.ps1 and install-plugins.ps1 never run them.
 """
 import json
 import os
@@ -47,11 +45,8 @@ CLAUDE_CODE = (
     "claude plugin marketplace update workstation-plugins",
     "claude plugin update workstation-core@workstation-plugins",
 )
-PRECEDENCE = (
-    "That copy (`workstation-core@workstation-plugins`) takes precedence over the copy "
-    "synced from claude.ai"
-)
-DESKTOP_STAYS = "Claude desktop and chat still get the plugin from claude.ai"
+PRECEDENCE = "claude.ai sync is the only plugin channel (decision D-2026-12-18-one-plugin-channel)"
+DESKTOP_STAYS = "PC setup never runs them."
 BANNED = (
     "/plugin install",
     "/plugin marketplace",
@@ -164,7 +159,7 @@ class InstallPluginsDocs(unittest.TestCase):
         self.assertIn("workstation-core", plugins)
         self.assertIn(f"claude plugin install workstation-core@{name}", CLAUDE_CODE)
         self.assertIn(f"claude plugin marketplace update {name}", CLAUDE_CODE)
-        self.assertIn("INSTALL.md (Claude Code section)", prompt)
+        self.assertIn("workstation-core:pc-setup", prompt)
         self.assertNotIn("Claude Code on that account", prompt)
         for blob in (install, readme, prompt):
             low = blob.lower()
@@ -183,13 +178,15 @@ class InstallPluginsDocs(unittest.TestCase):
             "-LinkSkills",
         ):
             self.assertNotIn(banned, script)
-        ran = "install.ps1` runs the add command and the install command below."
-        self.assertIn(ran, install)
-        self.assertIn(ran, readme)
+        for doc in (install, readme):
+            self.assertNotIn("runs the add command and the install command", doc)
+            self.assertIn("needs no clone", doc)
+            self.assertIn("workstation/pc-setup.ps1", doc)
         install_ps1 = (ROOT / "install.ps1").read_text(encoding="utf-8")
         self.assertNotIn("LinkSkills", install_ps1)
         self.assertNotIn("link-skills.ps1", install_ps1)
-        self.assertIn("install-catalog-plugin.ps1", install_ps1)
+        self.assertNotIn("install-catalog-plugin.ps1", install_ps1)
+        self.assertIn("retire-cli-copy.ps1", install_ps1)
         self.assertIn("paste-instructions.ps1", install_ps1)
 
     def test_whatif_prints_clicks_and_does_not_open_or_copy(self):
@@ -210,7 +207,7 @@ class InstallPluginsDocs(unittest.TestCase):
         self.assertNotIn("Sync automatically off", out)
         self.assertIn("Turn on workstation-core", out)
         self.assertIn("browser was not opened", out)
-        self.assertIn("Claude Code: install from the workstation-plugins catalog", out)
+        self.assertIn("No command-line install is needed.", out)
         self.assertIn("INSTALL.md (Claude Code section)", out)
         self.assertNotIn("Cowork", out)
         self.assertIn("Nothing was copied", out)

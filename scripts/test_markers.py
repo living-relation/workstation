@@ -109,12 +109,15 @@ class PcCheck(unittest.TestCase):
             (folder / "workstation.json").write_text(json.dumps({"projectsRoot": "C:\\p"}))
             out = hook(repo, local)
             self.assertIn("PC setup is behind", out["systemMessage"])
-            self.assertIn("C:\\p\\active\\workstation", out["systemMessage"])
+            self.assertIn("workstation-core:pc-setup", out["systemMessage"])
+            self.assertIn(str(ROOT / "install.ps1"), out["systemMessage"], "runs from this plugin copy, no clone")
+            self.assertNotIn("pull --ff-only", out["systemMessage"])
             self.assertIn("once per PC", out["systemMessage"])
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID"), "clone": "C:\\c"}))
             self.assertIsNone(hook(repo, local))
-            (folder / "setup-id.json").write_text(json.dumps({"setup_id": "old", "clone": "C:\\c"}))
-            self.assertIn("C:\\c", hook(repo, local)["systemMessage"])
+            (folder / "setup-id.json").write_text(json.dumps({"setup_id": "old", "clone": "C:\\c",
+                                                              "pieces": ["memory", "paste"]}))
+            self.assertIn("last time: memory, paste", hook(repo, local)["systemMessage"])
 
     def test_plugin_repo_itself_skips_repo_files(self):
         self.assertIsNone(hook(ROOT))
