@@ -795,10 +795,62 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Kept, never deleted: the default branch, `base_branch` and `integration_branch` from `repo-profile.json`, a new optional `keep_branches` list (names or globs) there, and main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*.
   - Deleted without asking: a branch whose tip is the head of a merged pull request and with no open pull request (the D-2026-12-12 test; local, and on GitHub through `gh api`); a local branch whose tip is already in the base and that had no activity for 7 days; a worktree (not the main one, not locked, not the session's own) of such a branch, or with a detached HEAD inside the base, that `git status` shows clean (untracked files count), holds no non-empty `TASK.md` and was untouched for 24 hours (`git worktree remove`, no force). Worktree records whose folder is gone are pruned.
   - Only listed, never deleted: a branch with commits pushed after its pull request merged, and an old merged worktree with uncommitted work or a `TASK.md`. The next session start shows what was cleaned and tells the agent to ask the owner about those, as an ID'd question.
-  - Without gh only the local inside-the-base test runs. Off switches for the owner: `WORKSTATION_BRANCH_SWEEP=off`, `git config workstation.branchSweep off`, `"branch_sweep": false` in `repo-profile.json`.
+  - Without gh only the local inside-the-base test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): their clone is fresh and their GitHub proxy refuses branch deletes, so the PC does the sweeping (amended 2026-12-18 after the first real run). Off switches for the owner: `WORKSTATION_BRANCH_SWEEP=off`, `git config workstation.branchSweep off`, `"branch_sweep": false` in `repo-profile.json`.
 - **Rejected:** GitHub's "Automatically delete head branches" (also deletes an integration branch); a scheduled task (D-2026-12-07-prune-caches-manual dropped them); only prompting the agent to delete (it already had that rule and leftovers still piled up); deleting worktrees with uncommitted work.
 - **Supersedes:** the "only the agent that opened or merged it" limit of D-2026-12-12-branch-delete-by-mode (its tests and kept branches stand), and finishes D-2026-12-09-agent-cleanup-scope's long-lived-branch protection with the kept list above.
 - **Reopen if:** the sweep deletes a branch or worktree that held work, or GitHub can auto-delete head branches except named ones.
+
+## D-2026-12-17-paste-texts-name-the-plugin: paste texts carry the plugin rules where hooks may not run, and install prints a setup checklist
+- **Status:** accepted, 2026-12-18 (owner's handoff "put workstation-core into every paste text that setup and install hand out", written 2026-12-17 against d6c96b1).
+- **Context:** the rule "use workstation-core in every chat and task, without being asked" lived only in the owner's own `~/.claude/CLAUDE.md`. None of the shipped paste texts named the plugin, so a new account, project, cloud environment or Cursor install never got it. Where hooks may not run (project threads, cloud, Cursor workers) the PR-watch, plain-reporting and plugin-problem rules never arrived either.
+- **Decision:**
+  - Snippet 1 (`## workstation-core`, four lines) opens the account, project, Claude Code and Cursor texts; in the Claude Code text it replaces the "Follow the concise skill" line.
+  - PR-watch lines go in the project text (under "Repos and git") and the Cursor text (under "Git and project folders"); plain-reporting and plugin-problem lines go in the project text (under "Read before asking"). The cloud setup script carries all four as single lines. The Claude Code text leaves out 2-4: its SessionStart hook injects them. Project memory text unchanged.
+  - The setup checklist and 30-second test live once, in `instructions/README.md` between `setup-checklist` markers; `scripts/paste-instructions.ps1` prints them after the last paste and with `-WhatIf`.
+  - `scripts/test_install_catalog.py` checks each text names workstation-core and session-start, the hookless texts carry the PR-watch wording, and the project text stays under 16,000 characters.
+- **Rejected:** a second copy of the checklist in install.ps1 or SETUP-PROMPT.txt (two copies drift).
+- **Supersedes:** widens D-2026-12-18-paste-texts-name-plugin (which added only snippet 1).
+- **Reopen if:** hooks are confirmed to run on every surface; then snippets 2-4 can leave the paste texts.
+
+## D-2026-12-18-handoff-blocks-stand-alone: every plugin-problem handoff stands on its own
+- **Why:** the owner often does not remember whether a block was pasted into the HB and WS Plugins project. A block that only corrects an earlier one fails if the earlier one never arrived; one that ignores earlier work duplicates a PR.
+- **Decision:** `memory/templates/plugin-problems.md` (plugin-problems:v1) adds one bullet: write every handoff complete (why, full end state, exact text), start each part with a Check so the receiver skips what exists, assume nothing about earlier blocks, never write a correction-only block or tell the owner to wait or skip pasting.
+- **Extends:** D-2026-12-15-plugin-problems-report.
+
+## D-2026-12-18-custom-memory-store: autoMemoryDirectory may point straight at a custom store
+- **Why:** a test thread saw "shared memory folder is missing" when `autoMemoryDirectory` named an existing plain folder (no junction, no config). Reproduced 2026-12-18: the hook fell back to the default store path and warned.
+- **Decision:** supported. With no `WORKSTATION_MEMORY_STORE`, no `memory-link-guard.config.json`, and no default store on disk, an existing plain folder named by `autoMemoryDirectory` is the store: no warning, nothing moved, no junction made. `state_paths.find_store` follows the same rule. When the default store exists, the old repair (move notes in, make the junction) still runs.
+- **Reopen if:** an app recreates the link folder as a plain folder while the default store is missing, and notes end up split.
+
+## D-2026-12-18-throwaway-repos: commit and push on main are allowed in throwaway temp test repos
+- **Why:** git-safety-guard denied `git commit` on main in a brand-new repo under the system temp folder (checked 2026-12-18), so agents building test fixtures had to make a feature branch for nothing. Owner's pick, 2026-12-18 (card, option a).
+- **Decision:** a repo whose top folder is under the system temp folder and that has no remote is a throwaway. There, git-safety-guard (PowerShell and Python twin) allows a commit on main, and a push on main or to main when it has no destination or its destination is a folder under the temp folder. Still denied there: force pushes, `--mirror`, `--no-verify` / `commit -n`, `core.hooksPath` overrides, and any push to a URL or `user@host:` address. Every other repo keeps the D-2026-12-02-git-safety-guard rules.
+- **Rejected:** keep blocking everywhere (owner chose a); allowing any repo with no remote (a real repo before its first push would lose the guard).
+- **Reopen if:** a real working repo is made under the temp folder, or an agent pushes a throwaway repo somewhere real.
+
+## D-2026-12-18-one-plugin-channel: claude.ai sync is the only way the plugin arrives
+- **Status:** accepted, 2026-12-18 (the owner: A1 a, "as long as the sync reaches every Claude surface, and Cursor").
+- **Source:** project thread "Install plugins without cloning", 2026-12-18; simplify plan pick A1 a (2026-12-13).
+- **Context:** install.ps1 also ran `claude plugin marketplace add` and `claude plugin install workstation-core@workstation-plugins`. That command-line copy outranks the claude.ai synced copy, so a PC had two copies to keep current. claude.ai docs (plugins platform-support page, 2026-12): a plugin added on the account syncs to chat, Cowork and every Claude Code session signed in to that account (terminal, desktop Code tab, IDE). Cursor cannot read it (handled by D-2026-12-18-cursor-copy-refresh).
+- **Decision:**
+  - install.ps1 and install-plugins.ps1 run no `claude plugin` install command. `scripts/install-catalog-plugin.ps1` is gone.
+  - Part `cleanup` runs `scripts/retire-cli-copy.ps1`: in each Claude config folder that already has the synced copy, `claude plugin uninstall workstation-core@workstation-plugins --scope user`, then `claude plugin marketplace remove workstation-plugins --scope user` when nothing else uses it. A config with no synced copy keeps its command-line copy (WARN: add the plugin on claude.ai for that account first). Project and local scope copies are only reported, because removing them edits that project's settings file.
+  - INSTALL.md keeps the catalog commands only as a fallback for a machine not signed in to the account.
+- **Rejected:** keeping both channels (two copies to update, and the command-line one hides the synced one); `marketplace remove` with no scope (it would edit project settings files too).
+- **Supersedes:** D-2026-11-24-install-runs-catalog; the Claude Code part of D-2026-11-23-claude-code-catalog.
+- **Reopen if:** a Claude surface the owner uses stops getting synced plugins.
+
+## D-2026-12-18-no-clone-setup: PC setup runs from the plugin copy, and every part is optional
+- **Status:** accepted, 2026-12-18 (the owner: B2 a, "install must be optional for any piece the user doesn't want").
+- **Context:** PC setup needed a clone of this repo because the toolkit, shortcuts and stamp pointed at it. The synced plugin copy already holds every file setup needs, but its folder name changes with each version.
+- **Decision:**
+  - `install.ps1` run from anything that is not a git clone copies the package into `%LOCALAPPDATA%\Workstation\package` (the package home) and runs from there with the same parameters. A clone stays the package. uninstall.ps1 removes the package home (manifest kind `package-home`).
+  - No duplicates on a re-run (the owner asked, 2026-12-18): the package home, shortcut names, Cursor folder and stamp are fixed and replaced in place. A PC whose stamp names a git clone keeps that clone: a run from a plugin copy or download stops (exit 5) and names the clone, unless `-UsePackageHome`. The copy skips the plugin's `.in_use` lease folder, and `ownership-notes.ps1` calls git only in a checkout.
+  - Parts: `memory`, `shortcuts`, `cursor`, `cleanup`, `paste` (`-Pieces`, `-Skip`, or a menu when a person double-clicks). Default: the parts saved in the PC setup stamp (`pieces`), else all. Preflight, the runtime config, the stamp and Health check always run.
+  - Start it with the `pc-setup` skill (dry run, ask which parts, run), the new **Workstation setup** Desktop shortcut (`workstation/pc-setup.ps1`: newest synced copy, else catalog copy, else a download of main, else the package home), or the INSTALL.md one-liner on a brand-new PC.
+  - The "PC setup is behind" notice and the doctor point at the pc-setup skill and this plugin copy's install.ps1, not at a clone and a pull. SETUP-ID also covers pc-setup.ps1, install-plugins.ps1 and retire-cli-copy.ps1.
+- **Rejected:** running straight from the plugin cache (path changes each version, shortcuts would break); a hook that runs setup (D-2026-12-14-two-markers still stands); removing the clone route (needed to change this repo).
+- **Reopen if:** a synced copy on Windows turns out to be incomplete, or the package home and a clone fight over the shortcuts.
 
 ## D-2026-12-18-context-folder: the 80% context hooks live in `context/`
 - **Status:** accepted, 2026-12-18 (the owner's W2 a from the 2026-12-09 deep clean, run as R2 a).

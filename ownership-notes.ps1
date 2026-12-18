@@ -6,7 +6,15 @@ param([string]$ProjectsRoot, [string]$UserHome = $env:USERPROFILE,
       [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'Workstation'))
 $ErrorActionPreference = 'Stop'
 $Repo = $PSScriptRoot
-$Url = (& git -C $Repo remote get-url origin 2>$null); if (-not $Url) { $Url = 'the workstation repo' }
+# A package copy (plugin copy, download, package home) is no git checkout: never call git there (PS 5.1 turns its
+# stderr into a stop error under ErrorActionPreference Stop).
+$Url = $null
+if (Test-Path -LiteralPath (Join-Path $Repo '.git')) {
+  $ErrorActionPreference = 'Continue'
+  try { $Url = (& git -C $Repo remote get-url origin 2>$null) } catch { $Url = $null }
+  $ErrorActionPreference = 'Stop'
+}
+if (-not $Url) { $Url = 'https://github.com/living-relation/workstation' }
 if (-not $ProjectsRoot) { $ProjectsRoot = Split-Path (Split-Path $Repo -Parent) -Parent }
 $enc = New-Object Text.UTF8Encoding($false)
 function Add-Note([string]$Dir, [string]$Name, [string]$Text) {

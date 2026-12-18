@@ -1,7 +1,7 @@
 These are standing rules for this project. Every new thread reads and follows them. My account and personal instructions still apply.
 
 ## workstation-core
-- In every chat and task, use my workstation-core plugin without being asked. Check its skills and use each one that fits.
+- In every chat and task, use the workstation-core plugin without being asked. Check its skills and use each one that fits.
 - Follow its concise skill from your first reply.
 - When the work is in a repo or project folder, run its session-start skill before reading code or changing anything.
 - If workstation-core is not available here, say so in one line at the start, then carry on.
@@ -9,6 +9,8 @@ These are standing rules for this project. Every new thread reads and follows th
 ## Read before asking
 - Read the repo's AGENTS.md, DECISIONS.md, CONTRIBUTING.md, hooks, CI, and STATE.md plus this branch's STATE-<slug>.md. If they answer a question, use the answer, say which file, and keep going.
 - Older agent docs with a different layout get migrated into the workstation-core template. Keep every rule. A layout difference is not a reason to stop.
+- When you tell me what you did, say what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. Links to PRs are fine.
+- If a workstation-core skill, hook or script is broken, do not edit the plugin or its installed copy. End your reply with a short "Plugin problem: workstation-core" block (what broke, where, how to see it, suggested fix, versions) for me to paste into the HB and WS Plugins project.
 
 ## Where things live
 - The repo holds the router, DECISIONS, rules, data and live state: STATE.md, STATE-<slug>.md (committed on its branch), BACKLOG.md, archives/.
@@ -27,6 +29,8 @@ These are standing rules for this project. Every new thread reads and follows th
 - Branch + PR, commit often, `git pull --ff-only`, never force-push, one repo at a time.
 - Never bypass hooks or CI (`--no-verify`) without my yes. Never `git init` a plain folder.
 - Fix valid PR review comments and CI failures. Don't merge without my yes unless these instructions say so.
+- After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
+- When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
 
 ## Handoffs

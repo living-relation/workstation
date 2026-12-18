@@ -58,9 +58,11 @@ class Base(unittest.TestCase):
         self.env = {"WORKSTATION_BRANCH_SWEEP_GH": str(self.gh), "FAKE_GH_DATA": str(self.data),
                     "FAKE_GH_LOG": str(self.log), "WORKSTATION_BRANCH_SWEEP_IDLE_HOURS": "0",
                     "WORKSTATION_BRANCH_SWEEP_IDLE_DAYS": "0"}
-        self.old_env = {k: os.environ.get(k) for k in list(self.env) + ["WORKSTATION_BRANCH_SWEEP"]}
+        self.old_env = {k: os.environ.get(k) for k in list(self.env) + ["WORKSTATION_BRANCH_SWEEP",
+                                                                         "CLAUDE_CODE_REMOTE"]}
         os.environ.update(self.env)
         os.environ.pop("WORKSTATION_BRANCH_SWEEP", None)
+        os.environ.pop("CLAUDE_CODE_REMOTE", None)
         bs.parse_slug = lambda url: ("o", "r")
 
     def tearDown(self):
@@ -266,6 +268,10 @@ class Hook(Base):
         self.assertIn("feat/n", note)
         self.assertEqual(bs.pending_note(self.repo), "")
         self.assertFalse(bs.due(self.repo))
+        self.assertFalse(bs.disabled(self.repo))
+        os.environ["CLAUDE_CODE_REMOTE"] = "true"
+        self.assertTrue(bs.disabled())
+        os.environ.pop("CLAUDE_CODE_REMOTE")
         run(self.repo, "config", "workstation.branchSweep", "off")
         self.assertTrue(bs.disabled(self.repo))
 

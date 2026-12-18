@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""install.ps1 runs the two catalog commands and can paste instructions.
-
-The catalog script skips when the claude CLI is missing. It never removes a plugin.
+"""install.ps1 adds no command-line plugin copy (claude.ai sync only), removes the old one where safe, and can paste
+instructions.
 The paste helper is sealed in tests: it must not open an editor or write the clipboard.
 """
+import json
 import os
 import shutil
 import stat
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "scripts" / "install-catalog-plugin.ps1"
+RETIRE = ROOT / "scripts" / "retire-cli-copy.ps1"
 PASTE = ROOT / "scripts" / "paste-instructions.ps1"
 INSTALL = ROOT / "install.ps1"
 PWSH = shutil.which("pwsh") or shutil.which("powershell")
@@ -59,63 +59,77 @@ def write_claude_shim(folder: Path) -> Path:
     return shim
 
 
+def fake_config(home: Path, name: str, rows: dict, synced: bool) -> Path:
+    cfg = home / name
+    (cfg / "plugins").mkdir(parents=True)
+    (cfg / "plugins" / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": rows}), encoding="utf-8")
+    if synced:
+        acc = cfg / "plugins" / "synced" / "acct"
+        acc.mkdir(parents=True)
+        (acc / "manifest.json").write_text(json.dumps({"plugins": [{"name": "workstation-core"}]}), encoding="utf-8")
+    return cfg
+
+
 @unittest.skipUnless(PWSH, "needs PowerShell")
-class CatalogCommands(unittest.TestCase):
-    def test_source_runs_only_the_two_commands(self):
-        catalog = CATALOG.read_text(encoding="utf-8")
+class RetireCliCopy(unittest.TestCase):
+    """A1 a (D-2026-12-18-one-plugin-channel): claude.ai sync is the only plugin channel."""
+
+    def test_install_adds_no_command_line_copy(self):
         install = INSTALL.read_text(encoding="utf-8")
-        self.assertIn(ADD, catalog)
-        self.assertIn(INSTALL_CMD, catalog)
-        self.assertNotIn("plugin uninstall", catalog.lower())
-        self.assertNotIn("plugin disable", catalog.lower())
-        self.assertIn("install-catalog-plugin.ps1", install)
+        self.assertNotIn(INSTALL_CMD, install.replace("claude plugin install workstation-core@workstation-plugins`", ""))
+        self.assertNotIn("install-catalog-plugin.ps1", install)
+        self.assertIn("retire-cli-copy.ps1", install)
         self.assertIn("paste-instructions.ps1", install)
-        cmd = (ROOT / "install.cmd").read_text(encoding="utf-8")
-        self.assertIn("install.ps1", cmd)
+        self.assertFalse((ROOT / "scripts" / "install-catalog-plugin.ps1").exists())
+        retire = RETIRE.read_text(encoding="utf-8")
+        self.assertNotIn("'plugin', 'install'", retire)
+        self.assertNotIn("'marketplace', 'add'", retire)
+        self.assertIn("install.ps1", (ROOT / "install.cmd").read_text(encoding="utf-8"))
 
-    def test_whatif_does_not_call_claude(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "claude.log"
-            env = os.environ.copy()
-            env["PATH"] = tmp + os.pathsep + env.get("PATH", "")
-            env["CLAUDE_LOG"] = str(log)
-            write_claude_shim(Path(tmp))
-            proc = run_ps(CATALOG, ["-WhatIf"], env=env)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assertIn("WOULD " + ADD, proc.stdout)
-            self.assertIn("WOULD " + INSTALL_CMD, proc.stdout)
-            self.assertFalse(log.exists())
+    def run_retire(self, home: Path, args=()):
+        log = home / "claude.log"
+        env = os.environ.copy()
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        env["PATH"] = str(home / "bin") + os.pathsep + env.get("PATH", "")
+        env["CLAUDE_LOG"] = str(log)
+        (home / "bin").mkdir(exist_ok=True)
+        write_claude_shim(home / "bin")
+        proc = run_ps(RETIRE, ["-UserHome", str(home), *args], env=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        return proc.stdout, (log.read_text(encoding="utf-8").splitlines() if log.exists() else [])
 
-    def test_missing_cli_skips_cleanly(self):
+    def test_removes_user_copy_only_where_synced_copy_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = os.environ.copy()
-            env["PATH"] = tmp
-            proc = run_ps(CATALOG, [], env=env)
-            out = proc.stdout + proc.stderr
-            self.assertEqual(proc.returncode, 0, out)
-            self.assertIn("SKIP claude CLI is missing", out)
-            self.assertIn(ADD, out)
-            self.assertIn(INSTALL_CMD, out)
+            home = Path(tmp)
+            user_row = {"workstation-core@workstation-plugins": [
+                {"scope": "user", "installPath": "x"},
+                {"scope": "project", "projectPath": "C:/p/repo", "installPath": "y"}]}
+            fake_config(home, ".claude", user_row, synced=True)
+            fake_config(home, ".claude-personal", {"workstation-core@workstation-plugins": [{"scope": "user"}]},
+                        synced=False)
+            out, calls = self.run_retire(home)
+            self.assertIn("plugin uninstall workstation-core@workstation-plugins --scope user", calls)
+            self.assertEqual(len([c for c in calls if "uninstall" in c]), 1, "only the config with a synced copy")
+            self.assertNotIn("--scope project", "\n".join(calls), "project copies are only reported")
+            self.assertIn("SKIP .claude keeps the project-scope copy", out)
+            self.assertIn("WARN .claude-personal kept its command-line copy", out)
+            self.assertNotIn("install workstation", "\n".join(c for c in calls if "uninstall" not in c))
 
-    def test_fake_claude_gets_the_two_commands_in_order(self):
+    def test_whatif_calls_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "claude.log"
-            env = os.environ.copy()
-            env["PATH"] = tmp + os.pathsep + env.get("PATH", "")
-            env["CLAUDE_LOG"] = str(log)
-            write_claude_shim(Path(tmp))
-            proc = run_ps(CATALOG, [], env=env)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            lines = log.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(
-                lines,
-                [
-                    "plugin marketplace add living-relation/workstation",
-                    "plugin install workstation-core@workstation-plugins",
-                ],
-            )
-            self.assertNotIn("uninstall", "\n".join(lines))
-            self.assertNotIn("disable", "\n".join(lines))
+            home = Path(tmp)
+            fake_config(home, ".claude", {"workstation-core@workstation-plugins": [{"scope": "user"}]}, synced=True)
+            out, calls = self.run_retire(home, ["-WhatIf"])
+            self.assertEqual(calls, [])
+            self.assertIn("WOULD .claude: claude plugin uninstall", out)
+
+    def test_nothing_installed_is_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            fake_config(home, ".claude", {"other@cat": [{"scope": "user"}]}, synced=True)
+            out, calls = self.run_retire(home)
+            self.assertEqual(calls, [])
+            self.assertIn("OK .claude has no command-line copy", out)
 
 
 @unittest.skipUnless(PWSH, "needs PowerShell")
@@ -180,6 +194,15 @@ class PasteHelper(unittest.TestCase):
             self.assertNotIn("Cowork", text, path.name)
         self.assertFalse((ROOT / "instructions" / "cowork-global-instructions.md").exists())
 
+    def test_whatif_prints_the_setup_checklist(self):
+        proc = run_ps(PASTE, ["-WhatIf", "-PackageRoot", str(ROOT)])
+        out = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertIn("Setup checklist (each place, once):", out)
+        self.assertIn("Sync automatically for the workstation-plugins marketplace", out)
+        self.assertIn("30-second test", out)
+        self.assertNotIn("setup-checklist -->", out)
+
     def test_ci_without_hook_dir_refuses_side_effects(self):
         with tempfile.TemporaryDirectory() as tmp:
             side = Path(tmp) / "side-effects.log"
@@ -205,6 +228,60 @@ class PasteHelper(unittest.TestCase):
         self.assertGreater(start_proc, hook_at)
         self.assertIn("Write-SideEffectLog", text)
         self.assertIn("PYTEST_CURRENT_TEST", text)
+
+
+
+class PasteTextsNamePlugin(unittest.TestCase):
+    """D-2026-12-17-paste-texts-name-the-plugin: every handed-out text tells Claude to use workstation-core."""
+
+    def test_each_text_names_the_plugin_and_session_start(self):
+        for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("workstation-core", text, path.name)
+            self.assertIn("session-start", text, path.name)
+
+    def test_hookless_surfaces_carry_the_pr_watch_rule(self):
+        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue("set_monitor" in text or "subscribe_pr_activity" in text, path.name)
+
+    def test_project_and_cloud_texts_carry_reporting_and_plugin_problem_rules(self):
+        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("Plugin problem: workstation-core", text, path.name)
+            self.assertIn("No function names, file names or commit hashes", text, path.name)
+
+    def test_project_text_fits_its_box(self):
+        self.assertLess(len(INSTRUCTIONS_PROJECT.read_text(encoding="utf-8")), 16000)
+
+    def test_readme_holds_one_setup_checklist(self):
+        text = (ROOT / "instructions" / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(text.count("<!-- setup-checklist -->"), 1)
+        self.assertEqual(text.count("<!-- /setup-checklist -->"), 1)
+
+
+class PackageCopy(unittest.TestCase):
+    """install.ps1 runs from a plugin copy or the package home, which are no git checkout (PC check 2026-12-18)."""
+
+    def test_ownership_notes_call_git_only_in_a_checkout(self):
+        text = (ROOT / "ownership-notes.ps1").read_text(encoding="utf-8")
+        guard = text.index("Test-Path -LiteralPath (Join-Path $Repo '.git')")
+        self.assertLess(guard, text.index("& git -C $Repo"))
+        self.assertIn("'.in_use'", INSTALL.read_text(encoding="utf-8"), "the plugin's lease folder is not copied")
+
+    @unittest.skipUnless(PWSH, "needs PowerShell")
+    def test_clone_pc_is_not_given_a_second_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "pkg"
+            shutil.copytree(ROOT, pkg, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"))
+            home = Path(tmp) / "home"
+            state = home / "AppData" / "Local" / "Workstation"
+            state.mkdir(parents=True)
+            (state / "setup-id.json").write_text(json.dumps({"setup_id": "x", "clone": str(ROOT)}), encoding="utf-8")
+            proc = run_ps(pkg / "install.ps1", ["-WhatIf", "-UserHome", str(home)])
+            self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
+            self.assertIn("runs the toolkit from the clone", proc.stdout)
+            self.assertFalse((state / "package").exists())
 
 
 if __name__ == "__main__":

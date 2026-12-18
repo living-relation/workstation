@@ -8,7 +8,8 @@
 It reads at most four small files and runs nothing else. Silent when the ids match, when the repo has no
 repo-profile.json (state-init not run), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
-It never installs or edits anything. The agent is told to ask the user first, then run a dry run.
+It never installs or edits anything. The agent is told to ask the user first, then run a dry run from this plugin
+copy (no clone needed; install.ps1 copies itself into its fixed package home, D-2026-12-18-no-clone-setup).
 Off switch for the owner only: WORKSTATION_MARKERS=off.
 """
 from __future__ import annotations
@@ -88,15 +89,14 @@ def findings(cwd: Path) -> list[str]:
             stamp = _json(folder / "setup-id.json")
             have_s = str(stamp.get("setup_id", ""))
             if have_s != want_s:
-                clone = stamp.get("clone")
-                if not clone:
-                    pr = _json(folder / "workstation.json").get("projectsRoot")
-                    clone = "%s\\active\\workstation" % pr if pr else "<your workstation clone>"
                 out.append(
                     "PC setup is behind (plugin SETUP-ID %s, this PC %s). Ask the user whether to run it now. "
-                    "On a yes: `git -C \"%s\" pull --ff-only`, then a dry run `powershell -NoProfile -ExecutionPolicy "
-                    "Bypass -File \"%s\\install.ps1\" -WhatIf`, show it, and only then the real run. Do not run it "
-                    "without a yes. It is once per PC, not per repo." % (want_s, have_s or "none", clone, clone))
+                    "On a yes, follow the workstation-core:pc-setup skill: a dry run first, `powershell -NoProfile "
+                    "-ExecutionPolicy Bypass -File \"%s\" -WhatIf` (this plugin copy; no clone or pull needed), show "
+                    "it, ask which parts to set up (last time: %s), and only then the real run with -Pieces. Do not "
+                    "run it without a yes. It is once per PC, not per repo."
+                    % (want_s, have_s or "none", PLUGIN / "install.ps1",
+                       ", ".join(stamp.get("pieces") or []) or "all"))
     return out
 
 

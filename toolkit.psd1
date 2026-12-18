@@ -1,8 +1,9 @@
 # Workstation toolkit names: the ONE place to change when the toolkit or its scripts are renamed.
 # Read by install.ps1, uninstall.ps1 and preflight.ps1. Script paths are relative to the toolkit.
 @{
-  # The toolkit runs straight from this package (the workstation repo clone, normally <Projects>\active\workstation):
-  # PackageFolder is the folder inside the package that holds the scripts. Nothing is copied under <Projects>.
+  # The toolkit runs straight from the package: the package home %LOCALAPPDATA%\Workstation\package (install copies a
+  # plugin copy or a download there), or a clone. PackageFolder is the folder inside the package that holds the
+  # scripts. Nothing is copied under <Projects>.
   PackageFolder      = 'workstation'
   # Folders under <Projects> that held an installed COPY of the toolkit in older setups: '_bridge' (until 2026-10-08)
   # and '_workstation' (until the toolkit ran from the repo clone). Preflight and Health check WARN while one
@@ -27,6 +28,8 @@
   # Prune caches is manual (maintenance\prune-caches.ps1; D-2026-12-07-prune-caches-manual). It is not on the Desktop.
   ShortcutFolder     = 'shortcuts'
   Shortcuts          = @(
+    # Re-runs PC setup from the newest workstation-core on this PC, no clone needed (D-2026-12-18-no-clone-setup).
+    @{ Name = 'Workstation setup'; Script = 'pc-setup.ps1'; Icon = 162; Desktop = $true }
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
     @{ Name = 'Prune caches'; Script = 'maintenance\prune-caches.ps1'; Icon = 32 }
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1'; Icon = 137 }

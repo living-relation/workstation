@@ -135,7 +135,15 @@ if (-not $home_ -and $link) {
   $li = Get-Item -LiteralPath $link -Force
   if ($li -and $li.LinkType) { $home_ = Expand-UserPath (@($li.Target)[0]) }
 }
-if (-not $home_) { $home_ = Join-Path $userHome 'Projects\_claude\Claude Projects\Working Memory\memory' }
+if (-not $home_) {
+  $home_ = Join-Path $userHome 'Projects\_claude\Claude Projects\Working Memory\memory'
+  # autoMemoryDirectory set straight to a custom store (a plain folder, no junction, no config) while the
+  # default store does not exist: that folder is the store. Supported; do not warn that the store is missing.
+  if ($link -and -not (Test-Path -LiteralPath $home_) -and (Test-Path -LiteralPath $link -PathType Container)) {
+    $li = Get-Item -LiteralPath $link -Force
+    if ($li -and -not $li.LinkType) { $home_ = $link }
+  }
+}
 
 # Projects root: walk up from the store to the folder that contains _claude.
 $projRoot = $null

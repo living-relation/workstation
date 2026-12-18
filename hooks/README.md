@@ -195,6 +195,6 @@ the default branch, `base_branch`, `integration_branch`, `keep_branches` (names 
 main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
 after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
 shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
-test runs. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
+test runs. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Silent in cloud sessions (`CLAUDE_CODE_REMOTE=true`): fresh clone, and their proxy refuses branch deletes. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
 `python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
 `git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.

@@ -1,9 +1,14 @@
 # My personal rules (every project)
 
+## workstation-core
+- In every chat and task, use the workstation-core plugin without being asked. Check its skills and use each one that fits.
+- Follow its concise skill from your first reply.
+- When the work is in a repo or project folder, run its session-start skill before reading code or changing anything.
+- If workstation-core is not available here, say so in one line at the start, then carry on.
+
 Project rules live in each repo's AGENTS.md. Shared rules and folder layout live in the AGENTS.md at the root of my Projects folder, if there is one. Read it before saving anything or making a new folder.
 
 ## Replies
-- Follow the `concise` skill (workstation-core plugin).
 - Questions: check the rules first and never ask what they already answer. Then ask as clickable multiple choice (AskUserQuestion) when available, in the workstation-core question format.
 
 ## How to talk to me

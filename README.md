@@ -9,10 +9,22 @@ upstream tools to fetch, at which versions. It holds **no CAD code and no models
 from the repos listed in the pin file.
 
 ## Setup
+
+PC setup needs no clone (decision D-2026-12-18-no-clone-setup). Add the plugin first (the Claude section below), then do one of these on the PC:
+
+- Ask Claude Code on that PC: "set up this PC". It runs the `workstation-core:pc-setup` skill: a dry run, then it asks which parts you want.
+- Or paste this one line into a normal PowerShell window (not admin). It downloads the setup launcher, which uses the newest workstation-core already on the PC (else a fresh download of main) and shows a menu of parts.
+
+```powershell
+$f = "$env:TEMP\ws-pc-setup.ps1"; Invoke-WebRequest https://raw.githubusercontent.com/living-relation/workstation/main/workstation/pc-setup.ps1 -OutFile $f -UseBasicParsing; powershell -NoProfile -ExecutionPolicy Bypass -File $f; Remove-Item $f
+```
+
+Every part is optional: `memory` (Projects folders and the shared memory link), `shortcuts`, `cursor` (the Cursor copy), `cleanup` (leftovers of older setups, including the extra command-line plugin copy), `paste` (the instruction texts, one at a time). The package is copied to `%LOCALAPPDATA%\Workstation\package`, so nothing points at a folder that changes. Later re-runs: double-click **Workstation setup** on the Desktop. A clone is only needed to change this repo.
+
+Working on this repo itself (contributors only):
 ```powershell
 git clone <repo-url> <Projects>\active\workstation
 powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1      # hooks, gitleaks, models folder, local.toml
-powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -ProjectsRoot <Projects> -WhatIf   # then without -WhatIf
 ```
 
 ## Plugins
@@ -34,9 +46,9 @@ Updates arrive automatically after merges to main.
 
 Skip this if you don't use Claude Code.
 
-Claude Code installs workstation-core straight from this repo's catalog. That copy (`workstation-core@workstation-plugins`) takes precedence over the copy synced from claude.ai; `claude plugin list` then shows the synced one as not loaded. Claude desktop and chat still get the plugin from claude.ai (the Claude section above).
+Nothing to install. Every Claude Code session signed in to the same claude.ai account (terminal, the desktop app's Code tab, the IDE extensions) gets the synced workstation-core copy at session start, from the Claude section above. claude.ai sync is the only plugin channel (decision D-2026-12-18-one-plugin-channel). A command-line copy would outrank the synced one, so PC setup (part `cleanup`) removes the older command-line copy (`workstation-core@workstation-plugins`) wherever the synced copy is already there.
 
-`install.ps1` runs the add command and the install command below. `install.cmd` runs `install.ps1`. If the `claude` CLI is missing, those two are skipped and the install continues. Nothing is uninstalled or disabled. Refresh and update stay manual.
+Fallback, only for a machine that is not signed in to your claude.ai account (for example a shared build box): install from the catalog with the commands below. PC setup never runs them.
 
 **Terminal:** Windows PowerShell 5.1. **Mode:** normal window, not admin.
 
@@ -173,11 +185,11 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
 
 - `workstation.lock.yaml` - pins and pointers only. `INVENTORY.md` is generated from it (`.venv/bin/python scripts/gen-inventory.py`).
 - No CAD code or models in this repo. `workstation.lock.yaml` does not pin any.
-- `skills/` - this repo's skills; skills live only in their repo. They get in from the `workstation-core` plugin: turned on from the `workstation-plugins` catalog on claude.ai for Claude desktop and chat, and installed from the same catalog with the `claude plugin` commands for Claude Code (see [INSTALL.md](INSTALL.md)). No zip upload. `install.ps1` does not copy them into `~\.claude\skills`.
+- `skills/` - this repo's skills; skills live only in their repo. They get in from the `workstation-core` plugin, turned on from the `workstation-plugins` catalog on claude.ai; that one synced copy reaches chat, Cowork and Claude Code (see [INSTALL.md](INSTALL.md)). No zip upload. `install.ps1` does not copy them into `~\.claude\skills`.
   `skills/EXCLUDE.txt` lists Claude-app-owned skills (the harness.design app's skills); those, and any SKILL.md with
   `source: harness-design-app`, are left alone, and `link-skills.ps1` never moves or removes their folders.
 
-  **This repo is the source of truth for its skills** (all 25). `wizard` is this repo's copy of
+  **This repo is the source of truth for its skills** (all 26). `wizard` is this repo's copy of
   [claude-wizard](https://github.com/vlad-ko/claude-wizard) `skill/` at base `43756e1` (`skills/wizard/UPSTREAM.md`).
   The autopilot skills (`grill`, `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite`, `issue-run`) are adapted from Matt Pocock's MIT skills; see [THIRD-PARTY.md](THIRD-PARTY.md).
   Their settings ship with the plugin (`templates/autopilot-profile.json`, trust rung 1: the agent opens the PR, you merge); state-init adds them to each repo's `repo-profile.json`, and `doctor` says when a repo lacks them.

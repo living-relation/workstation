@@ -4,7 +4,8 @@
 run-ps.sh runs it for the git-safety-guard PreToolUse hook when powershell and pwsh are both missing.
 Same rules as the PowerShell guard (decision D-2026-12-02-git-safety-guard):
 deny --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes (--force,
---force-with-lease, --force-if-includes, -f, +refspec), commits while on main/master and pushes to main/master;
+--force-with-lease, --force-if-includes, -f, +refspec), commits while on main/master and pushes to main/master
+(except in a throwaway test repo under the temp folder with no remote, D-2026-12-18-throwaway-repos);
 warn only on `git pull` without --ff-only, and on `git branch -D` / `git worktree remove --force`. The command is split
 into words by shell_words.py (quoted options count; messages, comments and heredoc bodies do not). Any error
 allows (exit 0, no output).
@@ -15,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shell_words  # noqa: E402
@@ -49,6 +51,51 @@ def resolve_dir(base, path):
             return None
         path = os.path.join(base, path)
     return os.path.normpath(path)
+
+
+def _norm(path):
+    return str(path).replace('\\', '/').rstrip('/') + '/'
+
+
+def under_temp(path):
+    """True when path sits under the system temp folder (D-2026-12-18-throwaway-repos)."""
+    if not path:
+        return False
+    p = _norm(os.path.realpath(path)).lower()
+    temps = {tempfile.gettempdir(), os.environ.get('TEMP'), os.environ.get('TMP'), os.environ.get('TMPDIR')}
+    for t in filter(None, temps):
+        for cand in (_norm(os.path.abspath(t)), _norm(os.path.realpath(t))):
+            if cand != '/' and p.startswith(cand.lower()):
+                return True
+    return False
+
+
+def throwaway_repo(path):
+    """A throwaway test repo: its top folder is under the temp folder and it has no remote.
+    Commits and pushes on main are allowed there; force pushes and hook skips are still denied."""
+    if not path or not os.path.isdir(path):
+        return False
+    try:
+        top = subprocess.run(['git', '-C', path, 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
+                             encoding='utf-8', errors='replace', timeout=10)
+        if top.returncode != 0 or not under_temp(top.stdout.strip()):
+            return False
+        rem = subprocess.run(['git', '-C', path, 'remote'], capture_output=True, text=True,
+                             encoding='utf-8', errors='replace', timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return rem.returncode == 0 and not rem.stdout.strip()
+
+
+def local_temp_destination(base, positional):
+    """A push that stays local: no destination, or a folder under the temp folder (not a URL)."""
+    if not positional:
+        return True
+    dest = positional[0]
+    if re.search(r'://|^[^/\\:]+@[^:]+:', dest):
+        return False
+    full = resolve_dir(base, dest)
+    return bool(full and under_temp(full))
 
 
 LONG_VALUE = {'--message', '--file', '--reuse-message', '--reedit-message', '--template', '--author', '--date',
@@ -149,17 +196,22 @@ def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
                 if git_dir not in branches:
                     branches[git_dir] = current_branch(git_dir)
                 current = branches[git_dir]
+        throwaway = False
+        if sub in ('commit', 'push') and throwaway_repo(git_dir):
+            throwaway = sub == 'commit' or local_temp_destination(git_dir, o['positional'])
         if sub == 'push':
             if o['force'] or o['plus'] or '--mirror' in o['long']:
                 return 'it is a force push', warn
-            if o['long'] & {'--all', '--branches'} or any(
+            if throwaway:
+                pass
+            elif o['long'] & {'--all', '--branches'} or any(
                     TO_MAIN.match(p) for p in o['positional']):
                 return 'it pushes to main/master; open a pull request instead', warn
-            if MAIN.match(current) and not (o['long'] & {'--tags', '--delete'} or 'd' in o['short']):
+            elif MAIN.match(current) and not (o['long'] & {'--tags', '--delete'} or 'd' in o['short']):
                 specs = o['positional'][1:]
                 if not specs or any(re.search(r'^(HEAD|@)$|[$`]', p) for p in specs):
                     return 'the current branch is %s; push a feature branch and open a pull request' % current, warn
-        if sub == 'commit' and MAIN.match(current):
+        if sub == 'commit' and MAIN.match(current) and not throwaway:
             return 'the current branch is %s; make a feature branch first (git switch -c <name>)' % current, warn
         forced = 'f' in o['short'] or '--force' in o['long']
         if (sub == 'branch' and ('D' in o['short'] or (('d' in o['short'] or '--delete' in o['long']) and forced))) or (
