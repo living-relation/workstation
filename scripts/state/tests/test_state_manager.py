@@ -31,10 +31,18 @@ class StateManagerTests(TempDirCase):
         self.assertEqual(self.run_manager("init").returncode, 0)
         self.assertIn("kept goal", state.read_text(encoding="utf-8"))
 
-    def test_not_a_repo_fails(self):
+    def test_plain_folder_init_works_other_commands_fail(self):
         plain = self.tmp / "plain"
         plain.mkdir()
-        self.assertEqual(run_tool("state_manager.py", "init", cwd=plain).returncode, 1)
+        result = run_tool("state_manager.py", "init", cwd=plain)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no-git mode", result.stderr)
+        self.assertEqual(state_lint.lint_file(plain / "STATE.md"), [])
+        self.assertIn("Branch: none (no git)", (plain / "STATE.md").read_text(encoding="utf-8"))
+        self.assertTrue((plain / "BACKLOG.md").is_file())
+        self.assertTrue((plain / "archives").is_dir())
+        self.assertEqual(run_tool("state_lint.py", "--repo", plain).returncode, 0)
+        self.assertEqual(run_tool("state_manager.py", "verify", cwd=plain).returncode, 1)
 
     def root_bytes(self):
         return (self.folder / "STATE.md").read_bytes()
