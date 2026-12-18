@@ -122,6 +122,8 @@ def test_branch_is_read_from_the_folder_git_runs_in(tmp_path):
     for repo, branch in ((main_repo, "main"), (feat_repo, "feat")):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         subprocess.run(["git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/" + branch], check=True)
+        # A remote makes it a real repo; a temp repo with no remote is a throwaway (tested below).
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "https://example.invalid/r.git"], check=True)
     m, f = main_repo.as_posix(), feat_repo.as_posix()
 
     def deny(cmd, cwd):
@@ -167,3 +169,34 @@ def test_force_branch_and_worktree_delete_warn_only():
         assert deny == "" and "clean_gone" in warn, cmd
     for cmd in ("git branch -d old", "git worktree remove ../wt"):
         assert guard.find_git_safety_issue(cmd, "feat") == ("", ""), cmd
+
+
+def test_throwaway_temp_repo_allows_commit_and_push_on_main(tmp_path):
+    """D-2026-12-18-throwaway-repos: a repo under the temp folder with no remote may commit and push on main."""
+    repo = tmp_path / "scratch"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+    assert guard.under_temp(str(repo))
+
+    def deny(cmd):
+        return guard.find_git_safety_issue(cmd, cwd=str(repo), shell="bash")[0]
+
+    bare = (tmp_path / "bare.git").as_posix()
+    assert not deny("git commit -m x")
+    assert not deny("git push")
+    assert not deny(f'git push "{bare}" main')
+    assert deny("git push https://github.com/o/r.git main")
+    assert deny("git push git@github.com:o/r.git")
+    assert deny("git push --force")
+    assert deny("git commit --no-verify -m x")
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "https://example.invalid/r.git"], check=True)
+    assert deny("git commit -m x")
+    assert deny("git push")
+
+
+def test_repo_outside_temp_is_not_a_throwaway(tmp_path, monkeypatch):
+    repo = tmp_path / "work"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+    monkeypatch.setattr(guard, "under_temp", lambda path: False)
+    assert guard.find_git_safety_issue("git commit -m x", cwd=str(repo), shell="bash")[0]

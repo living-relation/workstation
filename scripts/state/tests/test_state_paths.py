@@ -139,6 +139,25 @@ class StoreResolutionTests(TempDirCase):
         self.assertEqual(Path(os.path.realpath(state_paths.find_store(env={}, home=home))),
                          Path(os.path.realpath(target)))
 
+    def test_auto_memory_plain_folder_is_the_store_when_default_is_missing(self):
+        home = self.tmp / "home"
+        custom = self.tmp / "custom-store"
+        custom.mkdir()
+        (home / ".claude").mkdir(parents=True)
+        (home / ".claude" / "settings.json").write_text(json.dumps({"autoMemoryDirectory": str(custom)}),
+                                                        encoding="utf-8")
+        self.assertEqual(state_paths.find_store(env={}, home=home), custom)
+
+    def test_auto_memory_plain_folder_yields_to_an_existing_default_store(self):
+        home = self.tmp / "home"
+        custom = self.tmp / "custom-store"
+        custom.mkdir()
+        home.joinpath(*state_paths.DEFAULT_STORE_PARTS).mkdir(parents=True)
+        (home / ".claude").mkdir(parents=True)
+        (home / ".claude" / "settings.json").write_text(json.dumps({"autoMemoryDirectory": str(custom)}),
+                                                        encoding="utf-8")
+        self.assertEqual(state_paths.find_store(env={}, home=home), home.joinpath(*state_paths.DEFAULT_STORE_PARTS))
+
     def test_default_store_under_home(self):
         home = self.tmp / "home"
         home.mkdir()

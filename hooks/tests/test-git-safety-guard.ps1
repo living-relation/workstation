@@ -121,6 +121,8 @@ foreach ($pair in @(@($onMain, 'main'), @($onFeat, 'feat'), @($accent, 'main')))
   New-Item -ItemType Directory -Force -Path $pair[0] | Out-Null
   & git -C $pair[0] init -q 2>$null
   & git -C $pair[0] symbolic-ref HEAD ("refs/heads/" + $pair[1])
+  # A remote makes it a real repo; a temp repo with no remote is a throwaway (allowed, tested below).
+  & git -C $pair[0] remote add origin https://example.invalid/r.git
 }
 $m = $onMain -replace '\\', '/'
 $f = $onFeat -replace '\\', '/'
@@ -148,6 +150,22 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 if ($LASTEXITCODE -ne 0) { & git -C $tmp init -q; & git -C $tmp checkout -q -b main }
 & git -C $tmp -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
 
+# Throwaway test repo (D-2026-12-18-throwaway-repos): under the temp folder, no remote.
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git commit -m "x"' } }
+Check 'throwaway temp repo: commit on main is allowed' ($r.Code -eq 0 -and $r.Out -notmatch 'deny')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git push' } }
+Check 'throwaway temp repo: push on main is allowed' ($r.Out -notmatch 'deny')
+$bare = ($tmp -replace '\\', '/') + '-bare'
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = "git push `"$bare`" main" } }
+Check 'throwaway temp repo: push main to a temp folder is allowed' ($r.Out -notmatch 'deny')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git push https://github.com/o/r.git main' } }
+Check 'throwaway temp repo: push to a URL is still denied' ($r.Out -match 'deny')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git push --force' } }
+Check 'throwaway temp repo: force push is still denied' ($r.Out -match 'deny')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git commit --no-verify -m x' } }
+Check 'throwaway temp repo: --no-verify is still denied' ($r.Out -match 'deny')
+
+& git -C $tmp remote add origin https://example.invalid/r.git
 $r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $tmp; tool_input = @{ command = 'git commit -m "x"' } }
 Check 'process denies commit on main' ($r.Code -eq 0 -and $r.Out -match '"permissionDecision"\s*:\s*"deny"' -and $r.Out -match 'CONTRIBUTING.md')
 

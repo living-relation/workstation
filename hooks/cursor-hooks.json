@@ -40,7 +40,8 @@
         "matcher": "Write|Edit"
       },
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/claude/pr-closeout-nudge.ps1\" -FromPlugin"
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/handoff/claude/pr-closeout-nudge.ps1\" -FromPlugin",
+        "matcher": "Shell|create_pull_request"
       }
     ],
     "beforeShellExecution": [

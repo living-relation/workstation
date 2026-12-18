@@ -3,16 +3,18 @@
 
 A clear scan is a proposal. Unclear items are questions; this script does not guess them.
 Answers go in repo-profile.json. A later scan does not overwrite that file, so a rerun matches.
+<workstation> is the plugin folder; this script prints its own full path in every suggestion, so a
+suggestion works from any repo.
 
-  python3 scripts/repo_profile.py scan --repo <dir>
-  python3 scripts/repo_profile.py save --repo <dir> --stores code,docs
-  python3 scripts/repo_profile.py branch-mode --repo <dir>        (show; exit 2 when not chosen yet)
-  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
-  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
-  python3 scripts/repo_profile.py branch-mode --repo <dir> --mode no-git   (a plain folder with no git; no question)
-  python3 scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
-  python3 scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
-  python3 scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
+  python <workstation>/scripts/repo_profile.py scan --repo <dir>
+  python <workstation>/scripts/repo_profile.py save --repo <dir> --stores code,docs
+  python <workstation>/scripts/repo_profile.py branch-mode --repo <dir>        (show; exit 2 when not chosen yet)
+  python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode integration --branch <name> --base <trunk>
+  python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode short-lived --base <trunk>
+  python <workstation>/scripts/repo_profile.py branch-mode --repo <dir> --mode no-git   (a plain folder with no git; no question)
+  python <workstation>/scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
+  python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
+  python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
 
 Autopilot (D-2026-12-14-autopilot-default): the plugin ships templates/autopilot-profile.json (trust rung 1: the
 agent opens the PR, the owner merges). `--default` copies it into repo-profile.json and fills the test and type-check
@@ -52,6 +54,8 @@ CAD_EXT = {
 CAD_DIR_NAMES = {"cad", "drawings"}
 HARNESS_DIR_NAMES = {"harness", "harnesses"}
 PROFILE_NAME = "repo-profile.json"
+# Printed in suggestions: the full path of this script, so the command works from any repo (like doctor.py).
+SELF_CMD = 'python "%s"' % Path(__file__).resolve()
 BRANCH_MODES = ("integration", "short-lived", "no-git")
 
 
@@ -263,7 +267,7 @@ def cmd_scan(root):
         print("no profile saved; ask only the unclear items, then save")
         return 2
     print("clear proposal: %s" % ", ".join(found["proposed"]))
-    print("save it with: python3 scripts/repo_profile.py save --stores %s" % ",".join(found["proposed"]))
+    print("save it with: %s save --repo \"%s\" --stores %s" % (SELF_CMD, root, ",".join(found["proposed"])))
     return 0
 
 
@@ -334,7 +338,7 @@ def cmd_autopilot(root, args):
     given = {k: v for k, v in fields.items() if v}
     if args.rung is None and not given and not args.default:
         if saved is None:
-            print("autopilot: not set up yet; run `repo_profile.py autopilot --repo <dir> --default` on a branch (state-init step 1d)")
+            print("autopilot: not set up yet; run `%s autopilot --repo \"%s\" --default` on a branch (state-init step 1d)" % (SELF_CMD, root))
             return 2
         print("autopilot: trust rung %s, tracker %s, specs in %s" % (
             saved.get("trust_rung"), saved.get("tracker"), saved.get("spec_home")))
