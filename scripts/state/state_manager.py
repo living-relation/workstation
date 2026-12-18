@@ -6,7 +6,8 @@ coordinator's), STATE-<slug>.md (one per branch, committed on that branch), BACK
 
 Usage: state_manager.py init|verify|branches|new-branch|archive-branch [--repo DIR] [--branch B]
                         [--no-fetch] [--show]
-  init            create STATE.md, BACKLOG.md and archives/.gitkeep at the worktree root (never overwrites)
+  init            create STATE.md, BACKLOG.md and archives/.gitkeep at the worktree root (never overwrites);
+                  in a plain folder with no git (no-git mode) it creates them at the folder root
   verify          lint every STATE file, check an explicit Branch_States list and Last_Verified_SHA,
                   and on the trunk flag any top-level STATE-*.md left outside archives/
   branches        print the generated '- Branch_States:' line from every branch's STATE-<slug>.md:
@@ -21,7 +22,7 @@ git config workstation.stateDir (state_paths.py; D-2026-12-02-state-subfolder). 
 The root STATE.md has one writer, the coordinator. Its Branch_States line reads 'generated' (the
 list comes from 'branches'), or the coordinator pastes the 'branches' output there.
 Exit: 0 = OK (verify / branches / new-branch / archive-branch also exit 0 with a note when the repo
-has no STATE.md yet), 1 = cannot act (not a git repo, trunk branch for a branch command),
+has no STATE.md yet), 1 = cannot act (not a git repo for any command but init, trunk branch for a branch command),
 2 = violation.
 """
 import argparse
@@ -41,6 +42,7 @@ POINTER = re.compile(r"^(- Branch_States:)(.*)$")
 SHA_LINE = re.compile(r"^Last_Verified_SHA:\s*(\S+)")
 BACKLOG_HEADER = "# BACKLOG (append-only queue; newest at the bottom)\n"
 GENERATED_POINTER = "generated (state_manager.py branches)"
+NO_GIT_BRANCH = "none (no git)"
 
 TEMPLATE = """# STATE (max 30 lines, overwrite only)
 Repo: {repo}
@@ -222,6 +224,14 @@ def cmd_init(folder, project, branch, args):
     return 0
 
 
+def cmd_init_plain(folder):
+    """init for a plain folder with no git: same files; Branch reads 'none (no git)'."""
+    (folder / state_paths.ARCHIVES).mkdir(parents=True, exist_ok=True)
+    _write_new(folder / state_paths.ROOT_STATE, render(folder.name, NO_GIT_BRANCH))
+    _write_new(folder / state_paths.BACKLOG, BACKLOG_HEADER)
+    return 0
+
+
 def _sha_known(repo, sha):
     return state_paths._git(repo, "cat-file", "-e", sha + "^{commit}") is not None
 
@@ -351,8 +361,13 @@ def main(argv=None):
     parser.add_argument("--show", action="store_true", help="branches: also print each branch's STATE file")
     args = parser.parse_args(argv)
     folder, project, branch = _context(args)
+    if (not project or folder is None) and args.command == "init" and Path(args.repo).is_dir():
+        # A plain folder with no git (branch mode no-git, D-2026-12-18-no-git-mode): state files at its root.
+        plain = Path(args.repo).resolve()
+        _note("not a git repo: %s; creating the state files in the plain folder (no-git mode)" % args.repo)
+        return cmd_init_plain(plain)
     if not project or folder is None:
-        print("state_manager: not a git repo: %s" % args.repo, file=sys.stderr)
+        print("state_manager: not a git repo: %s (only init works in a plain folder)" % args.repo, file=sys.stderr)
         return 1
     return COMMANDS[args.command](folder, project, branch, args)
 

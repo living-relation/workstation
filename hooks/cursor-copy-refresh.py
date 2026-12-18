@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
-SKIP = {".git", ".venv", ".tools", "local.toml", ".source-commit"}  # .git .venv .tools local.toml: cursor-copy-lib.ps1
+SKIP = {".git", ".venv", ".tools", ".worktrees", "local.toml", ".source-commit"}  # same names as cursor-copy-lib.ps1
 STAMP = ".source-commit"
 STATE_NAME = "cursor-copy-refresh.json"
 LOCK_NAME = "cursor-copy-refresh.lock"
@@ -131,6 +131,11 @@ def clone(url: str, into: Path) -> str:
                           timeout=30, creationflags=_no_window()).stdout.strip()
 
 
+def _no_worktrees(folder: str, names: list[str]) -> list[str]:
+    # Nested skip from cursor-copy-lib.ps1 (Get-WsCursorCopySkipNested): .claude/worktrees.
+    return ["worktrees"] if Path(folder).name == ".claude" else []
+
+
 def sync(src: Path, dest: Path, commit: str) -> int:
     """Make dest's top level match src's (minus SKIP); return how many top-level items changed hands."""
     if dest.resolve() == src.resolve() or src.resolve() in dest.resolve().parents:
@@ -147,7 +152,7 @@ def sync(src: Path, dest: Path, commit: str) -> int:
         if d.exists() or d.is_symlink():
             _rm(d)
         if s.is_dir():
-            shutil.copytree(s, d)
+            shutil.copytree(s, d, ignore=shutil.ignore_patterns() if name != ".claude" else _no_worktrees)
         else:
             shutil.copy2(s, d)
         n += 1

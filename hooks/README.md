@@ -15,7 +15,7 @@ load from this hook in Claude Code (SessionStart and SubagentStart) and the Curs
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
 per session (unverified in a sandbox; see Launcher); a cloud session may not fire
 SessionStart at all (unverified). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
-and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat runs no hooks.
+and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
 `install.ps1` no longer creates or appends them in `~\.claude\CLAUDE.md` or `~\.cursor\rules`. If an older install
 already appended a marked block there, the hook skips that part so nothing loads twice. Placeholders come from
 `WORKSTATION_PROJECTS_ROOT` or `%LOCALAPPDATA%\Workstation\workstation.json`. No projects root: silent exit 0.
@@ -24,9 +24,10 @@ An unexpected error is a loud fail (still exit 0, so the session is not blocked)
 Cursor `sessionStart` cannot show a user message (`https://cursor.com/docs/hooks`), so the same instruction goes
 in `additional_context` only. The instruction tells the agent to open its reply with
 `WORKSTATION RULES NOT LOADED: <reason>`. `state-inject.ps1` uses the same loud fail.
-Chat on claude.ai runs no hooks and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
+Chat on claude.ai runs no plugin hooks (unified experience: unverified, see above) and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
 without hooks. The paste texts carry no header check (D-2026-12-03-no-paste-header-check): sessions with no hook
-(cloud, claude.ai chat) have no header to look for.
+(cloud, claude.ai chat) have no header to look for. Each paste text opens with a `## workstation-core` block that tells Claude to use the plugin, so a session
+with no hook still uses its skills (D-2026-12-18-paste-texts-name-plugin).
 
 ## Drift banner (`drift-banner.ps1`)
 

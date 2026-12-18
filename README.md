@@ -87,7 +87,7 @@ Skip this if you don't use Cursor.
 Paste this into a Cursor agent chat opened in any folder:
 
 ```text
-Install the workstation-core Cursor plugin from https://github.com/living-relation/workstation: if it is not cloned yet, clone it into my projects folder; then delete ~/.cursor/plugins/local/workstation-core if it exists and copy the repo (without .git, .venv, .tools and local.toml) into that path so leftover skill folders cannot linger. Tell me when done so I can fully quit and reopen Cursor.
+Install the workstation-core Cursor plugin from https://github.com/living-relation/workstation: if it is not cloned yet, clone it into my projects folder; then delete ~/.cursor/plugins/local/workstation-core if it exists and copy the repo (only the top-level names git tracks, without .git, .venv, .tools, .worktrees, .claude/worktrees and local.toml) into that path so leftover skill folders cannot linger. Tell me when done so I can fully quit and reopen Cursor.
 ```
 
 Manual fallback. `<projects-folder>` is the folder where you keep clones, for example `C:\Users\<you>\projects`.
@@ -115,7 +115,7 @@ cd <projects-folder>\workstation
 4. Delete any old ~/.cursor/plugins/local/workstation-core, then copy this repo into that path (skills, commands, hooks, rules, manifests). Deleting first drops leftover skill folders after a rename. This does not open claude.ai.
 
 ```powershell
-$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', '.venv', '.tools', 'local.toml', '.source-commit' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; $top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml', '.source-commit' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; Remove-Item -LiteralPath "$dest\.claude\worktrees" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
 5. Fully quit and reopen Cursor.

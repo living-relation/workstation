@@ -24,7 +24,8 @@ function Assert-Counts([string]$What, $Result, [int]$Missing, [int]$Extra, [int]
 }
 
 $names = @(Get-WsCursorCopySkipNames)
-Check 'skip list' ($names -join '|') '.git|.venv|.tools|local.toml|.source-commit'
+Check 'skip list' ($names -join '|') '.git|.venv|.tools|.worktrees|local.toml|.source-commit'
+Check 'nested skip list' (@(Get-WsCursorCopySkipNested) -join '|') '.claude/worktrees'
 foreach ($doc in @('README.md', 'INSTALL.md')) {
     $text = Get-Content -LiteralPath (Join-Path $repo $doc) -Raw
     $m = [regex]::Match($text, 'Where-Object \{ \$_\.Name -notin ([^}]+) \}')
@@ -74,6 +75,14 @@ try {
     Assert-Counts 'fresh copy matches' $match 0 0 0
     Check 'fresh copy file count' $match.Compared 4
 
+    # Agent worktrees under .claude never count, on either side.
+    $wt = Join-Path $dst '.claude/worktrees/x'
+    New-Item -ItemType Directory -Force -Path $wt | Out-Null
+    [IO.File]::WriteAllText((Join-Path $wt 'junk.txt'), "junk`n")
+    Assert-Counts 'agent worktree in the copy is ignored' (Compare-WsCursorCopies -SourceRoot $src -DestRoot $dst) 0 0 0
+    Remove-WsCursorCopyNested -Dest $dst
+    Check 'nested worktree removed' (Test-Path -LiteralPath (Join-Path $dst '.claude/worktrees')) 'False'
+
     $copied = Join-Path $dst 'workstation/desktop-commander-remote/start-dc-remote.ps1'
     (Get-Item -LiteralPath $copied).LastWriteTime = [datetime]'2001-01-01'
     $stamped = Compare-WsCursorCopies -SourceRoot $src -DestRoot $dst
@@ -108,6 +117,17 @@ try {
     $skip = Compare-WsCursorCopies -SourceRoot $src -DestRoot $dst
     Assert-Counts 'top-level skips are not missing or extra' $skip 1 0 0
     Check 'nested local.toml missing' $skip.Missing.Contains('skills/local.toml') 'True'
+
+    # A git clone copies only top-level names git tracks: a stray folder in the clone stays out.
+    $gitSrc = Join-Path $root 'gitsrc'
+    New-Item -ItemType Directory -Force -Path (Join-Path $gitSrc 'skills'), (Join-Path $gitSrc 'NVIDIA Corporation'), (Join-Path $gitSrc '.worktrees/w1') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $gitSrc 'skills/SKILL.md'), "skill`n")
+    [IO.File]::WriteAllText((Join-Path $gitSrc 'NVIDIA Corporation/x.txt'), "stray`n")
+    [IO.File]::WriteAllText((Join-Path $gitSrc '.worktrees/w1/y.txt'), "wt`n")
+    & git -C $gitSrc init -q 2>$null
+    & git -C $gitSrc add skills 2>$null
+    $tops = @(Get-WsCursorCopyTopLevel -Root $gitSrc | ForEach-Object { $_.Name })
+    Check 'git clone copies only tracked top-level names' ($tops -join '|') 'skills'
 
     # Real clone: the copier and the checker must agree, then a stale subfolder file and an extra file show up.
     $userDir = Join-Path $root 'user'

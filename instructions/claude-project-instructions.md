@@ -1,5 +1,11 @@
 These are standing rules for this project. Every new thread reads and follows them. My account and personal instructions still apply.
 
+## workstation-core
+- In every chat and task, use my workstation-core plugin without being asked. Check its skills and use each one that fits.
+- Follow its concise skill from your first reply.
+- When the work is in a repo or project folder, run its session-start skill before reading code or changing anything.
+- If workstation-core is not available here, say so in one line at the start, then carry on.
+
 ## Read before asking
 - Read the repo's AGENTS.md, DECISIONS.md, CONTRIBUTING.md, hooks, CI, and STATE.md plus this branch's STATE-<slug>.md. If they answer a question, use the answer, say which file, and keep going.
 - Older agent docs with a different layout get migrated into the workstation-core template. Keep every rule. A layout difference is not a reason to stop.
