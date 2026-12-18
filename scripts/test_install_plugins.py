@@ -29,7 +29,7 @@ CURSOR = (
     "New-Item -ItemType Directory -Force -Path $dest | Out-Null; "
     "$top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); "
     "Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | "
-    "Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml' } | "
+    "Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml', '.source-commit' } | "
     "ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; "
     "Remove-Item -LiteralPath \"$dest\\.claude\\worktrees\" -Recurse -Force -ErrorAction SilentlyContinue"
 )

@@ -24,7 +24,7 @@ function Assert-Counts([string]$What, $Result, [int]$Missing, [int]$Extra, [int]
 }
 
 $names = @(Get-WsCursorCopySkipNames)
-Check 'skip list' ($names -join '|') '.git|.venv|.tools|.worktrees|local.toml'
+Check 'skip list' ($names -join '|') '.git|.venv|.tools|.worktrees|local.toml|.source-commit'
 Check 'nested skip list' (@(Get-WsCursorCopySkipNested) -join '|') '.claude/worktrees'
 foreach ($doc in @('README.md', 'INSTALL.md')) {
     $text = Get-Content -LiteralPath (Join-Path $repo $doc) -Raw

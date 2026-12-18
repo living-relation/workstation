@@ -90,7 +90,7 @@ cd <projects-folder>\workstation
 4. Delete any old ~/.cursor/plugins/local/workstation-core, then copy this repo into that path (skills, commands, hooks, rules, manifests). Deleting first drops leftover skill folders after a rename. This does not open claude.ai.
 
 ```powershell
-$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; $top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; Remove-Item -LiteralPath "$dest\.claude\worktrees" -Recurse -Force -ErrorAction SilentlyContinue
+$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; $top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml', '.source-commit' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; Remove-Item -LiteralPath "$dest\.claude\worktrees" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
 5. Fully quit and reopen Cursor.
@@ -144,7 +144,7 @@ If you use Claude, do the Claude section at the top of this file.
 **Terminal:** Windows PowerShell 5.1. **Mode:** normal window, not admin. **Folder:** this repo.
 
 ```powershell
-$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; $top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; Remove-Item -LiteralPath "$dest\.claude\worktrees" -Recurse -Force -ErrorAction SilentlyContinue
+$dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; New-Item -ItemType Directory -Force -Path $dest | Out-Null; $top = @(git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique); Get-ChildItem -Force -LiteralPath . | Where-Object { $top -contains $_.Name } | Where-Object { $_.Name -notin '.git', '.venv', '.tools', '.worktrees', 'local.toml', '.source-commit' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }; Remove-Item -LiteralPath "$dest\.claude\worktrees" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
 If you use Cursor, do the Cursor section at the top of this file. A shortcut that points outside `~\.cursor\plugins\local` is skipped (https://cursor.com/docs/plugins). `Start-Process` was not run on this Linux check. The copy command was run with a temp `USERPROFILE`. A Cursor window reload was not run.
