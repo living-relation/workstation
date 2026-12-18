@@ -117,9 +117,13 @@
 .PARAMETER NoRelocate
   Testing only. Run from this folder even when it is not a git clone (no copy into the package home).
 
+.PARAMETER UsePackageHome
+  On a PC set up from a git clone of this repo, move to the package home anyway. Without it, a run from a plugin
+  copy or download stops there (exit 5) and names the clone, so the PC never ends up with two toolkit copies.
+
 
 .NOTES
-  Exit codes: 0 = done, 1 = error, 2 = stopped on preflight CONFLICT.
+  Exit codes: 0 = done, 1 = error, 2 = stopped on preflight CONFLICT, 5 = this PC runs from a clone (see -UsePackageHome).
 
 #>
 [CmdletBinding()]
@@ -134,7 +138,8 @@ param(
   [switch]$NoPopup,
   [string[]]$Pieces,
   [string[]]$Skip,
-  [switch]$NoRelocate
+  [switch]$NoRelocate,
+  [switch]$UsePackageHome
 )
 
 $ErrorActionPreference = 'Stop'
@@ -395,6 +400,17 @@ $CopySkip = @('.git', '.in_use', '.venv', '.tools', 'local.toml', '__pycache__',
 $inClone = Test-Path -LiteralPath (Join-Path $PkgRoot '.git')
 $atHome = ([IO.Path]::GetFullPath($PkgRoot).TrimEnd('\')) -ieq ([IO.Path]::GetFullPath($PkgHome).TrimEnd('\'))
 if (-not $inClone -and -not $atHome -and -not $NoRelocate) {
+  # A PC set up from a git clone keeps that clone: a second toolkit copy would split the shortcuts and the hook pack.
+  $prevClone = ''
+  try {
+    $st = Join-Path $StateDir 'setup-id.json'
+    if (Test-Path -LiteralPath $st) { $prevClone = [string](([IO.File]::ReadAllText($st) | ConvertFrom-Json).clone) }
+  } catch { $prevClone = '' }
+  if ($prevClone -and -not $UsePackageHome -and (Test-Path -LiteralPath (Join-Path $prevClone '.git'))) {
+    Write-Host ("This PC runs the toolkit from the clone $prevClone. Update that clone (git -C `"$prevClone`" pull --ff-only) " +
+      "and run its install.ps1, or re-run with -UsePackageHome to move to the package home. Nothing changed.") -ForegroundColor Yellow
+    exit 5
+  }
   if ($WhatIf) {
     Note 'WOULD' "copy this package ($PkgRoot) to the package home $PkgHome and run from there (it is not a git clone). This dry run reads from $PkgRoot."
   } else {

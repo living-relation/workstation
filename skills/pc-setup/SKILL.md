@@ -6,7 +6,7 @@ description: Use when the user asks to set up this PC (or a new PC) for workstat
 
 **In one line:** set up this Windows PC for workstation-core straight from the plugin copy Claude already has, with only the parts the user wants (D-2026-12-18-no-clone-setup).
 
-No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. It also makes a **Workstation setup** shortcut for later re-runs.
+No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. It also makes a **Workstation setup** shortcut for later re-runs. Re-runs replace what is there (same folder, same shortcut names, same Cursor folder); nothing is copied twice. A PC that already runs from a git clone of the toolkit keeps it: install stops (exit 5) and names the clone; pull it and run its `install.ps1`, or add `-UsePackageHome` to move.
 
 ## The parts (every one is optional)
 | Part | What it sets up |

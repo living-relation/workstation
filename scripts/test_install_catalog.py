@@ -221,5 +221,30 @@ class PasteHelper(unittest.TestCase):
         self.assertIn("PYTEST_CURRENT_TEST", text)
 
 
+
+class PackageCopy(unittest.TestCase):
+    """install.ps1 runs from a plugin copy or the package home, which are no git checkout (PC check 2026-12-18)."""
+
+    def test_ownership_notes_call_git_only_in_a_checkout(self):
+        text = (ROOT / "ownership-notes.ps1").read_text(encoding="utf-8")
+        guard = text.index("Test-Path -LiteralPath (Join-Path $Repo '.git')")
+        self.assertLess(guard, text.index("& git -C $Repo"))
+        self.assertIn("'.in_use'", INSTALL.read_text(encoding="utf-8"), "the plugin's lease folder is not copied")
+
+    @unittest.skipUnless(PWSH, "needs PowerShell")
+    def test_clone_pc_is_not_given_a_second_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "pkg"
+            shutil.copytree(ROOT, pkg, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"))
+            home = Path(tmp) / "home"
+            state = home / "AppData" / "Local" / "Workstation"
+            state.mkdir(parents=True)
+            (state / "setup-id.json").write_text(json.dumps({"setup_id": "x", "clone": str(ROOT)}), encoding="utf-8")
+            proc = run_ps(pkg / "install.ps1", ["-WhatIf", "-UserHome", str(home)])
+            self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
+            self.assertIn("runs the toolkit from the clone", proc.stdout)
+            self.assertFalse((state / "package").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

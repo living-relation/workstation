@@ -22,6 +22,8 @@
   Passed to install.ps1 (memory, shortcuts, cursor, cleanup, paste, or all).
 .PARAMETER Skip
   Passed to install.ps1.
+.PARAMETER UsePackageHome
+  Passed to install.ps1: move a PC that runs from a clone to the package home.
 .PARAMETER Download
   Skip the copies on this PC and use a fresh download of main.
 .PARAMETER Where
@@ -32,6 +34,7 @@ param(
   [switch]$WhatIf,
   [string[]]$Pieces,
   [string[]]$Skip,
+  [switch]$UsePackageHome,
   [switch]$Download,
   [switch]$Where
 )
@@ -84,6 +87,7 @@ $fwd = @{}
 if ($WhatIf) { $fwd.WhatIf = $true }
 if ($Pieces) { $fwd.Pieces = $Pieces }
 if ($Skip) { $fwd.Skip = $Skip }
+if ($UsePackageHome) { $fwd.UsePackageHome = $true }
 
 $src = $null
 if (-not $Download) { $src = Find-PluginCopy }
