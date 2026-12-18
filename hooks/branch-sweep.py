@@ -21,6 +21,14 @@ production, release/*, hotfix/*. Of the rest, a branch is DONE when:
     WORKSTATION_BRANCH_SWEEP_IDLE_DAYS (default 7) days, so a branch just made from the base is left alone.
 In integration mode the integration branch is kept and feeder branches merged into it count as done.
 
+Whose branches (D-2026-12-18-sweep-owners-trigger): a branch whose pull request was opened by anyone else is never
+touched. The owners are repo-profile.json "branch_owners", WORKSTATION_BRANCH_OWNERS and
+`git config --get-all workstation.branchOwners` (comma lists, all added together), or, when none is set, the
+account gh is signed in as. With no owner known, nothing with a pull request is deleted. A local branch with no
+pull request at all was made on this PC and counts as the owner's.
+When (the same decision): branches are deleted only once MORE than "sweep_trigger" (repo-profile.json, default 2;
+env WORKSTATION_BRANCH_SWEEP_TRIGGER) done branches are waiting; then all of them go. Worktrees are not counted.
+
 Done remote branches are deleted on GitHub (gh api DELETE git/refs). Done local branches are deleted with git.
 A worktree (never the main one, a locked one, or the one this session runs in) is removed with
 `git worktree remove` (no --force) when its branch is done (or its detached HEAD is inside the base or is a merged pull request's head),
@@ -197,7 +205,7 @@ def disabled(repo: Path | None = None) -> bool:
     if os.environ.get("WORKSTATION_BRANCH_SWEEP", "").lower() == "off":
         return True
     # Cloud sessions: a fresh, short-lived clone, and the GitHub proxy refuses branch deletes there. The PC sweeps.
-    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true" and "--dry-run" not in sys.argv:
         return True
     if repo is None:
         return False
@@ -220,6 +228,31 @@ def keep_patterns(repo: Path, prof: dict) -> list[str]:
     if head:
         keep.append(head.split("refs/remotes/origin/", 1)[-1])
     return keep
+
+
+def _logins(value) -> set[str]:
+    items = value if isinstance(value, list) else str(value or "").replace(";", ",").split(",")
+    return {str(x).strip().lower() for x in items if str(x).strip()}
+
+
+def owners(repo: Path, prof: dict) -> set[str]:
+    """Accounts whose branches the sweep may delete (D-2026-12-18-sweep-owners-trigger)."""
+    found = _logins(prof.get("branch_owners")) | _logins(os.environ.get("WORKSTATION_BRANCH_OWNERS"))
+    for line in (gout(repo, "config", "--get-all", "workstation.branchOwners") or "").splitlines():
+        found |= _logins(line)
+    if not found:
+        me = gh_api("user")
+        if isinstance(me, dict) and me.get("login"):
+            found.add(str(me["login"]).lower())
+    return found
+
+
+def trigger(prof: dict) -> int:
+    raw = os.environ.get("WORKSTATION_BRANCH_SWEEP_TRIGGER", "").strip() or prof.get("sweep_trigger", 2)
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return 2
 
 
 def is_kept(name: str, keep: list[str]) -> bool:
@@ -260,7 +293,7 @@ def refs(repo: Path, prefix: str) -> dict[str, str]:
 
 
 def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
-    """head branch -> [{state, merged, sha, number}] for pull requests from this repo (not forks)."""
+    """head branch -> [{state, merged, sha, number, author}] for pull requests from this repo (not forks)."""
     out: dict[str, list[dict]] = {}
     full = "%s/%s" % (owner, name)
     for state in ("open", "closed"):
@@ -274,7 +307,8 @@ def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
                     continue
                 out.setdefault(head.get("ref") or "", []).append({
                     "state": pr.get("state"), "merged": bool(pr.get("merged_at")), "sha": head.get("sha"),
-                    "number": pr.get("number")})
+                    "number": pr.get("number"),
+                    "author": str((pr.get("user") or {}).get("login") or "").lower()})
             if len(data) < 100:
                 break
     return out
@@ -289,6 +323,11 @@ def pr_verdict(prs: dict[str, list[dict]] | None, branch: str, sha: str) -> str:
     if any(r["sha"] == sha for r in merged):
         return "done"
     return "later" if merged else "none"
+
+
+def others_pr(prs: dict[str, list[dict]] | None, branch: str, mine: set[str]) -> bool:
+    """True when a pull request from this branch was opened by an account that is not one of the owners."""
+    return any(r.get("author", "") not in mine for r in (prs or {}).get(branch) or [])
 
 
 def idle_s(repo: Path, branch: str) -> float:
@@ -373,6 +412,7 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
         if prs is None:
             notes.append("GitHub pull requests not read (no gh, not signed in, or no GitHub origin): "
                          "squash-merged branches were not checked")
+    mine = owners(repo, prof) if prs else set()
     idle_days = _env_float("WORKSTATION_BRANCH_SWEEP_IDLE_DAYS", 7)
     idle_hours = _env_float("WORKSTATION_BRANCH_SWEEP_IDLE_HOURS", 24)
     remote = refs(repo, "refs/remotes/origin")
@@ -383,7 +423,7 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
 
     done_local: set[str] = set()
     for b, sha in sorted(remote.items()):
-        if is_kept(b, keep):
+        if is_kept(b, keep) or others_pr(prs, b, mine):
             continue
         v = pr_verdict(prs, b, sha)
         if v == "done":
@@ -391,7 +431,7 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
         elif v == "later":
             res["ask"].append("branch %s: its pull request merged, but commits were pushed to it after" % b)
     for b, sha in sorted(local.items()):
-        if is_kept(b, keep):
+        if is_kept(b, keep) or others_pr(prs, b, mine):
             continue
         v = pr_verdict(prs, b, sha)
         if v == "open":
@@ -411,7 +451,7 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             continue
         b = w.get("branch")
         if b:
-            if is_kept(b, keep):
+            if is_kept(b, keep) or others_pr(prs, b, mine):
                 continue
             v = pr_verdict(prs, b, w.get("sha", ""))
             branch_done = b in done_local or v == "done" or (v != "open" and inside(repo, w.get("sha", ""), base))
@@ -444,6 +484,12 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
         if b not in stay:
             sha = local[b]
             res["delete_local"].append({"branch": b, "sha": sha, "inside": inside(repo, sha, base)})
+    waiting = {x["branch"] for x in res["delete_remote"]} | {x["branch"] for x in res["delete_local"]}
+    limit = trigger(prof)
+    if waiting and len(waiting) <= limit:
+        res["delete_remote"], res["delete_local"] = [], []
+        notes.append("%d merged branch(es) left for now: cleanup starts when more than %d are waiting"
+                     % (len(waiting), limit))
     return res
 
 

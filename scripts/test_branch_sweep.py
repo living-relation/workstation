@@ -25,6 +25,9 @@ if "-X" in args and args[args.index("-X") + 1] == "DELETE":
         f.write(branch + "\n")
     subprocess.run(["git", "-C", data["bare"], "update-ref", "-d", "refs/heads/" + branch], check=True)
     sys.exit(0)
+if path == "user":
+    print(json.dumps({"login": data.get("me", "me")}))
+    sys.exit(0)
 state = "open" if "state=open" in path else "closed"
 page = int(path.rsplit("page=", 1)[1])
 rows = [p for p in data["prs"] if p["state"] == state] if page == 1 else []
@@ -57,7 +60,8 @@ class Base(unittest.TestCase):
         self.log = self.tmp / "gh.log"
         self.env = {"WORKSTATION_BRANCH_SWEEP_GH": str(self.gh), "FAKE_GH_DATA": str(self.data),
                     "FAKE_GH_LOG": str(self.log), "WORKSTATION_BRANCH_SWEEP_IDLE_HOURS": "0",
-                    "WORKSTATION_BRANCH_SWEEP_IDLE_DAYS": "0"}
+                    "WORKSTATION_BRANCH_SWEEP_IDLE_DAYS": "0", "WORKSTATION_BRANCH_SWEEP_TRIGGER": "0",
+                    "WORKSTATION_BRANCH_OWNERS": "me,Research655"}
         self.old_env = {k: os.environ.get(k) for k in list(self.env) + ["WORKSTATION_BRANCH_SWEEP",
                                                                          "CLAUDE_CODE_REMOTE"]}
         os.environ.update(self.env)
@@ -87,8 +91,9 @@ class Base(unittest.TestCase):
         run(self.repo, "checkout", "-q", "main")
         return sha
 
-    def pr(self, branch, sha, state="closed", merged=True):
+    def pr(self, branch, sha, state="closed", merged=True, user="me"):
         self.prs.append({"state": state, "merged_at": "2026-12-01T00:00:00Z" if merged else None,
+                         "user": {"login": user},
                          "number": len(self.prs) + 1, "head": {"ref": branch, "sha": sha,
                                                                "repo": {"full_name": "o/r"}}})
 
@@ -173,6 +178,63 @@ class Branches(Base):
         state = self.sweep()
         self.assertIn("feat/e", self.remote_branches())
         self.assertTrue(state["notes"])
+
+    def test_other_users_branches_never_touched(self):
+        sha = self.branch("feat/theirs")
+        self.pr("feat/theirs", sha, user="someone-else")
+        sha2 = self.branch("feat/work-pc")
+        self.pr("feat/work-pc", sha2, user="research655")
+        state = self.sweep()
+        self.assertIn("feat/theirs", self.remote_branches())
+        self.assertIn("feat/theirs", self.local_branches())
+        self.assertNotIn("feat/work-pc", self.remote_branches())
+        self.assertFalse(any("feat/theirs" in a for a in state["ask"]))
+
+    def test_owner_defaults_to_signed_in_account(self):
+        os.environ.pop("WORKSTATION_BRANCH_OWNERS")
+        try:
+            sha = self.branch("feat/me")
+            self.pr("feat/me", sha)
+            sha2 = self.branch("feat/other")
+            self.pr("feat/other", sha2, user="other")
+            self.sweep()
+            self.assertNotIn("feat/me", self.remote_branches())
+            self.assertIn("feat/other", self.remote_branches())
+        finally:
+            os.environ["WORKSTATION_BRANCH_OWNERS"] = self.env["WORKSTATION_BRANCH_OWNERS"]
+
+    def test_waits_until_more_than_trigger_merged_branches(self):
+        os.environ["WORKSTATION_BRANCH_SWEEP_TRIGGER"] = "2"
+        try:
+            for name in ("feat/t1", "feat/t2"):
+                self.pr(name, self.branch(name))
+            state = self.sweep()
+            self.assertTrue({"feat/t1", "feat/t2"} <= self.remote_branches())
+            self.assertTrue(any("more than 2" in n for n in state["notes"]))
+            self.pr("feat/t3", self.branch("feat/t3"))
+            self.sweep()
+            self.assertFalse({"feat/t1", "feat/t2", "feat/t3"} & self.remote_branches())
+            self.assertFalse({"feat/t1", "feat/t2", "feat/t3"} & self.local_branches())
+        finally:
+            os.environ["WORKSTATION_BRANCH_SWEEP_TRIGGER"] = "0"
+
+    def test_profile_sets_trigger_and_owners(self):
+        (self.repo / "repo-profile.json").write_text(json.dumps(
+            {"branch_mode": "short-lived", "base_branch": "main", "sweep_trigger": 1,
+             "branch_owners": ["pal"]}), encoding="utf-8")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "-m", "profile")
+        run(self.repo, "push", "-q", "origin", "main")
+        os.environ.pop("WORKSTATION_BRANCH_SWEEP_TRIGGER")
+        try:
+            self.pr("feat/p1", self.branch("feat/p1"), user="pal")
+            self.sweep()
+            self.assertIn("feat/p1", self.remote_branches())
+            self.pr("feat/p2", self.branch("feat/p2"), user="pal")
+            self.sweep()
+            self.assertFalse({"feat/p1", "feat/p2"} & self.remote_branches())
+        finally:
+            os.environ["WORKSTATION_BRANCH_SWEEP_TRIGGER"] = "0"
 
     def test_dry_run_changes_nothing(self):
         sha = self.branch("feat/d")

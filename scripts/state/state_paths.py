@@ -235,12 +235,40 @@ def repo_migrated(folder):
     return bool(folder) and (Path(folder) / ROOT_STATE).is_file()
 
 
+BRANCH_MODES = ("integration", "short-lived", "no-git")
+
+
+def saved_profile(folder):
+    """(profile found, saved branch mode or None) from repo-profile.json in the state folder (D-2026-12-08-branch-modes)."""
+    if not folder:
+        return False, None
+    path = Path(folder) / REPO_PROFILE
+    if not path.is_file():
+        return False, None
+    mode = _read_json(path).get("branch_mode")
+    return True, (mode if mode in BRANCH_MODES else None)
+
+
+def mode_line(mode):
+    """The per-repo mode rule every session start prints (D-2026-12-18-mode-footer)."""
+    shown = mode or "not set"
+    text = ("Branch mode for this repo: %s. It is saved once per repo in repo-profile.json and binds every session, "
+            "thread and agent here; never work in another mode, and change it only on the owner's explicit word "
+            "(repo_profile.py branch-mode --replace). End every reply to the owner with a last line `Mode: %s`."
+            % (shown, shown))
+    if not mode:
+        text += (" Until the owner picks (the state-init step 1c question), work as short-lived and remind them "
+                 "they can set it any time.")
+    return text
+
+
 def resolve(repo=".", branch=None, env=None, home=None):
     store = find_store(env=env, home=home)
     project = project_name(repo)
     branch = branch or current_branch(repo)
     folder = state_dir(repo, env=env) if project else None
     notes = notes_dir(store, project) if project else None
+    has_profile, mode = saved_profile(folder if folder else Path(repo).resolve())
     return {
         "store": str(store),
         "store_reachable": store_reachable(store),
@@ -253,6 +281,9 @@ def resolve(repo=".", branch=None, env=None, home=None):
         "branch": branch,
         "slug": slugify(branch) if branch else None,
         "state_file": str(folder / branch_state_name(branch, repo=repo, env=env)) if folder else None,
+        "has_profile": has_profile,
+        "branch_mode": mode,
+        "mode_line": mode_line(mode),
     }
 
 
