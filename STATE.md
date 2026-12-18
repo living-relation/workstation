@@ -2,11 +2,11 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: ab9e058
-Updated: 2026-12-18 -- Claude (no-git mode, two-digit counter, paste texts)
+Updated: 2026-12-18 -- Claude (branch sweep hook)
 
 ## Current Goal
-- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths. Every report to the owner is in plain words, no code jargon (plain-reporting rule). Guards read commands as words and memory-link-guard never deletes a note. A plain folder with no git gets checked state files (branch mode no-git); the STATE question counter takes one or two digits; every paste text tells Claude to use workstation-core; the Cursor copy skips stray clone folders.
-- Spec_Ref: DECISIONS.md D-2026-12-17-guard-hardening, D-2026-12-18-no-git-mode
+- Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/. Live state stays in each repo; trunk STATE moves with every merge (state-fresh gate). Plugin, PC setup and Repo files each say when they are behind (TEMPLATE-ID, SETUP-ID, doctor). The autopilot profile ships with the plugin (rung 1). A Desktop Commander sign-in link can open in a per-PC Chrome profile, including a folder name that contains a space (optional chrome-profiles.json). The git hook pack's pre-commit scans staged changes with gitleaks (skips with a note when gitleaks is missing). On a PC, a SessionStart hook updates stale plugin copies (every config and scope) in the background. Every session starts watching each PR it opens (pr-watch rule). The context handoff fires on 1M-context models (400K compaction window) and on huge transcripts; hooks read UTF-8 paths. Every report to the owner is in plain words, no code jargon (plain-reporting rule). Guards read commands as words and memory-link-guard never deletes a note. A plain folder with no git gets checked state files (branch mode no-git); the STATE question counter takes one or two digits; every paste text tells Claude to use workstation-core; the Cursor copy skips stray clone folders. A SessionStart hook (branch-sweep) deletes merged branches and old clean worktrees by itself and never touches kept or integration branches.
+- Spec_Ref: DECISIONS.md D-2026-12-17-guard-hardening, D-2026-12-18-no-git-mode, D-2026-12-18-branch-sweep
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-18 -- Claude (no-git mode, two-digit counter, paste texts)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-18-paste-texts-name-plugin
+- Latest_ADR: D-2026-12-18-branch-sweep
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-09 @ pending (deep clean PR)
