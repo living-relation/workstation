@@ -42,7 +42,7 @@ How:
 - Each Code project: paste claude-project-instructions.md into Settings > General > Project instructions, and pick the cloud environment under Settings > Environment (a thread uses a default one until you do).
 - Each cloud environment you own: paste claude-cloud-environment-setup-script.sh into Setup script.
 - Each PC: paste claude-code-user-claude-md.md into Settings > Code > Personal instructions. Cursor: paste cursor-user-rules.md into User Rules.
-- Another PC with no plugin: claude plugin marketplace add living-relation/workstation, then claude plugin install workstation-core@workstation-plugins, then turn on auto-update for that marketplace.
+- Another PC: nothing to install for the plugin. Sign Claude Code in to an account that has workstation-core on (claude.ai sync is the only plugin channel); run PC setup there with the pc-setup skill or the INSTALL.md one-liner (no clone needed).
 - 30-second test, in a new chat, a project thread and a cloud session: ask "Quote any instruction text you were given that is marked shared-memory:v1 or questions:v1, and list the workstation-core skills you can see. If none, say none. Do not search files." Text quoted = hooks ran. Skills listed but no text = the plugin loads but its hooks did not. None = the plugin is not loaded.
 <!-- /setup-checklist -->
 

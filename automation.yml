@@ -103,10 +103,10 @@ automations:
     check_cmd: python3 scripts/test_gen_code_index.py
   - id: install
     script: install.ps1
-    helpers: [preflight.ps1, ownership-notes.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/install-catalog-plugin.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
+    helpers: [preflight.ps1, ownership-notes.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/retire-cli-copy.ps1, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
     trigger: manual
     reads: [toolkit.psd1, memory/templates/**, instructions/**, handoff/**, memory/hooks/**, skills/**, claude/**]
-    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder, user .claude settings and hooks, user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, deletes old workstation backup copies (step 9f), removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
+    writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder (incl. the package home copy of this package when run from a plugin copy or download), user .claude settings and hooks, the user-scope command-line copy of workstation-core and its catalog (removed, part cleanup, only where the claude.ai copy exists), user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, deletes old workstation backup copies (step 9f), removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
     committed: no
     auto_commit: false
     enabled: true
@@ -511,7 +511,7 @@ automations:
     helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_plugin_autoupdate.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); starts its own detached background pass
     reads: ["each Claude config folder's plugins/installed_plugins.json, plugins/known_marketplaces.json and settings.json", "git ls-remote HEAD of each auto-update catalog (background pass only)"]
-    writes: ["claude plugin update for stale copies only (never install, uninstall or delete)", "LOCALAPPDATA Workstation plugin-autoupdate.json, .lock and .log"]
+    writes: ["claude plugin update for stale copies only (never install, uninstall or delete a plugin)", "LOCALAPPDATA Workstation plugin-autoupdate.json, .lock and .log"]
     committed: no
     auto_commit: false
     enabled: true
@@ -526,6 +526,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_branch_sweep.py
+  - id: pc-setup
+    script: workstation/pc-setup.ps1
+    helpers: [skills/pc-setup/SKILL.md, commands/pc-setup.md, install.ps1]
+    trigger: manual (the Workstation setup shortcut, the pc-setup skill, or the INSTALL.md one-liner)
+    reads: [each Claude config folder's plugins/synced manifests and installed_plugins.json, GitHub main zip when no copy is found]
+    writes: [a temp download folder (deleted afterwards); everything else is install.ps1's]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/pc-setup.ps1 -Where
   - id: doctor
     script: scripts/doctor.py
     helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]

@@ -1,0 +1,33 @@
+---
+name: pc-setup
+description: Use when the user asks to set up this PC (or a new PC) for workstation-core, or a "PC setup is behind" notice says to re-run it: dry run, ask which parts, then install. No clone needed.
+---
+# PC setup
+
+**In one line:** set up this Windows PC for workstation-core straight from the plugin copy Claude already has, with only the parts the user wants (D-2026-12-18-no-clone-setup).
+
+No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. It also makes a **Workstation setup** shortcut for later re-runs. Re-runs replace what is there (same folder, same shortcut names, same Cursor folder); nothing is copied twice. A PC that already runs from a git clone of the toolkit keeps it: install stops (exit 5) and names the clone; pull it and run its `install.ps1`, or add `-UsePackageHome` to move.
+
+## The parts (every one is optional)
+| Part | What it sets up |
+|---|---|
+| `memory` | Projects folders, the shared memory folder and its link, the Claude Code memory setting, the Projects AGENTS.md block |
+| `shortcuts` | Workstation setup, Health check, Desktop Commander and Claude Code shortcuts |
+| `cursor` | The Cursor copy of the plugin (it refreshes itself from main afterwards) |
+| `cleanup` | Removes what older setups left: old backup folders, the old cache task, the extra command-line plugin copy |
+| `paste` | Opens each instruction text to paste into Claude and Cursor settings, one at a time |
+
+Preflight (read-only), the small config file, the PC setup stamp and the Health check always run.
+
+## Steps
+1. **Where:** a Windows PC only. In a cloud session, say "run this on your PC" and stop. Never on a PC the user said must not get it.
+2. **Find the script:** `<plugin>\install.ps1`, where `<plugin>` is this plugin's folder (two levels above this skill's folder).
+3. **Dry run first:** `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>\install.ps1" -WhatIf`. Show the result as a short list: what would change, every WARN and CONFLICT in plain words.
+4. **Ask once** which parts to set up: list the parts above as choices with the last choice (from the notice, or all) marked as the pick. If preflight showed a CONFLICT, ask about each one too (only add `-AcceptConflicts` on a yes).
+5. **Run** with exactly the chosen parts: `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>\install.ps1" -Pieces <a,b,c>`. Add `-Quiet` when `paste` is not chosen, or when the user wants to paste later. The `paste` part waits for the user at each text: tell them it is waiting.
+6. **Report:** the summary counts, every WARN and ERROR in plain words, and the Health check counts. Exit code 1 or 2 means it stopped: show why.
+
+## Hard rules
+- Nothing without the user's yes after the dry run. No backups, no `--no-verify`, no admin window.
+- Never install, uninstall or change anything the user did not choose.
+- A person at the PC can do the same with no agent: double-click **Workstation setup** (or `workstation\pc-setup.ps1`). It finds the newest copy on the PC, else downloads it, and shows a menu of the parts.

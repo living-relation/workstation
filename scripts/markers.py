@@ -35,6 +35,9 @@ SETUP_FILES = [
     "preflight.ps1",
     "toolkit.psd1",
     "workstation/make-shortcuts.ps1",
+    "workstation/pc-setup.ps1",
+    "install-plugins.ps1",
+    "scripts/retire-cli-copy.ps1",
 ]
 TEMPLATE_FILE = "TEMPLATE-ID"
 SETUP_FILE = "SETUP-ID"
