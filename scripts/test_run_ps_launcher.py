@@ -360,3 +360,33 @@ def test_cursor_hooks_never_use_the_launcher():
 
 def test_fallback_has_lf_line_endings():
     assert b"\r\n" not in (ROOT / "hooks" / "rules_fallback.py").read_bytes()
+
+
+def test_python_fallback_reads_hook_input_as_utf8(tmp_path):
+    """A non-ASCII folder name in cwd survives a non-UTF-8 code page (Windows without PowerShell)."""
+    if shutil.which("git") is None:
+        pytest.skip("no git")
+    repo = tmp_path / "Pr\u00fcfst\u00e4nde"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    (repo / "STATE.md").write_text("# STATE\nRepo: umlaut\n", encoding="utf-8")
+    payload = json.dumps({"session_id": "py-u8", "hook_event_name": "SessionStart", "cwd": str(repo)},
+                         ensure_ascii=False).encode("utf-8")
+    env = dict(os.environ, PYTHONIOENCODING="cp1252")
+    env.pop("WORKSTATION_INJECT_FAIL", None)
+    result = subprocess.run([sys.executable, str(ROOT / "hooks" / "rules_fallback.py"), "state-inject"],
+                            input=payload, capture_output=True, env=env, timeout=60)
+    assert result.returncode == 0, result.stderr
+    out = result.stdout.decode("utf-8")
+    assert out.startswith("state-inject: live state from ")
+    assert "Repo: umlaut" in out
+
+
+def test_plugin_problems_rule_says_handoffs_stand_alone():
+    """A handoff block must stand on its own: the owner may or may not have pasted an earlier one."""
+    text = (ROOT / "memory" / "templates" / "plugin-problems.md").read_text(encoding="utf-8")
+    body = text.split("<!-- plugin-problems:v1 -->", 1)[1].split("<!-- /plugin-problems:v1 -->", 1)[0]
+    assert "may have pasted" in body
+    assert "Start each part with a Check" in body
+    assert "only corrects an earlier one" in body
+    assert "The owner pastes each block" not in body
