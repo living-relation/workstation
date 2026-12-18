@@ -28,7 +28,7 @@ CURSOR = (
     "if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; "
     "New-Item -ItemType Directory -Force -Path $dest | Out-Null; "
     "Get-ChildItem -Force -LiteralPath . | Where-Object { $_.Name -notin '.git', "
-    "'.venv', '.tools', 'local.toml' } | ForEach-Object { Copy-Item -LiteralPath "
+    "'.venv', '.tools', 'local.toml', '.source-commit' } | ForEach-Object { Copy-Item -LiteralPath "
     "$_.FullName -Destination $dest -Recurse -Force }"
 )
 INSTALLER = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\install-plugins.ps1"

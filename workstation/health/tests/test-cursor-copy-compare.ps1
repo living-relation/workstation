@@ -24,7 +24,7 @@ function Assert-Counts([string]$What, $Result, [int]$Missing, [int]$Extra, [int]
 }
 
 $names = @(Get-WsCursorCopySkipNames)
-Check 'skip list' ($names -join '|') '.git|.venv|.tools|local.toml'
+Check 'skip list' ($names -join '|') '.git|.venv|.tools|local.toml|.source-commit'
 foreach ($doc in @('README.md', 'INSTALL.md')) {
     $text = Get-Content -LiteralPath (Join-Path $repo $doc) -Raw
     $m = [regex]::Match($text, 'Where-Object \{ \$_\.Name -notin ([^}]+) \}')
