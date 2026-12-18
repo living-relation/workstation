@@ -2,7 +2,7 @@
 # Deny: --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes
 # (--force, --force-with-lease, -f, +refspec), commits while on main/master, and pushes to main/master.
 # Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only, and `git branch -D` /
-# `git worktree remove --force` (merged-branch cleanup is left to GitHub/Claude; only your own merged leftovers).
+# `git worktree remove --force` (merged branches are cleaned by the branch-sweep hook; delete by hand only your own merged leftovers).
 # The command is split into words by shell-words.ps1, so a quoted option such as "--force" counts, while a
 # commit message, comment or heredoc body that mentions --no-verify is allowed. bash -c, pwsh -Command and
 # $( ) are read too. The branch checked is the one of the folder the git command runs in (cd, git -C, or a
