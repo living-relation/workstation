@@ -45,6 +45,7 @@ SETUP_FILES = [
     "workstation/pc-setup.ps1",
     "install-plugins.ps1",
     "scripts/retire-cli-copy.ps1",
+    "scripts/retire-cli-copy.py",
 ]
 TEMPLATE_FILE = "TEMPLATE-ID"
 SETUP_FILE = "SETUP-ID"
