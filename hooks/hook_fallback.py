@@ -50,7 +50,7 @@ CONTEXT_REASON = (
 def creates_pull_request(command, shell="any"):
     """A command in the line runs `gh pr create`/`new`, or a `gh api` POST to repos/<o>/<r>/pulls.
 
-    The same words inside a search or a message do not count. Same rule as handoff/claude/pr-closeout-nudge.ps1.
+    The same words inside a search or a message do not count. Same rule as context/claude/pr-closeout-nudge.ps1.
     """
     if not re.search(r"(?i)\bgh\b", command):
         return False

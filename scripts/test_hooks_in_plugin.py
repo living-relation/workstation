@@ -38,9 +38,9 @@ class Check(unittest.TestCase):
     def test_claude_plugin_hooks(self):
         for event in ("SessionStart", "PreToolUse"):
             self._has(self.claude, event, "memory/hooks/memory-link-guard.ps1", "-FromPlugin", "${CLAUDE_PLUGIN_ROOT}", "run-ps.sh")
-        self._has(self.claude, "Stop", "handoff/claude/context-guard.ps1", "-Mode stop", "-FromPlugin")
-        self._has(self.claude, "PreCompact", "handoff/claude/context-guard.ps1", "-Mode precompact", "-FromPlugin")
-        self._has(self.claude, "PostToolUse", "handoff/claude/pr-closeout-nudge.ps1", "-FromPlugin")
+        self._has(self.claude, "Stop", "context/claude/context-guard.ps1", "-Mode stop", "-FromPlugin")
+        self._has(self.claude, "PreCompact", "context/claude/context-guard.ps1", "-Mode precompact", "-FromPlugin")
+        self._has(self.claude, "PostToolUse", "context/claude/pr-closeout-nudge.ps1", "-FromPlugin")
         guard_group = [g for g in self.claude["PreToolUse"] if any("memory-link-guard" in h["command"] for h in g["hooks"])]
         self.assertEqual(guard_group[0]["matcher"], "Write|Edit")
 
@@ -54,18 +54,18 @@ class Check(unittest.TestCase):
     def test_cursor_plugin_hooks(self):
         for event in ("sessionStart", "preToolUse"):
             self._has(self.cursor, event, "memory/hooks/memory-link-guard.ps1", "-FromPlugin", "${CURSOR_PLUGIN_ROOT}")
-        self._has(self.cursor, "postToolUse", "handoff/claude/pr-closeout-nudge.ps1", "-FromPlugin")
+        self._has(self.cursor, "postToolUse", "context/claude/pr-closeout-nudge.ps1", "-FromPlugin")
         # The PR-opened reminder runs only after Cursor's Shell tool and a GitHub create-PR tool, not every call.
         nudge = [g for g in self.cursor["postToolUse"] if "pr-closeout-nudge.ps1" in g.get("command", "")]
         self.assertEqual(nudge[0].get("matcher"), "Shell|create_pull_request")
         for event in ("preCompact", "stop"):
-            self._has(self.cursor, event, "handoff/cursor/run-handoff-at-80.ps1", "${CURSOR_PLUGIN_ROOT}")
+            self._has(self.cursor, event, "context/cursor/run-handoff-at-80.ps1", "${CURSOR_PLUGIN_ROOT}")
         self.assertNotIn("context-guard", json.dumps(self.cursor), "context-guard ignores Cursor payloads")
 
     def test_scripts_exist(self):
-        for rel in ("memory/hooks/memory-link-guard.ps1", "handoff/claude/context-guard.ps1",
-                    "handoff/claude/pr-closeout-nudge.ps1", "handoff/cursor/handoff-at-80.py",
-                    "handoff/cursor/run-handoff-at-80.ps1"):
+        for rel in ("memory/hooks/memory-link-guard.ps1", "context/claude/context-guard.ps1",
+                    "context/claude/pr-closeout-nudge.ps1", "context/cursor/handoff-at-80.py",
+                    "context/cursor/run-handoff-at-80.ps1"):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
     def test_install_writes_no_hooks(self):

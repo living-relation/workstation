@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Arm the state-closeout (closeout mode) run when chat context is at or above 80%.
 
-Delivery: the workstation-core Cursor plugin runs this file through handoff/cursor/run-handoff-at-80.ps1
+Delivery: the workstation-core Cursor plugin runs this file through context/cursor/run-handoff-at-80.ps1
 with --from-plugin (hooks/cursor-hooks.json preCompact and stop). Install no longer copies it into
 ~/.cursor/hooks or wires ~/.cursor/hooks.json (decision D-2026-11-26-hooks-in-plugin).
 With --from-plugin:

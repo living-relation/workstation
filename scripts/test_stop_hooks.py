@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from test_pr_ci_guard import FAKE_GH, pr_fixture  # noqa: E402
 
-GUARD = ROOT / "handoff" / "claude" / "context-guard.ps1"
+GUARD = ROOT / "context" / "claude" / "context-guard.ps1"
 REPORT = ROOT / "hooks" / "projects-root-report.ps1"
 CI = ROOT / "hooks" / "pr-ci-guard.py"
-NUDGE_PS = ROOT / "handoff" / "claude" / "pr-closeout-nudge.ps1"
+NUDGE_PS = ROOT / "context" / "claude" / "pr-closeout-nudge.ps1"
 FALLBACK = ROOT / "hooks" / "hook_fallback.py"
 SHELL = shutil.which("powershell") or shutil.which("pwsh")
 
