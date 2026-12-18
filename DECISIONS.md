@@ -773,3 +773,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
 - **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
 - **Reopen if:** the unified experience is tested and runs (or skips) plugin hooks: then replace "unverified" with the result.
+
+## D-2026-12-17-paste-texts-name-the-plugin: paste texts carry the plugin rules where hooks may not run, and install prints a setup checklist
+- **Status:** accepted, 2026-12-18 (owner's handoff "put workstation-core into every paste text that setup and install hand out", written 2026-12-17 against d6c96b1).
+- **Context:** the rule "use workstation-core in every chat and task, without being asked" lived only in the owner's own `~/.claude/CLAUDE.md`. None of the shipped paste texts named the plugin, so a new account, project, cloud environment or Cursor install never got it. Where hooks may not run (project threads, cloud, Cursor workers) the PR-watch, plain-reporting and plugin-problem rules never arrived either.
+- **Decision:**
+  - Snippet 1 (`## workstation-core`, four lines) opens the account, project, Claude Code and Cursor texts; in the Claude Code text it replaces the "Follow the concise skill" line.
+  - PR-watch lines go in the project text (under "Repos and git") and the Cursor text (under "Git and project folders"); plain-reporting and plugin-problem lines go in the project text (under "Read before asking"). The cloud setup script carries all four as single lines. The Claude Code text leaves out 2-4: its SessionStart hook injects them. Project memory text unchanged.
+  - The setup checklist and 30-second test live once, in `instructions/README.md` between `setup-checklist` markers; `scripts/paste-instructions.ps1` prints them after the last paste and with `-WhatIf`.
+  - `scripts/test_install_catalog.py` checks each text names workstation-core and session-start, the hookless texts carry the PR-watch wording, and the project text stays under 16,000 characters.
+- **Rejected:** a second copy of the checklist in install.ps1 or SETUP-PROMPT.txt (two copies drift).
+- **Supersedes:** widens D-2026-12-18-paste-texts-name-plugin (which added only snippet 1).
+- **Reopen if:** hooks are confirmed to run on every surface; then snippets 2-4 can leave the paste texts.
