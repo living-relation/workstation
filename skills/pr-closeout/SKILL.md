@@ -81,7 +81,9 @@ hygiene, and reports in a few lines. Any repo.
    Branches follow the branch mode (D-2026-12-12-branch-delete-by-mode): in short-lived mode, once the
    PR has merged, delete its branch, local and remote, when nothing was pushed to it after the merge
    (its head is the merged PR's `head.sha`; this also covers squash merges); a feeder branch merged into an integration branch
-   counts as short-lived. An integration branch is never deleted; it is refreshed and reused. Leave
+   counts as short-lived. An integration branch is never deleted; it is refreshed and reused. The
+   branch-sweep SessionStart hook (D-2026-12-18-branch-sweep) catches any merged branch or old clean worktree
+   you missed; raise the leftovers it lists as needing a yes. Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
 8. **Report**, in at most 6 lines:
    - state: what moved where (or "no change"), and the STATE lint result

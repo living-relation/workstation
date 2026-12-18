@@ -180,3 +180,21 @@ Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workst
 Dry run: `python hooks/cursor-copy-refresh.py run --dest <copy> --dry-run`. Off switch for the owner only:
 `WORKSTATION_CURSOR_REFRESH=off`.
 
+## Branch sweep (`branch-sweep.py`, `run-py.sh`)
+
+Decision D-2026-12-18-branch-sweep: GitHub's "Automatically delete head branches" stays off (it would also delete an
+integration branch), so merged branches and old worktrees piled up. At SessionStart this hook starts a detached
+background pass for the session's repo (at a projects root: every repo below it), at most once every 12 hours per
+repo (`WORKSTATION_BRANCH_SWEEP_HOURS`), and returns at once. The pass fetches with prune, reads the pull requests with
+`gh api`, and deletes, without asking: a branch whose tip is the head of a merged pull request with no open one
+(local and on GitHub; covers squash merges), a local branch already inside the base with no activity for 7 days
+(`WORKSTATION_BRANCH_SWEEP_IDLE_DAYS`), and a worktree of such a branch that is clean (untracked files count),
+holds no non-empty `TASK.md` and was untouched for 24 hours (`WORKSTATION_BRANCH_SWEEP_IDLE_HOURS`); folders that are
+gone are pruned. It never touches the main worktree, a locked worktree, the session's own worktree, or a kept branch:
+the default branch, `base_branch`, `integration_branch`, `keep_branches` (names or globs) in `repo-profile.json`, and
+main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
+after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
+shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
+test runs. Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
+`python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
+`git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.
