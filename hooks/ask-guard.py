@@ -90,9 +90,15 @@ PATHISH = re.compile(r"(?:(?<=\s)|^|(?<=[\"'=]))((?:[A-Za-z]:[\\/]|/)[^\s\"'`;|&
 # ---------- words ----------
 
 def stem(word: str) -> str:
+    """A crude stem, the same for move, moves, moved and moving (mov), or stop and stopped (stop)."""
     for suffix in ("ing", "ed", "es", "s"):
-        if len(word) > len(suffix) + 3 and word.endswith(suffix):
-            return word[: -len(suffix)]
+        if len(word) - len(suffix) >= 3 and word.endswith(suffix):
+            word = word[: -len(suffix)]
+            if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "aeiouls":
+                word = word[:-1]
+            break
+    if len(word) > 3 and word.endswith("e") and not word.endswith("ee"):
+        word = word[:-1]
     return word
 
 

@@ -164,6 +164,12 @@ def test_off_switch_and_bad_input(repo, tmp_path):
     assert proc.returncode == 0 and not proc.stdout.strip()
 
 
+def test_word_forms_match(repo):
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "should I make backups before I move the files",
+                           "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")
+    assert "DECISIONS.md" in proc.stdout, proc.stdout
+
+
 def test_lookup_cli(repo):
     proc = subprocess.run([sys.executable, str(GUARD), "lookup", "make backup copies before moving files",
                            "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")
@@ -184,7 +190,6 @@ def test_hooks_are_wired():
     assert any("ask-guard.py\" stop" in g["command"] and g.get("loop_limit") == 1 for g in cursor["stop"])
 
 
-@pytest.mark.skipif(os.name == "nt" and not os.environ.get("CI"), reason="needs sh")
 def test_runs_through_the_launcher(repo, tmp_path):
     import shutil
     sh = shutil.which("sh")
