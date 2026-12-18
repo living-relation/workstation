@@ -774,6 +774,18 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
 - **Reopen if:** the unified experience is tested and runs (or skips) plugin hooks: then replace "unverified" with the result.
 
+## D-2026-12-18-cursor-copy-refresh: the Cursor copy refreshes itself from main
+- **Status:** accepted, 2026-12-18 (the user: "Yes" to making Cursor copies update by themselves too)
+- **Source:** the user, 2026-12-18, follow-up to D-2026-12-16-plugin-autoupdate-hook, which covers Claude Code only.
+- **Context:** Cursor loads workstation-core from `~/.cursor/plugins/local/workstation-core`, a plain copy with no git and no update channel. It went stale after every merge until someone re-ran the copy. Cursor's own Auto Refresh works only for team marketplaces (Cursor docs, Plugins page), which this setup does not use. Cursor runs the copy's `hooks/cursor-hooks.json`, so the copy can refresh itself.
+- **Decision:**
+  - New Cursor sessionStart hook `hooks/cursor-copy-refresh.py`. It acts only when it runs from a `.cursor/plugins/local` folder with no `.git`, returns at once, and starts a detached background pass at most once every 30 minutes per PC.
+  - The pass compares the copy's `.source-commit` stamp with `git ls-remote <repository> HEAD` (repository from `.claude-plugin/plugin.json`). On a difference it shallow-clones main to `%LOCALAPPDATA%\Workstation\cursor-refresh-tmp`, replaces each top-level item of the copy, drops top-level items main no longer has, keeps the skip names (`.git`, `.venv`, `.tools`, `local.toml`, now also `.source-commit` in `Get-WsCursorCopySkipNames`), writes the stamp and deletes the temp clone. A failed clone leaves the copy untouched.
+  - The next Cursor chat gets one `additional_context` note: ask the user to reload the window, or where the log is after a failure. Off switch for the owner only: `WORKSTATION_CURSOR_REFRESH=off`.
+  - It touches only workstation-core's own copy. Another plugin's Cursor copy is that plugin's job.
+- **Rejected:** a Cursor team marketplace with Auto Refresh (needs a team plan and the Cursor GitHub App); wiping the whole folder like `install-plugins.ps1` (a longer window with no plugin while Cursor runs); refreshing from the PC's workstation clone (it may be on a branch or behind main).
+- **Reopen if:** Cursor adds update channels for personal marketplaces or local plugins, or the copy layout changes.
+
 ## D-2026-12-18-branch-sweep: a SessionStart hook deletes merged branches and old clean worktrees by itself
 - **Status:** accepted, 2026-12-18 (the user)
 - **Source:** the user, project "HB and WS Plugins", 2026-12-18: "Auto cleanup of old worktrees and merged branches ... I don't turn on GitHub auto delete because that would hurt repos using integration mode. So it's got to be part of WS", and "I want that to be an automatic thing or hook that prompts you, built into ws". A project repo had two old worktrees, and merged agent branches had piled up on GitHub.

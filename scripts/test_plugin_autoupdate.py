@@ -147,6 +147,31 @@ class Pass(Base):
         self.assertFalse(pa.due(folder))
 
 
+class HookOrder(Base):
+    def test_note_and_background_pass_in_the_same_start(self):
+        import io
+        folder = self.tmp / "Workstation"
+        folder.mkdir()
+        cfg = self.config(".claude", {"core@cat": [{"scope": "user", "gitCommitSha": OLD}]})
+        pa.background_pass(folder, exe="claude", head_of=lambda url: NEW, configs=[cfg],
+                           update=lambda row, exe: (False, "boom"), refresh=lambda c, cat, exe: (True, ""))
+        old = time.time() - 7200
+        os.utime(folder / pa.STATE_NAME, (old, old))
+        spawned = []
+        saved = (pa.ws_folder, pa.claude_exe, pa.spawn_background)
+        pa.ws_folder, pa.claude_exe, pa.spawn_background = (lambda: folder), (lambda: "claude"), (lambda: spawned.append(1))
+        out = io.StringIO()
+        old_out, old_in = sys.stdout, sys.stdin
+        sys.stdout, sys.stdin = out, io.StringIO("{}")
+        try:
+            pa.hook()
+        finally:
+            sys.stdout, sys.stdin = old_out, old_in
+            pa.ws_folder, pa.claude_exe, pa.spawn_background = saved
+        self.assertIn("FAILED", out.getvalue())
+        self.assertEqual(spawned, [1], "showing the note must not reset the 30-minute timer")
+
+
 class Hook(unittest.TestCase):
     def run_hook(self, env_extra):
         env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_PLUGIN_AUTOUPDATE")}

@@ -428,11 +428,13 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             res["ask"].append("worktree %s (branch %s, merged) still holds %s" % (path, b or "detached", why))
             continue
         res["remove_worktrees"].append({"path": str(path), "branch": b or ""})
+        w["removing"] = True
         if b and b in local:
             done_local.add(b)
+    # Branches still checked out somewhere stay. (Compare worktrees, not path strings: git prints C:/ paths
+    # with forward slashes on Windows.)
     stay = {w.get("branch") for w in wts[:1]} | {
-        w.get("branch") for w in wts[1:] if w.get("branch") and w["path"] not in
-        [x["path"] for x in res["remove_worktrees"]]}
+        w.get("branch") for w in wts[1:] if w.get("branch") and not w.get("removing")}
     for b in sorted(done_local):
         if b not in stay:
             sha = local[b]
