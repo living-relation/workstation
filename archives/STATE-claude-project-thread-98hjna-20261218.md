@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: claude/project-thread-98hjna
-Last_Verified_SHA: d6c96b1
+Last_Verified_SHA: 5fcb95f
 Updated: 2026-12-18 -- Claude (no-clone PC setup, one plugin channel, Cursor refresh)
 
 ## Current Goal
@@ -13,7 +13,7 @@ Updated: 2026-12-18 -- Claude (no-clone PC setup, one plugin channel, Cursor ref
 - Detail: none
 
 ## Next Single Step
-- [NEXT] PC check on a Windows PC: install.ps1 -WhatIf from the synced plugin copy, a real run with chosen parts, the Workstation setup shortcut, retire-cli-copy on both Claude configs, then the Cursor refresh pass; then merge.
+- [NEXT] After merge: on each PC, git pull --ff-only in the toolkit clone (clone PCs keep their clone); run the cleanup part once to remove the extra command-line plugin copies; remove the old GitHub-added Cursor marketplace copies when the owner says yes.
 
 ## Pointers
 - Branch_States: none
