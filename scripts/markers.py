@@ -7,21 +7,28 @@ TEMPLATE-ID  fingerprint of the files state-init copies into working repos (the 
 SETUP-ID     fingerprint of the files that define the PC setup (install.ps1 and what it reads). install.ps1
              writes the value it ran from to %LOCALAPPDATA%\\Workstation\\setup-id.json.
 
-Both ids live in committed files at the plugin root (`TEMPLATE-ID`, `SETUP-ID`). A repo test fails when a file
+PASTE-ID.json one fingerprint per paste text (the files scripts/paste-instructions.ps1 opens). The PC records what
+             the owner confirmed pasting in %LOCALAPPDATA%\\Workstation\\paste-ack.json (paste-instructions.ps1 writes it).
+
+The ids live in committed files at the plugin root (`TEMPLATE-ID`, `SETUP-ID`, `PASTE-ID.json`). A repo test fails when a file
 is stale, so a change to a template or setup file cannot merge without its new id. Line endings are ignored.
 
     python scripts/markers.py show                  print both computed ids
-    python scripts/markers.py write                 rewrite the two committed files
+    python scripts/markers.py write                 rewrite the committed id files
     python scripts/markers.py check                 exit 1 when a committed file is stale
     python scripts/markers.py stamp-repo --repo D   record TEMPLATE-ID as `template_id` in D's repo-profile.json
     python scripts/markers.py repo-status --repo D  print SAME / BEHIND / UNSTAMPED / NO-PROFILE for repo D
+    python scripts/markers.py paste-status          print OK / MISSING / CHANGED per paste text on this PC
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 WS = Path(__file__).resolve().parents[1]
@@ -41,6 +48,9 @@ SETUP_FILES = [
 ]
 TEMPLATE_FILE = "TEMPLATE-ID"
 SETUP_FILE = "SETUP-ID"
+PASTE_FILE = "PASTE-ID.json"
+PASTE_SCRIPT = "scripts/paste-instructions.ps1"
+PASTE_ACK = "paste-ack.json"
 
 
 def _fingerprint(root: Path, rels: list[str]) -> str:
@@ -60,6 +70,64 @@ def template_id(root: Path = WS) -> str:
 
 def setup_id(root: Path = WS) -> str:
     return _fingerprint(root, SETUP_FILES)
+
+
+def paste_places(root: Path = WS) -> list[tuple[str, str]]:
+    """(file name, where it is pasted) for each paste text, read from paste-instructions.ps1 (one list, not two)."""
+    text = (root / PASTE_SCRIPT).read_text(encoding="utf-8")
+    pairs = re.findall(r"File\s*=\s*'instructions[\\/]([^']+)'\s*\n\s*Where\s*=\s*'([^']*)'", text)
+    return [(name, where.replace("''", "'")) for name, where in pairs]
+
+
+def paste_ids(root: Path = WS) -> dict[str, str]:
+    """One 12-character fingerprint per paste text, keyed by file name; line endings ignored."""
+    return {name: _fingerprint(root, ["instructions/" + name]) for name, _ in paste_places(root)}
+
+
+def paste_ids_text(root: Path = WS) -> str:
+    return json.dumps(paste_ids(root), indent=2) + "\n"
+
+
+def committed_paste_ids(root: Path = WS) -> dict[str, str]:
+    try:
+        data = json.loads((root / PASTE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+
+
+def paste_status(state_dir: Path, plugin_root: Path = WS, now: datetime | None = None) -> dict:
+    """Compare the committed paste ids with what the owner confirmed on this PC (state_dir/paste-ack.json).
+
+    Returns {"texts": [(name, where, status)], "behind": [names], "snoozed_until": str or ""}, where status is
+    OK, MISSING (never confirmed) or CHANGED (the text changed since it was confirmed)."""
+    want = committed_paste_ids(plugin_root)
+    try:
+        ack = json.loads((state_dir / PASTE_ACK).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        ack = {}
+    ack = ack if isinstance(ack, dict) else {}
+    have = ack.get("texts") if isinstance(ack.get("texts"), dict) else {}
+    rows, behind = [], []
+    for name, where in paste_places(plugin_root):
+        rec = have.get(name) if isinstance(have.get(name), dict) else {}
+        got = str(rec.get("id", ""))
+        status = "MISSING" if not got else ("OK" if got == want.get(name) else "CHANGED")
+        rows.append((name, where, status))
+        if status != "OK":
+            behind.append(name)
+    snooze = str(ack.get("snooze_until") or "")
+    active = ""
+    if snooze:
+        try:
+            until = datetime.fromisoformat(snooze.replace("Z", "+00:00"))
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=timezone.utc)
+            if until > (now or datetime.now(timezone.utc)):
+                active = snooze
+        except ValueError:
+            active = ""
+    return {"texts": rows, "behind": behind, "snoozed_until": active}
 
 
 def committed(root: Path, name: str) -> str:
@@ -120,23 +188,39 @@ def stamp_repo(repo: Path) -> Path:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["show", "write", "check", "stamp-repo", "repo-status"])
+    ap.add_argument("cmd", choices=["show", "write", "check", "stamp-repo", "repo-status", "paste-status"])
     ap.add_argument("--repo", default=".")
     a = ap.parse_args(argv)
     t, s = template_id(), setup_id()
     if a.cmd == "show":
         print("TEMPLATE-ID %s\nSETUP-ID %s" % (t, s))
+        for name, pid in paste_ids().items():
+            print("PASTE-ID %s %s" % (pid, name))
         return 0
     if a.cmd == "write":
         (WS / TEMPLATE_FILE).write_text(t + "\n", encoding="utf-8")
         (WS / SETUP_FILE).write_text(s + "\n", encoding="utf-8")
-        print("wrote TEMPLATE-ID %s, SETUP-ID %s" % (t, s))
+        (WS / PASTE_FILE).write_text(paste_ids_text(), encoding="utf-8")
+        print("wrote TEMPLATE-ID %s, SETUP-ID %s, PASTE-ID.json" % (t, s))
         return 0
     if a.cmd == "check":
         bad = [n for n, v in ((TEMPLATE_FILE, t), (SETUP_FILE, s)) if committed(WS, n) != v]
+        if committed_paste_ids() != paste_ids():
+            bad.append(PASTE_FILE)
         for n in bad:
             print("%s is stale: run python scripts/markers.py write" % n)
         return 1 if bad else 0
+    if a.cmd == "paste-status":
+        local = os.environ.get("LOCALAPPDATA")
+        if not local:
+            print("no LOCALAPPDATA: not a Windows PC, nothing to compare")
+            return 0
+        st = paste_status(Path(local) / "Workstation")
+        for name, _, status in st["texts"]:
+            print("%-8s %s" % (status, name))
+        if st["snoozed_until"]:
+            print("snoozed until %s" % st["snoozed_until"])
+        return 0
     repo = Path(a.repo).resolve()
     if a.cmd == "stamp-repo":
         print("stamped %s template_id %s" % (stamp_repo(repo), t))

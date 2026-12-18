@@ -98,6 +98,115 @@ class RepoCheck(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout), (0, ""))
 
 
+def ack_all(folder: Path, ids: dict | None = None, snooze: str | None = None):
+    """paste-ack.json as paste-instructions.ps1 writes it: every text confirmed at the given (default: current) id."""
+    ids = markers.committed_paste_ids(ROOT) if ids is None else ids
+    data = {"texts": {n: {"id": i, "date": "2026-12-18"} for n, i in ids.items()}, "snooze_until": snooze}
+    (folder / "paste-ack.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def set_up_pc(local: Path) -> Path:
+    folder = local / "Workstation"
+    folder.mkdir()
+    (folder / "workstation.json").write_text(json.dumps({"projectsRoot": "C:\\p"}))
+    (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID")}))
+    return folder
+
+
+class PasteIds(unittest.TestCase):
+    """D-2026-12-17-paste-prompt: one fingerprint per paste text, committed in PASTE-ID.json."""
+
+    def test_committed_file_matches_the_texts(self):
+        self.assertEqual(markers.committed_paste_ids(ROOT), markers.paste_ids(),
+                         "a paste text changed: run python scripts/markers.py write")
+
+    def test_six_texts_with_their_places(self):
+        places = dict(markers.paste_places(ROOT))
+        self.assertEqual(len(places), 6)
+        self.assertIn("Cursor Settings > Rules > User Rules", places["cursor-user-rules.md"])
+        self.assertEqual(set(places), set(markers.committed_paste_ids(ROOT)))
+
+    def test_one_changed_text_changes_only_its_id(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            (d / "scripts").mkdir()
+            (d / "scripts" / "paste-instructions.ps1").write_text(
+                (ROOT / "scripts" / "paste-instructions.ps1").read_text(encoding="utf-8"), encoding="utf-8")
+            (d / "instructions").mkdir()
+            for name, _ in markers.paste_places(ROOT):
+                (d / "instructions" / name).write_bytes(b"text\r\n" + name.encode())
+            before = markers.paste_ids(d)
+            (d / "instructions" / "cursor-user-rules.md").write_bytes(b"text\ncursor-user-rules.md")
+            self.assertEqual(before, markers.paste_ids(d), "line endings are ignored")
+            (d / "instructions" / "cursor-user-rules.md").write_text("new rules\n")
+            after = markers.paste_ids(d)
+            self.assertNotEqual(before["cursor-user-rules.md"], after["cursor-user-rules.md"])
+            self.assertEqual({k: v for k, v in before.items() if k != "cursor-user-rules.md"},
+                             {k: v for k, v in after.items() if k != "cursor-user-rules.md"})
+
+
+class PasteCheck(unittest.TestCase):
+    """markers-check's paste finding with a fake LOCALAPPDATA: missing, changed, matching, snoozed."""
+
+    def setUp(self):
+        self._t, self._r = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+        self.local, self.repo = Path(self._t.name), Path(self._r.name)
+        git_repo(self.repo, None)
+
+    def tearDown(self):
+        self._t.cleanup()
+        self._r.cleanup()
+
+    def test_silent_without_workstation_json(self):
+        (self.local / "Workstation").mkdir()
+        self.assertIsNone(hook(self.repo, self.local))
+
+    def test_missing_texts_are_named_with_their_place_and_choices(self):
+        set_up_pc(self.local)
+        msg = hook(self.repo, self.local)["systemMessage"]
+        self.assertIn("Paste texts need pasting", msg)
+        self.assertIn("cursor-user-rules.md (never confirmed; paste into Cursor Settings > Rules > User Rules)", msg)
+        self.assertIn("Every Claude Code project and every cloud environment needs the same text", msg)
+        self.assertIn(str(ROOT / "scripts" / "paste-instructions.ps1"), msg)
+        for bit in ("a) \u2b50 open them now", "-Only", "b) already done on another PC or account", "-Ack",
+                    "c) later", "-Snooze", "Do not run any of them without a yes"):
+            self.assertIn(bit, msg)
+        self.assertNotIn("PC setup is behind", msg)
+
+    def test_changed_text_is_named_and_others_are_quiet(self):
+        folder = set_up_pc(self.local)
+        ids = dict(markers.committed_paste_ids(ROOT))
+        ids["cursor-user-rules.md"] = "000000000000"
+        ack_all(folder, ids)
+        msg = hook(self.repo, self.local)["systemMessage"]
+        self.assertIn("cursor-user-rules.md (changed since you pasted it", msg)
+        self.assertIn("-Only','cursor-user-rules.md'", msg)
+        self.assertNotIn("instructions-for-claude.md", msg)
+
+    def test_matching_is_silent(self):
+        ack_all(set_up_pc(self.local))
+        self.assertIsNone(hook(self.repo, self.local))
+
+    def test_active_snooze_is_silent_and_an_old_one_is_not(self):
+        folder = set_up_pc(self.local)
+        ack_all(folder, {}, snooze="2999-01-01T00:00:00Z")
+        self.assertIsNone(hook(self.repo, self.local))
+        ack_all(folder, {}, snooze="2000-01-01T00:00:00Z")
+        self.assertIn("Paste texts need pasting", hook(self.repo, self.local)["systemMessage"])
+
+    def test_doctor_row(self):
+        folder = set_up_pc(self.local)
+        env = dict(os.environ, LOCALAPPDATA=str(self.local))
+        r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(self.repo)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=120)
+        self.assertRegex(r.stdout, r"\[BEHIND\s*\] Paste texts .*cursor-user-rules.md \(missing\)")
+        self.assertIn("-Only", r.stdout)
+        ack_all(folder)
+        r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(self.repo)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=120)
+        self.assertRegex(r.stdout, r"\[OK\s*\] Paste texts all 6 confirmed")
+
+
 class PcCheck(unittest.TestCase):
     def test_pc_stamp(self):
         with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as r:
@@ -114,6 +223,7 @@ class PcCheck(unittest.TestCase):
             self.assertNotIn("pull --ff-only", out["systemMessage"])
             self.assertIn("once per PC", out["systemMessage"])
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID"), "clone": "C:\\c"}))
+            ack_all(folder)
             self.assertIsNone(hook(repo, local))
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": "old", "clone": "C:\\c",
                                                               "pieces": ["memory", "paste"]}))

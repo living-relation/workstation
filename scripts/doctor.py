@@ -7,6 +7,7 @@
   Repo files  plugin TEMPLATE-ID vs the repo's template_id, then SAME/DIFFERS/MISSING per template copy
   Autopilot   the repo-profile.json autopilot block the plugin ships (D-2026-12-14-autopilot-default)
   PC setup    plugin SETUP-ID vs %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs only)
+  Paste texts plugin PASTE-ID.json vs %LOCALAPPDATA%\\Workstation\\paste-ack.json (same PCs; D-2026-12-17-paste-prompt)
   State       state_lint.py for the repo
 
 Prints one line per check and ends with "Up to date" or "Fix with: ...". Changes nothing. Exit 0 either way
@@ -105,6 +106,19 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             fixes.append("PC setup: ask Claude to run the workstation-core:pc-setup skill, or double-click the Workstation setup shortcut (dry run first with -WhatIf). No clone needed. Once per PC.")
     else:
         rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
+    if local and (Path(local) / "Workstation" / "workstation.json").is_file():
+        st = markers.paste_status(Path(local) / "Workstation", WS)
+        if not st["behind"]:
+            rows.append(("OK", "Paste texts", "all %d confirmed at the current text" % len(st["texts"])))
+        else:
+            detail = ", ".join("%s (%s)" % (n, s.lower()) for n, _, s in st["texts"] if s != "OK")
+            if st["snoozed_until"]:
+                detail += "; reminder snoozed until %s" % st["snoozed_until"]
+            rows.append(("BEHIND", "Paste texts", detail))
+            fixes.append("Paste texts: `powershell -NoProfile -ExecutionPolicy Bypass -File \"%s\" -Only %s` opens each one "
+                         "and asks after each whether it was pasted (or `-Ack <names>` if already pasted on another PC or "
+                         "account). Every Claude Code project and every cloud environment needs the same text."
+                         % (WS / "scripts" / "paste-instructions.ps1", ",".join(st["behind"])))
     lint = WS / "scripts" / "state" / "state_lint.py"
     if lint.is_file() and state_paths.repo_migrated(state_paths.state_dir(repo)):
         r = subprocess.run([sys.executable, str(lint), "--repo", str(repo)], capture_output=True, text=True, timeout=60)

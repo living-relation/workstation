@@ -187,6 +187,78 @@ class PasteHelper(unittest.TestCase):
                 self.assertIn(path.read_text(encoding="utf-8"), copied)
             self.assertFalse((hook / "clipboard-7.txt").exists())
 
+    def _sealed_env(self, tmp):
+        hook = Path(tmp) / "hook"
+        hook.mkdir()
+        env = os.environ.copy()
+        env["WORKSTATION_PASTE_HOOK_DIR"] = str(hook)
+        env["WORKSTATION_PASTE_SIDE_EFFECT_LOG"] = str(Path(tmp) / "side-effects.log")
+        env["LOCALAPPDATA"] = str(Path(tmp) / "real-localappdata")
+        return hook, env
+
+    def test_each_yes_records_the_text_id_and_skip_does_not(self):
+        # D-2026-12-17-paste-prompt: "Pasted? Enter = yes, s = skip"; the record goes to the hook dir when sealed.
+        ids = json.loads((ROOT / "PASTE-ID.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            hook, env = self._sealed_env(tmp)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT)], env=env, stdin="\ns\n\n\n\n\n")
+            out = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 0, out)
+            self.assertIn("Pasted? Enter = yes, s = skip", out)
+            ack = json.loads((hook / "paste-ack.json").read_text(encoding="utf-8"))["texts"]
+            self.assertEqual(ack["instructions-for-claude.md"]["id"], ids["instructions-for-claude.md"])
+            self.assertNotIn("claude-project-instructions.md", ack)
+            self.assertEqual(len(ack), 5)
+            self.assertFalse((Path(tmp) / "real-localappdata").exists(), "never the real LOCALAPPDATA when sealed")
+
+    def test_no_answer_records_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hook, env = self._sealed_env(tmp)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT), "-Only", "cursor-user-rules.md"], env=env, stdin="")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("No answer: not recorded as pasted.", proc.stdout)
+            self.assertFalse((hook / "paste-ack.json").exists())
+
+    def test_only_opens_just_the_named_texts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hook, env = self._sealed_env(tmp)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT), "-Only", "cursor-user-rules.md,claude-project-memory.md"],
+                          env=env, stdin="\n\n")
+            out = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 0, out)
+            editor = [line for line in (hook / "editor.log").read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(len(editor), 2)
+            self.assertTrue(any(line.endswith("cursor-user-rules.md") for line in editor))
+            self.assertTrue(any(line.endswith("claude-project-memory.md") for line in editor))
+            self.assertNotIn("Paste into: Claude (claude.ai or desktop)", out)
+            ack = json.loads((hook / "paste-ack.json").read_text(encoding="utf-8"))["texts"]
+            self.assertEqual(sorted(ack), ["claude-project-memory.md", "cursor-user-rules.md"])
+
+    def test_ack_records_without_opening_and_snooze_sets_24_hours(self):
+        ids = json.loads((ROOT / "PASTE-ID.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            hook, env = self._sealed_env(tmp)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT), "-Ack", "cursor-user-rules.md,not-a-text.md"], env=env)
+            out = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 0, out)
+            self.assertIn("WARN not a paste text: not-a-text.md", out)
+            self.assertFalse((hook / "editor.log").exists())
+            self.assertFalse(list(hook.glob("clipboard-*.txt")))
+            ack = json.loads((hook / "paste-ack.json").read_text(encoding="utf-8"))
+            self.assertEqual(ack["texts"], {"cursor-user-rules.md": {"id": ids["cursor-user-rules.md"],
+                                                                     "date": ack["texts"]["cursor-user-rules.md"]["date"]}})
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT), "-Snooze"], env=env)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = run_ps(PASTE, ["-PackageRoot", str(ROOT), "-Ack", "claude-project-memory.md"], env=env)
+            ack = json.loads((hook / "paste-ack.json").read_text(encoding="utf-8"))
+            self.assertRegex(ack["snooze_until"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", "kept in ISO form")
+            self.assertEqual(sorted(ack["texts"]), ["claude-project-memory.md", "cursor-user-rules.md"])
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / "scripts"))
+            import markers
+            st = markers.paste_status(hook)
+            self.assertTrue(st["snoozed_until"], "markers.py reads the snooze paste-instructions.ps1 wrote")
+
     def test_paste_texts_are_plain_and_free_of_cowork(self):
         for path in (INSTRUCTIONS_CLAUDE, INSTRUCTIONS_PROJECT, INSTRUCTIONS_MEMORY, INSTRUCTIONS_CODE, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
             text = path.read_text(encoding="utf-8")
