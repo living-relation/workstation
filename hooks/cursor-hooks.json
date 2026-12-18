@@ -10,6 +10,10 @@
       },
       {
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/memory/hooks/memory-link-guard.ps1\" -FromPlugin"
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/cursor-copy-refresh.py\"",
+        "timeout": 10
       }
     ],
     "preToolUse": [
