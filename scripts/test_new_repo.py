@@ -14,16 +14,16 @@ import new_repo  # noqa: E402
 ENV_ID = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
 
 
-def _new(tmp_path, *extra, desc="A demo <thing> & more"):
+def _new(tmp_path, *extra, desc="A demo <thing> & more", folder="demo"):
     bare = tmp_path / "remote.git"
     if not bare.exists():
         subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
     env = dict(__import__("os").environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
     r = subprocess.run([sys.executable, str(SCRIPT), "create", "--owner", "someone", "--name", "demo-repo",
-                        "--description", desc, "--remote-url", bare.as_posix(), "--dir", str(tmp_path / "demo"),
+                        "--description", desc, "--remote-url", bare.as_posix(), "--dir", str(tmp_path / folder),
                         "--no-hooks", *extra], capture_output=True, text=True, env=env, timeout=120)
-    return r, bare, tmp_path / "demo"
+    return r, bare, tmp_path / folder
 
 
 def test_new_repo_has_every_role_and_one_starter_commit(tmp_path):
@@ -63,9 +63,8 @@ def test_new_repo_has_every_role_and_one_starter_commit(tmp_path):
 def test_refuses_a_remote_that_has_branches(tmp_path):
     r, bare, _ = _new(tmp_path)
     assert r.returncode == 0, r.stderr
-    import shutil
-    shutil.rmtree(tmp_path / "demo")
-    r2, _, _ = _new(tmp_path)
+    # A second clone into a fresh folder finds main on the remote and stops.
+    r2, _, _ = _new(tmp_path, folder="again")
     assert r2.returncode == 2 and "state-init" in r2.stderr
 
 
