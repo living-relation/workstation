@@ -1,6 +1,8 @@
 # PreToolUse guard for shell commands: blocks git commands that skip safety steps.
 # Deny: --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes
 # (--force, --force-with-lease, -f, +refspec), commits while on main/master, and pushes to main/master.
+# Allowed on main (D-2026-12-19-new-repo-path): the starter commit of a brand-new repo (no commit yet, every remote
+# has no branches) and the first push of main into an empty remote. Force pushes and hook skips stay denied.
 # Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only, and `git branch -D` /
 # `git worktree remove --force` (merged branches are cleaned by the branch-sweep hook; delete by hand only your own merged leftovers).
 # The command is split into words by shell-words.ps1, so a quoted option such as "--force" counts, while a
@@ -91,6 +93,57 @@ function Test-LocalTempDestination([string]$Base, $Positional) {
   if ($d -match '://|^[^/\\:]+@[^:]+:') { return $false }
   $full = Resolve-GuardDir $Base $d
   return [bool]($full -and (Test-UnderTemp $full))
+}
+
+# Runs git with no prompts; returns @{ Code; Out } (Code -1 on error). Works on Windows PowerShell 5.1 and pwsh.
+function Invoke-GuardGit([string[]]$GitArgs) {
+  $saved = @($env:GIT_TERMINAL_PROMPT, $env:GCM_INTERACTIVE)
+  try {
+    $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'
+    $out = & git @GitArgs 2>$null
+    return @{ Code = $LASTEXITCODE; Out = (@($out) -join "`n") }
+  } catch { return @{ Code = -1; Out = '' } }
+  finally { $env:GIT_TERMINAL_PROMPT = $saved[0]; $env:GCM_INTERACTIVE = $saved[1] }
+}
+# True only when `git ls-remote --heads <remote>` answers and lists no branch. Unknown counts as not empty.
+function Test-RemoteEmpty([string]$Dir, [string]$Remote) {
+  $r = Invoke-GuardGit @('-C', $Dir, 'ls-remote', '--heads', $Remote)
+  return ($r.Code -eq 0 -and -not $r.Out.Trim())
+}
+# Starter commit of a brand-new repo (D-2026-12-19-new-repo-path): no commit yet, it has a remote, and every remote
+# answers with no branches. There is nothing to open a pull request against yet.
+function Test-NewRepoFirstCommit([string]$Dir) {
+  if ([string]::IsNullOrWhiteSpace($Dir) -or -not (Test-Path -LiteralPath $Dir -PathType Container)) { return $false }
+  $in = Invoke-GuardGit @('-C', $Dir, 'rev-parse', '--is-inside-work-tree')
+  if ($in.Code -ne 0 -or $in.Out.Trim() -ne 'true') { return $false }
+  if ((Invoke-GuardGit @('-C', $Dir, 'rev-parse', '--verify', '-q', 'HEAD')).Code -eq 0) { return $false }
+  $rem = Invoke-GuardGit @('-C', $Dir, 'remote')
+  $names = @($rem.Out -split '\s+' | Where-Object { $_ })
+  if ($rem.Code -ne 0 -or -not $names.Count) { return $false }
+  foreach ($name in $names) { if (-not (Test-RemoteEmpty $Dir $name)) { return $false } }
+  return $true
+}
+# First push of main into an empty remote (D-2026-12-19-new-repo-path): only main/master (by name, or the current
+# branch when it is main), and only when the destination answers with no branches.
+function Test-NewRepoFirstPush([string]$Dir, $Positional, [string]$Current) {
+  $pos = @($Positional)
+  $dest = ''
+  if ($pos.Count) { $dest = [string]$pos[0] }
+  $specs = @($pos | Select-Object -Skip 1)
+  $onMain = $Current -match '^(main|master)$'
+  if (-not $specs.Count) { if (-not $onMain) { return $false } }
+  else {
+    foreach ($sp in $specs) {
+      $ok = ($sp -match '(?i)^((HEAD|@|main|master|refs/heads/(main|master)):)?(refs/heads/)?(main|master)$') -or ($sp -match '^(HEAD|@)$' -and $onMain)
+      if (-not $ok) { return $false }
+    }
+  }
+  if (-not $dest) {
+    $b = $Current; if (-not $b) { $b = 'main' }
+    $up = Invoke-GuardGit @('-C', $Dir, 'config', '--get', "branch.$b.remote")
+    $dest = $up.Out.Trim(); if (-not $dest) { $dest = 'origin' }
+  }
+  return (Test-RemoteEmpty $Dir $dest)
 }
 
 # The folder a path names, or $null when it cannot be known (a variable, a wildcard, `cd -`).
@@ -213,8 +266,11 @@ function Find-GitSafetyIssue {
       # main/master by any spelling, or a refspec that takes every branch with it (`:` or a wildcard).
       $toMain = '(?i)^\+?(:|([^:]*:)?((refs/)?heads/)?(main|master)|([^:]*:)?(refs/heads/)?\*)$'
       if ($o.Force -or $o.Plus -or $o.Long.ContainsKey('--mirror')) { $deny = 'it is a force push'; break }
+      $namesMain = @($o.Positional | Where-Object { $_ -match $toMain }).Count -gt 0
       if ($throwaway) { }
-      elseif ($o.Long.ContainsKey('--all') -or $o.Long.ContainsKey('--branches') -or @($o.Positional | Where-Object { $_ -match $toMain }).Count) {
+      elseif ($o.Long.ContainsKey('--all') -or $o.Long.ContainsKey('--branches')) { $deny = 'it pushes to main/master; open a pull request instead'; break }
+      elseif (($namesMain -or $current -match '^(main|master)$') -and (Test-NewRepoFirstPush $gitDir $o.Positional $current)) { }
+      elseif ($namesMain) {
         $deny = 'it pushes to main/master; open a pull request instead'; break
       }
       elseif ($current -match '^(main|master)$' -and -not ($o.Long.ContainsKey('--tags') -or $o.Long.ContainsKey('--delete') -or $o.Short.Contains('d'))) {
@@ -225,7 +281,7 @@ function Find-GitSafetyIssue {
         }
       }
     }
-    if ($sub -eq 'commit' -and $current -match '^(main|master)$' -and -not $throwaway) {
+    if ($sub -eq 'commit' -and $current -match '^(main|master)$' -and -not $throwaway -and -not (Test-NewRepoFirstCommit $gitDir)) {
       $deny = "the current branch is $current; make a feature branch first (git switch -c <name>)"; break
     }
     $forced = $o.Short.Contains('f') -or $o.Long.ContainsKey('--force')

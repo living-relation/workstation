@@ -141,6 +141,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/setup_guide.py
+  - id: new-repo
+    script: scripts/new_repo.py
+    helpers: [scripts/test_new_repo.py, templates/new-repo/, skills/new-repo/SKILL.md, hooks/git-safety-guard.ps1, hooks/git_safety_guard.py]
+    trigger: manual (new-repo skill)
+    reads: [templates/new-repo/, skills/git-checker/hooks state gates, .claude/rules/00-state-protocol.md, TEMPLATE-ID]
+    writes: [a new GitHub repo (private unless the owner said public), its first clone, one starter commit on main]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 scripts/new_repo.py check --repo .
   - id: repo-profile
     script: scripts/repo_profile.py
     helpers: [scripts/test_repo_profile.py, repo-profile.json]

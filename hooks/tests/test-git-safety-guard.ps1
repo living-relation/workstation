@@ -188,5 +188,39 @@ Check 'non-shell tool is silent' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 $r = Invoke-Guard @{ tool_name = 'Bash'; cwd = (Join-Path $tmp 'missing'); tool_input = @{ command = 'git commit -m "x"' } }
 Check 'missing cwd skips branch checks' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 
+# --- brand-new repo (D-2026-12-19-new-repo-path): starter commit and first push of main into an empty remote ---
+$nr = Join-Path ([IO.Path]::GetTempPath()) ("git-guard-new-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$nrBare = Join-Path $nr 'remote.git'
+$nrRepo = Join-Path $nr 'new'
+New-Item -ItemType Directory -Force -Path $nrRepo | Out-Null
+& git init -q --bare $nrBare 2>$null
+& git -C $nrRepo init -q 2>$null
+& git -C $nrRepo symbolic-ref HEAD refs/heads/main
+& git -C $nrRepo remote add origin ($nrBare -replace '\\', '/')
+function DenyNew([string]$Cmd) { (Find-GitSafetyIssue -Command $Cmd -Cwd $nrRepo -Shell 'bash').Deny }
+Check 'new repo: starter commit on main is allowed' (-not (DenyNew 'git commit -m start'))
+Check 'new repo: starter commit --no-verify is still denied' (DenyNew 'git commit --no-verify -m start')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $nrRepo; tool_input = @{ command = 'git commit -m "start"' } }
+Check 'new repo: process allows the starter commit' ($r.Code -eq 0 -and $r.Out -notmatch 'deny')
+& git -C $nrRepo -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m start
+Check 'new repo: second commit on main is denied' ((DenyNew 'git commit -m second') -match 'feature branch')
+Check 'new repo: first push of main is allowed' (-not (DenyNew 'git push -u origin main'))
+Check 'new repo: plain first push from main is allowed' (-not (DenyNew 'git push'))
+Check 'new repo: push HEAD:main is allowed' (-not (DenyNew 'git push origin HEAD:main'))
+Check 'new repo: force push is still denied' (DenyNew 'git push --force -u origin main')
+Check 'new repo: +main is still denied' (DenyNew 'git push origin +main')
+Check 'new repo: --no-verify push is still denied' (DenyNew 'git push --no-verify origin main')
+Check 'new repo: --all is still denied' (DenyNew 'git push --all origin')
+Check 'new repo: feat:main is still denied' (DenyNew 'git push origin feat:main')
+& git -C $nrRepo push -q origin main 2>$null
+Check 'new repo: push to main after the first is denied' (DenyNew 'git push origin main')
+$late = Join-Path $nr 'late'
+New-Item -ItemType Directory -Force -Path $late | Out-Null
+& git -C $late init -q 2>$null
+& git -C $late symbolic-ref HEAD refs/heads/main
+& git -C $late remote add origin ($nrBare -replace '\\', '/')
+Check 'new repo: unborn clone of a remote that has branches is denied' ((Find-GitSafetyIssue -Command 'git commit -m x' -Cwd $late -Shell 'bash').Deny)
+Remove-Item $nr -Recurse -Force
+
 Remove-Item $tmp -Recurse -Force
 if ($fail) { exit 1 } else { 'ALL PASS' }

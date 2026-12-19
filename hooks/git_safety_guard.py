@@ -5,7 +5,8 @@ run-ps.sh runs it for the git-safety-guard PreToolUse hook when powershell and p
 Same rules as the PowerShell guard (decision D-2026-12-02-git-safety-guard):
 deny --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pushes (--force,
 --force-with-lease, --force-if-includes, -f, +refspec), commits while on main/master and pushes to main/master
-(except in a throwaway test repo under the temp folder with no remote, D-2026-12-18-throwaway-repos);
+(except in a throwaway test repo under the temp folder with no remote, D-2026-12-18-throwaway-repos, and the
+starter commit and first push of main in a brand-new repo whose remote has no branches yet, D-2026-12-19-new-repo-path);
 warn only on `git pull` without --ff-only, and on `git branch -D` / `git worktree remove --force`. The command is split
 into words by shell_words.py (quoted options count; messages, comments and heredoc bodies do not). Any error
 allows (exit 0, no output).
@@ -96,6 +97,69 @@ def local_temp_destination(base, positional):
         return False
     full = resolve_dir(base, dest)
     return bool(full and under_temp(full))
+
+
+def _git(args, timeout=10):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')
+    return subprocess.run(['git'] + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                          timeout=timeout, env=env)
+
+
+def remote_is_empty(path, remote):
+    """True only when `git ls-remote --heads <remote>` answers and lists no branch. Unknown counts as not empty."""
+    try:
+        r = _git(['-C', path, 'ls-remote', '--heads', remote], timeout=8)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and not r.stdout.strip()
+
+
+def unborn_repo(path):
+    """A git repo with no commit yet (`git rev-parse --verify HEAD` fails)."""
+    if not path or not os.path.isdir(path):
+        return False
+    try:
+        inside = _git(['-C', path, 'rev-parse', '--is-inside-work-tree'])
+        if inside.returncode != 0 or inside.stdout.strip() != 'true':
+            return False
+        return _git(['-C', path, 'rev-parse', '--verify', '-q', 'HEAD']).returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def new_repo_first_commit(path):
+    """Starter commit of a brand-new repo (D-2026-12-19-new-repo-path): no commit yet, it has a remote, and every
+    remote answers with no branches. There is nothing to open a pull request against yet."""
+    if not unborn_repo(path):
+        return False
+    try:
+        rem = _git(['-C', path, 'remote'])
+    except (OSError, subprocess.SubprocessError):
+        return False
+    names = rem.stdout.split()
+    if rem.returncode != 0 or not names:
+        return False
+    return all(remote_is_empty(path, r) for r in names)
+
+
+def new_repo_first_push(path, positional, current):
+    """First push of main into an empty remote (D-2026-12-19-new-repo-path). Only main/master (by name, or the
+    current branch when it is main), and only when the destination answers with no branches."""
+    dest = positional[0] if positional else ''
+    specs = positional[1:]
+    if not specs:
+        if not MAIN.match(current or ''):
+            return False
+    elif not all(re.match(r'(?i)^((HEAD|@|main|master|refs/heads/(main|master)):)?(refs/heads/)?(main|master)$', p)
+                 or (re.match(r'^(HEAD|@)$', p) and MAIN.match(current or '')) for p in specs):
+        return False
+    if not dest:
+        try:
+            up = _git(['-C', path, 'config', '--get', 'branch.%s.remote' % (current or 'main')])
+            dest = up.stdout.strip() or 'origin'
+        except (OSError, subprocess.SubprocessError):
+            dest = 'origin'
+    return remote_is_empty(path, dest)
 
 
 LONG_VALUE = {'--message', '--file', '--reuse-message', '--reedit-message', '--template', '--author', '--date',
@@ -204,6 +268,11 @@ def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
                 return 'it is a force push', warn
             if throwaway:
                 pass
+            elif o['long'] & {'--all', '--branches'}:
+                return 'it pushes to main/master; open a pull request instead', warn
+            elif (any(TO_MAIN.match(p) for p in o['positional']) or MAIN.match(current)) and \
+                    new_repo_first_push(git_dir, o['positional'], current):
+                pass
             elif o['long'] & {'--all', '--branches'} or any(
                     TO_MAIN.match(p) for p in o['positional']):
                 return 'it pushes to main/master; open a pull request instead', warn
@@ -211,7 +280,7 @@ def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
                 specs = o['positional'][1:]
                 if not specs or any(re.search(r'^(HEAD|@)$|[$`]', p) for p in specs):
                     return 'the current branch is %s; push a feature branch and open a pull request' % current, warn
-        if sub == 'commit' and MAIN.match(current) and not throwaway:
+        if sub == 'commit' and MAIN.match(current) and not throwaway and not new_repo_first_commit(git_dir):
             return 'the current branch is %s; make a feature branch first (git switch -c <name>)' % current, warn
         forced = 'f' in o['short'] or '--force' in o['long']
         if (sub == 'branch' and ('D' in o['short'] or (('d' in o['short'] or '--delete' in o['long']) and forced))) or (
