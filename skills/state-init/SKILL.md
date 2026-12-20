@@ -42,45 +42,21 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
    - **SPEC (Full only):** beside DECISIONS, with headings for milestones and done criteria, interfaces, and tolerances. Agents write it and keep it current from the owner's requests, citing where each line came from; never ask the owner to fill it in (D-2026-12-19-agents-own-repo-files). Raw values still need the owner's yes (`[SOT]`).
    - **SoT registry:** for every data (values) file this repo treats as a source of truth, add an entry to `.claude/sot.json` (create it if missing; schema in `${CLAUDE_PLUGIN_ROOT}/scripts/state/README.md`): its `paths`, the `checks` that prove it (mark quick ones `fast: true`), `regenerate` and `derived` for generated files, and `report: cells` for a CSV. A SoT with no check is a gap: say so in the report. Then `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/sot_guard.py lint-registry` shows no warning you have not reported.
    - **`.gitignore`:** add `TASK.md`.
-   - **Git hook pack (Full only):** offer to install it from `${CLAUDE_PLUGIN_ROOT}/hooks/git/`, following its own notes. Install only on a yes.
-   - **State files gate (Full and Toolkit, repos with CI):** copy `${CLAUDE_PLUGIN_ROOT}/skills/git-checker/hooks/state-files-gate.sh` to `.github/state-files-gate.sh` and `state-files-gate.yml` to `.github/workflows/`. It blocks a PR that leaves a top-level `STATE-*.md`.
-   - **State fresh gate (Full and Toolkit, repos with CI):** copy `state-fresh.sh` to `.github/state-fresh.sh` and `state-fresh.yml` to `.github/workflows/` (same folder). It blocks a code PR into the trunk that leaves `STATE.md` unchanged; label `no-state-change` skips it (D-2026-12-12-state-fresh-gate). Trunk not `main`/`master`: edit the workflow's `branches` list and set `git config workstation.trunk <branch>` in each clone.
-   - **Secret scan and no-CLAUDE.md checks (Full and Toolkit, repos with CI):** copy `${CLAUDE_PLUGIN_ROOT}/skills/git-checker/hooks/secret-scan.yml` and `${CLAUDE_PLUGIN_ROOT}/.github/workflows/no-claude-md.yml` to the repo's `.github/workflows/`, plus `${CLAUDE_PLUGIN_ROOT}/scripts/fetch-gitleaks.sh`, `run-gitleaks.sh`, `check_no_claude_md.py` and `test_check_no_claude_md.py` to the repo's `scripts/`, and `${CLAUDE_PLUGIN_ROOT}/.gitleaks.toml`, `.gitleaks-version` and `.python-version` to the repo root (keep a repo's own `.python-version`); add `.tools/` to `.gitignore`. The secret scan runs the pinned gitleaks on each PR's new commits; the other fails a commit that tracks a CLAUDE file (D-2026-12-20-new-repo-checks).
-   - **PR base watch (optional, repos with CI, on the owner's yes):** copy `${CLAUDE_PLUGIN_ROOT}/skills/git-checker/hooks/pr-base-watch.yml` to `.github/workflows/`. When the trunk moves it comments on open PRs left conflicted or tested on an older base, which wakes the PR's owning agent (D-2026-12-08-pr-ci-guard). Change `branches: [main]` if the trunk has another name; in a shared repo set `HEAD_PATTERN` (for example `^claude/`) so other people's PRs get no comments. A repo whose workflow files are owner-gated (CODEOWNERS) gets it only through the owner's own merge.
-4b. **Shared repo (state in a subfolder).** When the repo's root belongs to someone else (a team repo where only one module is ours), the state files go in that module's folder, not the root: set `git config workstation.stateDir <relative path>` in each clone (or env `WORKSTATION_STATE_DIR` in cloud sessions and CI), and pass the same path to the gates (`bash .github/state-files-gate.sh HEAD <path>`, `bash .github/state-fresh.sh origin/<trunk> HEAD <path>`; env `WORKSTATION_STATE_CODE` scopes state-fresh to the module's code). Every state tool and hook then uses that folder (D-2026-12-02-state-subfolder). The root router is left alone; the module's own guide names the folder.
+   - **Git hook pack and CI gates (Full and Toolkit):** read [references/ci-gates.md](references/ci-gates.md) when the repo is Full or Toolkit: the git hook pack (Full only, on a yes), the state files gate, the state fresh gate, the secret scan and no-CLAUDE.md checks (repos with CI), and the optional PR base watch (on the owner's yes).
+4b. **Shared repo (state in a subfolder).** When the repo's root belongs to someone else (a team repo), read [references/shared-repo.md](references/shared-repo.md) before writing anything.
 4c. **Stamp the repo files.** After the template copies are in, run `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo <dir>`. It records the plugin's `TEMPLATE-ID` as `template_id` in `repo-profile.json`, so the session-start check can tell later when these files are behind (D-2026-12-14-two-markers). Commit it with the copies.
 5. **State files.** `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py init --repo <dir>` creates `STATE.md` (schema v1, see state-closeout), `BACKLOG.md` and `archives/.gitkeep` at the repo root, and skips files that exist. If the tool is missing, create them by hand the same way. Older state (a store `STATE*.md`, `BACKLOG.md`, `archives/`, or a repo state, plan or open-items file) is migrated in: copied into these files with no content deleted (overflow beyond 30 lines goes to `BACKLOG.md` or `archives/`). Store copies then move to the store's `_archive\<project>\` (never deleted). The store's `<project>/INDEX.md` keeps only notes.
 6. **Lint:** `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_lint.py --repo <dir>` exits 0.
 7. **Commit** on the branch, open the PR, and report: each role, its path, and `created`, `exists`, or `migrated`.
 
 ## No-git folder (branch mode `no-git`, D-2026-12-18-no-git-mode)
-A plain folder with no git (no `.git` here or above) still gets live state. Do not run `git init` unless the owner asks.
-- Step 1c: `repo_profile.py branch-mode --repo <dir> --mode no-git`, no question. Step 1b still applies.
-- Skip step 1d (autopilot needs issues and PRs), the `.gitignore` line, the git hook pack, every CI gate, PR base watch, step 4b and step 4c.
-- Step 4 router, DECISIONS, rules and SPEC are written in place after the owner's yes on the plan (no branch).
-- Step 5: `state_manager.py init --repo <dir>` works here: `STATE.md` (Branch `none (no git)`), `BACKLOG.md`, `archives/` at the folder root. The other `state_manager.py` commands need git and are skipped.
-- Step 6: `state_lint.py --repo <dir>` lints the folder's STATE files and the BACKLOG title; it must exit 0. Nothing runs it on its own (no hook, no CI), so state-closeout runs it each time.
-- Step 7: no commit or PR; report each role, its path and `created`, `exists` or `migrated`. If the folder later becomes a git repo, rerun state-init with `--replace` on the branch mode.
+A plain folder with no git (no `.git` here or above) still gets live state. Read [references/no-git.md](references/no-git.md) for how each step changes; do not run `git init` unless the owner asks.
 
 ## Refresh mode (the "Repo files are behind" notice or `doctor`)
 When `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py repo-status --repo <dir>` prints `BEHIND` or `UNSTAMPED`, the repo already has the layout and only its copies are old. Do not redo the whole init. On a branch: run `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py <dir>`, show the DIFFERS rows as the plan, and on the user's yes overwrite only those copies from the templates (keep a deliberate local change the user names), then step 1d when `repo_profile.py autopilot` exits 2 (adds the shipped default; no question), step 4c, lint, PR. A repo that has no `repo-profile.json` is not refreshed here: run the full init.
 
 ## Role table (in the router)
-"Read when" tells an agent when it needs that file, so it reads the right one instead of every file.
-| Role | Location | Read when |
-|---|---|---|
-| Router | `AGENTS.md` | every session, first |
-| Decisions (why) | `<path>` | every session (session-start), and before changing behavior |
-| Rules (how) | `.claude/rules/` (Cursor copies generated) | before any edit or commit |
-| SPEC (done criteria) | `<path>` or none | before calling a feature done |
-| Data (values) | `<paths>` or none | before using or changing a value |
-| Live state | `STATE.md` (trunk), `STATE-<slug>.md` (committed on its branch), `archives/` at the repo root | every session; `archives/` only for history |
-| Backlog | `BACKLOG.md` at the repo root | picking the next task, or recording an after-merge step |
-| Notes | store `<project>/INDEX.md` (preferences, machine facts, gotchas; no status) | before asking the maintainer anything |
-| Branch checklist | `TASK.md` at the worktree root, git-ignored | while working the branch |
-| Repo profile | `repo-profile.json` (code / CAD / docs / harness, the branch mode, the `autopilot` block, and `template_id`; committed; a rerun uses it) | when rerunning state-init |
-| Glossary (optional) | `GLOSSARY.md` (plain-word list; `GLOSSARY-MAP.md` when the repo has several areas; skill `domain-glossary`) | before naming anything, and when a word is unclear |
-| Code map (optional) | `CODE-INDEX.md`, generated; never edited by hand | to find which file does what before searching |
+Read [references/role-table.md](references/role-table.md) when you write or check the router (step 4): it is the table every router carries, with "Read when" for each role.
 
 ## Hard rules
 - Show the plan before any overwrite. Ask before a delete that is not the pre-approved CLAUDE fold. A file already at its template home stays. An older agent doc that conflicts with the template is migrated into that home in the plan.
