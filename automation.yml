@@ -391,6 +391,17 @@ automations:
     slow: true
     run_cmd: python3 scripts/skill_trigger_eval.py [skill ...]
     check_cmd: python3 -m pytest -q scripts/test_skill_trigger_eval.py
+  - id: session-scan
+    script: skills/session-start/scripts/session_scan.py
+    helpers: [skills/session-start/SKILL.md, scripts/test_session_scan.py]
+    trigger: manual (session-start step 0 runs it)
+    reads: [the repo's git metadata, STATE files and working tree (read-only); scripts/state/state_paths.py, state_manager.py, state_lint.py, scripts/repo_profile.py; the newest Claude Code transcript tail and plans folder; gh pr list when signed in]
+    writes: [report to the console]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 skills/session-start/scripts/session_scan.py --no-gh
+    check_cmd: python3 -m pytest -q scripts/test_session_scan.py
   - id: state-paths
     script: scripts/state/state_paths.py
     helpers: [scripts/state/README.md, scripts/state/tests/test_state_paths.py]

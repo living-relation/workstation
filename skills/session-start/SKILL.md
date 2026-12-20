@@ -9,7 +9,7 @@ description: >-
 
 **In one line:** figure out where the project really stands, change nothing, then say so in one short note.
 
-Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder. `${CLAUDE_SKILL_DIR}` is this skill's folder; if it shows unfilled, use the folder that holds this SKILL.md.
 
 ## When to use
 At the start of every chat, task or session in any project folder.
@@ -36,19 +36,22 @@ Works the same in Grok, Claude Code and Cursor. It runs when the user calls it (
 
 ## Steps
 
+### 0. Scan
+Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). It answers steps 1.4, 1.6 and 1.7, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
+
 ### 1. Read in this order (stop when you have the answer)
 1. **Router:** root `AGENTS.md`, then the nearest nested `AGENTS.md` above the folder you'll work in (closest wins). If a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` is in the repo, follow the fold-and-delete rule above before other work.
 2. **DECISIONS**, where the router's role table says. Never skipped.
 3. **SPEC**, if the repo has one (Full profile).
-4. **STATE** in the repo (decision 2026-11-22): `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` gives the state folder (this worktree's root). On main: `STATE.md`. On a branch or worktree: `STATE-<slug>.md` (fall back to `STATE.md` if it doesn't exist yet). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
+4. **STATE** in the repo (decision 2026-11-22): the file the scan names (main: `STATE.md`; a branch or worktree: `STATE-<slug>.md`, else `STATE.md`). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
 5. Every other doc the router names as source of truth, read in full; `README.md`; `.cursor/rules/*.mdc` with `alwaysApply: true`. List each in the note with its last-changed date. Any named doc you couldn't read, or read only partly, goes in the note as a gap.
-6. **List every branch's `STATE-<slug>.md`** with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show` (pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed ones from each worktree). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`state_manager.py verify` flags it): archive the state file in a PR, on a yes.
+6. **Every branch's `STATE-<slug>.md`**: the scan lists them (read one in full with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show`). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`verify` flags it): archive the state file in a PR, on a yes.
 
 Skip: `node_modules`, build output, caches, archive/`old` folders, other worktrees' copies, other modules' agent files.
 
 **Orientation cost.** Count auto-loaded files (`AGENTS.md`, rules with no `paths:`, the first 200 lines of the memory index) and every "read X" step in read-first lists. Flag any that load lookup-only content.
 
-7. **Branch mode:** `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py branch-mode --repo <state folder>`. Work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. Then `repo_profile.py cleanup --repo <state folder>`: exit 2 means no branch clean-up options yet; add them (`--default`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. Then `repo_profile.py autopilot --repo <state folder>`: exit 2 means the repo has no autopilot block yet; add the shipped default (`--default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
+7. **Branch mode** (the scan's `branch-mode` line): work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. `cleanup` exit 2: add the branch clean-up options (`${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py cleanup --default --repo <state folder>`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. `autopilot` exit 2: add the shipped default (`repo_profile.py autopilot --default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
 
 ### 1b. Confirm in 3 lines
 Before anything else, print:
@@ -59,28 +62,10 @@ Next: <Next Single Step>
 ```
 
 ### 2. Did the last session stop early?
-Check each sign. Any one = **"last session stopped early"**.
-
-| Sign | How to check |
-|---|---|
-| A lock is still held | lock files inside this repo; say which repo/holder holds it |
-| Outputs newer than STATE | files changed after the STATE file's `Updated:` date (`git status`, file times) |
-| Last transcript entry isn't a final reply | last entry of the newest session file is a tool call, tool result or plan, not an answer |
-| Sure usage-limit stop | last entry has `"model":"<synthetic>"` **and** text like "hit your … limit" |
-| Unapproved plan | a plan in `~/.claude/plans/` newer than STATE that names this repo's path or name; ignore others |
-| STATE fails the lint | `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_lint.py --repo <dir>` exits 2 |
-
-Session files: Claude Code keeps them under `~/.claude/projects/<project>/*.jsonl`. Read only the last few lines of each.
+Any one sign the scan lists = **"last session stopped early"** (a held lock: say which repo/holder holds it; plans that do not name this repo are ignored). A usage-limit stop is sure only with `"model":"<synthetic>"` **and** limit text. Check a "not checked" sign by hand; read only the last few lines of a transcript.
 
 ### 3. Health check: run git-checker, then GitHub
-Run the **git-checker** skill on this project (read-only; `git fetch --prune` only), with its optional Generated-outputs and Deployed-copies checks if the repo lists them. Keep its verdict and any `STALE-OUTPUT` lines for step 8. Then (read-only):
-```bash
-gh pr list --author @me --state open      # open PRs
-git worktree list                         # extra checkouts
-git branch --no-merged main               # unmerged local branches
-git branch -r --no-merged origin/main     # unmerged remote branches
-```
-Note where live work actually is (it may be on a branch, not `main`). If `gh` isn't signed in, say so and skip; don't start a sign-in.
+Run the **git-checker** skill on this project (read-only; `git fetch --prune` only), with its optional Generated-outputs and Deployed-copies checks if the repo lists them. Keep its verdict and any `STALE-OUTPUT` lines for step 8. The scan's Git part gives worktrees, branches not merged into the default branch (local and remote) and my open PRs. Note where live work actually is (it may be on a branch, not `main`). If `gh` isn't signed in, say so and skip; don't start a sign-in.
 
 ### 4. Look for promised reports that don't exist
 If a task card, plan or STATE says "will write a report/note at the end", check the file exists. If not, flag it: **"promised, never written: …"**.

@@ -128,6 +128,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
 | `skills/git-checker/template_drift.py` | Template drift: compare a repo's copies of the workstation template files with this clone's versions. |
 | `skills/iterative-cleaning/refcheck.py` | Stale-reference check for prose docs in a git repo (stdlib only). |
+| `skills/session-start/scripts/session_scan.py` | Session-start scan: the fixed, read-only checks of the session-start skill in one run. Stdlib only. |
 
 ## workstation
 
