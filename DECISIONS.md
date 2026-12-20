@@ -952,3 +952,9 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a bypass switch for the guard; allowing a repo with no remote (a real repo before its first push would lose the guard; D-2026-12-18-throwaway-repos); GitHub's auto_init README (it makes a commit, so the template would need a PR into a bare repo).
 - **Extends:** D-2026-12-02-git-safety-guard, D-2026-12-18-throwaway-repos.
 - **Reopen if:** an agent seeds main in a repo that already had work, or a new repo needs a different starter layout.
+
+## D-2026-12-20-new-repo-checks: new repos also get the secret scan and the no-CLAUDE.md check
+- **Why:** PR 207 gave new repos only the two state gates. Owner, 2026-12-20 (via the project coordinator): the full template is wanted, universal.
+- **Decision:** new_repo.py also copies `no-claude-md.yml` with `check_no_claude_md.py`, its test and `.python-version`, and a new `secret-scan.yml` (skills/git-checker/hooks; runs the sha256-pinned gitleaks from `fetch-gitleaks.sh` on a PR's new commits or the pushed commits on main) with `run-gitleaks.sh`, `.gitleaks.toml` and `.gitleaks-version`; `.tools/` is git-ignored. state-init offers the same copies to repos with CI. All of them join the template-drift list, so TEMPLATE-ID changes.
+- **Extends:** D-2026-12-19-new-repo-path, D-2026-12-15-hook-pack-gitleaks.
+- **Reopen if:** the gitleaks download in CI is blocked or too slow for small repos.

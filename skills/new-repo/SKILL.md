@@ -15,7 +15,7 @@ The Full state-init profile, ready so that state-init run afterwards reports eve
 - `.claude/rules/00-state-protocol.md` and its generated Cursor copy in `.cursor/rules/`.
 - `STATE.md`, `BACKLOG.md`, `archives/` (Objective = the one-line description).
 - `repo-profile.json`: stores, branch mode with the clean-up options, the default `autopilot` block, and the `template_id` stamp.
-- `.gitignore` with `TASK.md`; the `state-files-gate` and `state-fresh` CI gates in `.github/`.
+- `.gitignore` with `TASK.md` and `.tools/`; the `state-files-gate`, `state-fresh`, `secret-scan` (pinned gitleaks) and `no-claude-md` CI checks in `.github/` with their scripts.
 - `README.md` front page for users (templates/new-repo/README.md): banner picture (`docs/images/hero.svg`, swap for a screenshot later), CI badges, quick start, features table, how to use it, file layout table, tests, links to SPEC, DECISIONS and GLOSSARY; `docs/` for longer guides.
 - The clone's git points at the hook pack (`core.hooksPath` = `<workstation>/hooks/git`), so the starter commit already runs the state lint and secret scan.
 

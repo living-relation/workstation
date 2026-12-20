@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/state-files-gate.yml"><img alt="State files check" src="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/state-files-gate.yml/badge.svg"></a>
   <a href="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/state-fresh.yml"><img alt="State fresh check" src="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/state-fresh.yml/badge.svg"></a>
+  <a href="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/secret-scan.yml"><img alt="Secret scan" src="https://github.com/{{OWNER}}/{{NAME}}/actions/workflows/secret-scan.yml/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -57,6 +58,7 @@ _Write the everyday steps here, in plain words, one short step per line._
 | `DECISIONS.md` | Why things are the way they are. |
 | `GLOSSARY.md` | The words this project uses, in plain language. |
 | `docs/` | Longer guides and pictures. |
+| `.github/`, `scripts/` | The automatic checks that run on every pull request. |
 | `AGENTS.md`, `.claude/`, `.cursor/` | Instructions for AI helpers. |
 | `STATE.md`, `BACKLOG.md`, `archives/` | Where work stands, what is next, and past work. |
 | `repo-profile.json` | Settings for this repo's AI helpers. |
@@ -67,6 +69,8 @@ _Write the everyday steps here, in plain words, one short step per line._
 |---|---|---|
 | State files | `bash .github/state-files-gate.sh HEAD` | Yes, on every pull request |
 | State fresh | `bash .github/state-fresh.sh origin/{{DEFAULT_BRANCH}} HEAD` | Yes, on every pull request |
+| Secret scan | `sh scripts/fetch-gitleaks.sh`, then `sh scripts/run-gitleaks.sh` (staged changes) | Yes, on every pull request |
+| No CLAUDE.md | `python3 scripts/check_no_claude_md.py` | Yes, on every pull request |
 | _Project tests_ | _Add the command once there are tests._ | _Not yet_ |
 
 ## Learn more
