@@ -110,7 +110,7 @@ esac
 reason='PowerShell is not on PATH (powershell and pwsh both missing) and Python is missing'
 for py_name in python3 python; do
   if command -v "$py_name" >/dev/null 2>&1; then
-    if printf '%s\n' "$input" | "$py_name" "$here/rules_fallback.py" "$name"; then
+    if printf '%s\n' "$input" | "$py_name" "$here/rules_fallback.py" "$name" "$@"; then
       exit 0
     fi
     reason='PowerShell is not on PATH (powershell and pwsh both missing) and the Python fallback failed'

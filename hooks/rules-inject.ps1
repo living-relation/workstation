@@ -1,10 +1,11 @@
 # SessionStart hook. Prints the workstation memory-store rules, the question-format rule (questions.md), the
-# plugin-problems rule (plugin-problems.md: report, don't fix), the PR-watch rule (pr-watch.md) and the plain-reporting
-# rule (plain-reporting.md) from this
+# plugin-problems rule (plugin-problems.md: report, don't fix), the PR-watch rule (pr-watch.md), the plain-reporting
+# rule (plain-reporting.md) and the merge-list rule (pr-merges.md) from this
 # plugin's memory\templates, so they load from the workstation-core plugin instead of text appended to
 # ~\.claude\CLAUDE.md or ~\.cursor\rules\*.mdc (owner decision 2026-11-22, E3).
-# Claude Code: claude-global-memory-section.md + questions.md + plugin-problems.md + pr-watch.md + plain-reporting.md as plain text on stdout.
-# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md + pr-watch.md + plain-reporting.md as one
+# Claude Code: claude-global-memory-section.md + questions.md + plugin-problems.md (part 1) and pr-watch.md +
+# plain-reporting.md + pr-merges.md (part 2) as plain text on stdout.
+# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md + pr-watch.md + plain-reporting.md + pr-merges.md as one
 # {"additional_context": ...} line.
 # A part is skipped when the user's own rule file already has that marked block (older installs appended
 # it), so nothing is loaded twice. Placeholders are filled from the projects root saved by install.ps1
@@ -15,6 +16,11 @@
 # gets the same instruction in additional_context (it cannot show a user message). The agent is told
 # to open its reply with "WORKSTATION RULES NOT LOADED: <reason>". Never writes anything.
 # Tests set WORKSTATION_INJECT_FAIL to force that path.
+# -Part 1 / -Part 2 (Claude Code, D-2026-12-20-merge-list): Claude Code caps each hook's output at 10,000 characters
+# and shows only a preview of the rest, so hooks.json runs this hook twice and each run prints half the rules:
+# part 1 = memory store, questions, plugin problems; part 2 = PR watching, plain reporting, PRs waiting for the
+# owner's merge. No -Part (Cursor, tests) prints all of them.
+param([int]$Part = 0)
 . (Join-Path $PSScriptRoot 'state-common.ps1')
 
 function Get-RulesProjectsRoot {
@@ -54,7 +60,7 @@ function Test-FileHasMarker {
 }
 
 function Format-RulesInjection {
-  param([string]$TemplatesDir, [string]$ProjectsRoot, [string]$UserHome, [bool]$Cursor)
+  param([string]$TemplatesDir, [string]$ProjectsRoot, [string]$UserHome, [bool]$Cursor, [int]$Part = 0)
   $map = [ordered]@{
     '{{USERPROFILE_FWD}}'    = ($UserHome -replace '\\', '/')
     '{{USERPROFILE}}'        = $UserHome
@@ -71,7 +77,10 @@ function Format-RulesInjection {
     $own = @((Join-Path $cfgDir 'CLAUDE.md'))
   }
   $parts = New-Object 'System.Collections.Generic.List[string]'
-  foreach ($pair in @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'), @('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'))) {
+  $part1 = @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'))
+  $part2 = @(@('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'), @('pr-merges.md', 'pr-merges'))
+  $pairs = if ($Part -eq 1) { $part1 } elseif ($Part -eq 2) { $part2 } else { $part1 + $part2 }
+  foreach ($pair in $pairs) {
     if (Test-FileHasMarker $own $pair[1]) { continue }
     $path = Join-Path $TemplatesDir $pair[0]
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
@@ -81,7 +90,9 @@ function Format-RulesInjection {
     [void]$parts.Add(($block -replace "`r`n", "`n"))
   }
   if (-not $parts.Count) { return $null }
-  $head = 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching and plain reporting). They apply to this session.'
+  $head = if ($Part -eq 1) { 'rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). They apply to this session.' }
+    elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the owner''s merge). They apply to this session.' }
+    else { 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, plain reporting, PRs waiting for the owner''s merge). They apply to this session.' }
   return (($head, ($parts -join "`n`n")) -join "`n")
 }
 
@@ -96,7 +107,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     if (-not $root) { exit 0 }
     $templates = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'memory') 'templates'
     $cursor = [bool](Test-CursorHook $hookIn)
-    $text = Format-RulesInjection -TemplatesDir $templates -ProjectsRoot $root -UserHome (Get-RulesHome) -Cursor $cursor
+    $text = Format-RulesInjection -TemplatesDir $templates -ProjectsRoot $root -UserHome (Get-RulesHome) -Cursor $cursor -Part $(if ($cursor) { 0 } else { $Part })
     if (-not $text) { exit 0 }
     if ($cursor) { [Console]::Out.WriteLine((@{ additional_context = $text } | ConvertTo-Json -Compress)) }
     else { [Console]::Out.WriteLine($text) }
