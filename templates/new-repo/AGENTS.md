@@ -30,6 +30,8 @@ No HANDOFF or handoffs/ files; STATE-<slug>.md is the handoff.
 ## Commands
 - State check: `bash .github/state-files-gate.sh HEAD`
 - State fresh check: `bash .github/state-fresh.sh origin/{{DEFAULT_BRANCH}} HEAD`
+- Secret scan: `sh scripts/fetch-gitleaks.sh`, then `sh scripts/run-gitleaks.sh` (CI: `secret-scan`)
+- No CLAUDE.md files: `python3 scripts/check_no_claude_md.py` (CI: `no-claude-md`)
 - Project tests: none yet. Add them here and in `repo-profile.json` (`autopilot.test`) when they exist.
 
 ## Working rules

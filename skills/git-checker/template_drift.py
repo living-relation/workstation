@@ -23,12 +23,15 @@ TEMPLATES = [
     (HOOKS / "state-files-gate.yml", [".github/workflows/state-files-gate.yml"]),
     (HOOKS / "state-fresh.sh", [".github/state-fresh.sh"]),
     (HOOKS / "state-fresh.yml", [".github/workflows/state-fresh.yml"]),
+    (HOOKS / "secret-scan.yml", [".github/workflows/secret-scan.yml"]),
     (HOOKS / "registry-check.py", [".github/registry-check.py", "scripts/registry-check.py"]),
     (WS / "scripts" / "check_no_claude_md.py", ["scripts/check_no_claude_md.py"]),
     (WS / ".github" / "workflows" / "no-claude-md.yml", [".github/workflows/no-claude-md.yml"]),
     (WS / "scripts" / "fetch-gitleaks.sh", ["scripts/fetch-gitleaks.sh"]),
     (WS / "scripts" / "run-gitleaks.sh", ["scripts/run-gitleaks.sh"]),
     (WS / ".gitleaks.toml", [".gitleaks.toml"]),
+    (WS / ".gitleaks-version", [".gitleaks-version"]),
+    (WS / "scripts" / "test_check_no_claude_md.py", ["scripts/test_check_no_claude_md.py"]),
     (WS / ".claude" / "rules" / "00-state-protocol.md", [".claude/rules/00-state-protocol.md"]),
 ]
 

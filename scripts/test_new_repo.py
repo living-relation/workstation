@@ -53,6 +53,11 @@ def test_new_repo_has_every_role_and_one_starter_commit(tmp_path):
     drift = subprocess.run([sys.executable, str(ROOT / "skills" / "git-checker" / "template_drift.py"), str(repo)],
                            capture_output=True, text=True).stdout
     assert "DIFFERS" not in drift
+    for name in ("secret-scan.yml", "no-claude-md.yml", "fetch-gitleaks.sh", "check_no_claude_md.py", ".gitleaks.toml"):
+        assert "SAME" in next(line for line in drift.splitlines() if name in line), name
+    assert ".tools/" in (repo / ".gitignore").read_text(encoding="utf-8").split()
+    # The copied no-CLAUDE.md check passes in the new repo.
+    assert subprocess.run([sys.executable, "scripts/check_no_claude_md.py"], cwd=repo).returncode == 0
     assert subprocess.run([sys.executable, str(SCRIPT), "check", "--repo", str(repo)]).returncode == 0
     # From here on the guard wants a branch and a pull request for main.
     subprocess.run(["git", "-C", str(repo), *ENV_ID, "switch", "-q", "main"], check=True)

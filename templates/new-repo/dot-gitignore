@@ -1,6 +1,9 @@
 # Branch checklist (workstation-core): local only
 TASK.md
 
+# Pinned gitleaks (scripts/fetch-gitleaks.sh)
+.tools/
+
 # Editors and OS
 .DS_Store
 Thumbs.db

@@ -56,9 +56,25 @@ ROLES = [
     (".gitignore with TASK.md", [".gitignore"]),
     ("State files gate", [".github/state-files-gate.sh", ".github/workflows/state-files-gate.yml"]),
     ("State fresh gate", [".github/state-fresh.sh", ".github/workflows/state-fresh.yml"]),
+    ("No-CLAUDE.md check", [".github/workflows/no-claude-md.yml", "scripts/check_no_claude_md.py",
+                            "scripts/test_check_no_claude_md.py", ".python-version"]),
+    ("Secret scan", [".github/workflows/secret-scan.yml", "scripts/fetch-gitleaks.sh", "scripts/run-gitleaks.sh",
+                     ".gitleaks.toml", ".gitleaks-version"]),
 ]
 GATE_FILES = [("state-files-gate.sh", ".github"), ("state-files-gate.yml", ".github/workflows"),
-              ("state-fresh.sh", ".github"), ("state-fresh.yml", ".github/workflows")]
+              ("state-fresh.sh", ".github"), ("state-fresh.yml", ".github/workflows"),
+              ("secret-scan.yml", ".github/workflows")]
+# Copied as is from the plugin (source, path in the new repo): the no-CLAUDE.md check and the secret scan.
+PLAIN_COPIES = [
+    (WS / ".github" / "workflows" / "no-claude-md.yml", ".github/workflows/no-claude-md.yml"),
+    (WS / "scripts" / "check_no_claude_md.py", "scripts/check_no_claude_md.py"),
+    (WS / "scripts" / "test_check_no_claude_md.py", "scripts/test_check_no_claude_md.py"),
+    (WS / ".python-version", ".python-version"),
+    (WS / "scripts" / "fetch-gitleaks.sh", "scripts/fetch-gitleaks.sh"),
+    (WS / "scripts" / "run-gitleaks.sh", "scripts/run-gitleaks.sh"),
+    (WS / ".gitleaks.toml", ".gitleaks.toml"),
+    (WS / ".gitleaks-version", ".gitleaks-version"),
+]
 NAME_OK = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
 
@@ -122,6 +138,9 @@ def write_starter(repo: Path, values: dict, stores: str, mode: str, base: str, i
     for name, folder in GATE_FILES:
         (repo / folder).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(GATES / name, repo / folder / name)
+    for src, rel in PLAIN_COPIES:
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, repo / rel)
     py(STATE_TOOLS / "state_manager.py", "init", "--repo", str(repo))
     state = repo / "STATE.md"
     s = state.read_text(encoding="utf-8")
