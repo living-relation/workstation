@@ -204,15 +204,15 @@ def test_plan_naming_repo_newer_than_state(tmp_path):
 
 
 def test_windows_paths_map_to_the_same_project_folder(tmp_path):
-    names = session_scan.project_dir_names(["C:\\Users\\a\\repo", "C:/Users/a/repo", "c:/Users/a/repo/"])
-    assert names == {"c--users-a-repo"}
+    names = session_scan.project_dir_names(["C:\\work\\a\\repo", "C:/work/a/repo", "c:/work/a/repo/"])
+    assert names == {"c--work-a-repo"}
     home = tmp_path / "home"
-    folder = home / "projects" / "C--Users-a-repo"
+    folder = home / "projects" / "C--work-a-repo"
     folder.mkdir(parents=True)
     (folder / "s.jsonl").write_text(json.dumps(asst([{"type": "text", "text": "ok"}])) + "\n", encoding="utf-8")
     old = time.time() - 600
     os.utime(folder / "s.jsonl", (old, old))
-    r = session_scan.check_transcript(home, ["C:/Users/a/repo"], None)
+    r = session_scan.check_transcript(home, ["C:/work/a/repo"], None)
     assert r["checked"] and r["last_entry"] == "final reply"
 
 
