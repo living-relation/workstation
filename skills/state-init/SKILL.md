@@ -9,6 +9,8 @@ description: >-
 
 Hooks, CI, and `CONTRIBUTING.md` still govern. The workstation-core template is the target: `AGENTS.md` is the router, the profiles below name the role files, and live state is the repo STATE (`STATE.md`, `STATE-<slug>.md`, `BACKLOG.md`, `archives/` at the repo root; decision 2026-11-22). The store keeps notes only. An older `AGENTS.md`, `CLAUDE.md`, decision log, or state, plan, or handoff file that conflicts with that layout is migrated into it. That conflict is not a blocker and not a reason to stop. Changes in the repo go through **safe-repo-preflight** (branch, checks, PR).
 
+**New repo:** use the new-repo path (`new-repo` skill, `scripts/new_repo.py`); never hand-make main. state-init is for a repo that already has commits.
+
 ## Profiles
 | Profile | For | Repo gets | Store gets (notes only) |
 |---|---|---|---|

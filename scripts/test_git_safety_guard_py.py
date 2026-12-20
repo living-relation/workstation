@@ -200,3 +200,62 @@ def test_repo_outside_temp_is_not_a_throwaway(tmp_path, monkeypatch):
     subprocess.run(["git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
     monkeypatch.setattr(guard, "under_temp", lambda path: False)
     assert guard.find_git_safety_issue("git commit -m x", cwd=str(repo), shell="bash")[0]
+
+
+def _git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                   check=True, capture_output=True)
+
+
+def test_new_repo_starter_commit_and_first_push_of_main(tmp_path):
+    """D-2026-12-19-new-repo-path: a repo with no commit yet whose remote has no branches may make its starter
+    commit on main and push main once. Force pushes and hook skips stay denied."""
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    repo = tmp_path / "new"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    _git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(repo, "remote", "add", "origin", bare.as_posix())
+    assert not guard.throwaway_repo(str(repo))
+
+    def deny(cmd):
+        return guard.find_git_safety_issue(cmd, cwd=str(repo), shell="bash")[0]
+
+    assert not deny("git commit -m start")
+    assert deny("git commit --no-verify -m start")
+    assert deny("git commit -n -m start")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "start")
+    # The starter commit exists: the next commit on main needs a feature branch.
+    assert "make a feature branch" in deny("git commit -m second")
+    # First push of main into the empty remote.
+    assert not deny("git push -u origin main")
+    assert not deny("git push")
+    assert not deny("git push origin HEAD")
+    assert not deny("git push origin HEAD:main")
+    assert deny("git push --force -u origin main")
+    assert deny("git push --force-with-lease origin main")
+    assert deny("git push origin +main")
+    assert deny("git push --no-verify origin main")
+    assert deny("git push --all origin")
+    assert deny("git push origin feat:main")
+    _git(repo, "push", "-q", "origin", "main")
+    # The remote has main now: every later push to main is denied.
+    assert deny("git push origin main")
+    assert deny("git push")
+
+
+def test_unborn_repo_with_branches_on_the_remote_stays_denied(tmp_path):
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "init", "-q", str(seed)], check=True)
+    _git(seed, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(seed, "commit", "-q", "--allow-empty", "-m", "x")
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(seed), str(bare)], check=True)
+    repo = tmp_path / "late"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    _git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(repo, "remote", "add", "origin", bare.as_posix())
+    assert guard.find_git_safety_issue("git commit -m x", cwd=str(repo), shell="bash")[0]
+    # An unreachable remote counts as not empty.
+    _git(repo, "remote", "set-url", "origin", "https://example.invalid/r.git")
+    assert guard.find_git_safety_issue("git commit -m x", cwd=str(repo), shell="bash")[0]

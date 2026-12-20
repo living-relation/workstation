@@ -7,6 +7,8 @@ description: >-
 
 Run before every change, commit or push in any project folder (code, drawings, docs, data).
 
+**New repo:** use the new-repo path (`new-repo` skill, `scripts/new_repo.py`); never hand-make main.
+
 ## When to use
 Read and follow the repo's AGENTS.md, decisions, CONTRIBUTING.md, hooks and CI first; work on a branch in your own clone or worktree; never bypass hooks or gates; never force-push; pull ff-only only after a merge you made. Their rules and decisions still bind. A layout difference is migrated into the template, keeping every rule.
 
