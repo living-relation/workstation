@@ -36,6 +36,7 @@ These are standing rules for this project. Every new thread reads and follows th
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
 - In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (from repo-profile.json), or `Mode: not set`. One mode per repo. Only I change it.
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
+- When a PR needs me to merge it, list it in a `🔀 Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
 
 ## Handoffs

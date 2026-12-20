@@ -82,6 +82,7 @@ At 80% context, run the state-closeout skill (closeout mode). On-demand handoff:
 When working in a repo, also:
 - 🌿 Branch checked out
 - 🔀 PRs opened or merged
+- 🔀 Waiting for your merge: when a PR needs me to merge it, list it in a `🔀 Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
 - 📝 Uncommitted, untracked, or stashed changes
 - 📋 Tasks finished, and the name of the plan or doc they came from
 - 📊 Context used, if you can tell

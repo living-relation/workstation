@@ -1,0 +1,10 @@
+<!-- pr-merges:v1 -->
+## PRs waiting for the owner's merge (D-2026-12-20-merge-list)
+When a pull request needs the owner to merge it, he must never have to hunt for it. Agents merge their own PRs when they may (pr-watch rule); this list is for the ones they can't.
+- **Which PRs:** every PR this chat knows of that only the owner can merge: the repo's settings or rules need a person (required review, ruleset, a repo where the owner merges), the repo's trust rung says so, the agent's merge was refused or blocked, or the agent has no write access there.
+- **Where:** a section `🔀 Waiting for your merge` right under the open questions, in every reply, until each PR is merged or closed. Like open questions, earlier ones stay in the list; never drop one because it was shown before.
+- **Merge order:** list them in the order to merge, one line each, starting `- **Merge 1:**`, `- **Merge 2:**` ... A PR goes before any PR that builds on it (a PR whose base branch is another PR's branch, a feature PR into an integration branch before that branch's PR to main, a PR another repo's PR needs). Otherwise oldest first.
+- **Line shape:** `- **Merge 1:** [<repo> #<n>](<url>) <what it does, plain words> · live: <open, checks passed, no conflicts> (checked <time>)`. When order needs a reason, add it in a few words (`after Merge 1: built on it`).
+- **Live check first, every time:** right before each reply, read each PR's live state on GitHub (`gh api repos/<owner>/<repo>/pulls/<n>`: state, merged, mergeable_state; and the check runs on its head commit), never from memory or an earlier reply. Merged or closed: say so once in that reply, then leave it out. Checks failing, still running or never started, or a merge conflict: say it on the line and fix it if the PR is yours; it is not ready for the owner until every check has passed. Can't read GitHub from here: say `live: not checked (<why>)` rather than guess.
+- **Nothing waiting:** leave the section out. Don't list PRs the agent will merge itself.
+<!-- /pr-merges:v1 -->

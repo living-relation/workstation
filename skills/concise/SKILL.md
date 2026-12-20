@@ -20,7 +20,7 @@ A plain "be concise" or "shorter" about one answer applies to that reply only; i
 - The reply shape applies to chat replies only, not to files, code, commits or documents being written. The work habits below apply to the work itself.
 
 ## Reply shape (every reply while on)
-One reply per turn, sent only once the information is in hand: never several replies in a row. Use these four bold headers, in this order, each a short bulleted list; leave out a section that has nothing:
+One reply per turn, sent only once the information is in hand: never several replies in a row. Use these four bold headers, in this order (plus the merge list after Open when a PR waits for the owner), each a short bulleted list; leave out a section that has nothing:
 
 - **Done**: what finished. Group related items into one bullet with a bold lead label (e.g. `- **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84)`). PR numbers in parentheses after the item they belong to. Last bullet: one repo-tidiness line when it applies (e.g. `- Clean: main d0717f4, no open PRs / branches / worktrees`).
 - **Found**: facts or problems discovered that matter to a decision, one line each. Flag a real risk with ⚠️.
@@ -29,6 +29,7 @@ One reply per turn, sent only once the information is in hand: never several rep
   `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
   - IDs, choices and the ⭐ follow the question rule (`memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <docs you read> - no answer`.
+- **🔀 Waiting for your merge**: right after Open, every PR only the owner can merge, in merge order, repeated every reply until merged or closed, each line read live from GitHub first (`memory/templates/pr-merges.md`, injected each session start, D-2026-12-20-merge-list). Shape: `- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`.
 
 Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
 

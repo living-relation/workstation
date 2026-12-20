@@ -9,7 +9,8 @@ Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-glob
 `claude-shared-memory.mdc` without its front matter), the question rule (`questions.md`) and the plugin-problems rule
 (`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report) and the PR-watch rule
 (`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch) and the plain-reporting rule
-(`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting)
+(`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting) and the merge-list rule
+(`pr-merges.md`, PRs waiting for the owner's merge listed under the open questions, D-2026-12-20-merge-list)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
 (`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there

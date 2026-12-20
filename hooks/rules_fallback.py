@@ -7,7 +7,8 @@ and only on SessionStart or SubagentStart:
 
 It prints the same text as the PowerShell hook of that name, built from the same sources:
 - rules-inject: the marked blocks in memory/templates (claude-global-memory-section.md,
-  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md).
+  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md); with
+  `-Part 1` or `-Part 2` (passed on by run-ps.sh) only that half, as rules-inject.ps1 -Part does.
   A block is skipped when ~/.claude/CLAUDE.md already has it. Placeholders come from
   WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither (a cloud
   session), they stay as labels such as <Projects>, so the rules still load.
@@ -87,7 +88,20 @@ def _file_has_marker(path, name):
         return False
 
 
-def rules_text(templates=TEMPLATES, projects_root=None, user_home=None):
+PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"),
+         ("plugin-problems.md", "plugin-problems"))
+PART2 = (("pr-watch.md", "pr-watch"), ("plain-reporting.md", "plain-reporting"), ("pr-merges.md", "pr-merges"))
+HEADS = {
+    0: "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, "
+       "plain reporting, PRs waiting for the owner's merge). They apply to this session.",
+    1: "rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). "
+       "They apply to this session.",
+    2: "rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the "
+       "owner's merge). They apply to this session.",
+}
+
+
+def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0):
     if user_home is None:
         user_home = _user_home()
     if projects_root:
@@ -108,9 +122,8 @@ def rules_text(templates=TEMPLATES, projects_root=None, user_home=None):
         }
     own = Path(user_home) / ".claude" / "CLAUDE.md"
     parts = []
-    for file_name, marker in (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"),
-                              ("plugin-problems.md", "plugin-problems"), ("pr-watch.md", "pr-watch"),
-                              ("plain-reporting.md", "plain-reporting")):
+    pairs = PART1 if part == 1 else PART2 if part == 2 else PART1 + PART2
+    for file_name, marker in pairs:
         if _file_has_marker(own, marker):
             continue
         path = Path(templates) / file_name
@@ -124,7 +137,7 @@ def rules_text(templates=TEMPLATES, projects_root=None, user_home=None):
         parts.append(block.replace("\r\n", "\n"))
     if not parts:
         return None
-    head = "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching and plain reporting). They apply to this session."
+    head = HEADS.get(part, HEADS[0])
     if not projects_root:
         head += " No projects root on this machine (cloud session): <Projects> stands for the owner's projects folder."
     return head + "\n" + "\n\n".join(parts)
@@ -202,14 +215,17 @@ def state_text(payload):
 
 
 def main(argv):
-    if len(argv) != 2:
+    part = 0
+    if len(argv) == 4 and argv[2].lower() == "-part" and argv[3] in ("1", "2"):
+        part = int(argv[3])
+    elif len(argv) != 2:
         return 3
     name = argv[1]
     payload = _read_payload()
     if os.environ.get("WORKSTATION_INJECT_FAIL"):
         return 3
     if name == "rules-inject":
-        out = rules_text(projects_root=_projects_root())
+        out = rules_text(projects_root=_projects_root(), part=part)
     elif name == "subagent-rules":
         out = json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart",
                                                  "additionalContext": subagent_text()}})
