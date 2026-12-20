@@ -1,7 +1,8 @@
 ---
 name: deliverable-lock
 description: >-
-  Use when a deliverable (model export, drawing, table) is finished and its checks pass: lock its hashes in VERIFIED.lock and record Last_Verified_SHA in STATE. Unlock only on the owner's explicit word.
+  Use when a deliverable (model export, drawing, table) is finished and its checks pass, to lock it against
+  silent changes: record its file hashes and the last good commit. Unlock only on the owner's explicit word.
 ---
 # Deliverable lock
 

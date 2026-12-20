@@ -1,7 +1,9 @@
 ---
 name: state-closeout
 description: >-
-  Use when context nears 80%, on a pivot, blocker, milestone or PR: tag live notes, move each to its home, rewrite STATE to 30 lines. Mode handoff prints a paste-ready resume block.
+  Use when context nears 80%, on a pivot, blocker, milestone or PR, or the user says "save where we are": tag
+  live notes, move each to its home, rewrite STATE to 30 lines. Handoff mode prints a paste-ready resume block
+  for a new chat. Not the PR wrap-up (pr-closeout).
 ---
 # State closeout
 

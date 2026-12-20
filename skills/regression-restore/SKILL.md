@@ -1,7 +1,8 @@
 ---
 name: regression-restore
 description: >-
-  Use when a check or VERIFIED.lock shows a deliverable that passed before is now broken: stop, restore only the broken paths from Last_Verified_SHA, add a one-line Never-do rule, update STATE.
+  Use when a check or the deliverable lock shows a deliverable that passed before is now broken: stop, restore
+  only the broken files from the last good commit, add a one-line Never-do rule, update STATE.
 ---
 # Regression restore
 

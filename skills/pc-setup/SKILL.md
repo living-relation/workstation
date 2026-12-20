@@ -1,6 +1,9 @@
 ---
 name: pc-setup
-description: Use when the user asks to set up this PC (or a new PC) for workstation-core, or a "PC setup is behind" notice says to re-run it: dry run, ask which parts, then install. No clone needed.
+description: >-
+  Use when the user asks to set up this PC or a new PC for workstation-core, or to install or repair its
+  shortcuts, memory folders or Cursor copy, or a "PC setup is behind" notice says to re-run it. Covers this
+  plugin's rules and hooks, not app or CAD setup. Dry run, ask which parts, then install. No clone needed.
 ---
 # PC setup
 

@@ -1,7 +1,9 @@
 ---
 name: state-init
 description: >-
-  Use when a repo has no state setup yet, work starts in a router-only repo, or older agent docs conflict with the template: adds the router role table, DECISIONS, rules and SPEC, plus STATE, BACKLOG, archives, and repo-profile.json (with the default autopilot block). Shows the plan before any overwrite.
+  Use when a repo has no state setup yet, work starts in a repo with only an agent guide, or older agent docs
+  conflict with the template: adds the role table, decisions, rules and spec, plus STATE, BACKLOG, archives and
+  the repo profile (with default autopilot settings). Shows the plan before any overwrite.
 ---
 # State init
 

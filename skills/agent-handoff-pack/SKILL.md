@@ -1,7 +1,8 @@
 ---
 name: agent-handoff-pack
 description: >-
-  Use when handing a job to another session, or when context is near 80%: forwards to state-closeout handoff mode. The old name stays so existing hooks and prompts keep working.
+  Use only when a prompt asks for agent-handoff-pack by name: it is the old name of state-closeout handoff mode
+  and forwards there.
 ---
 # agent-handoff-pack (forward)
 

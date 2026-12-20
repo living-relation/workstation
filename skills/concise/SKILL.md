@@ -1,6 +1,10 @@
 ---
 name: "concise"
-description: "Use when the user asks for short, plain answers or turns on concise mode: simple words, scannable summaries with Done / Found / Next / Open headers, no filler, one screen max, plus the work-habit principles (prove it works, smallest change, model the domain). On once per session until turned off; new chats start off unless the project prefers it on."
+description: >-
+  Use when the user asks for short, plain answers or turns on concise mode ("keep it short", "less jargon",
+  "tl;dr"): simple words, Done / Found / Next / Open summaries, one screen max, plus the work habits (prove it
+  works, smallest change). On for the session until turned off; new chats start off unless the project prefers
+  it on.
 ---
 
 # Concise
