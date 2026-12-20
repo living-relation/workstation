@@ -26,7 +26,7 @@ def test_split_is_stable_and_has_both_sides():
 def test_skill_called_matches_plain_and_plugin_names_only():
     assert ste.skill_called(event("doctor"), "doctor")
     assert ste.skill_called("noise\n" + event("workstation-core:doctor"), "doctor")
-    assert not ste.skill_called(event("workstation-core:cad-doctor"), "doctor")
+    assert not ste.skill_called(event("workstation-core:other-doctor"), "doctor")
     assert not ste.skill_called(json.dumps({"type": "result", "result": "doctor"}), "doctor")
 
 
