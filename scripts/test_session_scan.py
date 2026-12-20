@@ -95,6 +95,19 @@ def test_clean_repo_has_no_signs(tmp_path):
     assert r["git"]["open_prs"] == {"checked": False, "why": "skipped (--no-gh)"}
 
 
+def test_merge_commit_after_state_is_not_a_sign(tmp_path):
+    # A PR's last commit rewrites STATE.md; the merge commit that lands it on main comes after it.
+    repo = make_repo(tmp_path)
+    git(repo, "checkout", "-q", "-b", "feat/y")
+    (repo / "STATE.md").write_text((repo / "STATE.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    git(repo, "commit", "-q", "-am", "rewrite trunk state")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--no-ff", "-m", "Merge feat/y", "feat/y")
+    r = scan(repo, tmp_path / "home")
+    assert r["stop"]["newer_than_state"]["commits_after_state"]["items"] == []
+    assert r["signs"] == []
+
+
 def test_branch_file_and_fallback(tmp_path):
     repo = make_repo(tmp_path, branch="feat/x")
     r = scan(repo, tmp_path / "home")

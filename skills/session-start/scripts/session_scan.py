@@ -323,7 +323,7 @@ def check_newer(repo: Path, since: float | None, since_what: str, state_file: st
     if state_file:
         sha = git(repo, "log", "-1", "--format=%H", "--", state_file)
         if sha and sha.strip():
-            log_out = git(repo, "log", "--format=%h %s", "%s..HEAD" % sha.strip()) or ""
+            log_out = git(repo, "log", "--no-merges", "--format=%h %s", "%s..HEAD" % sha.strip()) or ""
             commits = [ln for ln in log_out.splitlines() if ln.strip()]
     res["commits_after_state"] = cap(commits, limit)
     return res
