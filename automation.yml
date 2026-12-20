@@ -146,7 +146,7 @@ automations:
     helpers: [scripts/test_new_repo.py, templates/new-repo/, skills/new-repo/SKILL.md, hooks/git-safety-guard.ps1, hooks/git_safety_guard.py]
     trigger: manual (new-repo skill)
     reads: [templates/new-repo/, skills/git-checker/hooks state gates, .claude/rules/00-state-protocol.md, TEMPLATE-ID]
-    writes: [a new GitHub repo (private unless the owner said public), its first clone, one starter commit on main]
+    writes: [a new GitHub repo (private or public as the owner chose; no default), its first clone, one starter commit on main]
     committed: no
     auto_commit: false
     enabled: true
@@ -536,6 +536,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_plugin_autoupdate.py
+  - id: plugin-update-announce
+    script: hooks/plugin-update-announce.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, memory/templates/plain-reporting.md, scripts/test_plugin_update_announce.py]
+    trigger: agent-hook:SessionStart (startup, resume) and UserPromptSubmit (Claude hooks/hooks.json via hooks/run-py.sh); agent-hook:sessionStart (Cursor hooks/cursor-hooks.json)
+    reads: ["the running plugin copy: synced manifest.json counter, .source-commit, installed_plugins.json install commit or git HEAD, plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md, CHANGELOG.md"]
+    writes: ["<Claude config>/plugin-update-seen/<session id>.workstation-core.json (removes its own files older than 14 days)", "one chat line through additionalContext when the plugin changed in this session"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_plugin_update_announce.py
   - id: branch-sweep
     script: hooks/branch-sweep.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, scripts/test_branch_sweep.py]
@@ -560,12 +570,22 @@ automations:
     script: scripts/doctor.py
     helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]
     trigger: manual
-    reads: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json, the repo's repo-profile.json and template copies, the PC setup stamp, paste-ack.json, git ls-remote of the plugin repo, state_lint]
+    reads: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json, the repo's repo-profile.json and template copies, the PC setup stamp, paste-ack.json, git ls-remote of the plugin repo, state_lint, automode_entries.py check]
     writes: [nothing]
     committed: no
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/doctor.py
+  - id: automode-entries
+    script: scripts/automode_entries.py
+    helpers: [templates/automode-entries.json, skills/pc-setup/SKILL.md, scripts/test_automode_entries.py]
+    trigger: manual (pc-setup skill optional step; apply only on the owner's yes)
+    reads: [templates/automode-entries.json, "~/.claude/settings.json (or CLAUDE_CONFIG_DIR)"]
+    writes: ["apply --yes only: merges the autoMode environment and allow entries into ~/.claude/settings.json, keeping $defaults and every existing entry"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_automode_entries.py
   - id: pr-base-watch
     script: .github/workflows/pr-base-watch.yml
     helpers: [skills/git-checker/hooks/pr-base-watch.yml, scripts/test_pr_ci_guard.py]

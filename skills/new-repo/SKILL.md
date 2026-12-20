@@ -1,7 +1,7 @@
 ---
 name: new-repo
 description: >-
-  Use when the owner asks to create, start or make a new repo: creates the GitHub repo (private), seeds main with the full workstation-core template and a front-page README in one starter commit, then leaves agents on a feature branch.
+  Use when the owner asks to create, start or make a new repo: asks the owner private or public, creates the GitHub repo, seeds main with the full workstation-core template and a front-page README in one starter commit, then leaves agents on a feature branch.
 ---
 # New repo
 
@@ -20,15 +20,16 @@ The Full state-init profile, ready so that state-init run afterwards reports eve
 - The clone's git points at the hook pack (`core.hooksPath` = `<workstation>/hooks/git`), so the starter commit already runs the state lint and secret scan.
 
 ## Steps
-1. **Read before asking.** Take the name and one-line description from the owner's message. Ask only for what is missing, in one round. Visibility is private: never make a repo public unless the owner said so for this repo.
-2. **Picks you make without asking (say them in one line):** branch mode `short-lived` (pass `--mode integration --integration-branch <name>` when several agents will work it at once); stores from what the repo is for (`code`, `cad`, `docs`, `harness`; default `code`); owner = the signed-in GitHub account unless the owner named an organization.
+1. **Read before asking.** Take the name and one-line description from the owner's message. Ask only for what is missing, in one round.
+   **Visibility: always ask, every new repo (D-2026-12-20-ask-visibility).** In that same round ask `- **A1 Visibility:** a) ⭐ private (only you and people you add) · b) public (anyone can see it)`, unless the owner already said private or public for this repo in this request. Never pick it yourself and never carry it over from another repo; the script refuses to run without `--visibility`.
+2. **Picks you make without asking (say them in one line):** branch mode ⭐ integration, the default (`--integration-branch` defaults to `feat/<name>`; D-2026-12-19-default-integration); pass `--mode short-lived` only when the owner says one agent works the repo; stores from what the repo is for (`code`, `cad`, `docs`, `harness`; default `code`); owner = the signed-in GitHub account unless the owner named an organization.
 3. **Create it.** On a PC:
-   `python <workstation>/scripts/new_repo.py create --owner <owner> --name <name> --description "<one line>"`
-   In a cloud session git reaches only attached repos, so split it: run it with `--github-only`, attach the new repo to the session (`add_repo`), then run it again with `--no-github`. Add `--public` only after the owner's yes.
-4. **What happens:** it checks the remote is empty (else it stops and points at state-init), builds the starter set in `./<name>`, makes the one starter commit on `main`, pushes `main` once, and switches to the feature branch (`--branch`, default `start/first-work`). git-safety-guard allows only that commit and that push, because the repo has no commit yet and the remote has no branches; force pushes and hook skips stay blocked.
+   `python <workstation>/scripts/new_repo.py create --owner <owner> --name <name> --description "<one line>" --visibility <private|public>`
+   In a cloud session git reaches only attached repos, so split it: run it with `--github-only`, attach the new repo to the session (`add_repo`), then run it again with `--no-github`. Pass the owner's answer as `--visibility` on both runs.
+4. **What happens:** it checks the remote is empty (else it stops and points at state-init), builds the starter set in `./<name>`, makes the one starter commit on `main`, pushes `main` once, and switches to the integration branch (`feat/<name>`), or in short-lived mode to the feature branch (`--branch`, default `start/first-work`). git-safety-guard allows only that commit and that push, because the repo has no commit yet and the remote has no branches; force pushes and hook skips stay blocked.
 5. **Check it.** The script prints each role as `exists`; `python <workstation>/scripts/new_repo.py check --repo <dir>` repeats it (exit 1 if any role is missing). Fix a missing role before any other work.
-6. **Report** in plain words: the repo link, private or public, the branch the work continues on, and the next step (fill in SPEC.md and the README feature table). All later work goes branch, pull request, merge.
+6. **Report** in plain words: the repo link, private or public, the branch the work continues on, and the next step: you fill SPEC.md and the README feature table from the owner's requests, citing where each came from, and keep them current (D-2026-12-19-agents-own-repo-files; never ask the owner to edit a repo file). All later work goes branch, pull request, merge.
 
 ## Never
 - Never `git init` and commit `main` by hand, and never push a seeded `main` into a remote that already has branches.
-- Never `--no-verify`, never force-push, never make the repo public without the owner's yes.
+- Never `--no-verify`, never force-push, never create a repo before the owner chose private or public.

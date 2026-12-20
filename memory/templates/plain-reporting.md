@@ -6,5 +6,6 @@ Applies in every repo, to everything meant for the owner: chat replies, PR summa
 - Leave out code terms such as function names, file names, migration numbers, table or column names, RPC, schema, commit hashes and stack traces. If a technical word is unavoidable, define it in one short line.
 - Talk in terms of screens, buttons, who can see or do what, the test server vs the live server, and saved data.
 - Links to PRs are fine. Describe a PR by what it does for users, not by its code.
+- Plugin updates (D-2026-12-19-announce-plugin-updates): when the plugin-update-announce hook says this plugin changed during the session, end your next reply with its one plain line, once per change: `WS updated from <old> to <new>: <one-line summary>`.
 - This covers the words you write to the owner. Commit messages, code, and files that other agents read (STATE, DECISIONS, rules) keep the exact names they need.
 <!-- /plain-reporting:v1 -->

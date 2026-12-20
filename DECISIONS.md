@@ -958,3 +958,36 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** new_repo.py also copies `no-claude-md.yml` with `check_no_claude_md.py`, its test and `.python-version`, and a new `secret-scan.yml` (skills/git-checker/hooks; runs the sha256-pinned gitleaks from `fetch-gitleaks.sh` on a PR's new commits or the pushed commits on main) with `run-gitleaks.sh`, `.gitleaks.toml` and `.gitleaks-version`; `.tools/` is git-ignored. state-init offers the same copies to repos with CI. All of them join the template-drift list, so TEMPLATE-ID changes.
 - **Extends:** D-2026-12-19-new-repo-path, D-2026-12-15-hook-pack-gitleaks.
 - **Reopen if:** the gitleaks download in CI is blocked or too slow for small repos.
+
+## D-2026-12-19-default-integration: integration is the default branch mode
+- **Status:** accepted, 2026-12-19 (the owner)
+- **Source:** the owner's plugin handoff of 2026-12-19, part 2: "Default branch mode is integration: most of his work is multi-agent."
+- **Decision:** `scripts/new_repo.py create` defaults to `--mode integration` with `--integration-branch feat/<name>`; short-lived only when passed. The new-repo skill (step 2) and state-init (step 1c) put ⭐ on integration; short-lived only when the owner says one agent works the repo. `repo_profile.py branch-mode` names integration as the starred default when the mode is not chosen.
+- **Not changed:** a repo that already saved its branch mode keeps it.
+- **Reopen if:** most new repos end up worked by one agent.
+
+## D-2026-12-19-agents-own-repo-files: agents write and keep every repo file; the owner never edits one by hand
+- **Status:** accepted, 2026-12-19 (the owner)
+- **Source:** the owner's plugin handoff of 2026-12-19, part 3: "The owner never edits repo files by hand; agents write and keep SPEC, README, GLOSSARY and all template files current."
+- **Decision:** the new-repo SPEC template, state-init (SPEC line), the new-repo skill (step 6) and the new-repo STATE `[NEXT]` line say agents fill SPEC.md and the README feature table from the owner's requests, citing where each line came from, and keep them current. No WS line asks the owner to edit a repo file. Raw values (`[SOT]`) still go in only after the owner's yes.
+- **Reopen if:** the owner wants to write a file himself.
+
+## D-2026-12-19-automode-entries: PC setup offers the owner's auto mode entries, written only on his yes
+- **Status:** accepted, 2026-12-19 (the owner)
+- **Source:** the owner's plugin handoff of 2026-12-19, part 4: agents kept getting blocked by Claude Code auto mode when they merged their own PRs, though repo-profile.json autopilot trust rung 3 allows it.
+- **Fact:** auto mode reads `autoMode` only from `~/.claude/settings.json`, managed settings or `--settings`, never from a repo's `.claude/settings*.json` (code.claude.com/docs/en/auto-mode-config), so it cannot ship inside repos.
+- **Decision:** `templates/automode-entries.json` holds one environment entry (living-relation and research655 on GitHub) and two allow entries (merge an own PR there once every check on its head passed, per autopilot rung 3; delete a merged feature branch the agent made, never an integration branch or another person's). The pc-setup skill shows them as an optional step and runs `scripts/automode_entries.py apply --yes` only on the owner's yes; it keeps `"$defaults"` in each list and every existing entry and adds nothing twice. doctor reports whether they are present. Never written by an agent on its own.
+- **Reopen if:** auto mode starts reading rules from repos, or cloud environments gain a place for user auto mode rules.
+
+## D-2026-12-19-announce-plugin-updates: every plugin update is announced in the chat
+- **Status:** accepted, 2026-12-19 (the owner)
+- **Source:** the owner's plugin handoff of 2026-12-19, part 5: plugins update mid-chat with no notice (the synced folder changed from `workstation-core` to `workstation-core~g2` and a new skill appeared); every update must be announced.
+- **Decision:** `hooks/plugin-update-announce.py` runs on SessionStart (startup, resume) and UserPromptSubmit (Claude Code) and on Cursor's sessionStart. It reads the running copy's version (claude.ai synced counter, Cursor `.source-commit`, command-line install commit or git HEAD, else TEMPLATE-ID) plus a fingerprint of plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md and CHANGELOG.md, and compares it with the last one this session saw (`<Claude config>/plugin-update-seen/<session id>.workstation-core.json`, never in a repo; own files older than 14 days removed). First run only records; an unchanged version says nothing; a change tells the agent to end its next reply with one plain line, once: `WS updated from <old> to <new>: <one-line summary>`, the summary taken from the decision entries new since the old version. The line format is in the injected plain-reporting rule.
+- **Not covered:** Cursor's prompt hook cannot add context, so Cursor announces at the next chat start (compared with the last Cursor chat on that PC). If an update deletes the old folder before Claude Code reloads its hooks, that prompt's check cannot run; the next prompt or resume catches it.
+- **Reopen if:** the line shows when nothing changed, or an update goes unannounced.
+
+## D-2026-12-20-ask-visibility: every new repo asks private or public; no default
+- **Status:** accepted, 2026-12-20 (the owner)
+- **Source:** the owner, 2026-12-20: "Change private by default, to a prompt that must fire, asks for user choice."
+- **Decision:** `scripts/new_repo.py create` takes `--visibility private|public` with no default and stops (exit 2, nothing created) without it. The new-repo skill asks the owner every time, in the same round as any other missing detail, unless he already said private or public for this repo in the request. `--public` is gone. Replaces the "private by default" part of D-2026-12-19-new-repo-path.
+- **Reopen if:** the owner wants a default again.

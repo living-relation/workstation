@@ -119,6 +119,13 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
                          "and asks after each whether it was pasted (or `-Ack <names>` if already pasted on another PC or "
                          "account). Every Claude Code project and every cloud environment needs the same text."
                          % (WS / "scripts" / "paste-instructions.ps1", ",".join(st["behind"])))
+    am = WS / "scripts" / "automode_entries.py"
+    if am.is_file():  # D-2026-12-19-automode-entries: report only; written only on the owner's yes
+        r = subprocess.run([sys.executable, str(am), "check"], capture_output=True, text=True, timeout=30)
+        if r.returncode == 0:
+            rows.append(("OK", "Auto mode", "entries present in this PC's Claude settings"))
+        elif r.returncode == 1:
+            rows.append(("--", "Auto mode", r.stdout.strip() + " (optional; pc-setup offers them, owner's yes only)"))
     lint = WS / "scripts" / "state" / "state_lint.py"
     if lint.is_file() and state_paths.repo_migrated(state_paths.state_dir(repo)):
         r = subprocess.run([sys.executable, str(lint), "--repo", str(repo)], capture_output=True, text=True, timeout=60)

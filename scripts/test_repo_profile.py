@@ -164,6 +164,14 @@ class RepoProfile(unittest.TestCase):
 
 
 class BranchMode(unittest.TestCase):
+    def test_not_chosen_in_git_names_integration_default(self):
+        # D-2026-12-19-default-integration: the question stars integration.
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            proc = run("branch-mode", "--repo", tmp)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("integration is the starred default", proc.stdout)
+
     def test_not_chosen_then_integration_then_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

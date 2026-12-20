@@ -2,7 +2,7 @@
 """New-repo path: create a GitHub repo and give it the full workstation-core layout in one starter commit
 (D-2026-12-19-new-repo-path).
 
-Steps: create the GitHub repo (private unless --public), check it is empty, build the starter set in a new
+Steps: create the GitHub repo (private or public, as the owner chose), check it is empty, build the starter set in a new
 folder (templates/new-repo/ filled in with the name and description, the state rules, the CI state gates,
 STATE/BACKLOG/archives, repo-profile.json with the autopilot block and template_id stamp), point git at the
 hook pack, make the one starter commit on main, push main once, then leave the clone on a feature branch.
@@ -10,10 +10,11 @@ git-safety-guard allows that one commit and push because the repo has no commit 
 branches; everything after it goes through a branch and a pull request.
 
     python scripts/new_repo.py create --owner O --name N --description "One line" [--dir D] [--branch B]
-           [--stores code,docs] [--public] [--remote-url URL] [--no-github] [--no-push] [--no-hooks]
+           [--stores code,docs] --visibility private|public [--remote-url URL] [--no-github] [--no-push] [--no-hooks]
     python scripts/new_repo.py check --repo D     list each Full-profile role as exists / missing (exit 1 if any missing)
 
---public only after the owner said yes. --no-github skips creating the GitHub repo (it exists already, or
+--visibility has no default: ask the owner private or public for every new repo, then pass the answer
+(D-2026-12-20-ask-visibility). --no-github skips creating the GitHub repo (it exists already, or
 --remote-url names another empty remote, as in the tests). Stdlib only, plus git and (for GitHub) gh.
 """
 from __future__ import annotations
@@ -146,7 +147,8 @@ def write_starter(repo: Path, values: dict, stores: str, mode: str, base: str, i
     s = state.read_text(encoding="utf-8")
     s = s.replace("- Objective: none yet", "- Objective: " + values["DESCRIPTION"])
     s = s.replace("- [NEXT] Set the goal and first step in this file",
-                  "- [NEXT] Fill in SPEC.md (milestones and done criteria) and the README feature table")
+                  "- [NEXT] Agent: fill SPEC.md and the README feature table from the owner's requests, citing each source "
+                  "(D-2026-12-19-agents-own-repo-files)")
     s = s.replace("- Latest_ADR: none", "- Latest_ADR: D-%s-start" % values["DATE"])
     state.write_text(s, encoding="utf-8", newline="\n")
     keep = repo / "archives" / ".gitkeep"
@@ -191,15 +193,20 @@ def create(a):
         raise Stop("repo name may use letters, digits, '.', '-' and '_' only")
     if "\n" in a.description or not a.description.strip():
         raise Stop("--description must be one line")
+    if a.visibility is None:
+        raise Stop("ask the owner first: private or public? Then pass --visibility private|public "
+                   "(no default, D-2026-12-20-ask-visibility)")
     if a.mode == "integration" and not a.integration_branch:
-        raise Stop("--mode integration needs --integration-branch")
+        a.integration_branch = "feat/" + a.name  # D-2026-12-19-default-integration
+    if a.mode == "short-lived" and a.integration_branch:
+        raise Stop("--integration-branch goes with --mode integration only")
     repo = Path(a.dir or a.name).resolve()
     if repo.exists() and any(repo.iterdir()):
         raise Stop("%s is not empty; for an existing repo use state-init instead" % repo)
     url = a.remote_url or "https://github.com/%s/%s.git" % (a.owner, a.name)
     if not a.no_github and not a.remote_url:
-        url = create_github(a.owner, a.name, a.description, a.public)
-        print("created GitHub repo %s/%s (%s)" % (a.owner, a.name, "public" if a.public else "private"))
+        url = create_github(a.owner, a.name, a.description, a.visibility == "public")
+        print("created GitHub repo %s/%s (%s)" % (a.owner, a.name, a.visibility))
     if a.github_only:
         return 0
     if remote_heads(url):
@@ -240,12 +247,16 @@ def main(argv=None):
     c.add_argument("--name", required=True)
     c.add_argument("--description", required=True, help="one plain line: what it is")
     c.add_argument("--dir", help="folder for the clone (default ./<name>)")
-    c.add_argument("--branch", default="start/first-work", help="feature branch to leave the clone on")
+    c.add_argument("--branch", default="start/first-work",
+                   help="short-lived mode: feature branch to leave the clone on")
     c.add_argument("--base", default="main")
     c.add_argument("--stores", default="code", help="comma list: code,cad,docs,harness")
-    c.add_argument("--mode", choices=["short-lived", "integration"], default="short-lived")
-    c.add_argument("--integration-branch")
-    c.add_argument("--public", action="store_true", help="only after the owner said yes")
+    c.add_argument("--mode", choices=["short-lived", "integration"], default="integration",
+                   help="branch mode (default integration, D-2026-12-19-default-integration; short-lived only when "
+                        "the owner says one agent works the repo)")
+    c.add_argument("--integration-branch", help="integration mode: the long-lived branch (default feat/<name>)")
+    c.add_argument("--visibility", choices=["private", "public"],
+                   help="required, no default: ask the owner private or public first (D-2026-12-20-ask-visibility)")
     c.add_argument("--remote-url", help="use this empty remote instead of creating a GitHub repo")
     c.add_argument("--no-github", action="store_true", help="the GitHub repo exists already")
     c.add_argument("--github-only", action="store_true", help="only create the GitHub repo")
