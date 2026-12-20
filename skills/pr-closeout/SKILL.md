@@ -11,6 +11,8 @@ description: >-
 **In one line:** after a PR opens, graduate the branch's live notes to their homes and say in the PR body what moved.
 Memory gets a new preference, rule or cross-project fact only, each fact once. Then check, push and report.
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 ## When to use
 Right after a pull request is opened (the local pr-closeout hook says so when it is wired), or
 when the user says "update state and memory" / "close out" / "run pr-closeout". Runs
@@ -51,7 +53,7 @@ hygiene, and reports in a few lines. Any repo.
 3. **`State:` line.** Add one line to the PR body (`gh pr edit <n> --body-file <file>`), e.g.
    `State: STATE-<slug>.md -> 1 ADR (<id>), 1 RULE (<file>), 2 BKLG; NEXT updated` or
    `State: no change`. A router line that names another PR-body field stays. A line that puts a handoff file or a `CLAUDE.md` in the repo does not.
-4. **Memory (notes only).** Find the store with `python <workstation>/scripts/state/state_paths.py` (`notes_dir`).
+4. **Memory (notes only).** Find the store with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` (`notes_dir`).
    - **Where you run decides how you reach it.** On the PC (Claude Code, Cursor): write
      the files directly. In a cloud session or the Grok Bot: use Desktop Commander or Remote
      Control to reach the PC folder. If no route works, don't create a memory anywhere else.
@@ -67,7 +69,7 @@ hygiene, and reports in a few lines. Any repo.
 5. **Hygiene.** Run the repo's gates from `AGENTS.md` "Commands" (example: `python tools/check_all.py`),
    plus its warn-only doc checks if it has them. Report new warnings only, not old ones.
 6. **Archive the state file (last commit before merge).** When the PR is ready to merge (gates
-   green, no more work planned on it), run `python <workstation>/scripts/state/state_manager.py archive-branch`
+   green, no more work planned on it), run `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py archive-branch`
    on the branch. It runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`. Commit it
    ("Archive the state file") and push; it is the PR's last commit. The `state-files-gate` CI check
    blocks a PR that still has a top-level `STATE-*.md`. More work lands later: restore the file with
@@ -101,8 +103,8 @@ hygiene, and reports in a few lines. Any repo.
    and what changed in the app or system, not file, function or table names or commit hashes. The PR link is fine.
 
 ## Where it runs
-One skill file for every agent. The workstation-core plugin runs `context/claude/pr-closeout-nudge.ps1`
-as a PostToolUse hook in Claude Code (`hooks/hooks.json`) and Cursor (`hooks/cursor-hooks.json`).
+One skill file for every agent. The workstation-core plugin runs `${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1`
+as a PostToolUse hook in Claude Code (`${CLAUDE_PLUGIN_ROOT}/hooks/hooks.json`) and Cursor (`${CLAUDE_PLUGIN_ROOT}/hooks/cursor-hooks.json`).
 Skills get in from the workstation-core plugin in the workstation-plugins catalog (`INSTALL.md`): turned on at claude.ai
 for Claude desktop and chat (Sync automatically on, so updates arrive after merges to main), and installed with
 `claude plugin install workstation-core@workstation-plugins` for Claude Code. Do not copy skills into `~\.claude\skills` and do not upload a skill zip. Where no hook runs (Grok, cloud), the description

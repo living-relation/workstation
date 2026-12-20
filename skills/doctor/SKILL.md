@@ -9,6 +9,8 @@ description: >-
 
 **In one line:** answer "is everything current?" with one table, then offer the fix. It changes nothing by itself.
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 The layers (D-2026-12-14-two-markers):
 - **Plugin**: the workstation-core copy from claude.ai. It updates itself.
 - **Repo files**: what state-init copied into this repo (CI scripts, rules, AGENTS block). Compared by `TEMPLATE-ID`.
@@ -17,13 +19,13 @@ The layers (D-2026-12-14-two-markers):
 - **Paste texts**: the instruction texts the owner pastes by hand (account Instructions, Project instructions, Code personal instructions, cloud Setup script, Cursor User Rules). Compared by `PASTE-ID.json` against what the owner confirmed pasting on this PC (D-2026-12-17-paste-prompt). OK or BEHIND, with the file list.
 
 ## Steps
-1. Run `python <plugin>/scripts/doctor.py --repo .` (`<plugin>` = this plugin's folder; `${CLAUDE_PLUGIN_ROOT}` in hooks). Show the table as it is.
+1. Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py --repo .`. Show the table as it is.
 2. If it says "Up to date", stop.
 3. If not, offer each fix in plain words and ask once. Never apply without the user's yes:
-   - **Repo files behind:** branch, run the state-init refresh (plan first, then copy the DIFFERS files), `python <plugin>/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
-   - **Autopilot missing:** on a branch, `python <plugin>/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
+   - **Repo files behind:** branch, run the state-init refresh (plan first, then copy the DIFFERS files), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
+   - **Autopilot missing:** on a branch, `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
    - **PC setup behind:** follow the workstation-core:pc-setup skill (dry run from this plugin copy, ask which parts, then the real run). Windows PC only; in a cloud session say "run this on your PC".
-   - **Paste texts behind:** offer a) ⭐ open them now (`scripts/paste-instructions.ps1 -Only <names>` in a window the user answers; only their Enter records a paste), b) already pasted on another PC or account (`-Ack <names>`), c) later (`-Snooze`, 24 hours). Every Claude Code project and every cloud environment needs the same text.
+   - **Paste texts behind:** offer a) ⭐ open them now (`${CLAUDE_PLUGIN_ROOT}/scripts/paste-instructions.ps1 -Only <names>` in a window the user answers; only their Enter records a paste), b) already pasted on another PC or account (`-Ack <names>`), c) later (`-Snooze`, 24 hours). Every Claude Code project and every cloud environment needs the same text.
    - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; the Cursor copy refreshes itself through its own Cursor hook, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.
 

@@ -9,6 +9,8 @@ description: >-
 
 **In one line:** figure out where the project really stands, change nothing, then say so in one short note.
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 ## When to use
 Finds the project's true current state cheaply, detects whether the last session was cut off (usage limit, crash), runs git-checker and a cheap drift check, lists the repo's STATE files, reports, then asks before each follow-up (repo-cleanup, iterative-cleaning, fixes, state-closeout, PR hook install). Those follow-ups do not run on their own. Any project folder.
 
@@ -38,15 +40,15 @@ Works the same in Grok, Claude Code and Cursor. It runs when the user calls it (
 1. **Router:** root `AGENTS.md`, then the nearest nested `AGENTS.md` above the folder you'll work in (closest wins). If a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` is in the repo, follow the fold-and-delete rule above before other work.
 2. **DECISIONS**, where the router's role table says. Never skipped.
 3. **SPEC**, if the repo has one (Full profile).
-4. **STATE** in the repo (decision 2026-11-22): `python <workstation>/scripts/state/state_paths.py` gives the state folder (this worktree's root). On main: `STATE.md`. On a branch or worktree: `STATE-<slug>.md` (fall back to `STATE.md` if it doesn't exist yet). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
+4. **STATE** in the repo (decision 2026-11-22): `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` gives the state folder (this worktree's root). On main: `STATE.md`. On a branch or worktree: `STATE-<slug>.md` (fall back to `STATE.md` if it doesn't exist yet). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
 5. Every other doc the router names as source of truth, read in full; `README.md`; `.cursor/rules/*.mdc` with `alwaysApply: true`. List each in the note with its last-changed date. Any named doc you couldn't read, or read only partly, goes in the note as a gap.
-6. **List every branch's `STATE-<slug>.md`** with `python <workstation>/scripts/state/state_manager.py branches --show` (pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed ones from each worktree). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`state_manager.py verify` flags it): archive the state file in a PR, on a yes.
+6. **List every branch's `STATE-<slug>.md`** with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show` (pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed ones from each worktree). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`state_manager.py verify` flags it): archive the state file in a PR, on a yes.
 
 Skip: `node_modules`, build output, caches, archive/`old` folders, other worktrees' copies, other modules' agent files.
 
 **Orientation cost.** Count auto-loaded files (`AGENTS.md`, rules with no `paths:`, the first 200 lines of the memory index) and every "read X" step in read-first lists. Flag any that load lookup-only content.
 
-7. **Branch mode:** `python <workstation>/scripts/repo_profile.py branch-mode --repo <state folder>`. Work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. Then `repo_profile.py cleanup --repo <state folder>`: exit 2 means no branch clean-up options yet; add them (`--default`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. Then `repo_profile.py autopilot --repo <state folder>`: exit 2 means the repo has no autopilot block yet; add the shipped default (`--default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
+7. **Branch mode:** `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py branch-mode --repo <state folder>`. Work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. Then `repo_profile.py cleanup --repo <state folder>`: exit 2 means no branch clean-up options yet; add them (`--default`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. Then `repo_profile.py autopilot --repo <state folder>`: exit 2 means the repo has no autopilot block yet; add the shipped default (`--default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
 
 ### 1b. Confirm in 3 lines
 Before anything else, print:
@@ -66,7 +68,7 @@ Check each sign. Any one = **"last session stopped early"**.
 | Last transcript entry isn't a final reply | last entry of the newest session file is a tool call, tool result or plan, not an answer |
 | Sure usage-limit stop | last entry has `"model":"<synthetic>"` **and** text like "hit your … limit" |
 | Unapproved plan | a plan in `~/.claude/plans/` newer than STATE that names this repo's path or name; ignore others |
-| STATE fails the lint | `python <workstation>/scripts/state/state_lint.py --repo <dir>` exits 2 |
+| STATE fails the lint | `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_lint.py --repo <dir>` exits 2 |
 
 Session files: Claude Code keeps them under `~/.claude/projects/<project>/*.jsonl`. Read only the last few lines of each.
 
@@ -138,7 +140,7 @@ Report the findings first, then ask one question per step below, in order, each 
 ### 9. Tell the user, then start the real work
 Show the note. Then follow the user's instructions for the actual task.
 
-The docs read in step 1 are where the answers are. Before any question to the owner later in the session, look there again (and in the owner's earlier messages) for that question; `hooks/ask-guard.py lookup` helps, and the ask-guard hook holds a question they already answer (D-2026-12-18-read-before-asking).
+The docs read in step 1 are where the answers are. Before any question to the owner later in the session, look there again (and in the owner's earlier messages) for that question; `python ${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py lookup "<question>"` helps, and the ask-guard hook holds a question they already answer (D-2026-12-18-read-before-asking).
 
 ---
 

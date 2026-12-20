@@ -9,6 +9,8 @@ description: >-
 
 **In one line:** turn a messy repo into the role layout (router, DECISIONS, rules, SPEC, data, STATE, BACKLOG and archives in the repo; notes only in the store), without losing anything, and only with the user's yes.
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 ## When to use
 Extract every fact with its source and date, cluster and resolve them in context, ask the user only true conflicts and important unconfirmed facts, write one doc per type, delete the superseded docs, and land it as one PR with every fact accounted for.
 
@@ -133,7 +135,7 @@ If the approved work splits into **many independent tasks** (e.g. extracting fac
 1. **Check step 1b is done** (starting commit recorded, nothing unsaved except leave-alone items).
 2. **Dry run.** Show the user the exact list of docs written and docs deleted. Wait for yes.
 3. **Apply** on the cleanup branch (via **safe-repo-preflight**): write the step 7 docs, `git rm` the superseded sources. Rename a heading only after grepping the whole repo for links to it.
-4. **Re-check step 8** on the written docs: every kept fact appears in exactly one output doc; every deleted file is on the approved list (`git diff --name-status <start>`); `python <workstation>/scripts/state/move_integrity.py --before <start or backup> --after <homes>` reports no lost line. Then delete the temp ledger (it stays in the PR's history).
+4. **Re-check step 8** on the written docs: every kept fact appears in exactly one output doc; every deleted file is on the approved list (`git diff --name-status <start>`); `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/move_integrity.py --before <start or backup> --after <homes>` reports no lost line. Then delete the temp ledger (it stays in the PR's history).
 5. Run the repo's required checks.
 
 ### 13. Open one PR

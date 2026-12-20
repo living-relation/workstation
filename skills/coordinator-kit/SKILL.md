@@ -8,6 +8,8 @@ description: >-
 
 # Coordinator kit
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 One chat runs the project. Every other agent is dispatched from it. Live state lives in the repo's STATE files (committed in git), not in chat, so a fresh session (local, cloud or phone) can pick up at any time.
 
 Read and follow the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, hooks, and CI. Their rules and decisions still bind, and they win over this skill. If an older agent doc's layout differs from the workstation-core template, that layout is migrated into the template, keeping every rule; a layout difference is not a blocker or a reason to stop.
@@ -43,7 +45,7 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 
 ## Every job
 
-1. **Take stock first.** Git status, worktrees, branches, open PRs, every worker's STATE file (`python <workstation>/scripts/state/state_manager.py branches --show`: pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed work from each worktree; the same works for a new coordinator session that did not start the workers), and any live files in outside apps. Other sessions may have changed things.
+1. **Take stock first.** Git status, worktrees, branches, open PRs, every worker's STATE file (`python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show`: pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed work from each worktree; the same works for a new coordinator session that did not start the workers), and any live files in outside apps. Other sessions may have changed things.
 2. **Checklist.** Write the user's asks into `SPEC_CHECKLIST.md`, including the implied ones (record decisions, clean up, verify).
 3. **Dispatch.** One agent, one worktree, one PR. Give each agent the full rules in its brief, because agents do not inherit this skill. The brief names its branch and its `STATE-<slug>.md`, and says: write only that file and commit it on the branch (push it so the coordinator can read it), append discoveries to BACKLOG, run state-closeout before reporting, and archive the state file and rewrite the trunk `STATE.md` as the PR's last commit before merge (pr-closeout step 6). Run independent jobs in parallel; jobs that touch the same files run in order.
 4. **Stop rules in every brief.** Stop and report when a change needs a source-of-truth edit the user has not approved, when anything physical or irreversible would change, or when the screen or repo is not what the brief described.
@@ -54,7 +56,7 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 ## Rules that keep a new session from asking again
 
 - Record every user answer in its home in the same turn it is given, with the date: a decision in DECISIONS, a how-to in rules, a value in data or SPEC (after the yes).
-- Question IDs come from one counter, the root STATE Pointers line `- Question_Counter: <last ID>`; cite the date when an ID could repeat. ID shape, lettered choices, ⭐ and clear-winner picks follow the question rule (`memory/templates/questions.md`, injected each session start).
+- Question IDs come from one counter, the root STATE Pointers line `- Question_Counter: <last ID>`; cite the date when an ID could repeat. ID shape, lettered choices, ⭐ and clear-winner picks follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start).
 - Never ask what the repo, STATE or the owner's earlier messages already answer (look first; the ask-guard hook holds a question they answer, D-2026-12-18-read-before-asking). Re-ask only questions the user has not answered.
 - After compaction or a restart: read the root STATE, then every STATE-<slug> (`state_manager.py branches --show`). Check PRs and worktrees, then continue. Resume stopped agents from their transcripts and STATE files; never restart a job without checking what it already did.
 - Only one agent at a time drives a shared desktop app. Use the app's lock if the project has one.

@@ -9,6 +9,8 @@ description: >-
 
 **In one line:** set up this Windows PC for workstation-core straight from the plugin copy Claude already has, with only the parts the user wants (D-2026-12-18-no-clone-setup).
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
+
 No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. It also makes a **Workstation setup** shortcut for later re-runs. Re-runs replace what is there (same folder, same shortcut names, same Cursor folder); nothing is copied twice. A PC that already runs from a git clone of the toolkit keeps it: install stops (exit 5) and names the clone; pull it and run its `install.ps1`, or add `-UsePackageHome` to move.
 
 ## The parts (every one is optional)
@@ -24,11 +26,11 @@ Preflight (read-only), the small config file, the PC setup stamp and the Health 
 
 ## Steps
 1. **Where:** a Windows PC only. In a cloud session, say "run this on your PC" and stop. Never on a PC the user said must not get it.
-2. **Find the script:** `<plugin>\install.ps1`, where `<plugin>` is this plugin's folder (two levels above this skill's folder).
-3. **Dry run first:** `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>\install.ps1" -WhatIf`. Show the result as a short list: what would change, every WARN and CONFLICT in plain words.
+2. **Find the script:** `${CLAUDE_PLUGIN_ROOT}/install.ps1`.
+3. **Dry run first:** `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/install.ps1" -WhatIf`. Show the result as a short list: what would change, every WARN and CONFLICT in plain words.
 4. **Ask once** which parts to set up: list the parts above as choices with the last choice (from the notice, or all) marked as the pick. If preflight showed a CONFLICT, ask about each one too (only add `-AcceptConflicts` on a yes).
-5. **Run** with exactly the chosen parts: `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>\install.ps1" -Pieces <a,b,c>`. Add `-Quiet` when `paste` is not chosen, or when the user wants to paste later. The `paste` part waits for the user at each text: tell them it is waiting.
-6. **Auto mode entries (optional, owner's yes only; D-2026-12-19-automode-entries).** Claude Code auto mode reads its `autoMode` rules only from `~/.claude/settings.json` (or managed settings), never from a repo, so they cannot ship inside repos. Run `python "<plugin>\scripts\automode_entries.py" show` and show the owner the three entries in plain words: GitHub accounts living-relation and research655 count as the owner's own; an agent may merge its own pull request there once every check passed (autopilot trust rung 3); an agent may delete a merged feature branch it made (never an integration branch or someone else's). Ask once: `- **A1 Auto mode entries:** a) ⭐ add them · b) skip`. Only on a): `python "<plugin>\scripts\automode_entries.py" apply --yes`. It keeps `"$defaults"` in each list and every entry already there (for example a rule that blocks pushes to main). Never run `apply` without that yes, and never edit the settings file any other way.
+5. **Run** with exactly the chosen parts: `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/install.ps1" -Pieces <a,b,c>`. Add `-Quiet` when `paste` is not chosen, or when the user wants to paste later. The `paste` part waits for the user at each text: tell them it is waiting.
+6. **Auto mode entries (optional, owner's yes only; D-2026-12-19-automode-entries).** Claude Code auto mode reads its `autoMode` rules only from `~/.claude/settings.json` (or managed settings), never from a repo, so they cannot ship inside repos. Run `python "${CLAUDE_PLUGIN_ROOT}/scripts/automode_entries.py" show` and show the owner the three entries in plain words: GitHub accounts living-relation and research655 count as the owner's own; an agent may merge its own pull request there once every check passed (autopilot trust rung 3); an agent may delete a merged feature branch it made (never an integration branch or someone else's). Ask once: `- **A1 Auto mode entries:** a) ⭐ add them · b) skip`. Only on a): `python "${CLAUDE_PLUGIN_ROOT}/scripts/automode_entries.py" apply --yes`. It keeps `"$defaults"` in each list and every entry already there (for example a rule that blocks pushes to main). Never run `apply` without that yes, and never edit the settings file any other way.
 7. **Report:** the summary counts, every WARN and ERROR in plain words, and the Health check counts. Exit code 1 or 2 means it stopped: show why.
 
 ## Hard rules
