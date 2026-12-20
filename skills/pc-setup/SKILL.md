@@ -33,6 +33,10 @@ Preflight (read-only), the small config file, the PC setup stamp and the Health 
 6. **Auto mode entries (optional, owner's yes only; D-2026-12-19-automode-entries).** Claude Code auto mode reads its `autoMode` rules only from `~/.claude/settings.json` (or managed settings), never from a repo, so they cannot ship inside repos. Run `python "${CLAUDE_PLUGIN_ROOT}/scripts/automode_entries.py" show` and show the owner the three entries in plain words: GitHub accounts living-relation and research655 count as the owner's own; an agent may merge its own pull request there once every check passed (autopilot trust rung 3); an agent may delete a merged feature branch it made (never an integration branch or someone else's). Ask once: `- **A1 Auto mode entries:** a) ⭐ add them · b) skip`. Only on a): `python "${CLAUDE_PLUGIN_ROOT}/scripts/automode_entries.py" apply --yes`. It keeps `"$defaults"` in each list and every entry already there (for example a rule that blocks pushes to main). Never run `apply` without that yes, and never edit the settings file any other way.
 7. **Report:** the summary counts, every WARN and ERROR in plain words, and the Health check counts. Exit code 1 or 2 means it stopped: show why.
 
+## Gotchas
+- Part `cursor` runs `install-plugins.ps1`, which opens the claude.ai Plugins page when the plugin is missing there and waits at a "Press Enter" prompt when the Cursor User Rules text changed. With no one at the PC, leave out part `cursor` and refresh the Cursor copy with the copy one-liner in `INSTALL.md` (Cursor section).
+- Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` turns a native command's stderr (from `2>&1`) into a stopping error. A stop right after a git or claude call is usually that, not a real failure: read the message.
+
 ## Hard rules
 - Nothing without the user's yes after the dry run. No backups, no `--no-verify`, no admin window.
 - Never install, uninstall or change anything the user did not choose.

@@ -29,6 +29,9 @@ The layers (D-2026-12-14-two-markers):
    - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; the Cursor copy refreshes itself through its own Cursor hook, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.
 
+## Gotchas
+- Updating a command-line plugin copy by hand: `claude plugin update` trusts the local catalog copy and can say "already at the latest version" when it is not. Run `claude plugin marketplace update <catalog>` first, then the update (this plugin's plugin-autoupdate hook does the same).
+
 ## Hard rules
 - Read-only until the user says yes. No backups, no force-push, no `--no-verify`.
 - Do not mention any other plugin. This table covers workstation-core only.

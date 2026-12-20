@@ -23,6 +23,9 @@ merge archives it. Shared memory (`INDEX.md`) gets only preferences,
 rules and cross-project facts (signed, each fact once). Then runs the repo's gates and doc
 hygiene, and reports in a few lines. Any repo.
 
+## Gotchas
+- In a cloud session the GitHub network refuses branch deletes (403), from `gh api` and `git push origin --delete` alike. Do not retry: delete on the owner's PC through Remote Desktop Commander (step 7; D-2026-12-18-cloud-full-capability).
+
 ## Hard rules
 - **Repo homes go on the PR's own branch.** Add a commit to the branch you just opened. Never open
   a second PR for it (stacked-PR rule, [[feedback-stacked-prs]]).

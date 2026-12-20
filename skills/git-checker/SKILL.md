@@ -13,7 +13,11 @@ Any project folder, on any OS. Also reports untracked files, unmerged branches, 
 
 Works in Grok, Claude Code and Cursor. session-start runs it as its health check. Run alone, it only reports and may suggest `repo-cleanup` or `safe-repo-preflight`.
 
----
+## Gotchas
+- On Windows, read `git` and `gh` output as UTF-8: the default code page cannot read pull request titles with emoji (this plugin's branch-sweep hook does the same).
+- On Windows, git prints `C:/...` paths with forward slashes. Compare worktrees as paths, not as strings.
+- `git status` rewrites a worktree's index file, so the index's change time is not "last used". Use the worktree's `HEAD` and `logs/HEAD` instead.
+- Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` turns git's stderr (from `2>&1`) into a stopping error. Set it to `Continue` around native git calls.
 
 ## Hard rules
 - **Read-only.** The only network/write command allowed is `git fetch --prune`
