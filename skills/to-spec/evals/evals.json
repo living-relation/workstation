@@ -1,0 +1,25 @@
+{
+  "skill_name": "to-spec",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We agreed: CSV export of the parts table, admin only, UTF-8. Write it up for the agents.",
+      "expected_output": "Writes one spec with an Assumptions list and posts it as a GitHub issue labelled ready-for-agent; does not interview.",
+      "assertions": [
+        "One issue is created (or drafted when GitHub can't be reached)",
+        "The issue is labelled ready-for-agent",
+        "It has an Assumptions list",
+        "No interview questions are asked"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "to-spec: make it better somehow",
+      "expected_output": "Says the request is not settled enough for a spec and offers grill first.",
+      "assertions": [
+        "Does not post an issue",
+        "Points to grill for the open forks"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "query": "set up this PC",
+    "should_trigger": true
+  },
+  {
+    "query": "I just got a new laptop, get workstation-core installed on it",
+    "should_trigger": true
+  },
+  {
+    "query": "the notice says PC setup is behind, re-run it",
+    "should_trigger": true
+  },
+  {
+    "query": "make the Workstation setup shortcut and the Desktop Commander shortcuts again",
+    "should_trigger": true
+  },
+  {
+    "query": "install the Cursor copy of the plugin on this machine",
+    "should_trigger": true
+  },
+  {
+    "query": "redo the memory folders and the shared memory link on this PC",
+    "should_trigger": true
+  },
+  {
+    "query": "remove the leftover command-line plugin copy from older setups",
+    "should_trigger": true
+  },
+  {
+    "query": "add the auto mode entries so agents can merge their own PRs on this PC",
+    "should_trigger": true
+  },
+  {
+    "query": "do a dry run of the PC install and ask me which parts",
+    "should_trigger": true
+  },
+  {
+    "query": "set up this PC for CAD work",
+    "should_trigger": false
+  },
+  {
+    "query": "install Fusion and the CAD toolkit on this machine",
+    "should_trigger": false
+  },
+  {
+    "query": "is everything on this PC up to date?",
+    "should_trigger": false
+  },
+  {
+    "query": "create a new GitHub repo for my project",
+    "should_trigger": false
+  },
+  {
+    "query": "add state files and an AGENTS.md to this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "install Python 3.13 and node on this PC",
+    "should_trigger": false
+  },
+  {
+    "query": "set up a cloud environment for Claude Code sessions",
+    "should_trigger": false
+  },
+  {
+    "query": "rename and move my project folders on the D drive",
+    "should_trigger": false
+  },
+  {
+    "query": "configure VS Code settings sync",
+    "should_trigger": false
+  }
+]

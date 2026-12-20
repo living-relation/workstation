@@ -1,0 +1,74 @@
+[
+  {
+    "query": "where were we?",
+    "should_trigger": true
+  },
+  {
+    "query": "pick up where we left off",
+    "should_trigger": true
+  },
+  {
+    "query": "run session-start",
+    "should_trigger": true
+  },
+  {
+    "query": "starting work on this repo, what's the state?",
+    "should_trigger": true
+  },
+  {
+    "query": "new chat - get oriented before touching anything",
+    "should_trigger": true
+  },
+  {
+    "query": "did the last session stop early?",
+    "should_trigger": true
+  },
+  {
+    "query": "resume this project",
+    "should_trigger": true
+  },
+  {
+    "query": "before you change anything, read the state and tell me where things stand",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm back, what's next on this branch?",
+    "should_trigger": true
+  },
+  {
+    "query": "save where we are, context is full",
+    "should_trigger": false
+  },
+  {
+    "query": "the PR is open, close it out",
+    "should_trigger": false
+  },
+  {
+    "query": "set up this PC",
+    "should_trigger": false
+  },
+  {
+    "query": "add state files to this repo, it has none",
+    "should_trigger": false
+  },
+  {
+    "query": "are my clones in sync with origin?",
+    "should_trigger": false
+  },
+  {
+    "query": "consolidate the messy docs in this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "start the dev server",
+    "should_trigger": false
+  },
+  {
+    "query": "start a new repo for the inventory app",
+    "should_trigger": false
+  },
+  {
+    "query": "explain what this function does",
+    "should_trigger": false
+  }
+]

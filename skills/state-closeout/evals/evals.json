@@ -1,0 +1,25 @@
+{
+  "skill_name": "state-closeout",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "context is near 80%, do a closeout on this branch",
+      "expected_output": "Tags each live note, moves each to its home (DECISIONS, rules, TASK.md, BACKLOG), rewrites the branch STATE file to at most 30 lines with one [NEXT], lints it and commits it on the branch.",
+      "assertions": [
+        "The STATE file is 30 lines or fewer",
+        "Only one [NEXT] line stays in STATE",
+        "The lint is run on the STATE file",
+        "No [SOT] value is changed without the owner's yes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "state-closeout handoff, I'm moving to a new chat",
+      "expected_output": "Does the closeout, then prints a paste-ready resume block that points at the branch STATE file; writes no HANDOFF file.",
+      "assertions": [
+        "Prints a paste-ready block",
+        "Writes no HANDOFF or handoffs/ file"
+      ]
+    }
+  ]
+}

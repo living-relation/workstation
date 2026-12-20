@@ -29,3 +29,16 @@ or a reason to stop.
 edits are files in `patches/`, never forks.
 
 **INVENTORY.md** is generated - edit the lock, then run `scripts/gen-inventory.py`.
+
+**Check and test a skill** (D-2026-12-20-skills-spec; spec: https://agentskills.io/specification):
+- `python scripts/check_skills.py` (needs `pip install skills-ref==0.1.1`; CI runs it in `plugin-validate`).
+  It runs the official skills-ref check and this repo's rules: description starts with "Use"; `allowed-tools`
+  space-separated; body under 500 lines and about 5,000 tokens (characters / 4); no missing linked files;
+  plugin files as `${CLAUDE_PLUGIN_ROOT}/...` (with the one-line fallback); each `commands/` wrapper copies
+  the skill's description word for word; eval files have the right shape.
+- Detail goes in the skill's own side files (`references/`, or the folder the skill already uses), with a
+  "Read <file> when <situation>" line in SKILL.md. Never drop a rule when trimming; move it.
+- Trigger tests: `skills/<name>/evals/trigger_queries.json` (`[{"query": ..., "should_trigger": true}]`,
+  negatives are near misses) and output tests in `evals/evals.json` (`skill_name`, `evals`: `id`, `prompt`,
+  `expected_output`, `assertions`). Run `python scripts/skill_trigger_eval.py <name>` by hand (signed-in
+  Claude Code CLI; 3 runs per query; passes at a 0.5 trigger rate; `--split train|validation`). Not in CI.

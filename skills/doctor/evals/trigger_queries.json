@@ -1,0 +1,74 @@
+[
+  {
+    "query": "is everything up to date on this PC?",
+    "should_trigger": true
+  },
+  {
+    "query": "doctor",
+    "should_trigger": true
+  },
+  {
+    "query": "I got a notice saying repo files are behind, what does that mean",
+    "should_trigger": true
+  },
+  {
+    "query": "check whether the workstation plugin, this repo's template files and my PC setup are current",
+    "should_trigger": true
+  },
+  {
+    "query": "am I behind on anything? plugin, repo, setup?",
+    "should_trigger": true
+  },
+  {
+    "query": "session start said 'PC setup is behind' - what's out of date?",
+    "should_trigger": true
+  },
+  {
+    "query": "are the paste texts I put in Claude settings still the latest version",
+    "should_trigger": true
+  },
+  {
+    "query": "quick health check: is this repo's autopilot block missing?",
+    "should_trigger": true
+  },
+  {
+    "query": "run the doctor table for this repo",
+    "should_trigger": true
+  },
+  {
+    "query": "set up this new PC for workstation-core",
+    "should_trigger": false
+  },
+  {
+    "query": "is my CAD software on this PC up to date",
+    "should_trigger": false
+  },
+  {
+    "query": "are my local repo clones in sync with origin/main?",
+    "should_trigger": false
+  },
+  {
+    "query": "run the tests in this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "update Fusion and the CAD toolkit on this machine",
+    "should_trigger": false
+  },
+  {
+    "query": "why does the build fail on CI",
+    "should_trigger": false
+  },
+  {
+    "query": "add the state files to this repo, it has none",
+    "should_trigger": false
+  },
+  {
+    "query": "check if npm packages in this project are outdated",
+    "should_trigger": false
+  },
+  {
+    "query": "pull the latest main into my clone",
+    "should_trigger": false
+  }
+]

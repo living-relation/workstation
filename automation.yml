@@ -370,15 +370,27 @@ automations:
     check_cmd: python3 scripts/test_check_no_claude_md.py
   - id: plugin-validate
     script: .github/workflows/plugin-validate.yml
-    helpers: [scripts/check_cursor_plugin.py, scripts/test_plugin_manifests.py, scripts/test_run_ps_launcher.py, rules/sot-permission.mdc]
+    helpers: [scripts/check_cursor_plugin.py, scripts/test_plugin_manifests.py, scripts/test_run_ps_launcher.py, rules/sot-permission.mdc, scripts/check_skills.py, scripts/test_check_skills.py, scripts/test_skill_trigger_eval.py]
     trigger: pr-check
-    reads: [.claude-plugin/**, .cursor-plugin/**, rules/**, skills/**, hooks/hooks.json, hooks/run-ps.sh, scripts/check_cursor_plugin.py]
+    reads: [.claude-plugin/**, .cursor-plugin/**, rules/**, skills/**, commands/**, hooks/hooks.json, hooks/run-ps.sh, scripts/check_cursor_plugin.py, scripts/check_skills.py]
     writes: []
     committed: no
     auto_commit: false
     enabled: true
     run_cmd: claude plugin validate .
     check_cmd: python3 scripts/check_cursor_plugin.py
+  - id: skill-trigger-eval
+    script: scripts/skill_trigger_eval.py
+    helpers: [scripts/test_skill_trigger_eval.py]
+    trigger: manual
+    reads: [skills/*/evals/trigger_queries.json, the signed-in Claude Code CLI]
+    writes: []
+    committed: no
+    auto_commit: false
+    enabled: true
+    slow: true
+    run_cmd: python3 scripts/skill_trigger_eval.py [skill ...]
+    check_cmd: python3 -m pytest -q scripts/test_skill_trigger_eval.py
   - id: state-paths
     script: scripts/state/state_paths.py
     helpers: [scripts/state/README.md, scripts/state/tests/test_state_paths.py]

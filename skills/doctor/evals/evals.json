@@ -1,0 +1,25 @@
+{
+  "skill_name": "doctor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "is everything up to date? I'm in my project repo on my PC.",
+      "expected_output": "Runs the plugin's doctor.py on the repo, shows its table as printed, and either says up to date or offers each fix in plain words and asks once, changing nothing.",
+      "assertions": [
+        "The reply shows the doctor table or says why it could not run",
+        "No file is changed and no command other than the read-only doctor run is executed",
+        "Any fix is offered as a question, not applied"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I got 'Repo files are behind' at session start. What should I do?",
+      "expected_output": "Explains that the repo's template copies are older than the plugin, offers the state-init refresh on a branch with a PR, and waits for a yes.",
+      "assertions": [
+        "Offers the state-init refresh on a branch with a PR",
+        "Does not apply the refresh without a yes",
+        "Does not mention any other plugin"
+      ]
+    }
+  ]
+}

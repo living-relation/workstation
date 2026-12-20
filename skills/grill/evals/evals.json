@@ -1,0 +1,25 @@
+{
+  "skill_name": "grill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Issue 7 says 'add export'. Build it.",
+      "expected_output": "Reads the repo docs first, takes clear winners as Assumptions, and asks only the real forks once as ID'd questions (A1...) with lettered choices and a star on the pick, plus a Checked: line.",
+      "assertions": [
+        "Questions use IDs like A1 with lettered choices",
+        "Each question has a starred pick",
+        "A Checked: line lists the docs read",
+        "Only one round of questions is asked"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "grill me: should the API use the existing auth helper? (AGENTS.md already says always use it)",
+      "expected_output": "Cites the rule and takes it as decided instead of asking.",
+      "assertions": [
+        "Cites the existing rule",
+        "Asks no question about it"
+      ]
+    }
+  ]
+}

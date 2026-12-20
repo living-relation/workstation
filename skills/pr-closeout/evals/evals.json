@@ -1,0 +1,24 @@
+{
+  "skill_name": "pr-closeout",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I opened PR 12 on this branch, close it out",
+      "expected_output": "Runs state-closeout, commits the moved notes on the PR branch, writes the State: line in the PR body, runs the gates, archives the branch state file as the last commit, and reports.",
+      "assertions": [
+        "The PR body gets a State: line",
+        "The branch state file is archived in the last commit",
+        "Nothing is force-pushed and no hook is skipped"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "close out (cloud session; the merged branch needs deleting)",
+      "expected_output": "Tries the delete; when GitHub refuses it (403), says so and deletes it on the owner's PC through Remote Desktop Commander instead of retrying.",
+      "assertions": [
+        "Does not loop on the refused delete",
+        "Names the owner's PC route for the delete"
+      ]
+    }
+  ]
+}
