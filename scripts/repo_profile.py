@@ -200,7 +200,8 @@ def cmd_branch_mode(root, mode, branch, base, replace):
                 print("branch mode: not chosen yet; this is a plain folder with no git: save it with "
                       "--mode no-git (no question; state-init step 1c)")
                 return 2
-            print("branch mode: not chosen yet; ask the owner once (state-init step 1c), then save it")
+            print("branch mode: not chosen yet; ask the owner once (state-init step 1c; integration is the "
+                  "starred default, D-2026-12-19-default-integration), then save it")
             return 2
         line = "branch mode: %s" % saved[0]
         if saved[0] == "integration":

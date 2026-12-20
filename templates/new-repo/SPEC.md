@@ -2,7 +2,7 @@
 
 {{DESCRIPTION}}
 
-The owner fills this in; agents only read it.
+Agents write this file and keep it current from the owner's requests; each line says where it came from (the owner's message, issue or pull request). The owner never edits it by hand (D-2026-12-19-agents-own-repo-files). Raw values (sizes, limits, IDs) still go in only after the owner's yes.
 
 ## Milestones and done criteria
 | Milestone | Done when | Status |

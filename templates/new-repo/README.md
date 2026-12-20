@@ -39,6 +39,8 @@ _A screenshot or picture of {{NAME}} goes here once there is something to show._
 
 ## Features
 
+<!-- Agents keep this table current from the owner's requests and note where each came from; the owner never edits this page by hand (D-2026-12-19-agents-own-repo-files). -->
+
 | Feature | What it does for you | Status |
 |---|---|---|
 | _First feature_ | _One plain sentence._ | 🟡 planned |

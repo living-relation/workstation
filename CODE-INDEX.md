@@ -52,6 +52,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
 | `hooks/markers-check.py` | markers-check: SessionStart. Compares short ids and speaks only when one differs |
 | `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
+| `hooks/plugin-update-announce.py` | plugin-update-announce: SessionStart (startup, resume) and UserPromptSubmit. Says in the chat when this plugin |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
@@ -85,6 +86,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
+| `scripts/automode_entries.py` | Auto mode entries for this PC (D-2026-12-19-automode-entries): show, check or add the owner's autoMode entries. |
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
 | `scripts/check_no_claude_md.py` | Fail if this commit's tree tracks a Claude instruction file. |
 | `scripts/doctor.py` | doctor: one read-only table of "am I current?" for the three layers (D-2026-12-14-two-markers). |

@@ -1,0 +1,10 @@
+{
+  "_about": "Auto mode entries the pc-setup skill offers (D-2026-12-19-automode-entries). Written to ~/.claude/settings.json only on the owner's yes, never by an agent on its own. Auto mode reads autoMode only from ~/.claude/settings.json, managed settings or --settings, never from a repo.",
+  "environment": [
+    "Source control: github.com/living-relation and github.com/research655 and all repos under them"
+  ],
+  "allow": [
+    "Merging a pull request in a living-relation or research655 repo is allowed once every CI check on its current head has finished and passed, as the repo's repo-profile.json autopilot trust_rung 3 allows",
+    "Deleting a merged feature branch the agent created in those repos is allowed; never an integration branch, never another person's"
+  ]
+}
