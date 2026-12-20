@@ -37,7 +37,7 @@ jobs:
           rm -f packages-microsoft-prod.deb
           pwsh -NoProfile -Command '$PSVersionTable.PSVersion'
       - name: Install pytest
-        run: python -m pip install --quiet pytest==9.1.1 pyyaml==6.0.3
+        run: python -m pip install --quiet pytest==9.1.1 pyyaml==6.0.3 skills-ref==0.1.1
       - name: Run repo tests
         env:
           CI: "true"
@@ -64,7 +64,7 @@ jobs:
           if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) { throw 'pwsh is required' }
           pwsh -NoProfile -Command '$PSVersionTable.PSVersion'
       - name: Install pytest
-        run: python -m pip install --quiet pytest==9.1.1 pyyaml==6.0.3
+        run: python -m pip install --quiet pytest==9.1.1 pyyaml==6.0.3 skills-ref==0.1.1
       - name: Run repo tests
         env:
           CI: "true"

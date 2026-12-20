@@ -1,9 +1,15 @@
 ---
 name: "concise"
-description: "Use when the user asks for short, plain answers or turns on concise mode: simple words, scannable summaries with Done / Found / Next / Open headers, no filler, one screen max, plus the work-habit principles (prove it works, smallest change, model the domain). On once per session until turned off; new chats start off unless the project prefers it on."
+description: >-
+  Use when the user asks for short, plain answers or turns on concise mode ("keep it short", "less jargon",
+  "tl;dr"): simple words, Done / Found / Next / Open summaries, one screen max, plus the work habits (prove it
+  works, smallest change). On for the session until turned off; new chats start off unless the project prefers
+  it on.
 ---
 
 # Concise
+
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
 ## When to use
 Turned on once per session when the user runs "/concise" or says "concise mode" / "concise on". From then on it applies to every chat reply in that session until the user turns it off ("concise off", "normal mode"). A new chat or session starts with it off, unless the project's saved preferences, memory or project instructions say concise mode is on for that project: then it is on from the first reply, without announcing it.
@@ -27,9 +33,9 @@ One reply per turn, sent only once the information is in hand: never several rep
 - **Next**: what Claude will do next, one line each, or one bullet with the items joined by " · ".
 - **❓ Open**: every unanswered question (earlier ones too), at the very end. One line each, in this exact shape:
   `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
-  - IDs, choices and the ⭐ follow the question rule (`memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
+  - IDs, choices and the ⭐ follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <docs you read> - no answer`.
-- **🔀 Waiting for your merge**: right after Open, every PR only the owner can merge, in merge order, repeated every reply until merged or closed, each line read live from GitHub first (`memory/templates/pr-merges.md`, injected each session start, D-2026-12-20-merge-list). Shape: `- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`.
+- **🔀 Waiting for your merge**: right after Open, every PR only the owner can merge, in merge order, repeated every reply until merged or closed, each line read live from GitHub first (`${CLAUDE_PLUGIN_ROOT}/memory/templates/pr-merges.md`, injected each session start, D-2026-12-20-merge-list). Shape: `- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`.
 
 Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
 
@@ -55,7 +61,7 @@ Example:
 - No filler, no wordiness, and no repeating what a recent reply already said.
 - One screen max: the user should never have to scroll.
 - Keep jargon to a minimum. Give long technical explanations only when the user asks for more detail.
-- **Plain reporting, no code jargon** (`memory/templates/plain-reporting.md`, injected each session start, D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
+- **Plain reporting, no code jargon** (`${CLAUDE_PLUGIN_ROOT}/memory/templates/plain-reporting.md`, injected each session start, D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
 
 ## Work habits (on with concise mode)
 Read `principles/INDEX.md` (next to this file) once when the mode turns on, and read a principle's file in

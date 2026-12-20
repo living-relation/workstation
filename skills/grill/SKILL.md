@@ -1,11 +1,15 @@
 ---
 name: grill
 description: >-
-  Use when an issue, request or plan is vague enough that building it would mean guessing a real fork: ask one round of ID'd choices with a ⭐ pick, then stop asking. Not for facts you can look up, or forks with a clear winner.
+  Use when an issue, request or plan is vague enough that building it would mean guessing a real fork: ask one
+  round of ID'd choices with a ⭐ pick, then stop asking. Not for facts you can look up, forks with a clear
+  winner, or writing up a settled request (to-spec).
 ---
 # Grill (one round)
 
 **In one line:** ask the few questions only the owner can answer, once, then build. Adapted from Matt Pocock's `grilling` skill (MIT, THIRD-PARTY.md), with his many rounds cut to one so the owner is prompted less.
+
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
 ## When to use
 - An issue or chat request has a real fork: two or more readings that lead to different work.
@@ -16,7 +20,7 @@ description: >-
 - A choice the repo's rules or decisions answer, or a common-sense winner that can be changed later. Take it.
 
 ## Steps
-1. **Read first.** `AGENTS.md`, `DECISIONS.md`, `GLOSSARY.md` (if any), STATE, `BACKLOG.md`, the issue and its comments, and the owner's earlier messages in this chat. Look up every fact you can. For each draft question, run `python <workstation-core>/hooks/ask-guard.py lookup "<question>"` and read every hit (D-2026-12-18-read-before-asking).
+1. **Read first.** `AGENTS.md`, `DECISIONS.md`, `GLOSSARY.md` (if any), STATE, `BACKLOG.md`, the issue and its comments, and the owner's earlier messages in this chat. Look up every fact you can. For each draft question, run `python ${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py lookup "<question>"` and read every hit (D-2026-12-18-read-before-asking).
 2. **Draw the design tree.** List the decisions. Mark each one: answered by a rule (cite it), clear winner (take it), or real fork.
 3. **Take the clear winners.** Write each as one line under `## Assumptions` on the issue (or in the reply): what you picked and why. The owner can veto later.
 4. **Ask the real forks, once.** Put one line under them: `Checked: <docs you read> - no answer` (the ask-guard hook holds an ID'd question without it). Questions follow the owner's format: each has an ID of one capital letter and one digit (A1, B2), lettered choices a) b) c), and ⭐ on your pick right after the letter. Word each so "yes" accepts your pick. Offer them as clickable choices where the tool allows (a decision card), one at a time when the owner asks for that.

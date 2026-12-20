@@ -1,0 +1,74 @@
+[
+  {
+    "query": "the PR is open, close it out",
+    "should_trigger": true
+  },
+  {
+    "query": "close out",
+    "should_trigger": true
+  },
+  {
+    "query": "wrap up this PR",
+    "should_trigger": true
+  },
+  {
+    "query": "I just opened PR 214, do the closeout",
+    "should_trigger": true
+  },
+  {
+    "query": "write the State: line in the PR body and archive the branch state file",
+    "should_trigger": true
+  },
+  {
+    "query": "PR is up - run the gates and finish the branch bookkeeping",
+    "should_trigger": true
+  },
+  {
+    "query": "pr-closeout",
+    "should_trigger": true
+  },
+  {
+    "query": "finish the PR: save new preferences and archive STATE-<slug>",
+    "should_trigger": true
+  },
+  {
+    "query": "the pull request was created, do the after-PR steps",
+    "should_trigger": true
+  },
+  {
+    "query": "save where we are, context is at 80%",
+    "should_trigger": false
+  },
+  {
+    "query": "open a pull request for this branch",
+    "should_trigger": false
+  },
+  {
+    "query": "address the review comments on PR 214",
+    "should_trigger": false
+  },
+  {
+    "query": "merge PR 214",
+    "should_trigger": false
+  },
+  {
+    "query": "print a handoff block for a new chat",
+    "should_trigger": false
+  },
+  {
+    "query": "start the session, where are we?",
+    "should_trigger": false
+  },
+  {
+    "query": "close the GitHub issue as won't fix",
+    "should_trigger": false
+  },
+  {
+    "query": "check if my local clones are pushed",
+    "should_trigger": false
+  },
+  {
+    "query": "close this chat",
+    "should_trigger": false
+  }
+]

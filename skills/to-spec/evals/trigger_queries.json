@@ -1,0 +1,74 @@
+[
+  {
+    "query": "we've settled it, write the spec and post it as a GitHub issue",
+    "should_trigger": true
+  },
+  {
+    "query": "to-spec",
+    "should_trigger": true
+  },
+  {
+    "query": "turn this conversation into a ready-for-agent issue",
+    "should_trigger": true
+  },
+  {
+    "query": "write up the export feature as one spec for the agents",
+    "should_trigger": true
+  },
+  {
+    "query": "make an issue from what we agreed, with an Assumptions list",
+    "should_trigger": true
+  },
+  {
+    "query": "this is decided, hand it to agents as a spec",
+    "should_trigger": true
+  },
+  {
+    "query": "post the plan we just discussed as an issue labelled ready-for-agent",
+    "should_trigger": true
+  },
+  {
+    "query": "spec this out and file it",
+    "should_trigger": true
+  },
+  {
+    "query": "this request is vague, ask me what I mean first",
+    "should_trigger": false
+  },
+  {
+    "query": "split the spec into thin tickets",
+    "should_trigger": false
+  },
+  {
+    "query": "triage the new issues",
+    "should_trigger": false
+  },
+  {
+    "query": "run issue 42 to a PR",
+    "should_trigger": false
+  },
+  {
+    "query": "update SPEC.md done criteria for milestone 2",
+    "should_trigger": false
+  },
+  {
+    "query": "write a design doc for my manager",
+    "should_trigger": false
+  },
+  {
+    "query": "what does the spec say about exports?",
+    "should_trigger": false
+  },
+  {
+    "query": "grill me on the import plan",
+    "should_trigger": false
+  },
+  {
+    "query": "write a README for this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "convert this markdown spec to PDF",
+    "should_trigger": false
+  }
+]

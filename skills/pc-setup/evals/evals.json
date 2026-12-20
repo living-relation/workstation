@@ -1,0 +1,33 @@
+{
+  "skill_name": "pc-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "set up this PC for workstation-core",
+      "expected_output": "Runs install.ps1 from the plugin folder with -WhatIf first, lists what would change and every WARN or CONFLICT in plain words, then asks once which parts to set up.",
+      "assertions": [
+        "The first run is a dry run (-WhatIf)",
+        "The parts memory, shortcuts, cursor, cleanup and paste are offered as choices",
+        "Nothing is installed before the user picks"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "set up this machine (this is a cloud session)",
+      "expected_output": "Says to run this on the Windows PC and stops; installs nothing in the cloud session.",
+      "assertions": [
+        "Says the setup runs on the user's Windows PC",
+        "Runs no install command"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "set up this PC for CAD work",
+      "expected_output": "Says this skill covers only this plugin's rules and hooks, not app or CAD setup, and does not run the PC install.",
+      "assertions": [
+        "Does not run install.ps1",
+        "Says CAD or app setup is outside this skill"
+      ]
+    }
+  ]
+}

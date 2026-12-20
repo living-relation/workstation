@@ -1,14 +1,18 @@
 ---
 name: session-start
 description: >-
-  Use when starting any chat, task or session in a repo or project folder, before reading code or changing anything: reads router, DECISIONS, SPEC and STATE, confirms in 3 lines, asks before follow-ups.
+  Use when starting any chat, task or session in a repo or project folder ("where were we?", "pick up where we
+  left off"), before reading code or changing anything: reads the repo's agent guide, decisions, spec and state,
+  confirms in 3 lines, asks before follow-ups.
 ---
 # Session start
 
 **In one line:** figure out where the project really stands, change nothing, then say so in one short note.
 
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder. `${CLAUDE_SKILL_DIR}` is this skill's folder; if it shows unfilled, use the folder that holds this SKILL.md.
+
 ## When to use
-Finds the project's true current state cheaply, detects whether the last session was cut off (usage limit, crash), runs git-checker and a cheap drift check, lists the repo's STATE files, reports, then asks before each follow-up (repo-cleanup, iterative-cleaning, fixes, state-closeout, PR hook install). Those follow-ups do not run on their own. Any project folder.
+At the start of every chat, task or session in any project folder.
 
 Works the same in Grok, Claude Code and Cursor. It runs when the user calls it ("run session-start"), and a coordinator also runs it at the start of every session and after every compaction (coordinator-kit). The SessionStart hook only prints the state; it does not replace this skill.
 
@@ -32,19 +36,22 @@ Works the same in Grok, Claude Code and Cursor. It runs when the user calls it (
 
 ## Steps
 
+### 0. Scan
+Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). It answers steps 1.4, 1.6 and 1.7, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
+
 ### 1. Read in this order (stop when you have the answer)
 1. **Router:** root `AGENTS.md`, then the nearest nested `AGENTS.md` above the folder you'll work in (closest wins). If a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` is in the repo, follow the fold-and-delete rule above before other work.
 2. **DECISIONS**, where the router's role table says. Never skipped.
 3. **SPEC**, if the repo has one (Full profile).
-4. **STATE** in the repo (decision 2026-11-22): `python <workstation>/scripts/state/state_paths.py` gives the state folder (this worktree's root). On main: `STATE.md`. On a branch or worktree: `STATE-<slug>.md` (fall back to `STATE.md` if it doesn't exist yet). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
+4. **STATE** in the repo (decision 2026-11-22): the file the scan names (main: `STATE.md`; a branch or worktree: `STATE-<slug>.md`, else `STATE.md`). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
 5. Every other doc the router names as source of truth, read in full; `README.md`; `.cursor/rules/*.mdc` with `alwaysApply: true`. List each in the note with its last-changed date. Any named doc you couldn't read, or read only partly, goes in the note as a gap.
-6. **List every branch's `STATE-<slug>.md`** with `python <workstation>/scripts/state/state_manager.py branches --show` (pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md`, unpushed ones from each worktree). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`state_manager.py verify` flags it): archive the state file in a PR, on a yes.
+6. **Every branch's `STATE-<slug>.md`**: the scan lists them (read one in full with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show`). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`verify` flags it): archive the state file in a PR, on a yes.
 
 Skip: `node_modules`, build output, caches, archive/`old` folders, other worktrees' copies, other modules' agent files.
 
 **Orientation cost.** Count auto-loaded files (`AGENTS.md`, rules with no `paths:`, the first 200 lines of the memory index) and every "read X" step in read-first lists. Flag any that load lookup-only content.
 
-7. **Branch mode:** `python <workstation>/scripts/repo_profile.py branch-mode --repo <state folder>`. Work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. Then `repo_profile.py cleanup --repo <state folder>`: exit 2 means no branch clean-up options yet; add them (`--default`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. Then `repo_profile.py autopilot --repo <state folder>`: exit 2 means the repo has no autopilot block yet; add the shipped default (`--default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
+7. **Branch mode** (the scan's `branch-mode` line): work in that mode (D-2026-12-08-branch-modes); it binds every session here and only the owner changes it. End every reply with a last line `Mode: <mode>`, or `Mode: not set` (D-2026-12-18-mode-footer; the state-inject hook prints the same rule). Not chosen yet (exit 2): ask the owner once, the state-init step 1c question, and save the answer in a PR. `cleanup` exit 2: add the branch clean-up options (`${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py cleanup --default --repo <state folder>`, no question, D-2026-12-18-sweep-owners-trigger) in the next PR on this branch. `autopilot` exit 2: add the shipped default (`repo_profile.py autopilot --default`, state-init step 1d, no question) in the next PR on this branch. A saved trust rung 1 came from the old default: raise it to 3 in that PR (`--rung 3`, D-2026-12-18-merge-without-asking) unless the repo's own rules say the owner merges.
 
 ### 1b. Confirm in 3 lines
 Before anything else, print:
@@ -55,28 +62,10 @@ Next: <Next Single Step>
 ```
 
 ### 2. Did the last session stop early?
-Check each sign. Any one = **"last session stopped early"**.
-
-| Sign | How to check |
-|---|---|
-| A lock is still held | lock files inside this repo; say which repo/holder holds it |
-| Outputs newer than STATE | files changed after the STATE file's `Updated:` date (`git status`, file times) |
-| Last transcript entry isn't a final reply | last entry of the newest session file is a tool call, tool result or plan, not an answer |
-| Sure usage-limit stop | last entry has `"model":"<synthetic>"` **and** text like "hit your … limit" |
-| Unapproved plan | a plan in `~/.claude/plans/` newer than STATE that names this repo's path or name; ignore others |
-| STATE fails the lint | `python <workstation>/scripts/state/state_lint.py --repo <dir>` exits 2 |
-
-Session files: Claude Code keeps them under `~/.claude/projects/<project>/*.jsonl`. Read only the last few lines of each.
+Any one sign the scan lists = **"last session stopped early"** (a held lock: say which repo/holder holds it; plans that do not name this repo are ignored). A usage-limit stop is sure only with `"model":"<synthetic>"` **and** limit text. Check a "not checked" sign by hand; read only the last few lines of a transcript.
 
 ### 3. Health check: run git-checker, then GitHub
-Run the **git-checker** skill on this project (read-only; `git fetch --prune` only), with its optional Generated-outputs and Deployed-copies checks if the repo lists them. Keep its verdict and any `STALE-OUTPUT` lines for step 8. Then (read-only):
-```bash
-gh pr list --author @me --state open      # open PRs
-git worktree list                         # extra checkouts
-git branch --no-merged main               # unmerged local branches
-git branch -r --no-merged origin/main     # unmerged remote branches
-```
-Note where live work actually is (it may be on a branch, not `main`). If `gh` isn't signed in, say so and skip; don't start a sign-in.
+Run the **git-checker** skill on this project (read-only; `git fetch --prune` only), with its optional Generated-outputs and Deployed-copies checks if the repo lists them. Keep its verdict and any `STALE-OUTPUT` lines for step 8. The scan's Git part gives worktrees, branches not merged into the default branch (local and remote) and my open PRs. Note where live work actually is (it may be on a branch, not `main`). If `gh` isn't signed in, say so and skip; don't start a sign-in.
 
 ### 4. Look for promised reports that don't exist
 If a task card, plan or STATE says "will write a report/note at the end", check the file exists. If not, flag it: **"promised, never written: …"**.
@@ -106,37 +95,12 @@ Cleanup needed, see CLEANUP-PLAN.md      <- only if a threshold in step 8 is cro
 ```
 
 ### 8. The chain (checks run; every action is asked first)
-**a. Cheap drift check, every session (read-only, seconds).** Read `Last_Cleanup: <date> @ <commit>` from the STATE file's Pointers. If that commit equals `HEAD` and git-checker found nothing new, **skip to 8e**. Otherwise check these thresholds; any one crossed = drift:
-
-| # | Threshold | How to check |
-|---|---|---|
-| T1 | More than one file of the same role (decisions, spec, plan) beyond the one the role table names; a handoff, open-items or progress file inside the repo other than the template's `STATE.md`, `STATE-<slug>.md`, `BACKLOG.md` and `archives/` | case-insensitive file names (`state*`, `decisions*`, `*plan*`, `open-items*`, `handoff*`); the one named file per role is not a duplicate; part specs and CAD pages that only contain "plan" in the name count only if they hold status or decisions |
-| T3 | Any non-main branch or worktree (merged, unmerged or prunable) not marked keep at the last cleanup | git-checker notes, `git branch -a`, `git worktree list`, `Kept_Branches` in STATE Pointers |
-| T4 | Any `STALE-OUTPUT`, `ORPHAN-SCRIPT`, `UNDECLARED-OUTPUT` or `DUPLICATE-OUTPUT`, or scripts/workflows but no `automation.yml` | git-checker Generated outputs / registry check |
-| T5 | Docs changed since last cleanup commit | `git diff --name-only <last-cleanup>..HEAD -- '*.md' docs/` non-empty |
-| T6 | Task cards without status lines, rules repeated across agent files, or read-first / auto-loaded lookup-only content | step 1 reads |
-| T7 | After-merge / "not done here" steps from merged PRs missing from STATE, TASK.md and BACKLOG | PR bodies (and their `State:` lines) since last cleanup |
-| T8 | Project progress (where work stopped, next steps, open items) in `INDEX.md` notes, a store `STATE*.md` / `BACKLOG.md`, or other local agent memory instead of the repo's STATE files | read-only scan of the agent's local memory/notes for this project's name or path |
-| T9 | A STATE line with `(carried 2)` or more, or a top-level STATE-<slug> left on the trunk | step 1.6 |
-
-T2 is retired; the other numbers stay the same so older notes still match.
-
-No `Last_Cleanup` pointer at all = treat as drift (first run).
-
-Report the findings first, then ask one question per step below, in order, each quoting its trigger. Skip steps with no trigger.
-**b. Full cleanup (T1, T3, T6, T7, or step 5 outside-file / unsigned-index findings).** Add "Cleanup needed, see CLEANUP-PLAN.md" to the note. Ask: "Drift found: <threshold + evidence>. Run **repo-cleanup**?"
-**c. Docs sweep (T5).** Ask: "Docs changed since last cleanup: <files>. Run **iterative-cleaning** (report-only)?"
-**d. Fixes (T4 or approved cleanup results).** Ask: "Fix <item> on a branch + PR via **safe-repo-preflight**?" No force-push; each deletion is its own yes.
-**d2. Automation registry (T4).** If there's no `automation.yml`, ask: "This repo has <N> scripts/workflows and no automation registry. Run repo-cleanup's automation inventory to draft one (read-only until you approve)?" Installing `registry-check.py` with the hook is part of the hook question below.
-**d3. Graduate (T9).** Ask: "<file> has <line> carried 2 runs (or is a branch state file left on the trunk). Run **state-closeout** (or archive the state file in a PR)?"
-**e. Hook.** If no graduation-check hook is installed, show the git-checker **Install question** word for word. On yes, install the chosen mode as its own PR via safe-repo-preflight. On no: nothing is installed, note `Hook: declined <date>` in the chat note, never re-ask this session; ask again only on a later session-start. Once merged, the hook runs on every PR by itself.
-**e2. Progress in the wrong place (T8).** Live state goes in the repo's STATE files. Ask: "<file> holds project progress: <note + line>. Run **state-closeout** to tag it and move it to its home? Delete the old copy after that?" Move it only on yes. Never delete a memory note without its own yes.
-**f. Stopped early?** If this session runs out of room mid-chain, run **state-closeout** `handoff` (or say so in the last reply if there's no room).
+Read [references/drift-chain.md](references/drift-chain.md) now, every session. If the STATE Pointers line `Last_Cleanup: <date> @ <commit>` names `HEAD` and git-checker found nothing new, only its step 8e (the hook question) applies. It has the drift thresholds (T1-T9) and the follow-up questions in order: repo-cleanup, iterative-cleaning, fixes, the automation registry, graduating carried lines, the hook install, progress kept in the wrong place, and the handoff if this session runs out of room. Report the findings first, then ask one question per step, each quoting its trigger. No `Last_Cleanup` pointer at all counts as drift.
 
 ### 9. Tell the user, then start the real work
 Show the note. Then follow the user's instructions for the actual task.
 
-The docs read in step 1 are where the answers are. Before any question to the owner later in the session, look there again (and in the owner's earlier messages) for that question; `hooks/ask-guard.py lookup` helps, and the ask-guard hook holds a question they already answer (D-2026-12-18-read-before-asking).
+The docs read in step 1 are where the answers are. Before any question to the owner later in the session, look there again (and in the owner's earlier messages) for that question; `python ${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py lookup "<question>"` helps, and the ask-guard hook holds a question they already answer (D-2026-12-18-read-before-asking).
 
 ---
 

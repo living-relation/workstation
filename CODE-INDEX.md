@@ -89,6 +89,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/automode_entries.py` | Auto mode entries for this PC (D-2026-12-19-automode-entries): show, check or add the owner's autoMode entries. |
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
 | `scripts/check_no_claude_md.py` | Fail if this commit's tree tracks a Claude instruction file. |
+| `scripts/check_skills.py` | Check every skills/*/SKILL.md against the Agent Skills spec and this repo's skill rules. |
 | `scripts/doctor.py` | doctor: one read-only table of "am I current?" for the three layers (D-2026-12-14-two-markers). |
 | `scripts/fetch-gitleaks.sh` | Downloads the pinned gitleaks into .tools/ and checks its sha256 (Linux/WSL x64). |
 | `scripts/find_git_bash.py` | Locate a real bash for this repo's tests (Git Bash on Windows). |
@@ -106,6 +107,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/setup_guide.py` | Print the PC setup guide, one numbered phase at a time in the output. |
 | `scripts/setup_phases.py` | Numbered PC-setup phases. setup_guide.py prints them. setup_verify.py checks them. |
 | `scripts/setup_verify.py` | Fail if any setup phase was not recorded. |
+| `scripts/skill_trigger_eval.py` | Measure whether each skill triggers on its evals/trigger_queries.json (manual; needs a signed-in Claude Code CLI). |
 | `scripts/state/deliverable_lock.py` | Lock verified deliverables by hash. Stdlib only. |
 | `scripts/state/move_integrity.py` | Check that a move or split of documents lost no line. Stdlib only. |
 | `scripts/state/rules_sync.py` | Generate Cursor rules from Claude rules. Stdlib only. |
@@ -126,6 +128,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
 | `skills/git-checker/template_drift.py` | Template drift: compare a repo's copies of the workstation template files with this clone's versions. |
 | `skills/iterative-cleaning/refcheck.py` | Stale-reference check for prose docs in a git repo (stdlib only). |
+| `skills/session-start/scripts/session_scan.py` | Session-start scan: the fixed, read-only checks of the session-start skill in one run. Stdlib only. |
 
 ## workstation
 

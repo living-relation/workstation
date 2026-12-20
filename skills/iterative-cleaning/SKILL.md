@@ -1,10 +1,13 @@
 ---
 name: iterative-cleaning
 description: >-
-  Use when the user says "iterative cleaning" or "find stale docs", or wants docs swept one at a time for stale or conflicting content; also flags 2-run STATE lines and stale BACKLOG. Report-first.
+  Use when the user says "iterative cleaning" or "find stale docs", or wants docs swept one at a time for stale
+  or conflicting content; also flags state lines carried over too long and a stale backlog. Report-first.
 ---
 
 # Iterative cleaning
+
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
 A document-by-document staleness sweep. The running notes go in the branch's `TASK.md`. Works on any repo or project folder.
 
@@ -37,7 +40,7 @@ Update that section after every step, before replying. Keep each item short: wha
 
 1. **Order the tree.** `git ls-files`, then drop generated files, binaries, vendored data, archives and anything the repo says is not authoritative (read its AGENTS.md / README for these). Keep prose docs, rules, skills, workflows and contract/config docs. Sort the way the tree lists (root files, then directories alphabetically). Rotate the list so it starts at the start file.
 2. **Per document:**
-   a. Run the scripted check from the repo root: `python -I <this skill's folder>/refcheck.py --terms '<regex of retired names>' <files>` (the plugin's `skills/iterative-cleaning/` folder; skills are never copied into `~/.claude/skills`). It lists missing paths, `file:line` citations that drifted onto blank lines, and retired-term hits. Build the terms regex from the reference change(s): old names, deleted files, renamed parts, old paths.
+   a. Run the scripted check from the repo root: `python -I ${CLAUDE_SKILL_DIR}/refcheck.py --terms '<regex of retired names>' <files>` (`${CLAUDE_SKILL_DIR}` is this skill's folder inside the plugin; if it shows unfilled, use the folder this SKILL.md is in; skills are never copied into `~/.claude/skills`). It lists missing paths, `file:line` citations that drifted onto blank lines, and retired-term hits. Build the terms regex from the reference change(s): old names, deleted files, renamed parts, old paths.
    b. Read the hits in context, plus the doc's header, status and date lines. Check what no script can: counts ("14 files"), lists of items, "current" vs "planned" statements, cross-references to rows or sections, every pointer ("see X", "rules live in Y", a heading or file link) resolving to a real heading or file, and statements that contradict a newer sibling doc.
    c. Classify each hit: **stale** (fix or flag), **history** (dated log or decision record - leave it, optionally suggest a banner), **cross-repo / intentional** (leave), **false positive**.
    d. For contract and config files, run the repo's own gate (a parity or consistency script) instead of eyeballing; a passing gate is the verdict.
@@ -45,8 +48,8 @@ Update that section after every step, before replying. Keep each item short: wha
 4. **Cascade.** When a fact is stale, or a heading is renamed, grep the whole repo for every link to it once and list every other place in the sweep section, so later steps start with leads.
 5. **Wrap.** At the end of the list, go back to the top and continue until the next file is the start file. Then add a coverage statement: what was swept, what was only scripted, what was out of scope (data tables, generated files, code beyond docstrings).
 6. **State and backlog check** (repo root; read-only):
-   - **2-run rule:** list every line in `STATE.md` / `STATE-*.md` marked `(carried 2)` or more, or `python <workstation>/scripts/state/state_lint.py --repo <dir>` exit 2. Each must graduate (`[ADR]`, `[RULE]`, `[TASK]` or `[BKLG]`) with state-closeout.
-   - **SoT registry:** if the repo has `.claude/sot.json`, run `python <workstation>/scripts/state/sot_guard.py lint-registry` and list each warning (an entry with no checks, a derived glob overlapping SoT paths, a path that matches no file) with a suggested fix.
+   - **2-run rule:** list every line in `STATE.md` / `STATE-*.md` marked `(carried 2)` or more, or `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_lint.py --repo <dir>` exit 2. Each must graduate (`[ADR]`, `[RULE]`, `[TASK]` or `[BKLG]`) with state-closeout.
+   - **SoT registry:** if the repo has `.claude/sot.json`, run `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/sot_guard.py lint-registry` and list each warning (an entry with no checks, a derived glob overlapping SoT paths, a path that matches no file) with a suggested fix.
    - **Stale BACKLOG:** items older than 30 days (unless the project sets another age) with no `[closed]` line; items whose file, row or branch no longer exists; items already settled in DECISIONS, rules or `TASK.md`. Suggest close or keep for each; closing is a new `[closed <date>] <item>` line, only on the owner's yes.
 
 ## Rules

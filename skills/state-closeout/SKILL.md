@@ -1,11 +1,15 @@
 ---
 name: state-closeout
 description: >-
-  Use when context nears 80%, on a pivot, blocker, milestone or PR: tag live notes, move each to its home, rewrite STATE to 30 lines. Mode handoff prints a paste-ready resume block.
+  Use when context nears 80%, on a pivot, blocker, milestone or PR, or the user says "save where we are": tag
+  live notes, move each to its home, rewrite STATE to 30 lines. Handoff mode prints a paste-ready resume block
+  for a new chat. Not the PR wrap-up (pr-closeout).
 ---
 # State closeout
 
 **In one line:** empty the live notes into their permanent homes, then leave a STATE file of 30 lines or less.
+
+Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
 Two modes: `closeout` (the default) and `handoff`. Read and follow the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, hooks, and CI. Their rules and decisions still bind. If an older agent doc's layout differs from the workstation-core template, that layout is migrated into the template, keeping every rule; a layout difference is not a blocker or a reason to stop.
 
@@ -18,7 +22,7 @@ Two modes: `closeout` (the default) and `handoff`. Read and follow the repo's `A
 - **Mode `handoff`:** the user asks for a handoff, or another chat or agent takes over.
 
 ## Where things live
-Live state lives in the repo (decision 2026-11-22). `python <workstation>/scripts/state/state_paths.py` prints the state folder (this worktree's root), your STATE file and slug, and the store's notes folder (`<store>/<project>/`, notes only).
+Live state lives in the repo (decision 2026-11-22). `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` prints the state folder (this worktree's root), your STATE file and slug, and the store's notes folder (`<store>/<project>/`, notes only).
 
 | File | Where | Who writes it |
 |---|---|---|
@@ -39,7 +43,7 @@ Write only your own STATE file. The root STATE's `Branch_States` line is generat
 | `[NEXT]` | the one next action | stays in STATE under Next Single Step (1, at most 2) |
 | `[TASK]` | later work on this branch | `TASK.md`; STATE may name the step number |
 | `[ADR]` | why a choice was made | appended to DECISIONS (ID, Status, Context, Decision, Rejected, Supersedes, Reopen if); STATE keeps only the ID in `Latest_ADR` |
-| `[RULE]` | how files must be made, named, ordered or checked | `.claude/rules/<domain>.md`, naming its enforcer (a check, a hook, or "none yet"); then `python <workstation>/scripts/state/rules_sync.py`. Never hand-edit `.cursor/rules/` |
+| `[RULE]` | how files must be made, named, ordered or checked | `.claude/rules/<domain>.md`, naming its enforcer (a check, a hook, or "none yet"); then `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/rules_sync.py`. Never hand-edit `.cursor/rules/` |
 | `[SOT]` | raw values: numbers, pins, IDs, sizes, tolerances | the data file or SPEC the router names, **only after the owner's yes**. Until then: a BACKLOG line marked `needs owner yes` |
 | `[BKLG]` | out of scope now | appended to `BACKLOG.md` with the date and where it came from |
 
@@ -64,9 +68,9 @@ If nothing fits, ask the user. Do not guess.
 1. **Find your file.** Run `state_paths.py`. Coordinator or single agent on main: `STATE.md`. Otherwise `STATE-<slug>.md`. Read it, `TASK.md`, and this session's notes in chat.
 2. **Tag every line.** Sort untagged lines with the 4 questions. If the project asks for a proposal first, show the tag list and wait for the yes.
 3. **Graduate** in this order: `[SOT]` (ask first), `[ADR]`, `[RULE]` (then rules_sync), `[TASK]`, `[BKLG]`, then drop `[DONE]`.
-4. **Check nothing was lost.** Every line that is not `[DONE]` now lives in exactly one home. For a big move, run `python <workstation>/scripts/state/move_integrity.py --before <copy> --after <files>`.
+4. **Check nothing was lost.** Every line that is not `[DONE]` now lives in exactly one home. For a big move, run `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/move_integrity.py --before <copy> --after <files>`.
 5. **Rewrite STATE** (overwrite, never append) to the schema below. Add `(carried 1)` to a `[NEXT]` line kept from the last run.
-6. **Lint:** `python <workstation>/scripts/state/state_lint.py <file>`. Exit 2: fix it and run it again.
+6. **Lint:** `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_lint.py <file>`. Exit 2: fix it and run it again.
    In a plain folder with no git (branch mode `no-git`), run `state_lint.py --repo <folder>` here, and skip step 7's commit: nothing else checks those files.
 7. **Commit** your STATE file, `BACKLOG.md` and the repo homes (DECISIONS, rules, SPEC, data) on the branch, following the repo's `AGENTS.md`, decisions, `CONTRIBUTING.md`, the hooks, and CI. Never commit to the trunk directly; the root `STATE.md` changes only through a PR: the coordinator's, or the last commit pr-closeout adds to a PR.
 8. **Report** in a few lines: what moved where (counts per home), the STATE line count, and the lint result.
@@ -115,7 +119,7 @@ Updated: <YYYY-MM-DD> -- <agent>
 Optional Pointers lines (root STATE only): `- Last_Cleanup:`, `- Kept_Branches:`, `- Question_Counter:`. `Question_Counter` is one capital letter and one or two digits (an older counter such as `U16` passes); new questions to the owner still use one digit (questions rule). Any other Pointers key fails `state_lint.py`.
 
 ## Before merge: archive the state file
-pr-closeout's last commit on a branch archives the state file: `python <workstation>/scripts/state/state_manager.py archive-branch` runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`; commit and push it. The `state-files-gate` CI check blocks a PR into the trunk that still has a top-level `STATE-*.md`. The same last commit rewrites the trunk `STATE.md` (pr-closeout step 6); the `state-fresh` CI check blocks a code PR that leaves it unchanged.
+pr-closeout's last commit on a branch archives the state file: `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py archive-branch` runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`; commit and push it. The `state-files-gate` CI check blocks a PR into the trunk that still has a top-level `STATE-*.md`. The same last commit rewrites the trunk `STATE.md` (pr-closeout step 6); the `state-fresh` CI check blocks a code PR that leaves it unchanged.
 
 ## Store unreachable (PC offline, cloud session)
 Live state is in the repo, so close out as usual on the branch. Only notes are missing: put a new preference or fact note you would save in the final reply under "notes to save". Never create a store anywhere else.

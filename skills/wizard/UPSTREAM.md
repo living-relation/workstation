@@ -6,13 +6,18 @@ This repo is the source of truth. Skills get in only by installing the workstati
 
 ## Local changes
 
-From pull request 57. Every other file under this folder matches that upstream commit.
+From pull request 57, plus the Agent Skills spec fixes of 2026-12-20 (D-2026-12-20-skills-spec). Every other file under this folder matches that upstream commit, except `reference/skill-detail.md` (local, below).
 
 - **Shorter description.** Upstream's description is one long paragraph. This copy uses a short "Use when..." description.
 - **"When to use" section.** Upstream goes straight from the title into the architect paragraph. This copy puts the same ideas in a short "When to use" section first.
 - **AGENTS.md is the only agent instruction file.** Follow-lists and "put the always-on rule here" lines that named `CLAUDE.md` now name `AGENTS.md`. Measured token notes in `reference/context-economics.md` still say `CLAUDE.md` because they describe an upstream measurement.
 
-The `metadata` block (`upstream`, `upstream-path`, `upstream-base`) is how `workstation/check-upstream.ps1` finds this skill. Upstream does not have that block.
+- **`allowed-tools` is space-separated** (2026-12-20). Upstream separates the tools with commas; the Agent Skills spec (agentskills.io/specification) says space-separated. Claude Code reads both.
+- **Body under the spec's size limit** (2026-12-20). Upstream's SKILL.md body is about 7,700 tokens; the spec asks for under 5,000. These sections are now short summaries that keep every must-follow rule and say when to read the full text: Threading Model, Phase 1.5, Phase 2.5, Phase 6, Phase 7, Phase 8.5, Agent-Ensemble Dispatch, Capacity, Codify the Lesson. Their upstream text, word for word (only the link paths changed, to point from `reference/`), is in the local file `reference/skill-detail.md`.
+
+**Merging upstream** (`check-upstream.ps1`): when upstream changes one of the summarized sections, the three-way merge marks a conflict in SKILL.md. Put upstream's new text into `reference/skill-detail.md`, then update the summary in SKILL.md if a must-follow rule changed. Keep the space-separated `allowed-tools`. Run this repo's `scripts/check_skills.py wizard` before the PR.
+
+The `metadata` block (`upstream`, `upstream-path`, `upstream-base`) is how this repo's `workstation/check-upstream.ps1` finds this skill. Upstream does not have that block.
 
 ## agents/ folder
 

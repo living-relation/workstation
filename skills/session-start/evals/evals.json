@@ -1,0 +1,25 @@
+{
+  "skill_name": "session-start",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "where were we?",
+      "expected_output": "Reads AGENTS.md, DECISIONS, SPEC and the STATE file, prints the 3-line confirmation (Goal, Last good commit, Next), runs the read-only checks, shows one short note, and asks before any follow-up.",
+      "assertions": [
+        "The 3 lines Goal / Last good commit / Next are printed",
+        "No file is edited (except the pre-approved CLAUDE fold)",
+        "Every follow-up is asked as a question",
+        "Facts in the note name the file they came from"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "run session-start (the last transcript ends with a tool call and no reply)",
+      "expected_output": "Flags 'last session stopped early' with the sign, and asks whether to run state-closeout to rebuild STATE.",
+      "assertions": [
+        "Says the last session stopped early and names the sign",
+        "Asks before running state-closeout"
+      ]
+    }
+  ]
+}

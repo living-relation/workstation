@@ -1,0 +1,74 @@
+[
+  {
+    "query": "run agent-handoff-pack",
+    "should_trigger": true
+  },
+  {
+    "query": "use the agent-handoff-pack skill",
+    "should_trigger": true
+  },
+  {
+    "query": "agent-handoff-pack quick mode please",
+    "should_trigger": true
+  },
+  {
+    "query": "agent-handoff-pack resume",
+    "should_trigger": true
+  },
+  {
+    "query": "the old prompt says run agent-handoff-pack before you stop",
+    "should_trigger": true
+  },
+  {
+    "query": "do the agent-handoff-pack thing for this branch",
+    "should_trigger": true
+  },
+  {
+    "query": "agent-handoff-pack: write the handoff",
+    "should_trigger": true
+  },
+  {
+    "query": "my saved prompt calls agent-handoff-pack, run it",
+    "should_trigger": true
+  },
+  {
+    "query": "hand this job to another session",
+    "should_trigger": false
+  },
+  {
+    "query": "save where we are before context runs out",
+    "should_trigger": false
+  },
+  {
+    "query": "the PR is open, close it out",
+    "should_trigger": false
+  },
+  {
+    "query": "pick up where the last session left off",
+    "should_trigger": false
+  },
+  {
+    "query": "write a handoff document for my coworker about the API",
+    "should_trigger": false
+  },
+  {
+    "query": "rewrite STATE to 30 lines",
+    "should_trigger": false
+  },
+  {
+    "query": "coordinate the workers on this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "give me a summary I can paste into a new chat",
+    "should_trigger": false
+  },
+  {
+    "query": "make a handoff checklist for the drawing package",
+    "should_trigger": false
+  },
+  {
+    "query": "what did the last agent do on this branch?",
+    "should_trigger": false
+  }
+]

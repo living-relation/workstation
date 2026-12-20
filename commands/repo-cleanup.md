@@ -1,6 +1,9 @@
 ---
 name: repo-cleanup
-description: Use when agent/state/plan/handoff/decision files have sprawled; consolidate into the role layout in one PR.
+description: >-
+  Use when a repo's agent, state, plan, handoff or decision files have sprawled or duplicated ("this repo's docs
+  are a mess"), or session-start flagged "Cleanup needed": merges them into the standard layout in one PR,
+  losing no rule.
 ---
 
 Read and follow skills/repo-cleanup/SKILL.md

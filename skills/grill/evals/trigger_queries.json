@@ -1,0 +1,74 @@
+[
+  {
+    "query": "this issue is vague, ask me what you need before building",
+    "should_trigger": true
+  },
+  {
+    "query": "grill me on this plan",
+    "should_trigger": true
+  },
+  {
+    "query": "before you start: which of the two readings of this request do I mean?",
+    "should_trigger": true
+  },
+  {
+    "query": "the request could mean a new screen or a filter on the old one, check with me",
+    "should_trigger": true
+  },
+  {
+    "query": "ask the questions only I can answer, then build",
+    "should_trigger": true
+  },
+  {
+    "query": "issue 88 is unclear - what forks are there?",
+    "should_trigger": true
+  },
+  {
+    "query": "interview me about the export feature, one round only",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm not sure what I want for the import flow, help me decide the real choices",
+    "should_trigger": true
+  },
+  {
+    "query": "we've settled the export feature, write it up as a spec issue",
+    "should_trigger": false
+  },
+  {
+    "query": "turn this conversation into a ready-for-agent issue",
+    "should_trigger": false
+  },
+  {
+    "query": "split this spec into tickets",
+    "should_trigger": false
+  },
+  {
+    "query": "label the new issues by state",
+    "should_trigger": false
+  },
+  {
+    "query": "what does DECISIONS.md say about the database?",
+    "should_trigger": false
+  },
+  {
+    "query": "fix this failing test",
+    "should_trigger": false
+  },
+  {
+    "query": "look up the default branch of this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "review this PR's comments and apply them",
+    "should_trigger": false
+  },
+  {
+    "query": "add the word 'fixture' to the glossary",
+    "should_trigger": false
+  },
+  {
+    "query": "quiz me on Python decorators",
+    "should_trigger": false
+  }
+]

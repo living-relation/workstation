@@ -1,0 +1,74 @@
+[
+  {
+    "query": "we're near 80% context, save where we are",
+    "should_trigger": true
+  },
+  {
+    "query": "state-closeout",
+    "should_trigger": true
+  },
+  {
+    "query": "rewrite STATE, we just pivoted to a different approach",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm blocked on the owner's answer, record it before we stop",
+    "should_trigger": true
+  },
+  {
+    "query": "milestone done - tag the notes and move them to their homes",
+    "should_trigger": true
+  },
+  {
+    "query": "print a handoff block so a new chat can pick this up",
+    "should_trigger": true
+  },
+  {
+    "query": "save state, I need to switch to another chat",
+    "should_trigger": true
+  },
+  {
+    "query": "graduate the [ADR] and [RULE] lines from my state file",
+    "should_trigger": true
+  },
+  {
+    "query": "context is getting full, do a closeout",
+    "should_trigger": true
+  },
+  {
+    "query": "the PR is open, close it out",
+    "should_trigger": false
+  },
+  {
+    "query": "where were we? start the session",
+    "should_trigger": false
+  },
+  {
+    "query": "make a new repo with the state template",
+    "should_trigger": false
+  },
+  {
+    "query": "this repo's docs are a mess, consolidate them",
+    "should_trigger": false
+  },
+  {
+    "query": "write a spec for the export feature and post it as an issue",
+    "should_trigger": false
+  },
+  {
+    "query": "what's the status of PR 210 on GitHub",
+    "should_trigger": false
+  },
+  {
+    "query": "add a decision to DECISIONS.md about the database",
+    "should_trigger": false
+  },
+  {
+    "query": "check whether my clones match origin/main",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize this chat in three bullet points",
+    "should_trigger": false
+  }
+]
