@@ -1000,3 +1000,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Not in handbuilt-cad:** the rule is universal workflow, owned by workstation-core (WS universal, HB CAD only; HB gets no reference to WS).
 - **Rejected:** a numbered list (question lists never use numbers; `Merge N:` keeps the order without looking like a question ID); trusting the last known state (the owner asked for a live check each time).
 - **Reopen if:** the list shows PRs the agent could merge itself, or the hook cap changes.
+
+## D-2026-12-20-skills-spec: skills follow the Agent Skills spec, checked in CI
+- **Status:** accepted, 2026-12-20 (the owner)
+- **Source:** the owner, 2026-12-20: review the plugin's skills against https://agentskills.io/specification and its guides, then fix every finding.
+- **Decision:**
+  - Every `skills/*/SKILL.md` passes the official skills-ref check (pinned `skills-ref==0.1.1`) plus this repo's rules, in `scripts/check_skills.py`, run by `plugin-validate` and by the repo tests: frontmatter is valid YAML (a description with `: ` is a `>-` block); only the spec's fields and Claude Code's own skill fields; `allowed-tools` space-separated; the description starts with "Use" in the user's words (no internal file or field names), under about 350 characters; body under 500 lines and about 5,000 tokens (characters / 4); no link to a missing file.
+  - Plugin files are written `${CLAUDE_PLUGIN_ROOT}/...` (Claude Code fills it in inside SKILL.md bodies; forward slashes work on Windows). Each skill that uses it carries one fallback line (the plugin's install folder, two levels above the skill's folder); side files say the same, since only SKILL.md bodies are filled in. A skill's own files use `${CLAUDE_SKILL_DIR}` or a path relative to the skill. Files in the user's repo are worded "the repo's ...". The old `<plugin>`, `<workstation>` and `<workstation-core>` placeholders and bare plugin top-level paths fail the check.
+  - Detail moves to the skill's side files (`references/`, or the folder it already has) with a "Read <file> when <situation>" line; must-follow rules and gotchas stay in SKILL.md; no rule is dropped. Gotchas are added only when the repo shows the trap (code, decisions, backlog, tests).
+  - `commands/<name>.md` wrappers copy the skill's description word for word (checked).
+  - Skills with trigger risk keep `evals/trigger_queries.json` (near-miss negatives) and `evals/evals.json`; `scripts/skill_trigger_eval.py` measures trigger rates by hand with a signed-in CLI, never in CI.
+  - wizard (upstream copy) records its local changes in `skills/wizard/UPSTREAM.md` (space-separated `allowed-tools`; sections summarized, upstream text kept in `reference/skill-detail.md`).
+- **Rejected:** renaming the existing skill subfolders (`principles/`, `reference/`, `hooks/` are allowed by the spec); a CI trigger-rate run (needs a sign-in and model calls).
+- **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
