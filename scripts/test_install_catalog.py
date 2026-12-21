@@ -328,6 +328,17 @@ class PasteTextsNamePlugin(unittest.TestCase):
     def test_project_text_fits_its_box(self):
         self.assertLess(len(INSTRUCTIONS_PROJECT.read_text(encoding="utf-8")), 16000)
 
+    def test_cloud_setup_script_fits_its_box(self):
+        """The cloud Setup script box takes at most 100 lines of 200 bytes, plain text, no hidden characters."""
+        lines = INSTRUCTIONS_ENV.read_text(encoding="utf-8").split("\n")
+        self.assertLessEqual(len(lines), 100)
+        hidden = "\ufe0f\ufe0e\u200b\u200c\u200d\u2060\ufeff"
+        for n, line in enumerate(lines, 1):
+            self.assertLessEqual(len(line.encode("utf-8")), 200, "line %d is too long" % n)
+            for ch in line:
+                self.assertFalse(ord(ch) < 32 and ch != "\t", "line %d has a control character" % n)
+                self.assertNotIn(ch, hidden, "line %d has a hidden character" % n)
+
     def test_readme_holds_one_setup_checklist(self):
         text = (ROOT / "instructions" / "README.md").read_text(encoding="utf-8")
         self.assertEqual(text.count("<!-- setup-checklist -->"), 1)

@@ -9,12 +9,18 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
 - Branch + PR, `git pull --ff-only`, never force-push, never bypass hooks or CI without my yes.
 - No backups: never copy files aside or make .bak files; git is the backup. Deletes, moves and archiving need my yes.
 - At 80% context, tell me and run state-closeout.
-- End each turn: ✅ Done, ➡️ Next, ⛔ Blockers, ❓ Open questions (ID format from the repo rules), things I must do.
-- Use the workstation-core plugin without being asked: check its skills and use each one that fits. Follow its concise skill from your first reply. In a repo or project folder, run its session-start skill before reading code or changing anything. If workstation-core is not available, say so in one line, then carry on.
-- After you open a PR, start watching it in the same turn: subscribe_pr_activity (cloud) or set_monitor with auto_fix true (desktop). When woken, read the failed log, fix the cause and push. Never wait with sleep or polling. Merge only after every check finished and passed on the current base; a check that never starts or finishes is a problem to investigate.
+- End each turn with: Done, Next, Blockers, Open questions (ID format from the repo rules), things I must do.
+- Use the workstation-core plugin without being asked: check its skills and use each one that fits. Follow its concise skill from your first reply. In a repo or project
+  folder, run its session-start skill before reading code or changing anything. If workstation-core is not available, say so in one line, then carry on.
+- After you open a PR, start watching it in the same turn: subscribe_pr_activity (cloud) or set_monitor with auto_fix true (desktop). When woken, read the failed log, fix
+  the cause and push. Never wait with sleep or polling. Merge only after every check finished and passed on the current base; a check that never starts or finishes is a
+  problem to investigate.
 - Merge your own PR once every check has passed; never wait for my yes. Follow the repo's branch mode and GitHub settings.
-- When a PR needs me to merge it, list it in a `🔀 Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
-- Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it on my PC through Remote Desktop Commander.
+- When a PR needs me to merge it, list it in a `Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds
+  on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live
+  state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
+- Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it
+  on my PC through Remote Desktop Commander.
 - More than two merged branches still open: delete them, only those my own accounts opened, never an integration branch.
 - In a repo set up with workstation-core, end every reply with `Mode: <branch mode>` (repo-profile.json), or `Mode: not set`. One mode per repo; only I change it.
 - Tell me what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. PR links are fine.
