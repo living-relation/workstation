@@ -1014,6 +1014,18 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** renaming the existing skill subfolders (`principles/`, `reference/`, `hooks/` are allowed by the spec); a CI trigger-rate run (needs a sign-in and model calls).
 - **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
 
+## D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on
+- **Status:** accepted, 2026-12-21 (the owner)
+- **Source:** the owner, 2026-12-21: tappable question cards "should be built into WS as an always on feature", and "Every question card needs to have an other option for me to type in an answer".
+- **Decision:**
+  - `memory/templates/question-cards.md` (marker `question-cards:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (part 2 of 2 in Claude Code; part 1 has no room under the 10,000-character cap), with a one-line pointer in the question rule. Every ID'd question to the owner goes on a tappable card when the surface has a card tool (claude.ai project threads `request_decision`, Claude Code `AskUserQuestion`, Cursor `AskQuestion` where the model has it); plain text in the question-rule format is the fallback (subagents, headless runs, surfaces with no card tool).
+  - One card per question. The question starts with its ID, each choice label with its letter, the ⭐ pick is first (`a) ⭐ ...`) and is the card's recommended choice where the tool has that field. Every card lets the owner type an answer: `AskUserQuestion` has its own "Other" box; a card without one (`request_decision`) ends with `<letter>) Other (type your answer)`, and the agent acts on the typed words and closes the card with that choice.
+  - The reply still lists every open question under ❓, one line each (`- **A1 <question>:** on the card`, no choices); no second card while one is open. A question on a card needs no `Checked:` line; the doc search still runs on the card's text.
+  - `hooks/ask-guard.py` enforces it: it records each card's question IDs (card call and transcript); a text message (PreToolUse on the hearthbot reply and post_message tools) or a finished reply (Stop, Claude and Cursor) with an ID'd question with lettered choices that never had a card is held once with the card steps. Sending the same text again means no card tool here: no more card holds that session. A badly shaped card (no ID, unlettered labels, no ⭐, no Other choice on `request_decision`) is held once per session. A doc hit is shown before the card ask, so an answered question is never carded. `request_decision` joins the PreToolUse matcher.
+  - The hookless paste texts (project, account, Cursor, cloud, Claude Code CLAUDE.md), `projects-AGENTS.md`, grill and concise carry the same rule.
+- **Rejected:** holding every text question until a card is posted (blocks surfaces with no card tool); several questions on one card (the owner answers one at a time); a second Other choice on `AskUserQuestion` (it already has one).
+- **Reopen if:** a surface's card tool changes name or shape, or the owner finds the one-time hold noisy on a surface with no cards.
+
 ## D-2026-12-21-mit-license: the plugin is MIT licensed
 - **Status:** accepted, 2026-12-21 (the owner's B2 answer: "Open license (MIT)")
 - **Source:** the owner, 2026-12-21, after `claude plugin validate .` warned that the plugin directory refuses a plugin with no license.
