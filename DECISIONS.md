@@ -918,6 +918,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Source:** the owner, 2026-12-18: "Never wait for my yes to merge. Always follow the workstation rules and setup mode and respect GitHub repo settings."
 - **Decision:**
   - pr-watch:v1, `projects-AGENTS.md`, pr-closeout and the paste texts: once every check has finished and passed on the current base (D-2026-12-18-merge-after-all-checks), the agent merges its own PR. It follows the branch mode (integration PRs merge with a merge commit) and the repo's GitHub settings; when those need a person (a required review), it says the PR is ready.
+  - The wizard skill (2026-12-21, from an owner's plugin-problem report): its "human does the final merge / never auto-merge" lines now say the agent merges once every check passes (SKILL.md, CHECKLISTS.md, reference/ files; listed in skills/wizard/UPSTREAM.md).
   - The shipped autopilot default is trust rung 3 (`templates/autopilot-profile.json`). A saved rung 1 came from the old default and is raised to 3 in the repo's next PR, unless the repo's own rules say the owner merges. A repo with no automated test still runs issue-run at rung 0 or 1.
 - **Supersedes:** the rung 1 default of D-2026-12-14-autopilot-default.
 - **Reopen if:** an agent merge ships a break that a person's review would have caught.

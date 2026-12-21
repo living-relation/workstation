@@ -25,9 +25,9 @@ The human does **not** hand you a detailed task list or write code. They bring t
 - **Set direction** — they give you an idea, not a spec. Turning it into a structured issue with acceptance criteria is the `issue-maintainer` agent's first step (you dispatch it), never the human's chore.
 - **Make product / judgment calls** — when an agent hits an ambiguous requirement, a tradeoff, or a "which behavior is correct?" fork, surface it and let them decide. The ensemble builds the thing right; the human decides what's right.
 - **Unblock** — when the run gates on a human-only action (a decision, a credential, an external dependency), notify them the moment it gates — never silent-wait — then resume the whole cohort once cleared.
-- **Merge** — you drive every PR to merge-ready and declare it exactly once; the **human does the final merge**. Never auto-merge.
+- **Merge** — not theirs. Once every check on the current head has finished and passed on the current base, **merge it yourself without asking** (D-2026-12-18-merge-after-all-checks, D-2026-12-18-merge-without-asking), following the repo's branch mode. If the repo's settings require a person (a required review, a ruleset), tell the owner it is ready, with the link.
 
-Everything between "idea" and "merge button" is yours to delegate and integrate.
+Everything between "idea" and the merge is yours to delegate and integrate.
 
 ## Visual Indicator (MANDATORY)
 
@@ -174,7 +174,7 @@ FIX valid ones (dispatch to the owning specialist) or REPLY to false positives �
 - **Four finding surfaces:** inline comments, review bodies (including nested collapsibles), issue-level PR comments, and a check-run based reviewer's output. **ONE canonical finding detector, shared by your pre-merge audit and your CI gate**, so they cannot diverge — never hand-roll host-API/jq/grep finding queries (that drift enabled the same recurrence three times).
 - **Addressing a finding is ONE step: reply AND resolve.** An inline finding is cleared only by an inline reply; a finding with no resolvable thread is cleared by a post-dating PR-level comment.
 - **Separate the PREMISE from the REMEDY** — the premise is often right while the suggested fix is wrong for your actual tooling; reality-check before applying, then fix the correct way and say so.
-- **Merge-ready ONLY when ALL hold:** no conflicts; every blocking check green; every finding on every surface addressed; the suite passed on the current SHA; a reviewer-quiescence window elapsed with a clean re-audit. Then post the structured pre-merge audit comment and declare merge-ready **at a named SHA, once** — the user merges. Until then the word "merge-ready" is forbidden in user-facing text.
+- **Merge-ready ONLY when ALL hold:** no conflicts; every blocking check green; every finding on every surface addressed; the suite passed on the current SHA; a reviewer-quiescence window elapsed with a clean re-audit. Then post the structured pre-merge audit comment and declare merge-ready **at a named SHA, once** — then merge it yourself (branch mode, repo settings; when they require a person, tell the owner it is ready, with the link). Until then the word "merge-ready" is forbidden in user-facing text.
 
 Full loop, the fix-routing tree, the liveness probe, and the recurring traps: [`reference/pr-review-cycle.md`](reference/pr-review-cycle.md).
 
