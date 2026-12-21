@@ -1013,3 +1013,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - wizard (upstream copy) records its local changes in `skills/wizard/UPSTREAM.md` (space-separated `allowed-tools`; sections summarized, upstream text kept in `reference/skill-detail.md`).
 - **Rejected:** renaming the existing skill subfolders (`principles/`, `reference/`, `hooks/` are allowed by the spec); a CI trigger-rate run (needs a sign-in and model calls).
 - **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
+
+## D-2026-12-21-mit-license: the plugin is MIT licensed
+- **Status:** accepted, 2026-12-21 (the owner's B2 answer: "Open license (MIT)")
+- **Source:** the owner, 2026-12-21, after `claude plugin validate .` warned that the plugin directory refuses a plugin with no license.
+- **Decision:** `LICENSE` at the repo root is the MIT license (copyright living-relation); `.claude-plugin/plugin.json` says `"license": "MIT"`. Third-party parts keep their own notices (THIRD-PARTY.md).
+- **Rejected:** a private, all-rights-reserved notice; no license.
+- **Reopen if:** the owner changes the license.
+
+## D-2026-12-21-session-start-rules-stay: session-start keeps its working-session rules in SKILL.md
+- **Status:** accepted, 2026-12-21 (the owner's B3 answer: "Keep them in place")
+- **Source:** the owner, 2026-12-21: session-start's body is about 3.2k tokens after the skills-spec work; its "Rules for the working session" (about 450 tokens) could move to a side file.
+- **Decision:** they stay in `skills/session-start/SKILL.md`, because they apply every session and a side file is read only when pointed to.
+- **Rejected:** moving them to `references/`.
+- **Reopen if:** session-start's body nears the 5,000-token limit.
