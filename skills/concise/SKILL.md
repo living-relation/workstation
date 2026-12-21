@@ -34,6 +34,7 @@ One reply per turn, sent only once the information is in hand: never several rep
 - **❓ Open**: every unanswered question (earlier ones too), at the very end. One line each, in this exact shape:
   `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
   - IDs, choices and the ⭐ follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
+  - Where a card tool exists, each question goes on its own tappable card and its Open line becomes `- **<ID> <question>:** on the card`, no choices (`${CLAUDE_PLUGIN_ROOT}/memory/templates/question-cards.md`, D-2026-12-21-question-cards).
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <docs you read> - no answer`.
 - **🔀 Waiting for your merge**: right after Open, every PR only the owner can merge, in merge order, repeated every reply until merged or closed, each line read live from GitHub first (`${CLAUDE_PLUGIN_ROOT}/memory/templates/pr-merges.md`, injected each session start, D-2026-12-20-merge-list). Shape: `- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`.
 

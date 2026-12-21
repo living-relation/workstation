@@ -3,8 +3,9 @@
 
 Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly.
 
-    python hooks/ask-guard.py pre    < PreToolUse payload  (Claude: AskUserQuestion and the Duet hearthbot
-                                                              reply, post_message and this_task tools)
+    python hooks/ask-guard.py pre    < PreToolUse payload  (Claude: AskUserQuestion and the hearthbot
+                                                              reply, post_message, this_task and
+                                                              request_decision tools)
     python hooks/ask-guard.py stop   < Stop payload        (Claude Stop, Cursor stop)
     python hooks/ask-guard.py lookup "<question text>" [--repo DIR]   (the agent runs this itself, any time)
 
@@ -32,6 +33,13 @@ workstation-ask-guard/<session>.json), and the Checked: block stops after WORKST
 (default 2) in a row. Short questions (fewer than 3 key words, such as "Should I merge?") are not searched.
 Outside a repo or doc folder nothing is checked. Fails open: any error means exit 0 with no output.
 Off switch for the owner only: WORKSTATION_ASK_GUARD=off.
+
+Question cards (D-2026-12-21-question-cards): an ID'd question with lettered choices goes on a tappable card
+(AskUserQuestion, request_decision, Cursor AskQuestion) when the surface has one. The guard notes every card's
+question IDs (from the card call itself and from the transcript). A text message (pre) or finished reply (stop)
+that asks an ID'd question with choices that never had a card is held once, with the card steps. Sending the same
+text again means this surface has no card tool: the guard stops asking for cards for the rest of the session.
+A question already on a card (a reminder line in the open-question list) needs no Checked: line.
 """
 from __future__ import annotations
 
@@ -80,6 +88,8 @@ claude agent owner user dan daniel thanks thank hi hey
 
 ID_LINE = re.compile(r"^\s*(?:[-*>]\s*)?(?:\*\*|__)?\s*(?:❓\s*)?([A-Z][1-9])\b(?!\.\d)")
 CHOICES = re.compile(r"(?:^|[\s(·|])[a-c]\)\s")
+CARD_TOOL = re.compile(r"^(?:AskUserQuestion|AskQuestion|ask_question)$|(?:^|__)(?:request_decision|ask_decision)$")
+CARD_ID = re.compile(r"^\W*([A-Z][1-9])\b(?!\.\d)")
 CHECKED = re.compile(r"(?im)^[\s>*_-]*(?:\*\*)?\s*checked\s*(?:\*\*)?\s*[:\-]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 WORD = re.compile(r"[a-z0-9]+")
@@ -177,6 +187,11 @@ def tool_questions(tool: str, data: dict) -> tuple[list[str], bool, bool]:
             opts = " ".join(str((o or {}).get("label") or "") for o in q.get("options") or [] if isinstance(o, dict))
             units.append(" ".join(str(q.get(k) or "") for k in ("header", "question")) + " " + opts)
         return [u for u in units if u.strip()], False, False
+    if name in ("request_decision", "ask_decision"):
+        opts = " ".join(str((o or {}).get("label") or "") + " " + str((o or {}).get("consequence") or "")
+                        for o in data.get("options") or [] if isinstance(o, dict))
+        unit = (str(data.get("question") or "") + " " + opts).strip()
+        return ([unit] if unit else []), False, False
     if name == "this_task":
         if not data.get("needs_you") or not str(data.get("question") or "").strip():
             return [], False, False
@@ -531,6 +546,117 @@ def looked_up(uses: list[dict]) -> bool:
     return False
 
 
+# ---------- question cards ----------
+
+def card_ids(tool: str, data: dict) -> list[str]:
+    """Question IDs on a card call: the ID each card question (or AskUserQuestion header) starts with."""
+    texts: list[str] = []
+    if isinstance(data.get("questions"), list):
+        for q in data["questions"]:
+            if isinstance(q, dict):
+                texts += [str(q.get("question") or ""), str(q.get("header") or "")]
+    texts.append(str(data.get("question") or ""))
+    out: list[str] = []
+    for t in texts:
+        m = CARD_ID.match(t)
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def card_problems(tool: str, data: dict) -> list[str]:
+    """What a card is missing from the card shape (ID first, lettered labels, the star pick)."""
+    qs = [q for q in data.get("questions") or [] if isinstance(q, dict)] if isinstance(data.get("questions"), list) \
+        else [data]
+    problems: list[str] = []
+    for q in qs:
+        question = str(q.get("question") or "")
+        labels = [str((o or {}).get("label") or "") for o in q.get("options") or [] if isinstance(o, dict)]
+        if not CARD_ID.match(question):
+            problems.append("start each card question with its ID (`A1: ...`)")
+        if labels and not all(re.match(r"^\s*[a-d]\)\s", lab) for lab in labels):
+            problems.append("start each choice label with its letter (`a) ...`)")
+        if labels and not any("⭐" in lab for lab in labels):
+            problems.append("mark the recommended choice `a) ⭐ <words>`, listed first")
+        if labels and "questions" not in data and not re.search(r"\bother\b", labels[-1], re.I):
+            problems.append("end with an `Other (type your answer)` choice, since this card has no typing box")
+    return list(dict.fromkeys(problems))
+
+
+def carded_from_transcript(entries: list[dict]) -> set[str]:
+    ids: set[str] = set()
+    for entry in entries:
+        for use in tool_uses(entry):
+            name = str(use.get("name") or "")
+            if CARD_TOOL.search(name) and isinstance(use.get("input"), dict):
+                ids.update(card_ids(name, use["input"]))
+    return ids
+
+
+def choice_ids(text: str) -> list[str]:
+    """IDs of the ID'd questions in a text that offer lettered choices (or a star pick)."""
+    out: list[str] = []
+    for line in visible_lines(text):
+        stripped = line.strip()
+        m = ID_LINE.match(stripped)
+        if m and (CHOICES.search(stripped) or "⭐" in stripped) and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def drop_carded(units: list[str], has_id: bool, carded: set[str]) -> tuple[list[str], bool]:
+    """Leave out reminder lines for questions already on a card; has_id stays only for uncarded ID'd questions."""
+    kept, still_id = [], False
+    for u in units:
+        m = ID_LINE.match(u)
+        if m and m.group(1) in carded:
+            continue
+        if m:
+            still_id = True
+        kept.append(u)
+    return kept, has_id and still_id
+
+
+CARD_STEPS = (
+    "Put each one on its own tappable card with this surface's card tool (claude.ai project: request_decision; "
+    "Claude Code: AskUserQuestion; Cursor: AskQuestion): the question starts with its ID (`A1: ...`), each choice "
+    "label starts with its letter (`a) ...`), the ⭐ pick first as `a) ⭐ <words>` and set as the card's recommended "
+    "choice where the tool has one, and a last `Other (type your answer)` choice where the card has no typing "
+    "box of its own (request_decision). Then list it in the reply as `- **A1 <question>:** on the card`, without the "
+    "choices. If this surface has no card tool, send the same text again unchanged; the guard will not ask again "
+    "this session."
+)
+
+
+def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
+    """The hold reason when a text asks ID'd questions with choices that never had a card, else None."""
+    if state.get("no_card_tool"):
+        return None
+    ids = choice_ids(text)
+    if not ids:
+        return None
+    carded = set(state.get("carded") or [])
+    carded |= carded_from_transcript(iter_entries(str(payload.get("transcript_path") or "")))
+    open_ids = [i for i in ids if i not in carded]
+    if not open_ids:
+        return None
+    nagged = set(state.get("card_nagged") or [])
+    if any(i in nagged for i in open_ids):
+        state["no_card_tool"] = True  # held once already and sent again as text: no card tool here
+        return None
+    state["card_nagged"] = sorted(nagged | set(open_ids))
+    joined = ", ".join(open_ids)
+    if mode == "stop":
+        return (f"ask-guard (question cards, D-2026-12-21-question-cards): your reply asked {joined} as text with "
+                "choices; the owner answers on cards. " + CARD_STEPS.replace(
+                    "If this surface has no card tool, send the same text again unchanged; the guard will not ask "
+                    "again this session.",
+                    "Post the cards now. If this surface has no card tool, say so in one line and stop; the guard "
+                    "will not ask again this session."))
+    return (f"ask-guard (question cards, D-2026-12-21-question-cards): message held (not sent). {joined} "
+            "asks the owner to choose in plain text. " + CARD_STEPS)
+
+
 # ---------- modes ----------
 
 LOOKUP_HINT = 'python "{script}" lookup "<your question>"'
@@ -556,14 +682,16 @@ def context(payload: dict):
     return roots, owner, uses
 
 
-def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: dict, mode: str) -> str | None:
-    """The block reason, or None to let the question through."""
+def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: dict, mode: str,
+           between=None) -> str | None:
+    """The block reason, or None to let the question through. between() runs after the doc search and before the
+    Checked: check (the question-card check), and its reason wins when it has one."""
     if not units:
-        return None
+        return between() if between else None
     deadline = time.monotonic() + TIME_BUDGET
     roots, owner, uses = context(payload)
     if not roots and not owner:
-        return None
+        return between() if between else None
     secs, nfiles = gather(roots, owner)
     hits = find_hits(units, secs, deadline)
     session = str(payload.get("session_id") or payload.get("conversation_id") or "")
@@ -589,6 +717,11 @@ def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: di
         else:
             msg += ANSWER_STEPS
         return msg
+    if between:
+        held = between()
+        if held:
+            return held
+        state = load_state(session) | {"seen": state["seen"]}
     if mode == "pre" and is_text and has_id and not CHECKED.search(text or ""):
         if state.get("checked_blocks", 0) >= max_blocks():
             state["checked_blocks"] = 0
@@ -629,16 +762,59 @@ def last_reply(payload: dict) -> str:
     return ""
 
 
+def cards_between(text: str, payload: dict, session: str, mode: str = "pre"):
+    """The card check as a step for decide(): loads and saves its own state."""
+    def step():
+        state = load_state(session)
+        held = card_check(text, payload, state, mode)
+        save_state(session, state)
+        return held
+    return step
+
+
+def card_shape_between(tool: str, data: dict, session: str):
+    """The card-shape check as a step for decide(): holds a badly shaped card once per session."""
+    def step():
+        problems = card_problems(tool, data)
+        state = load_state(session)
+        if not problems or state.get("card_shape_held"):
+            return None
+        state["card_shape_held"] = True
+        save_state(session, state)
+        return ("ask-guard (question cards, D-2026-12-21-question-cards): card held (not shown). Please "
+                + "; ".join(problems) + ". Then send it again; the guard checks the shape only once per session.")
+    return step
+
+
+def deny(reason: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": reason}}))
+
+
 def run_pre(payload: dict) -> int:
     tool = str(payload.get("tool_name") or "")
     data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    if not (tool == "AskUserQuestion" or re.match(r"^mcp__hearthbot__(reply|post_message|this_task)$", tool)):
+    is_card = bool(CARD_TOOL.search(tool))
+    if not (is_card or re.match(r"^mcp__hearthbot__(reply|post_message|this_task)$", tool)):
         return 0
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
+    if is_card:
+        ids = card_ids(tool, data)
+        if ids:
+            state["carded"] = sorted(set(state.get("carded") or []) | set(ids))
+            save_state(session, state)
     units, has_id, is_text = tool_questions(tool, data)
-    reason = decide(units, has_id, is_text, str(data.get("text") or ""), payload, "pre")
+    text = str(data.get("text") or "")
+    between = card_shape_between(tool, data, session) if is_card else None
+    if is_text:
+        carded = set(state.get("carded") or []) | carded_from_transcript(
+            iter_entries(str(payload.get("transcript_path") or "")))
+        units, has_id = drop_carded(units, has_id, carded)
+        between = cards_between(text, payload, session)
+    reason = decide(units, has_id, is_text, text, payload, "pre", between)
     if reason:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": reason}}))
+        deny(reason)
     return 0
 
 
@@ -646,10 +822,15 @@ def run_stop(payload: dict) -> int:
     if payload.get("stop_hook_active") or (payload.get("loop_count") or 0) > 0:
         return 0
     text = last_reply(payload)
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
     units, has_id = text_questions(text)
-    reason = decide(units, has_id, True, text, payload, "stop")
-    if reason:
-        print(json.dumps({"followup_message": reason} if is_cursor(payload) else {"decision": "block", "reason": reason}))
+    carded = set(state.get("carded") or []) | carded_from_transcript(
+        iter_entries(str(payload.get("transcript_path") or "")))
+    units, has_id = drop_carded(units, has_id, carded)
+    held = decide(units, has_id, True, text, payload, "stop", cards_between(text, payload, session, "stop"))
+    if held:
+        print(json.dumps({"followup_message": held} if is_cursor(payload) else {"decision": "block", "reason": held}))
     return 0
 
 

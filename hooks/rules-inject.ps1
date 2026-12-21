@@ -1,11 +1,11 @@
 # SessionStart hook. Prints the workstation memory-store rules, the question-format rule (questions.md), the
 # plugin-problems rule (plugin-problems.md: report, don't fix), the PR-watch rule (pr-watch.md), the plain-reporting
-# rule (plain-reporting.md) and the merge-list rule (pr-merges.md) from this
+# rule (plain-reporting.md), the merge-list rule (pr-merges.md) and the question-card rule (question-cards.md) from this
 # plugin's memory\templates, so they load from the workstation-core plugin instead of text appended to
 # ~\.claude\CLAUDE.md or ~\.cursor\rules\*.mdc (owner decision 2026-11-22, E3).
 # Claude Code: claude-global-memory-section.md + questions.md + plugin-problems.md (part 1) and pr-watch.md +
-# plain-reporting.md + pr-merges.md (part 2) as plain text on stdout.
-# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md + pr-watch.md + plain-reporting.md + pr-merges.md as one
+# plain-reporting.md + pr-merges.md + question-cards.md (part 2) as plain text on stdout.
+# Cursor (sessionStart): claude-shared-memory.mdc (without front matter) + questions.md + plugin-problems.md + pr-watch.md + plain-reporting.md + pr-merges.md + question-cards.md as one
 # {"additional_context": ...} line.
 # A part is skipped when the user's own rule file already has that marked block (older installs appended
 # it), so nothing is loaded twice. Placeholders are filled from the projects root saved by install.ps1
@@ -19,7 +19,7 @@
 # -Part 1 / -Part 2 (Claude Code, D-2026-12-20-merge-list): Claude Code caps each hook's output at 10,000 characters
 # and shows only a preview of the rest, so hooks.json runs this hook twice and each run prints half the rules:
 # part 1 = memory store, questions, plugin problems; part 2 = PR watching, plain reporting, PRs waiting for the
-# owner's merge. No -Part (Cursor, tests) prints all of them.
+# owner's merge, question cards. No -Part (Cursor, tests) prints all of them.
 param([int]$Part = 0)
 . (Join-Path $PSScriptRoot 'state-common.ps1')
 
@@ -78,7 +78,7 @@ function Format-RulesInjection {
   }
   $parts = New-Object 'System.Collections.Generic.List[string]'
   $part1 = @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'))
-  $part2 = @(@('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'), @('pr-merges.md', 'pr-merges'))
+  $part2 = @(@('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'), @('pr-merges.md', 'pr-merges'), @('question-cards.md', 'question-cards'))
   $pairs = if ($Part -eq 1) { $part1 } elseif ($Part -eq 2) { $part2 } else { $part1 + $part2 }
   foreach ($pair in $pairs) {
     if (Test-FileHasMarker $own $pair[1]) { continue }
@@ -91,8 +91,8 @@ function Format-RulesInjection {
   }
   if (-not $parts.Count) { return $null }
   $head = if ($Part -eq 1) { 'rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). They apply to this session.' }
-    elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the owner''s merge). They apply to this session.' }
-    else { 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, plain reporting, PRs waiting for the owner''s merge). They apply to this session.' }
+    elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the owner''s merge, question cards). They apply to this session.' }
+    else { 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, plain reporting, PRs waiting for the owner''s merge, question cards). They apply to this session.' }
   return (($head, ($parts -join "`n`n")) -join "`n")
 }
 
