@@ -45,7 +45,7 @@
         ]
       },
       {
-        "matcher": "^AskUserQuestion$|^mcp__hearthbot__(reply|post_message|this_task)$",
+        "matcher": "^AskUserQuestion$|^mcp__hearthbot__(reply|post_message|this_task|request_decision)$",
         "hooks": [
           {
             "type": "command",

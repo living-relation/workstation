@@ -7,7 +7,7 @@ and only on SessionStart or SubagentStart:
 
 It prints the same text as the PowerShell hook of that name, built from the same sources:
 - rules-inject: the marked blocks in memory/templates (claude-global-memory-section.md,
-  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md); with
+  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md, question-cards.md); with
   `-Part 1` or `-Part 2` (passed on by run-ps.sh) only that half, as rules-inject.ps1 -Part does.
   A block is skipped when ~/.claude/CLAUDE.md already has it. Placeholders come from
   WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither (a cloud
@@ -90,14 +90,15 @@ def _file_has_marker(path, name):
 
 PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"),
          ("plugin-problems.md", "plugin-problems"))
-PART2 = (("pr-watch.md", "pr-watch"), ("plain-reporting.md", "plain-reporting"), ("pr-merges.md", "pr-merges"))
+PART2 = (("pr-watch.md", "pr-watch"), ("plain-reporting.md", "plain-reporting"), ("pr-merges.md", "pr-merges"),
+         ("question-cards.md", "question-cards"))
 HEADS = {
     0: "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, "
-       "plain reporting, PRs waiting for the owner's merge). They apply to this session.",
+       "plain reporting, PRs waiting for the owner's merge, question cards). They apply to this session.",
     1: "rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). "
        "They apply to this session.",
     2: "rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the "
-       "owner's merge). They apply to this session.",
+       "owner's merge, question cards). They apply to this session.",
 }
 
 

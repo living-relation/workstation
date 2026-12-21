@@ -19,6 +19,7 @@ These are standing rules for this project. Every new thread reads and follows th
 
 ## Questions
 - Every question gets an ID (one capital letter, one digit) and lettered choices with ⭐ on your pick.
+- Ask each ID'd question on a tappable card when the surface has a card tool (claude.ai projects: request_decision; Claude Code: AskUserQuestion; Cursor: AskQuestion): one card per question, the question starts with its ID, choices start with their letter, the ⭐ pick first and set as recommended, and every card lets me type my own answer (where the card has no typing box, a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text (D-2026-12-21-question-cards).
 - Keep every unanswered question in the end-of-turn list until it is answered.
 - No big project or design decisions without me. A clear common-sense winner: take it and say why in one line.
 
