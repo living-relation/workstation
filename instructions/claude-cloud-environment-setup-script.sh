@@ -16,6 +16,10 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
   the cause and push. Never wait with sleep or polling. Merge only after every check finished and passed on the current base; a check that never starts or finishes is a
   problem to investigate.
 - Merge your own PR once every check has passed; never wait for my yes. Follow the repo's branch mode and GitHub settings.
+- Ask each ID'd question on a tappable card when there is a card tool (AskUserQuestion; request_decision in claude.ai projects): one card per question, the question
+  starts with its ID, choices start with their letter, the pick marked with a star emoji first and set as recommended, and every card lets me type my own answer (no
+  typing box: a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text
+  (D-2026-12-21-question-cards).
 - When a PR needs me to merge it, list it in a `Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds
   on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live
   state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).

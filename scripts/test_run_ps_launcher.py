@@ -284,6 +284,7 @@ def test_python_fallback_loads_the_rules(tmp_path):
         assert "<!-- pr-watch:v1 -->" in result.stdout and "subscribe_pr_activity" in result.stdout
         assert "<!-- plain-reporting:v1 -->" in result.stdout and "no code jargon" in result.stdout
         assert "<!-- pr-merges:v1 -->" in result.stdout and "Waiting for your merge" in result.stdout
+        assert "<!-- question-cards:v1 -->" in result.stdout and "request_decision" in result.stdout
         assert "{{" not in result.stdout
         assert "<Projects>" in result.stdout
         assert "WORKSTATION RULES NOT LOADED" not in result.stdout
@@ -309,7 +310,7 @@ def test_python_fallback_splits_the_rules_into_two_parts_under_the_hook_cap(tmp_
     for marker in ("shared-memory", "questions", "plugin-problems"):
         assert f"<!-- {marker}:v1 -->" in one.stdout and f"<!-- {marker}:v1 -->" not in two.stdout
     assert two.stdout.startswith("rules-inject: workstation-core rules, part 2 of 2")
-    for marker in ("pr-watch", "plain-reporting", "pr-merges"):
+    for marker in ("pr-watch", "plain-reporting", "pr-merges", "question-cards"):
         assert f"<!-- {marker}:v1 -->" in two.stdout and f"<!-- {marker}:v1 -->" not in one.stdout
 
 

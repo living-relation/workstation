@@ -9,7 +9,7 @@
 Project rules live in each repo's AGENTS.md. Shared rules and folder layout live in the AGENTS.md at the root of my Projects folder, if there is one. Read it before saving anything or making a new folder.
 
 ## Replies
-- Questions: check the rules first and never ask what they already answer. Then ask as clickable multiple choice (AskUserQuestion) when available, in the workstation-core question format.
+- Questions: check the rules first and never ask what they already answer. Then ask as clickable multiple choice (AskUserQuestion) when available, one card per question, in the workstation-core question format (D-2026-12-21-question-cards); text only where no card tool exists.
 
 ## How to talk to me
 - Plain words at about an 8th-grade level. Define a new term first.

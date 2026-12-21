@@ -71,7 +71,7 @@ def test_answered_question_is_held_with_the_line(repo, tmp_path):
 def test_each_hit_holds_once_then_checked_line_lets_it_through(repo, tmp_path):
     run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path)
     second = run("pre", pre("mcp__hearthbot__reply", {"text": Q}, repo), tmp_path)
-    assert "Checked:" in reason(second)  # hit seen, but an ID'd question must show where it looked
+    assert "card" in reason(second)  # hit seen; a question with choices goes on a card first
     third = run("pre", pre("mcp__hearthbot__reply", {"text": Q + "\nChecked: DECISIONS.md - no answer"}, repo),
                 tmp_path)
     assert third is None
@@ -79,27 +79,30 @@ def test_each_hit_holds_once_then_checked_line_lets_it_through(repo, tmp_path):
 
 def test_checked_block_stops_after_two(repo, tmp_path):
     q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green"
-    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(3)]
-    assert outs[0] and outs[1] and outs[2] is None
+    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(4)]
+    assert "card" in reason(outs[0])  # no card yet: held once for a card
+    assert "Checked:" in reason(outs[1]) and "Checked:" in reason(outs[2]) and outs[3] is None
 
 
 def test_unanswered_question_with_checked_line_passes(repo, tmp_path):
     q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer"
-    assert run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path) is None
+    assert "card" in reason(run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path))
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path) is None  # no card tool here
 
 
 def test_owner_earlier_chat_answer_is_found(repo, tmp_path):
     tpath = transcript(tmp_path, [owner("For the filament cabinet always use the 24 volt PTC heater, never mains."),
                                   owner("now add the shelf", "2026-12-18T11:00:00Z")])
-    data = {"questions": [{"question": "Which heater should the filament cabinet use, 24 volt PTC or mains?",
-                           "header": "Heater", "options": [{"label": "24V PTC"}, {"label": "Mains"}]}]}
+    data = {"questions": [{"question": "C1: Which heater should the filament cabinet use, 24 volt PTC or mains?",
+                           "header": "C1 Heater", "options": [{"label": "a) ⭐ 24V PTC"}, {"label": "b) Mains"}]}]}
     text = reason(run("pre", pre("AskUserQuestion", data, tmp_path, tpath=tpath), tmp_path))
     assert "this chat" in text and "PTC" in text
 
 
 def test_latest_owner_message_is_not_an_answer(repo, tmp_path):
     tpath = transcript(tmp_path, [owner("Which heater should the filament cabinet use, 24 volt PTC or mains?")])
-    data = {"questions": [{"question": "Which heater should the filament cabinet use, 24 volt PTC or mains?"}]}
+    data = {"questions": [{"question": "C1: Which heater should the filament cabinet use, 24 volt PTC or mains?",
+                           "options": [{"label": "a) ⭐ PTC"}, {"label": "b) mains"}]}]}
     assert run("pre", pre("AskUserQuestion", data, tmp_path, tpath=tpath), tmp_path) is None
 
 
@@ -130,6 +133,7 @@ def test_other_tools_and_non_questions_pass(repo, tmp_path):
 def test_outside_a_repo_nothing_is_checked(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
+    assert "card" in reason(run("pre", pre("mcp__hearthbot__reply", {"text": Q}, plain), tmp_path))  # card ask only
     assert run("pre", pre("mcp__hearthbot__reply", {"text": Q}, plain), tmp_path) is None
 
 
@@ -138,14 +142,16 @@ def test_lookup_run_this_turn_counts_as_seen(repo, tmp_path):
         {"type": "tool_use", "id": "1", "name": "Bash",
          "input": {"command": f'python {GUARD} lookup "backup copies" --repo {repo}'}}]}}])
     text = Q + "\nChecked: DECISIONS.md - covers moves, not this rename"
-    assert run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, tpath=tpath), tmp_path) is None
+    out = reason(run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, tpath=tpath), tmp_path))
+    assert "no backups" not in out and "card" in out  # the hits count as seen; only the card ask is left
 
 
 def test_stop_blocks_once_for_claude_and_cursor(repo, tmp_path):
     payload = {"session_id": "st", "cwd": str(repo), "last_assistant_message": Q}
     out = run("stop", payload, tmp_path)
     assert out["decision"] == "block" and "no backups" in out["reason"]
-    assert run("stop", payload, tmp_path) is None  # seen
+    assert "card" in run("stop", payload, tmp_path)["reason"]  # hits seen; then once for the card
+    assert run("stop", payload, tmp_path) is None
     assert run("stop", dict(payload, session_id="st2", stop_hook_active=True), tmp_path) is None
     cur = run("stop", dict(payload, session_id=None, conversation_id="c1"), tmp_path)
     assert "followup_message" in cur
@@ -183,7 +189,8 @@ def test_hooks_are_wired():
     claude = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     pre_groups = [g for g in claude["PreToolUse"] if any("ask-guard.py\" pre" in h["command"] for h in g["hooks"])]
     assert len(pre_groups) == 1
-    assert pre_groups[0]["matcher"] == "^AskUserQuestion$|^mcp__hearthbot__(reply|post_message|this_task)$"
+    assert pre_groups[0]["matcher"] == ("^AskUserQuestion$|"
+                                        "^mcp__hearthbot__(reply|post_message|this_task|request_decision)$")
     assert any("ask-guard.py\" stop" in h["command"] and "run-py.sh" in h["command"]
                for g in claude["Stop"] for h in g["hooks"])
     cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -200,3 +207,84 @@ def test_runs_through_the_launcher(repo, tmp_path):
                           capture_output=True, text=True, encoding="utf-8", timeout=60,
                           env=dict(os.environ, TMPDIR=str(tmp_path), TEMP=str(tmp_path), TMP=str(tmp_path)))
     assert proc.returncode == 0 and "permissionDecision" in proc.stdout
+
+
+# ---------- question cards (D-2026-12-21-question-cards) ----------
+
+COLOUR = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer"
+CARD = {"question": "B1: Which paint colour for the lobby wall?", "recommended": 0,
+        "options": [{"label": "a) ⭐ blue", "consequence": "Paint it blue."},
+                    {"label": "b) green", "consequence": "Paint it green."},
+                    {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+
+
+def test_text_choice_question_is_held_for_a_card_once(repo, tmp_path):
+    text = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path))
+    assert "request_decision" in text and "AskUserQuestion" in text and "B1" in text
+    # sent again unchanged: no card tool here, so no more card holds this session
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path) is None
+    other = COLOUR.replace("B1", "B2")
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path) is None
+
+
+def test_card_is_recorded_and_reminder_line_passes(repo, tmp_path):
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="c2"), tmp_path) is None
+    reminder = "❓\n- **B1 Which paint colour for the lobby wall?:** on the card"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": reminder}, repo, session="c2"), tmp_path) is None
+    # even the full text with choices passes once the question has its card
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c2"), tmp_path) is None
+
+
+def test_card_seen_in_transcript_counts(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "1", "name": "AskUserQuestion", "input": {"questions": [
+            {"question": "B1: Which paint colour for the lobby wall?", "header": "B1 Colour",
+             "options": [{"label": "a) ⭐ blue"}, {"label": "b) green"}]}]}}]}}])
+    out = run("stop", {"session_id": "c3", "cwd": str(repo), "transcript_path": tpath,
+                       "last_assistant_message": COLOUR}, tmp_path)
+    assert out is None
+
+
+def test_stop_asks_for_cards_once(repo, tmp_path):
+    payload = {"session_id": "c4", "cwd": str(repo), "last_assistant_message": COLOUR}
+    out = run("stop", payload, tmp_path)
+    assert out["decision"] == "block" and "Post the cards now" in out["reason"]
+    assert run("stop", payload, tmp_path) is None
+    cur = run("stop", dict(payload, session_id=None, conversation_id="c5"), tmp_path)
+    assert "AskQuestion" in cur["followup_message"]
+
+
+def test_doc_answer_comes_before_the_card_ask(repo, tmp_path):
+    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": Q}, repo, session="c6"), tmp_path))
+    assert "no backups" in out and "card" not in out.split("\n")[0]
+
+
+def test_card_shape_is_checked_once(repo, tmp_path):
+    bad = {"question": "Which paint colour for the lobby wall?", "options": [{"label": "Blue"}, {"label": "Green"}]}
+    text = reason(run("pre", pre("mcp__hearthbot__request_decision", bad, repo, session="c7"), tmp_path))
+    assert "ID" in text and "letter" in text and "⭐" in text and "Other" in text
+    assert run("pre", pre("mcp__hearthbot__request_decision", bad, repo, session="c7"), tmp_path) is None
+    ask = {"questions": [{"question": "B1: Which paint colour for the lobby wall?", "header": "B1 Colour",
+                          "options": [{"label": "a) ⭐ blue"}, {"label": "b) green"}]}]}
+    assert run("pre", pre("AskUserQuestion", ask, repo, session="c8"), tmp_path) is None
+
+
+def test_request_decision_needs_an_other_choice(repo, tmp_path):
+    no_other = dict(CARD, options=CARD["options"][:2])
+    text = reason(run("pre", pre("mcp__hearthbot__request_decision", no_other, repo, session="cA"), tmp_path))
+    assert "Other" in text and "ID" not in text
+
+
+def test_card_check_runs_outside_a_repo(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert "card" in reason(run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, plain, session="c9"),
+                                tmp_path))
+
+
+def test_card_rule_ships_in_part_two():
+    text = (ROOT / "memory" / "templates" / "question-cards.md").read_text(encoding="utf-8")
+    assert text.startswith("<!-- question-cards:v1 -->") and "request_decision" in text and "AskUserQuestion" in text
+    sys.path.insert(0, str(ROOT / "hooks"))
+    import rules_fallback
+    assert ("question-cards.md", "question-cards") in rules_fallback.PART2

@@ -10,7 +10,9 @@ Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-glob
 (`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report) and the PR-watch rule
 (`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch) and the plain-reporting rule
 (`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting) and the merge-list rule
-(`pr-merges.md`, PRs waiting for the owner's merge listed under the open questions, D-2026-12-20-merge-list)
+(`pr-merges.md`, PRs waiting for the owner's merge listed under the open questions, D-2026-12-20-merge-list) and the
+question-card rule (`question-cards.md`, every ID'd question on a tappable card where a card tool exists,
+D-2026-12-21-question-cards)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
 (`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there
@@ -119,7 +121,7 @@ messages already answered. The rule is in the question rule (`questions.md`); th
 runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 - **What counts as a question:** an AskUserQuestion call; a Duet `mcp__hearthbot__reply` or `post_message` text with
   an ID'd question (`A1 ...: a) ...`) or a line ending in `?`; a Duet `this_task` call with `needs_you` and a question;
-  and (Stop) the turn's last reply. Quoted lines and code blocks are skipped. Other tools named `reply` (mail) are not
+  and (Stop) the turn's last reply. A card (`AskUserQuestion`, `request_decision`) is searched the same way. Quoted lines and code blocks are skipped. Other tools named `reply` (mail) are not
   questions to the owner and are never checked.
 - **Where it looks:** the repo at the cwd and repos the session's tool calls touched (cloud clones outside the cwd
   included): `AGENTS.md`, `DECISIONS.md`, `STATE.md`, `STATE-*.md`, `BACKLOG.md`, `GLOSSARY.md`, `SPEC*.md`, `TASK.md`,
@@ -134,6 +136,13 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   turn counts as having seen them.
 - Each hit blocks once per session (`<temp>/workstation-ask-guard/<session>.json`); questions with fewer than three key
   words are not searched; fails open (no output) on any error. Owner-only off switch: `WORKSTATION_ASK_GUARD=off`.
+- **Question cards (D-2026-12-21-question-cards):** the guard notes the IDs of every card the session posts
+  (from the card call and the transcript). A text message (pre) or finished reply (Stop) with an ID'd question that
+  offers lettered choices but never had a card is held once, with the card steps; sending the same text again means
+  the surface has no card tool, and the guard stops asking for cards that session. A card is held once per session
+  if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
+  `request_decision`, which has no typing box). Reminder lines for questions already on a card need no `Checked:` line.
+
 
 ## PR CI guard (`pr-ci-guard.py`, `run-py.sh`)
 
