@@ -82,7 +82,7 @@ A rate-limited `pass` is *not reviewed*, and counting it as coverage is the fail
 ## Rules with teeth — write guards against observable SHAPE, never motive
 
 Several rules in this skill honestly record their rung as **guidance**: the ban on deleting a
-file to force a test outcome, the ban on `git stash pop`, the "user merges" gate. Each names a
+file to force a test outcome, the ban on `git stash pop`, the "merge only after every check passes" gate. Each names a
 structural rung that exists — a pre-tool-use deny hook, or a classifier-read deny list in user
 settings that project settings cannot override — but is opt-in per machine.
 

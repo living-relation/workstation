@@ -88,8 +88,8 @@ re-reading every thread of every PR on every turn.
    `ESCALATE`, dispatch `pr-manager`; dispatch a fixer for every routed brief in the SAME turn.
 4. **Count cycle-depth** for the session author: open PRs minus the merge-ready ones.
 5. **Decide on depth.** Below the band with no candidate-prep worker running → spawn the next
-   candidate THIS turn, after the capacity gate. At the cap → hand the user the merge list, no
-   spawn. Never re-dispatch onto a PR that already has a fixer in flight.
+   candidate THIS turn, after the capacity gate. At the cap → merge every PR that has cleared the gate (list for the owner only those whose repo
+   settings require a person), no spawn. Never re-dispatch onto a PR that already has a fixer in flight.
 6. **Cross-pollinate** a fixed finding's code-shape lesson to any held branch sharing the pattern —
    only fixed findings with merged precedent, never speculative ones.
 7. **Post the outcome** — merge-ready PRs by SHA, what was dispatched, what was queued. "PR opened"
@@ -121,9 +121,9 @@ user can see and you cannot, and it blocks the merge that frees capacity for the
 
 ## All-merge-ready is a step, not an exit — BUILD AHEAD
 
-A merge-ready PR is parked on a human merge: it consumes no reviewer attention and **no test
+A merge-ready PR is merged at once, or parked on a required human review: it consumes no reviewer attention and **no test
 capacity**. So a fully merge-ready lane is *maximum* free capacity, not a finished run. In that
-turn: post the merge list for the user, run the capacity gate (`resource-manager` is a
+turn: merge the PRs that cleared the gate (list only those that need a person), run the capacity gate (`resource-manager` is a
 precondition of every test-running dispatch), take the next candidates ranked by harm, and dispatch
 up to the smaller of the free-slot count and the room left under the band. A lane whose PRs are all
 **escalated** has no room — escalated PRs still count in cycle-depth, and the correct act is the
@@ -156,7 +156,7 @@ queries you surface, never asserted.
 
 ## Idle is forbidden — a block gates only its own track
 
-A pending user decision or a manual merge blocks ONLY the track that depends on it. Ask "what here
+A pending user decision or a required human review blocks ONLY the track that depends on it. Ask "what here
 depends on the blocked thing, and what doesn't?" and dispatch everything that doesn't — a
 multi-hour block should show N other tracks building, never a lone spinner. Workers are always
 dispatched with `run_in_background: true`; a foreground `Agent` call blocks the orchestrator and is

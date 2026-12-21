@@ -117,7 +117,7 @@ AGENTS; decomposition decides how many PRs.**
 - [ ] Every code fix dispatched to the owning specialist — the orchestrator authored none
 - [ ] No conflicts; every blocking check green; suite passed on the current SHA
 - [ ] Reviewer-quiescence window elapsed + clean re-audit
-- [ ] Posted the pre-merge audit comment; declared merge-ready at a named SHA, once (user merges)
+- [ ] Posted the pre-merge audit comment; declared merge-ready at a named SHA, once, then merged it myself (or told the owner, with the link, when repo settings require a person)
 - [ ] Accountability lead running (3+ concurrent PRs)
 
 ## Clean-Slate Checklist (end of every task)

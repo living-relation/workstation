@@ -42,8 +42,8 @@ against the SHA). Splitting responsibility there buys five concrete things:
 4. **Clean failure recovery.** If a worker crashes with nothing pushed, the work sits uncommitted
    in its worktree for an adopt-and-verify worker to audit and commit. Had it pushed first,
    recovery means a PR with partial work, CI on incomplete code, and reviewer comments to clean up.
-5. **Single monitoring owner.** "The user merges manually" needs ONE entity that knows every
-   in-flight PR's state and declares merge-ready exactly once per PR, SHA-bound — not N polling
+5. **Single monitoring owner.** "Merge only once every check passes" needs ONE entity that knows every
+   in-flight PR's state and declares merge-ready (and merges) exactly once per PR, SHA-bound — not N polling
    loops, N races, and N copies of context burning on host-API chatter.
 
 ### "Shouldn't the subagent at least open the PR?"

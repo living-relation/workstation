@@ -6,7 +6,9 @@
 
 In delegated mode this phase runs in the **orchestrator**, starting at push + PR-open. It is
 non-negotiable: every feature branch goes through the review cycle before it is called ready to
-merge, and **the user merges** — you declare, you never `pr merge`.
+merge. Once the gate below clears, **you merge it yourself without asking**, following the repo's
+branch mode (D-2026-12-18-merge-after-all-checks, D-2026-12-18-merge-without-asking). If the
+repo's settings require a person (a required review, a ruleset), tell the owner it is ready, with the link.
 
 ## The per-commit monitoring loop
 
@@ -143,8 +145,8 @@ A PR is merge-ready ONLY when ALL hold, at one named HEAD SHA:
 
 Then post a **structured pre-merge audit comment on the PR** — HEAD SHA in the heading, each
 criterion with its concrete extracted value (counts, run ids, timestamps), ASCII markers, no
-placeholders — and declare merge-ready to the user in one sentence referencing that comment's URL.
-The comment is where merge-ready *lives* for a user who merges from the host UI; if chat and
+placeholders — and declare merge-ready in one sentence referencing that comment's URL, then merge (or, when the
+repo's settings require a person, hand the owner that link). The comment is where merge-ready *lives*; if chat and
 comment disagree the comment wins. If any criterion fails, do not post; restart. Precedent: two PRs
 in one session were declared merge-ready in chat while findings sat unreplied — the queries were
 run, but a "clean" verdict that never had to survive contact with extracted counts did not.
