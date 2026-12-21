@@ -1025,3 +1025,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The hookless paste texts (project, account, Cursor, cloud, Claude Code CLAUDE.md), `projects-AGENTS.md`, grill and concise carry the same rule.
 - **Rejected:** holding every text question until a card is posted (blocks surfaces with no card tool); several questions on one card (the owner answers one at a time); a second Other choice on `AskUserQuestion` (it already has one).
 - **Reopen if:** a surface's card tool changes name or shape, or the owner finds the one-time hold noisy on a surface with no cards.
+
+## D-2026-12-21-mit-license: the plugin is MIT licensed
+- **Status:** accepted, 2026-12-21 (the owner's B2 answer: "Open license (MIT)")
+- **Source:** the owner, 2026-12-21, after `claude plugin validate .` warned that the plugin directory refuses a plugin with no license.
+- **Decision:** `LICENSE` at the repo root is the MIT license (copyright living-relation); `.claude-plugin/plugin.json` says `"license": "MIT"`. Third-party parts keep their own notices (THIRD-PARTY.md).
+- **Rejected:** a private, all-rights-reserved notice; no license.
+- **Reopen if:** the owner changes the license.
+
+## D-2026-12-21-session-start-rules-stay: session-start keeps its working-session rules in SKILL.md
+- **Status:** accepted, 2026-12-21 (the owner's B3 answer: "Keep them in place")
+- **Source:** the owner, 2026-12-21: session-start's body is about 3.2k tokens after the skills-spec work; its "Rules for the working session" (about 450 tokens) could move to a side file.
+- **Decision:** they stay in `skills/session-start/SKILL.md`, because they apply every session and a side file is read only when pointed to.
+- **Rejected:** moving them to `references/`.
+- **Reopen if:** session-start's body nears the 5,000-token limit.
