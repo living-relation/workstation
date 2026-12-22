@@ -19,6 +19,6 @@ Updated: 2026-12-22 -- Claude (setup shortcut always, memory for every profile a
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-memory-all-profiles, D-2026-12-22-setup-shortcut-always
+- Latest_ADR: D-2026-12-22-memory-all-profiles, D-2026-12-22-setup-shortcut-always, D-2026-12-22-python-finder-time-limit
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-18 @ bea4811 (PC hook leftovers, handoff/ rename)

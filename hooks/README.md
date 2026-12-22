@@ -147,7 +147,8 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 ## PR CI guard (`pr-ci-guard.py`, `run-py.sh`)
 
 Decision D-2026-12-08-pr-ci-guard: the agent that opened a PR owns it until it merges. Python, not PowerShell, so it
-runs in Linux cloud sessions too; `run-py.sh` picks python3, else python, else `py -3`, and exits 0 quietly when none
+runs in Linux cloud sessions too; `run-py.sh` picks python, else `py -3`, else python3 (folders outside Microsoft\WindowsApps first, each try time-limited,
+so a Store placeholder that hangs is skipped; `find_python` in `git/state-hook-lib.sh`), and exits 0 quietly when none
 works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only.
 - **Stop** (Claude `Stop`, Cursor `stop` with `loop_limit` 1, one follow-up per stop): for the repo at the session's cwd (or every repo one
   folder below it, no cap) and each of its worktrees (`git worktree list`), the open PR of each checked-out branch blocks the turn from ending while a check or status on its
