@@ -12,7 +12,7 @@ Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-glob
 (`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting) and the merge-list rule
 (`pr-merges.md`, PRs waiting for the owner's merge listed under the open questions, D-2026-12-20-merge-list) and the
 question-card rule (`question-cards.md`, every ID'd question on a tappable card where a card tool exists,
-D-2026-12-21-question-cards)
+D-2026-12-21-question-cards) and the coordinator duties (`coordinator.md`, D-2026-12-22-coordinator-duties)
 load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
 `additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
 (`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there
@@ -143,6 +143,25 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
   `request_decision`, which has no typing box). Reminder lines for questions already on a card need no `Checked:` line.
 
+
+## Coordinator guard (`coordinator-guard.py`, `run-py.sh`)
+
+D-2026-12-22-coordinator-duties. A claude.ai project's main chat is the coordinator; the duties load with the rules
+(`coordinator.md`, part 3), and this hook holds the main chat to the parts a hook can see. The main chat and its
+threads have the same environment, so the session is marked as the coordinator by its first
+`mcp__hearthbot__start_thread` or `ask_decision` call (only the main chat has them) or by loading the coordinator-kit
+skill (Skill call, a Read of its `SKILL.md`, or its slash command).
+- **pre** (PreToolUse `start_thread|ask_decision|post_message`), in a marked session: holds the call until the kit is
+  loaded in this session; holds a `start_thread` brief that names no branch mode (`short-lived`, `integration`,
+  `no-git`, `Mode: not set`, `no repo`) or no question letter; holds a `post_message` with a "waiting on you" line
+  that has no link (card or PR) or an open-question line with no link to its card. At most
+  `WORKSTATION_COORDINATOR_GUARD_MAX_BLOCKS` (default 2) holds in a row per check, then it lets the call through.
+- **post** (PostToolUse `Skill|Read`): a coordinator-kit load marks the kit as loaded and the session as coordinator.
+- **prompt** (UserPromptSubmit): each wake of a marked session gets one reminder line: check thread reports
+  against the kit's report check, send misses back, nudge quiet threads.
+- **compact** (SessionStart `compact|clear`): the kit must be loaded again.
+State: `workstation-coordinator/<session>.json` in the temp folder (14 days). Fails open. Off switch for the owner:
+`WORKSTATION_COORDINATOR_GUARD=off`. Not in Cursor (no project main chat there; the duties still load with the rules).
 
 ## PR CI guard (`pr-ci-guard.py`, `run-py.sh`)
 
