@@ -18,6 +18,12 @@ function Get-WsCursorCopySkipNested {
     '.claude/worktrees'
 }
 
+# Folder names skipped at any depth, in the health check compare only: Python writes __pycache__ next to any
+# script it runs in the clone (git ignores it), so the clone has .pyc files a fresh Cursor copy never gets.
+function Get-WsCursorCopySkipAnyDir {
+    '__pycache__'
+}
+
 function Get-WsCursorCopyTrackedTopNames {
     param([Parameter(Mandatory = $true)][string]$Root)
     if (-not (Test-Path -LiteralPath (Join-Path $Root '.git'))) { return $null }
@@ -78,6 +84,7 @@ function Get-WsCursorCopyFileMap {
     if ($Root -and (Test-Path -LiteralPath $Root -PathType Container)) {
         $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
         $nestedSkip = @(Get-WsCursorCopySkipNested)
+        $anySkip = @(Get-WsCursorCopySkipAnyDir)
         foreach ($item in @(Get-WsCursorCopyTopLevel -Root $rootFull)) {
             $files = @()
             if ($item.PSIsContainer) {
@@ -93,6 +100,9 @@ function Get-WsCursorCopyFileMap {
                 $nested = $false
                 foreach ($n in $nestedSkip) {
                     if ($rel.StartsWith($n + '/', [System.StringComparison]::OrdinalIgnoreCase)) { $nested = $true; break }
+                }
+                if (-not $nested) {
+                    foreach ($seg in ($rel -split '/')) { if ($anySkip -contains $seg) { $nested = $true; break } }
                 }
                 if (-not $nested) { $map[$rel] = $full }
             }

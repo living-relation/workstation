@@ -75,6 +75,13 @@ try {
     Assert-Counts 'fresh copy matches' $match 0 0 0
     Check 'fresh copy file count' $match.Compared 4
 
+    # __pycache__ (Python bytecode next to scripts run in the clone, ignored by git) never counts, at any depth.
+    $pyc = Join-Path $src 'skills/demo/__pycache__'
+    New-Item -ItemType Directory -Force -Path $pyc | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pyc 'x.cpython-314.pyc'), "pyc`n")
+    Assert-Counts 'clone __pycache__ is not missing' (Compare-WsCursorCopies -SourceRoot $src -DestRoot $dst) 0 0 0
+    Remove-Item -LiteralPath $pyc -Recurse -Force
+
     # Agent worktrees under .claude never count, on either side.
     $wt = Join-Path $dst '.claude/worktrees/x'
     New-Item -ItemType Directory -Force -Path $wt | Out-Null
@@ -180,6 +187,18 @@ Show-Plugins
         Check 'health line names the stale subfolder file' ($text.Contains('workstation/desktop-commander-remote/dc-home-preload.cjs')) 'True'
         Check 'health line names the extra file' ($text.Contains('workstation/desktop-commander-remote/extra-file.txt')) 'True'
         Check 'health line does not claim a match' ($text.Contains('Cursor: workstation-core copy matches')) 'False'
+
+        # A PC that uses only the claude.ai synced copy (no command-line copy) is fine, not "not installed".
+        $syncedPlugin = Join-Path $userDir '.claude/plugins/synced/acct_1/workstation-core/.claude-plugin'
+        New-Item -ItemType Directory -Force -Path $syncedPlugin | Out-Null
+        [IO.File]::WriteAllText((Join-Path $syncedPlugin 'plugin.json'), '{"name": "workstation-core"}')
+        $text2 = (& pwsh -NoProfile -File $show 2>&1) -join "`n"
+        Check 'synced-only PC: Claude Code line is OK' ($text2.Contains('Claude Code: uses the workstation-core copy synced from claude.ai')) 'True'
+        Check 'synced-only PC: no not-installed warning' ($text2.Contains('is not installed')) 'False'
+        # Turned off in Claude Code: the synced copy does not count, so the warning stays.
+        [IO.File]::WriteAllText((Join-Path $userDir '.claude/settings.json'), '{"enabledPlugins": {"workstation-core@synced": false}}')
+        $text3 = (& pwsh -NoProfile -File $show 2>&1) -join "`n"
+        Check 'synced copy turned off: warning stays' ($text3.Contains('is not installed')) 'True'
     } finally {
         $env:HOME = $savedHome
         $env:USERPROFILE = $savedUser
