@@ -11,6 +11,7 @@ These are standing rules for this project. Every new thread reads and follows th
 - Older agent docs with a different layout get migrated into the workstation-core template. Keep every rule. A layout difference is not a reason to stop.
 - When you tell me what you did, say what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. Links to PRs are fine.
 - If a workstation-core skill, hook or script is broken, do not edit the plugin or its installed copy. End your reply with a short "Plugin problem: workstation-core" block (what broke, where, how to see it, suggested fix, versions) for me to paste into the HB and WS Plugins project.
+- In a project, a thread that writes a plugin-problem block also sends it to the main chat, and the main chat posts every block in full for me as soon as a thread writes one. A note in BACKLOG or STATE does not replace the block.
 
 ## Where things live
 - The repo holds the router, DECISIONS, rules, data and live state: STATE.md, STATE-<slug>.md (committed on its branch), BACKLOG.md, archives/.
@@ -19,8 +20,9 @@ These are standing rules for this project. Every new thread reads and follows th
 
 ## Questions
 - Every question gets an ID (one capital letter, one digit) and lettered choices with ⭐ on your pick.
-- Ask each ID'd question on a tappable card when the surface has a card tool (claude.ai projects: request_decision; Claude Code: AskUserQuestion; Cursor: AskQuestion): one card per question, the question starts with its ID, choices start with their letter, the ⭐ pick first and set as recommended, and every card lets me type my own answer (where the card has no typing box, a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text (D-2026-12-21-question-cards).
-- Keep every unanswered question in the end-of-turn list until it is answered.
+- Ask each ID'd question on a tappable card when the surface has a card tool (claude.ai project threads: request_decision; project main chat: ask_decision; Claude Code: AskUserQuestion; Cursor: AskQuestion): one card per question, the question starts with its ID, choices start with their letter, the ⭐ pick first and set as recommended, and every card lets me type my own answer (where the card has no typing box, a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text (D-2026-12-21-question-cards).
+- An ID is used once per repo, across all chats. Before asking, read `Question_Counter` in the root STATE.md and the open questions in the project's other threads, take the next free ID, and record it in the same turn. If another chat already has the ID, take the next one.
+- Keep every unanswered question in the end-of-turn list until it is answered. A "not yet", "hold" or "later" answer is an answer: take it off the open list, record in STATE what it waits for, and ask again only when that has happened.
 - No big project or design decisions without me. A clear common-sense winner: take it and say why in one line.
 
 ## Scope drift

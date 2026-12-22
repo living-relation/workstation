@@ -41,9 +41,11 @@ Check 'claude: silent when CLAUDE.md has every block' ($r.Out.Trim() -eq '' -and
 
 $p1 = Invoke-StateHook $hook @{ hook_event_name = 'SessionStart'; cwd = $t } @{ USERPROFILE = (Join-Path $t 'home2'); HOME = (Join-Path $t 'home2'); LOCALAPPDATA = $local; WORKSTATION_PROJECTS_ROOT = $null } @('-Part', '1')
 $p2 = Invoke-StateHook $hook @{ hook_event_name = 'SessionStart'; cwd = $t } @{ USERPROFILE = (Join-Path $t 'home2'); HOME = (Join-Path $t 'home2'); LOCALAPPDATA = $local; WORKSTATION_PROJECTS_ROOT = $null } @('-Part', '2')
-Check 'claude -Part 1: memory, questions, plugin problems only' ($p1.Out -match 'part 1 of 2' -and $p1.Out -match 'shared-memory:v1' -and $p1.Out -match 'questions:v1' -and $p1.Out -match 'plugin-problems:v1' -and $p1.Out -notmatch 'pr-watch:v1' -and $p1.Out -notmatch 'pr-merges:v1')
-Check 'claude -Part 2: PR watch, plain reporting, merge list only' ($p2.Out -match 'part 2 of 2' -and $p2.Out -match 'pr-watch:v1' -and $p2.Out -match 'plain-reporting:v1' -and $p2.Out -match 'pr-merges:v1' -and $p2.Out -match 'question-cards:v1' -and $p2.Out -notmatch 'shared-memory:v1')
-Check 'claude parts: each under the 10,000 character hook cap' ($p1.Out.Length -lt 9500 -and $p2.Out.Length -lt 9500)
+$p3 = Invoke-StateHook $hook @{ hook_event_name = 'SessionStart'; cwd = $t } @{ USERPROFILE = (Join-Path $t 'home2'); HOME = (Join-Path $t 'home2'); LOCALAPPDATA = $local; WORKSTATION_PROJECTS_ROOT = $null } @('-Part', '3')
+Check 'claude -Part 1: memory, questions only' ($p1.Out -match 'part 1 of 3' -and $p1.Out -match 'shared-memory:v1' -and $p1.Out -match 'questions:v1' -and $p1.Out -notmatch 'plugin-problems:v1' -and $p1.Out -notmatch 'pr-watch:v1' -and $p1.Out -notmatch 'pr-merges:v1')
+Check 'claude -Part 2: plugin problems, PR watch, plain reporting only' ($p2.Out -match 'part 2 of 3' -and $p2.Out -match 'plugin-problems:v1' -and $p2.Out -match 'pr-watch:v1' -and $p2.Out -match 'plain-reporting:v1' -and $p2.Out -notmatch 'pr-merges:v1' -and $p2.Out -notmatch 'shared-memory:v1')
+Check 'claude -Part 3: merge list, question cards only' ($p3.Out -match 'part 3 of 3' -and $p3.Out -match 'pr-merges:v1' -and $p3.Out -match 'question-cards:v1' -and $p3.Out -notmatch 'pr-watch:v1' -and $p3.Out -notmatch 'questions:v1')
+Check 'claude parts: each under the 10,000 character hook cap' ($p1.Out.Length -lt 9500 -and $p2.Out.Length -lt 9500 -and $p3.Out.Length -lt 9500)
 $cursorPayload = @{ hook_event_name = 'sessionStart'; workspace_roots = @($t) }
 $r = Start-Session @{ CURSOR_VERSION = '1.7.0' } $cursorPayload
 $j = $null; try { $j = $r.Out.Trim() | ConvertFrom-Json } catch { }
