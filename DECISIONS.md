@@ -1108,3 +1108,10 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Source:** the owner, 2026-12-22: the session-start notice told agents to ask about refreshing a repo's template files; st185-link-ecu-config fell behind and no such question ever reached the owner.
 - **Decision:** the notice says to ask once, on a card, after the current task's first result: a) refresh now, b) not until the next version. In a claude.ai project thread only the main chat asks. On b), `scripts/markers.py defer-repo` saves the answer with the current TEMPLATE-ID as `template_refresh_deferred` in repo-profile.json (committed in the branch's PR), and the notice stays quiet until the TEMPLATE-ID changes. `stamp-repo` clears it.
 - **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.
+
+## D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat)
+- **Source:** the owner, 2026-12-22, on the "repo files are behind" question: "It should just do it automatically".
+- **Decision:** when the session-start notice says a repo's template files are behind (or not stamped), the agent refreshes them itself after the current task's first result, with no card and no question: branch, state-init refresh mode (its plan goes in the PR), `markers.py stamp-repo`, and the PR goes through the repo's normal route (checks, merge per its branch mode). The repo's own rules still bind; a repo that the rules or the owner's notes keep out of workstation-core rollouts is skipped with a one-line note. In a claude.ai project thread, the thread tells the main chat and the main chat starts the refresh, so two threads never refresh the same repo. The doctor skill and state-init refresh mode say the same. `markers.py defer-repo` stays as a quiet switch for one TEMPLATE-ID.
+- **Supersedes:** the "ask once on a card" part of D-2026-12-22-template-refresh-ask.
+- **Reopen if:** an automatic refresh breaks a repo's own files, or the owner wants to be asked again.

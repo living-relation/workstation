@@ -11,7 +11,8 @@ It reads a few small files and runs nothing else. Silent when the ids match, whe
 next version" for this TEMPLATE-ID (`template_refresh_deferred` in repo-profile.json), when the repo has no
 repo-profile.json (state-init not run), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
-It never installs or edits anything. The agent is told to ask the user first, then run a dry run from this plugin
+It never installs or edits anything. Repo files: the agent refreshes them itself through a PR, without asking
+(D-2026-12-22-auto-template-refresh). PC setup: the agent asks the user first, then runs a dry run from this plugin
 copy (no clone needed; install.ps1 copies itself into its fixed package home, D-2026-12-18-no-clone-setup).
 Off switch for the owner only: WORKSTATION_MARKERS=off.
 """
@@ -83,15 +84,15 @@ def findings(cwd: Path) -> list[str]:
             if have != want_t and deferred != want_t:
                 script = PLUGIN / "scripts" / "markers.py"
                 out.append(
-                    "Repo files are %s (plugin TEMPLATE-ID %s, this repo %s). Ask the owner once, on a card, after "
-                    "the current task's first result (D-2026-12-22-template-refresh-ask): a) \u2b50 refresh now, "
-                    "b) not until the next version. In a claude.ai project thread, do not ask: tell the main chat in "
-                    "one line and it asks (only the coordinator asks). On a): branch, run `python \"%s\" repo-status "
-                    "--repo .`, then the workstation-core:state-init refresh (show the plan first), then `python "
-                    "\"%s\" stamp-repo --repo .`, and open the PR. On b): run `python \"%s\" defer-repo --repo .` and "
-                    "commit it in this branch's PR; it saves the answer with this TEMPLATE-ID, so no session asks "
-                    "again until the next version."
-                    % ("not stamped yet" if not have else "behind", want_t, have or "none", script, script, script))
+                    "Repo files are %s (plugin TEMPLATE-ID %s, this repo %s). Refresh them yourself, without asking "
+                    "the owner (D-2026-12-22-auto-template-refresh), after the current task's first result: branch, "
+                    "run `python \"%s\" repo-status --repo .`, then the workstation-core:state-init refresh (its plan "
+                    "goes in the PR), then `python \"%s\" stamp-repo --repo .`, and take the PR through the repo's "
+                    "normal route (checks, merge per its branch mode). The repo's own rules still bind: where they or "
+                    "the owner's notes say this repo takes no workstation-core rollouts, skip it and say so in one "
+                    "line. In a claude.ai project thread, tell the main chat in one line instead; it starts the "
+                    "refresh, so two threads never refresh the same repo."
+                    % ("not stamped yet" if not have else "behind", want_t, have or "none", script, script))
     local = os.environ.get("LOCALAPPDATA")
     if want_s and local:
         folder = Path(local) / "Workstation"
