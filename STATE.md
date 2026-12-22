@@ -2,11 +2,11 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 50bb3c7
-Updated: 2026-12-22 -- Claude (automatic repo-files refresh)
+Updated: 2026-12-22 -- Claude (git hooks no longer hang on a Store Python placeholder)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-auto-template-refresh)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-python-finder-time-limit)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (automatic repo-files refresh)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-auto-template-refresh
+- Latest_ADR: D-2026-12-22-python-finder-time-limit, D-2026-12-22-auto-template-refresh
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-18 @ bea4811 (PC hook leftovers, handoff/ rename)
