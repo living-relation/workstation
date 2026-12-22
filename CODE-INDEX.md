@@ -89,6 +89,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 |---|---|
 | `scripts/automode_entries.py` | Auto mode entries for this PC (D-2026-12-19-automode-entries): show, check or add the owner's autoMode entries. |
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
+| `scripts/check_doc_paths.py` | Doc paths: find file names in a repo's agent docs that point at files that are not there. |
 | `scripts/check_no_claude_md.py` | Fail if this commit's tree tracks a Claude instruction file. |
 | `scripts/check_skills.py` | Check every skills/*/SKILL.md against the Agent Skills spec and this repo's skill rules. |
 | `scripts/doctor.py` | doctor: one read-only table of "am I current?" for the three layers (D-2026-12-14-two-markers). |

@@ -28,6 +28,10 @@ or a reason to stop.
 **Upstream tools:** an entry in `workstation.lock.yaml` with version and sha256. Small upstream
 edits are files in `patches/`, never forks.
 
+**Changing a template** that state-init copies into repos (the list in `skills/git-checker/template_drift.py`): run
+`python skills/git-checker/template_drift.py --record` so the new version is fingerprinted, or repos holding it read as
+changed by hand and are never refreshed (D-2026-12-22-refresh-keeps-hand-edits; `scripts/test_template_drift.py` checks).
+
 **INVENTORY.md** is generated - edit the lock, then run `scripts/gen-inventory.py`.
 
 **Check and test a skill** (D-2026-12-20-skills-spec; spec: https://agentskills.io/specification):

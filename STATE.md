@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 9b803d8
-Updated: 2026-12-22 -- Claude (setup shortcut always, memory for every profile and WSL)
+Last_Verified_SHA: 151244b
+Updated: 2026-12-22 -- Claude (doc paths check, refresh keeps hand edits)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-setup-shortcut-always, D-2026-12-22-memory-all-profiles)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-doc-paths, D-2026-12-22-refresh-keeps-hand-edits)
 
 ## Active Blocker
 - Status: NONE
@@ -19,6 +19,6 @@ Updated: 2026-12-22 -- Claude (setup shortcut always, memory for every profile a
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-memory-all-profiles, D-2026-12-22-setup-shortcut-always, D-2026-12-22-python-finder-time-limit
+- Latest_ADR: D-2026-12-22-refresh-keeps-hand-edits, D-2026-12-22-doc-paths, D-2026-12-22-memory-all-profiles
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-18 @ bea4811 (PC hook leftovers, handoff/ rename)

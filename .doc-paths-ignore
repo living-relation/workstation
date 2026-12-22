@@ -1,0 +1,3 @@
+# Names the agent docs use on purpose though they are not files in this repo (check_doc_paths.py).
+# The notes store folder on the PC, named in AGENTS.md; not the workstation/ folder of this repo.
+workstation/INDEX.md

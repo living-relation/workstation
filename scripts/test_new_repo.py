@@ -53,7 +53,7 @@ def test_new_repo_has_every_role_and_one_starter_commit(tmp_path):
     assert lint.returncode == 0
     drift = subprocess.run([sys.executable, str(ROOT / "skills" / "git-checker" / "template_drift.py"), str(repo)],
                            capture_output=True, text=True).stdout
-    assert "DIFFERS" not in drift
+    assert "BEHIND " not in drift and "EDITED " not in drift
     for name in ("secret-scan.yml", "no-claude-md.yml", "fetch-gitleaks.sh", "check_no_claude_md.py", ".gitleaks.toml"):
         assert "SAME" in next(line for line in drift.splitlines() if name in line), name
     assert ".tools/" in (repo / ".gitignore").read_text(encoding="utf-8").split()
