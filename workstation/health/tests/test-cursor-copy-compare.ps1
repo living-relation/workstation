@@ -143,6 +143,14 @@ try {
     Get-WsCursorCopyTopLevel -Root $repo | ForEach-Object {
         Copy-Item -LiteralPath $_.FullName -Destination $copy -Recurse -Force
     }
+    # A file git does not track in the clone (here a local settings file) is neither missing nor extra.
+    $localSettings = Join-Path $repo '.claude/zz-untracked-test.local.json'
+    $madeLocal = -not (Test-Path -LiteralPath $localSettings)
+    if ($madeLocal) { New-Item -ItemType Directory -Force -Path (Split-Path $localSettings) | Out-Null; [IO.File]::WriteAllText($localSettings, "{}`n") }
+    try {
+        $untracked = Compare-WsCursorCopies -SourceRoot $repo -DestRoot $copy
+        Check 'untracked clone file is not missing' $untracked.Missing.Contains('.claude/zz-untracked-test.local.json') 'False'
+    } finally { if ($madeLocal) { Remove-Item -LiteralPath $localSettings -Force } }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $real = Compare-WsCursorCopies -SourceRoot $repo -DestRoot $copy
     $sw.Stop()

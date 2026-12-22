@@ -38,6 +38,18 @@ function Get-WsCursorCopyTrackedTopNames {
     return ,$names
 }
 
+# Every file git tracks in a clone (forward slashes, case-insensitive), or $null when Root is not a git clone.
+function Get-WsCursorCopyTrackedFiles {
+    param([Parameter(Mandatory = $true)][string]$Root)
+    if (-not (Test-Path -LiteralPath (Join-Path $Root '.git'))) { return $null }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    $lines = @(& git -C $Root -c core.quotepath=off ls-files 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $lines.Count -eq 0) { return $null }
+    $set = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in $lines) { $t = ([string]$line).Trim('"'); if ($t) { [void]$set.Add($t) } }
+    return ,$set
+}
+
 function Get-WsCursorCopyTopLevel {
     param([Parameter(Mandatory = $true)][string]$Root)
     if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return }
@@ -118,6 +130,15 @@ function Compare-WsCursorCopies {
     )
     $src = (Get-WsCursorCopyFileMap -Root $SourceRoot).Files
     $dst = (Get-WsCursorCopyFileMap -Root $DestRoot).Files
+    # A git clone also holds files git does not track (a local settings file, editor or test leftovers). A fresh
+    # Cursor copy from main never has them, and a copy made from this clone may: leave them out on both sides.
+    # A file only the copy has (one deleted from the repo) still counts as extra.
+    $tracked = Get-WsCursorCopyTrackedFiles -Root $SourceRoot
+    if ($null -ne $tracked) {
+        foreach ($k in @($src.Keys)) {
+            if (-not $tracked.Contains($k)) { [void]$src.Remove($k); [void]$dst.Remove($k) }
+        }
+    }
     $missing = New-Object 'System.Collections.Generic.List[string]'
     $extra = New-Object 'System.Collections.Generic.List[string]'
     $changed = New-Object 'System.Collections.Generic.List[string]'

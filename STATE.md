@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: e154e5d
+Last_Verified_SHA: 032ddfc
 Updated: 2026-12-22 -- Claude (git hooks no longer hang on a Store Python placeholder)
 
 ## Current Goal
