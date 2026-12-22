@@ -16,10 +16,11 @@
 # gets the same instruction in additional_context (it cannot show a user message). The agent is told
 # to open its reply with "WORKSTATION RULES NOT LOADED: <reason>". Never writes anything.
 # Tests set WORKSTATION_INJECT_FAIL to force that path.
-# -Part 1 / -Part 2 (Claude Code, D-2026-12-20-merge-list): Claude Code caps each hook's output at 10,000 characters
-# and shows only a preview of the rest, so hooks.json runs this hook twice and each run prints half the rules:
-# part 1 = memory store, questions, plugin problems; part 2 = PR watching, plain reporting, PRs waiting for the
-# owner's merge, question cards. No -Part (Cursor, tests) prints all of them.
+# -Part 1 / -Part 2 / -Part 3 (Claude Code, D-2026-12-20-merge-list, D-2026-12-22-question-id-per-repo): Claude Code
+# caps each hook's output at 10,000 characters and shows only a preview of the rest, so hooks.json runs this hook
+# three times and each run prints a third of the rules: part 1 = memory store, questions; part 2 = plugin problems,
+# PR watching, plain reporting; part 3 = PRs waiting for the owner's merge, question cards. No -Part (Cursor,
+# tests) prints all of them.
 param([int]$Part = 0)
 . (Join-Path $PSScriptRoot 'state-common.ps1')
 
@@ -77,9 +78,10 @@ function Format-RulesInjection {
     $own = @((Join-Path $cfgDir 'CLAUDE.md'))
   }
   $parts = New-Object 'System.Collections.Generic.List[string]'
-  $part1 = @(@($memName, 'shared-memory'), @('questions.md', 'questions'), @('plugin-problems.md', 'plugin-problems'))
-  $part2 = @(@('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'), @('pr-merges.md', 'pr-merges'), @('question-cards.md', 'question-cards'))
-  $pairs = if ($Part -eq 1) { $part1 } elseif ($Part -eq 2) { $part2 } else { $part1 + $part2 }
+  $part1 = @(@($memName, 'shared-memory'), @('questions.md', 'questions'))
+  $part2 = @(@('plugin-problems.md', 'plugin-problems'), @('pr-watch.md', 'pr-watch'), @('plain-reporting.md', 'plain-reporting'))
+  $part3 = @(@('pr-merges.md', 'pr-merges'), @('question-cards.md', 'question-cards'))
+  $pairs = if ($Part -eq 1) { $part1 } elseif ($Part -eq 2) { $part2 } elseif ($Part -eq 3) { $part3 } else { $part1 + $part2 + $part3 }
   foreach ($pair in $pairs) {
     if (Test-FileHasMarker $own $pair[1]) { continue }
     $path = Join-Path $TemplatesDir $pair[0]
@@ -90,8 +92,9 @@ function Format-RulesInjection {
     [void]$parts.Add(($block -replace "`r`n", "`n"))
   }
   if (-not $parts.Count) { return $null }
-  $head = if ($Part -eq 1) { 'rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). They apply to this session.' }
-    elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the owner''s merge, question cards). They apply to this session.' }
+  $head = if ($Part -eq 1) { 'rules-inject: workstation-core rules, part 1 of 3 (memory store, question format). They apply to this session.' }
+    elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 3 (plugin problems, PR watching, plain reporting). They apply to this session.' }
+    elseif ($Part -eq 3) { 'rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner''s merge, question cards). They apply to this session.' }
     else { 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, plain reporting, PRs waiting for the owner''s merge, question cards). They apply to this session.' }
   return (($head, ($parts -join "`n`n")) -join "`n")
 }

@@ -190,7 +190,7 @@ def test_hooks_are_wired():
     pre_groups = [g for g in claude["PreToolUse"] if any("ask-guard.py\" pre" in h["command"] for h in g["hooks"])]
     assert len(pre_groups) == 1
     assert pre_groups[0]["matcher"] == ("^AskUserQuestion$|"
-                                        "^mcp__hearthbot__(reply|post_message|this_task|request_decision)$")
+                                        "^mcp__hearthbot__(reply|post_message|this_task|request_decision|ask_decision)$")
     assert any("ask-guard.py\" stop" in h["command"] and "run-py.sh" in h["command"]
                for g in claude["Stop"] for h in g["hooks"])
     cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -282,9 +282,37 @@ def test_card_check_runs_outside_a_repo(tmp_path):
                                 tmp_path))
 
 
-def test_card_rule_ships_in_part_two():
+def test_card_rule_ships_in_part_three():
     text = (ROOT / "memory" / "templates" / "question-cards.md").read_text(encoding="utf-8")
     assert text.startswith("<!-- question-cards:v1 -->") and "request_decision" in text and "AskUserQuestion" in text
+    assert "`ask_decision`" in text
     sys.path.insert(0, str(ROOT / "hooks"))
     import rules_fallback
-    assert ("question-cards.md", "question-cards") in rules_fallback.PART2
+    assert ("question-cards.md", "question-cards") in rules_fallback.PART3
+
+
+def _card_tool_pattern():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ask_guard_mod", GUARD)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.CARD_TOOL
+
+
+def test_hook_matcher_covers_every_claude_code_card_tool():
+    # A card tool the guard knows but the PreToolUse matcher misses is never checked: the claude.ai main chat's
+    # ask_decision was missed that way (D-2026-12-22-question-id-per-repo). Claude Code calls the built-in
+    # AskUserQuestion and the hearthbot MCP tools by their full mcp__hearthbot__<name> names; AskQuestion and
+    # ask_question are Cursor's.
+    import re
+    card_tool = _card_tool_pattern()
+    group = re.search(r"\(\?:\^\|__\)\(\?:([a-z_|]+)\)\$", card_tool.pattern)
+    assert group, card_tool.pattern
+    names = ["AskUserQuestion"] + ["mcp__hearthbot__" + n for n in group.group(1).split("|")]
+    assert "mcp__hearthbot__ask_decision" in names and "mcp__hearthbot__request_decision" in names
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    matchers = [e["matcher"] for e in hooks if any("ask-guard.py" in h["command"] for h in e["hooks"])]
+    assert len(matchers) == 1
+    for name in names:
+        assert card_tool.search(name), name
+        assert re.search(matchers[0], name), f"{name} is a card tool but the ask-guard matcher misses it"
