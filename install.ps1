@@ -699,7 +699,7 @@ if ($PieceOn.memory) {
       else {
         $wslFull = [IO.Path]::GetFullPath($wslPy)
         $wslLin = '/mnt/' + $wslFull.Substring(0, 1).ToLowerInvariant() + ($wslFull.Substring(2) -replace '\\', '/')
-        $wslArgs = @('--', 'python3', $wslLin, '--store', $Store, '--projects-root', $ProjectsRoot)
+        $wslArgs = @('--', 'python3', $wslLin, '--store', ($Store -replace '\\', '/'), '--projects-root', ($ProjectsRoot -replace '\\', '/'))
         if ($WhatIf) { $wslArgs += '--dry-run' }
         $ErrorActionPreference = 'Continue'
         try { $wslOut = @(& $wslExe.Source @wslArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_.Trim() }); $wslCode = $LASTEXITCODE }

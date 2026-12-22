@@ -330,7 +330,7 @@ if ($wslRec) {
   else {
     $wslFull = [IO.Path]::GetFullPath($wslPy)
     $wslLin = '/mnt/' + $wslFull.Substring(0, 1).ToLowerInvariant() + ($wslFull.Substring(2) -replace '\\', '/')
-    $wslArgs = @('--', 'python3', $wslLin, '--store', [string]$wslRec.store, '--projects-root', [string]$wslRec.projectsRoot, '--remove')
+    $wslArgs = @('--', 'python3', $wslLin, '--store', ([string]$wslRec.store -replace '\\', '/'), '--projects-root', ([string]$wslRec.projectsRoot -replace '\\', '/'), '--remove')
     if ($WhatIf) { $wslArgs += '--dry-run' }
     $ErrorActionPreference = 'Continue'
     $wslOut = @(& $wslExe.Source @wslArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_.Trim() })
