@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 9b803d8
-Updated: 2026-12-22 -- Claude (setup shortcut always, memory for every profile and WSL)
+Updated: 2026-12-22 -- Claude (setup shortcut always, memory for every profile and WSL; after Health check fix)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
