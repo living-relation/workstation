@@ -60,12 +60,14 @@ def _profile(root: Path) -> Path:
     p = root / "repo-profile.json"
     if p.is_file():
         return p
-    try:
-        sub = subprocess.run(["git", "-C", str(root), "config", "--get", "workstation.stateDir"],
-                             capture_output=True, text=True, encoding="utf-8",
-                             errors="replace", timeout=5).stdout.strip()
-    except Exception:
-        sub = ""
+    sub = (os.environ.get("WORKSTATION_STATE_DIR") or "").strip()  # same order as the state tools: env, then git config
+    if not sub:
+        try:
+            sub = subprocess.run(["git", "-C", str(root), "config", "--get", "workstation.stateDir"],
+                                 capture_output=True, text=True, encoding="utf-8",
+                                 errors="replace", timeout=5).stdout.strip()
+        except Exception:
+            sub = ""
     if sub and not Path(sub).is_absolute() and ".." not in Path(sub).parts:
         return root / sub / "repo-profile.json"
     return p

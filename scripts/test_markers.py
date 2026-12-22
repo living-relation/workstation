@@ -302,6 +302,41 @@ class DoctorFromAnywhere(unittest.TestCase):
             self.assertNotIn("python scripts/", r.stdout)
             self.assertNotIn("<workstation>/", r.stdout)
 
+    def test_state_folder_named_only_by_the_environment(self):
+        """A repo whose template files live in a sub-folder named by WORKSTATION_STATE_DIR (no git config): the
+        Repo files and Autopilot rows, the stamp and the session-start notice all read that folder's profile."""
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t, "r")
+            git_repo(repo, None)
+            sub = repo / "docs" / "module"
+            sub.mkdir(parents=True)
+            (sub / "repo-profile.json").write_text(json.dumps({"template_id": "old"}), encoding="utf-8")
+            env = dict(os.environ, WORKSTATION_STATE_DIR="docs/module")
+            env.pop("LOCALAPPDATA", None)
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
+                               encoding="utf-8", env=env, timeout=90)
+            self.assertRegex(r.stdout, r"\[BEHIND\s*\] Repo files\s+behind \(plugin \w+, repo old\)")
+            self.assertRegex(r.stdout, r"\[MISSING\s*\] Autopilot")
+            self.assertIn("autopilot --repo docs/module --default", r.stdout)
+            self.assertNotIn("no repo-profile.json here", r.stdout)
+            h = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(repo)}),
+                               capture_output=True, text=True, env=env, timeout=30)
+            self.assertIn("Repo files are behind", h.stdout)
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "repo_profile.py"), "autopilot", "--repo", str(sub),
+                            "--default"], check=True, capture_output=True, timeout=30)
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "markers.py"), "stamp-repo", "--repo", str(repo)],
+                           check=True, capture_output=True, env=env, timeout=30)
+            self.assertFalse((repo / "repo-profile.json").exists(), "the stamp belongs in the state folder")
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
+                               encoding="utf-8", env=env, timeout=90)
+            self.assertRegex(r.stdout, r"\[OK\s*\] Repo files")
+            self.assertRegex(r.stdout, r"\[OK\s*\] Autopilot")
+            r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
+                               encoding="utf-8", env={k: v for k, v in env.items() if k != "WORKSTATION_STATE_DIR"},
+                               timeout=90)
+            self.assertIn("no repo-profile.json here", r.stdout)
+
+
 
 if __name__ == "__main__":
     unittest.main()
