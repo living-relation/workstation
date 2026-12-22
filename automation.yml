@@ -579,6 +579,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_branch_sweep.py
+  - id: cloud-git-hooks
+    script: hooks/cloud-git-hooks.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/git/pre-commit, scripts/fetch-gitleaks.sh, .gitleaks-version, scripts/test_cloud_git_hooks.py]
+    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh); cloud sessions only (CLAUDE_CODE_REMOTE=true)
+    reads: ["the session repo (or each repo one folder below the session folder): core.hooksPath, workstation.chainHooksPath, .githooks", "this plugin copy's .gitleaks-version and the sha256 pin in scripts/fetch-gitleaks.sh"]
+    writes: ["each clone's local git config: core.hooksPath (only when empty or an older plugin copy) and workstation.chainHooksPath .githooks (only when it sets the path and the repo has .githooks)", "~/.local/bin/gitleaks when no gitleaks is found (pinned, sha256-checked download)"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_cloud_git_hooks.py
   - id: pc-setup
     script: workstation/pc-setup.ps1
     helpers: [skills/pc-setup/SKILL.md, commands/pc-setup.md, install.ps1]

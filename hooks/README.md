@@ -243,3 +243,18 @@ A branch that two or more merged pull requests came from is a reused, long-lived
 for the owner (D-2026-12-18-sweep-reused-branches). Files in `<git-common-dir>/workstation/`: `branch-sweep.json`, `.lock`, `.log`. See what it would do:
 `python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
 `git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.
+
+## Cloud git hooks (`cloud-git-hooks.py`, `run-py.sh`)
+
+Decision D-2026-12-22-cloud-git-hooks: a fresh cloud clone has no `core.hooksPath`, so the git hook pack
+(`hooks/git/`: state lint, source-of-truth check, secret scan) never ran in cloud sessions. At every SessionStart in a
+cloud session (`CLAUDE_CODE_REMOTE=true`; silent on a PC, where setup wires the hooks) this hook takes the session's
+repo, or every repo one folder below the session folder, and sets the clone's local `core.hooksPath` to this plugin
+copy's `hooks/git` when it is empty or points at an older copy of this plugin (a renamed or gone synced folder). Any
+other value, such as a repo's own `.githooks` or another tool's dispatcher, is left alone. When it sets the path and the
+repo has a `.githooks` folder, it also sets `workstation.chainHooksPath .githooks` (when unset), so that folder's guard
+still runs (D-2026-12-08-keep-hooks-path). When no gitleaks is found it downloads the version in `.gitleaks-version` to
+`~/.local/bin/gitleaks`, checked against the sha256 pinned in `scripts/fetch-gitleaks.sh`; a failed download only prints
+a note. It says one line when it changed something. Try it on a folder: `python hooks/cloud-git-hooks.py run <dir>`.
+Off switches for the owner only: `WORKSTATION_CLOUD_HOOKS=off`, or `git config workstation.cloudHooks off` in a repo.
+Claude Code only.

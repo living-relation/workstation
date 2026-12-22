@@ -1040,3 +1040,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** they stay in `skills/session-start/SKILL.md`, because they apply every session and a side file is read only when pointed to.
 - **Rejected:** moving them to `references/`.
 - **Reopen if:** session-start's body nears the 5,000-token limit.
+
+## D-2026-12-22-cloud-git-hooks: a SessionStart hook switches the git hook pack on in cloud clones
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from sr-tools, cloud environment Default)
+- **Source:** the owner, 2026-12-22: "The plugin's git hooks (state lint, source-of-truth check, secret scan at commit) never run in cloud sessions. Nothing switches them on in a cloud clone."
+- **Context:** on a PC, setup points `core.hooksPath` at `hooks/git`. A cloud clone is fresh every session and nothing set it, so commits there skipped the state lint, the source-of-truth check and the secret scan. Checked 2026-12-22 in a fresh cloud session: `git config core.hooksPath` was empty in both clones. A cloud environment setup script may run before the synced plugin folder exists, and a plugin update can rename that folder (`handbuilt-cad` became `handbuilt-cad~g2`).
+- **Decision:**
+  - New SessionStart hook `hooks/cloud-git-hooks.py` (Claude Code, through `run-py.sh`), run every session, only when `CLAUDE_CODE_REMOTE=true`.
+  - It sets each clone's local `core.hooksPath` to the running copy's `hooks/git` when the value git uses is empty or an older copy of this plugin's pack (its plugin folder is `workstation-core`, or a gone path under `.claude/plugins`). Any other value is left alone.
+  - When it sets the path and the repo has `.githooks` with no `workstation.chainHooksPath`, it sets that to `.githooks` (as setup does, D-2026-12-08-keep-hooks-path).
+  - No gitleaks found (repo `.tools`, plugin `.tools`, PATH): it downloads the pinned version into `~/.local/bin` (on PATH in cloud sessions), sha256-checked against `scripts/fetch-gitleaks.sh`. A repo `.githooks/pre-commit` that runs `run-gitleaks.sh` fails without it.
+- **Rejected:** the cloud environment setup script (may run before the plugin folder exists, and a renamed folder would break it); setting the path once (a plugin update can rename the folder); overriding a repo's own hooks path.
+- **Reopen if:** Claude Code stops setting `CLAUDE_CODE_REMOTE` in cloud sessions, or cloud clones start arriving with a hooks path set.
