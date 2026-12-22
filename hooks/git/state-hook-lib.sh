@@ -13,20 +13,89 @@ find_state_tools() {
   return 1
 }
 
-find_python() {
-  for candidate in python3 python; do
-    if command -v "$candidate" >/dev/null 2>&1 &&
-      "$candidate" -c 'import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)' >/dev/null 2>&1; then
-      PY_EXE=$candidate
-      PY_ARGS=
+# Python 3.8+ for the state steps (also used by hooks/run-py.sh, which sources this file).
+# Windows can put Microsoft Store placeholders (app execution aliases in ...\Microsoft\WindowsApps)
+# ahead of a real Python on PATH, and such a placeholder can hang forever (seen on Windows Server),
+# which froze every commit, switch and pull. So the search goes, for each name python, py (as py -3),
+# python3: every PATH folder outside WindowsApps first, then WindowsApps (a real Store Python lives
+# there too), then command -v. Each try has a time limit (WORKSTATION_PY_PROBE_SECS, whole seconds,
+# default 5); one that does not answer in time is stopped, named on stderr and skipped.
+probe_python() {
+  limit=${WORKSTATION_PY_PROBE_SECS:-5}
+  case "$limit" in '' | *[!0-9]*) limit=5 ;; esac
+  "$@" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' </dev/null >/dev/null 2>&1 &
+  probe_pid=$!
+  probe_ticks=0
+  while kill -0 "$probe_pid" 2>/dev/null; do
+    if [ "$probe_ticks" -ge $((limit * 10)) ]; then
+      kill -9 "$probe_pid" 2>/dev/null
+      echo "git hooks: '$1' did not answer within ${limit}s (a Microsoft Store placeholder?), so it was skipped." >&2
+      return 1
+    fi
+    if sleep 0.1 2>/dev/null; then
+      probe_ticks=$((probe_ticks + 1))
+    else
+      sleep 1
+      probe_ticks=$((probe_ticks + 10))
+    fi
+  done
+  wait "$probe_pid"
+}
+
+# Prints the python, py or python3 program in one PATH folder, or nothing.
+python_in_dir() {
+  for f in "$1/$2" "$1/$2.exe"; do
+    if [ -f "$f" ] && [ -x "$f" ]; then
+      printf '%s\n' "$f"
       return 0
     fi
   done
-  if command -v py >/dev/null 2>&1 && py -3 -c 'import sys' >/dev/null 2>&1; then
-    PY_EXE=py
-    PY_ARGS=-3
-    return 0
-  fi
+  return 1
+}
+
+find_python() {
+  py_tried=
+  for py_pass in regular windowsapps; do
+    for py_name in python py python3; do
+      py_args=
+      [ "$py_name" = py ] && py_args=-3
+      py_old_ifs=$IFS
+      IFS=:
+      set -f
+      for py_dir in $PATH; do
+        IFS=$py_old_ifs
+        set +f
+        [ -n "$py_dir" ] || py_dir=.
+        case "$py_dir" in
+          *[Ww][Ii][Nn][Dd][Oo][Ww][Ss][Aa][Pp][Pp][Ss] | *[Ww][Ii][Nn][Dd][Oo][Ww][Ss][Aa][Pp][Pp][Ss]/)
+            [ "$py_pass" = windowsapps ] || continue ;;
+          *) [ "$py_pass" = regular ] || continue ;;
+        esac
+        py_exe=$(python_in_dir "$py_dir" "$py_name") || continue
+        py_tried="$py_tried|$py_exe|"
+        # shellcheck disable=SC2086
+        if probe_python "$py_exe" $py_args; then
+          PY_EXE=$py_exe
+          PY_ARGS=$py_args
+          return 0
+        fi
+      done
+      IFS=$py_old_ifs
+      set +f
+    done
+  done
+  for py_name in python py python3; do
+    py_args=
+    [ "$py_name" = py ] && py_args=-3
+    py_exe=$(command -v "$py_name" 2>/dev/null) || continue
+    case "$py_tried" in *"|$py_exe|"*) continue ;; esac
+    # shellcheck disable=SC2086
+    if probe_python "$py_exe" $py_args; then
+      PY_EXE=$py_exe
+      PY_ARGS=$py_args
+      return 0
+    fi
+  done
   return 1
 }
 
