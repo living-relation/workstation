@@ -1,0 +1,59 @@
+{
+ ".claude/rules/00-state-protocol.md": [
+  "1de5fc214c3f1da6b83a8f14cab55279396ada6bd2a3349ded3df0463bb116a4",
+  "5e3a45207bc5ffb0e162ebd7fd023679f69537073243d17697ed3e686e51446c",
+  "67f836b79b379fb10bfdb54935fd2c764ce67f28975b934d665ab00b3a3589a8",
+  "fe904f7bdc77e1f8ba39c4b32a4088ac6dd1fe22809efb2885e29e60c1ab08b2"
+ ],
+ ".github/workflows/no-claude-md.yml": [
+  "08b13adad9695eb9d8e7e1ef697257d2b31159e90feaccabd9807c3d84f05bf9"
+ ],
+ ".gitleaks-version": [
+  "c9fd9ccb6682c54b5fcb0363757b6c6873564e7c067f70b3b5581b611528b9f4"
+ ],
+ ".gitleaks.toml": [
+  "a3e295ee1bd508c3ced62abcc03bc697d6abf87c1209cf16e7fb3191bedd51fe"
+ ],
+ "scripts/check_no_claude_md.py": [
+  "47ae1b2d3b1b46438aa7ddba4f2298753989b9fe36e9f1db2a421d3e358d88cf",
+  "9fccae639011430cd774191f62bebd1cd604e7c44548c8dee38d1f5193784d54"
+ ],
+ "scripts/fetch-gitleaks.sh": [
+  "95c7d1f6cd764c3a4ed6189d3f7fee405d94ec5be7fc6d7620812f73bd85df24"
+ ],
+ "scripts/run-gitleaks.sh": [
+  "f59cbf8ed70c1ca772ac3c447f68f0e4bdc91a166998b4e5af1642e4c20c6921"
+ ],
+ "scripts/test_check_no_claude_md.py": [
+  "df7ce229ea632581257506192581cf0f81dc3122f688c474a57b0c067ecdf8b5"
+ ],
+ "skills/git-checker/hooks/registry-check.py": [
+  "3164f376b86e0ba4c0a2774a504f11e72c0b775185bbdb4af6b6658b374b76f0",
+  "ab0bfb56e8ad5de1926a6bcf6831fe5f39f41c5ede6db34278e304b53fb9f91c"
+ ],
+ "skills/git-checker/hooks/secret-scan.yml": [
+  "da509b2aba64301b7907d67c8388d26474c12b3227dc40752b2f4b4e589cacf4"
+ ],
+ "skills/git-checker/hooks/state-check.sh": [
+  "411c66152f1998ff7536f103cb2dacf510794e52fcf97712fe8d20773f34d4f4",
+  "44c4bbaee46a9c27c7502cb5b2347b969e3778d6932a090ab3d62f0ab360f1de",
+  "501b97e75e9c2ed5df744ce0655a39b0d11ca88b515d4aaba75dd240c45e4d9b"
+ ],
+ "skills/git-checker/hooks/state-check.yml": [
+  "6275b0676d244fde0c60b6909b2bd4d7c06b5d74ac6e1dc4784e9eb5fbb379ac",
+  "d02d919ac92c99c940476763a1b9631a50391abb49a96354723f91b199f9bcd1"
+ ],
+ "skills/git-checker/hooks/state-files-gate.sh": [
+  "1fd35b447bd63eacef5881a51b4c720b757cfea20892b7ef671a74409cfa9451",
+  "6e9621e0b815dc595ed3469d6b5728661890523669187d9826e7c1be772a5113"
+ ],
+ "skills/git-checker/hooks/state-files-gate.yml": [
+  "00590f3b67ce16d05db1c0ade288e8853f1db8b19764e1294c9be66e67c75250"
+ ],
+ "skills/git-checker/hooks/state-fresh.sh": [
+  "c0b188d811f85412fa17b64eeac9e430f96ca77d2c40493eb78e70ddbb1358b4"
+ ],
+ "skills/git-checker/hooks/state-fresh.yml": [
+  "52c1b9551d882c0cfcb7a7758eb413c2f34fe4be298bcbb57be9968ee65fc13b"
+ ]
+}

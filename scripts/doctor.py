@@ -4,11 +4,12 @@
     python scripts/doctor.py [--repo DIR]      (repo defaults to the current folder)
 
   Plugin      this copy's folder/commit, and the latest main on GitHub (skipped when offline)
-  Repo files  plugin TEMPLATE-ID vs the repo's template_id, then SAME/DIFFERS/MISSING per template copy
+  Repo files  plugin TEMPLATE-ID vs the repo's template_id, then SAME/BEHIND/EDITED/MISSING per template copy
   Autopilot   the repo-profile.json autopilot block the plugin ships (D-2026-12-14-autopilot-default)
   PC setup    plugin SETUP-ID vs %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs only)
   Paste texts plugin PASTE-ID.json vs %LOCALAPPDATA%\\Workstation\\paste-ack.json (same PCs; D-2026-12-17-paste-prompt)
   State       state_lint.py for the repo
+  Doc paths   file names in the repo's agent docs that point at missing files (check_doc_paths.py)
 
 Prints one line per check and ends with "Up to date" or "Fix with: ...". Changes nothing. Exit 0 either way
 (this is a report); `--strict` exits 1 when anything is behind.
@@ -26,6 +27,7 @@ WS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WS / "scripts"))
 sys.path.insert(0, str(WS / "scripts" / "state"))
 sys.path.insert(0, str(WS / "skills" / "git-checker"))
+import check_doc_paths  # noqa: E402
 import markers  # noqa: E402
 import repo_profile  # noqa: E402
 import state_paths  # noqa: E402
@@ -85,8 +87,10 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         fixes.append("Repo files: run the state-init refresh in this repo (branch + PR), then `python \"%s\" stamp-repo --repo .`." % (WS / "scripts" / "markers.py"))
     if status != "NO-PROFILE":
         for st, name, found in td.drift(repo):
-            if st == "DIFFERS":
-                rows.append(("DIFFERS", "  copy", "%s <- %s" % (found, name)))
+            if st == "BEHIND":
+                rows.append(("BEHIND", "  copy", "%s <- %s" % (found, name)))
+            elif st == "EDITED":
+                rows.append(("EDITED", "  copy", "%s: changed in this repo, the refresh keeps it (%s)" % (found, name)))
     if status != "NO-PROFILE":
         block = repo_profile.read_autopilot(repo)
         if block is None:
@@ -132,6 +136,15 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         rows.append(("OK" if r.returncode == 0 else "FAIL", "State", "state_lint " + ("passes" if r.returncode == 0 else "reports problems; run it for details")))
         if r.returncode != 0:
             fixes.append("State: run `python \"%s\" --repo .` and fix what it prints." % lint)
+    if status != "NO-PROFILE" or (repo / "AGENTS.md").is_file():  # D-2026-12-22-doc-paths: report only
+        misses = check_doc_paths.check(repo)
+        if not misses:
+            rows.append(("OK", "Doc paths", "every file the agent docs name is there"))
+        else:
+            for doc, line, ref in misses:
+                rows.append(("MISSING", "  doc path", "%s:%d names %s" % (doc, line, ref)))
+            fixes.append("Doc paths: fix each name above in the doc (on a branch, PR), or list it in .doc-paths-ignore "
+                         "when the doc names it on purpose.")
     return rows, fixes
 
 
@@ -143,7 +156,7 @@ def main(argv=None) -> int:
     rows, fixes = run(Path(a.repo).resolve())
     for st, name, detail in rows:
         print("[%-6s] %-10s %s" % (st, name, detail))
-    behind = bool(fixes) or any(r[0] in ("DIFFERS",) for r in rows)
+    behind = bool(fixes) or any(r[0] in ("BEHIND", "EDITED") and r[1] == "  copy" for r in rows)
     print("\nUp to date" if not behind else "\nNot up to date. Fix with:")
     for f in fixes:
         print("  - " + f)

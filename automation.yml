@@ -601,9 +601,9 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/pc-setup.ps1 -Where
   - id: doctor
     script: scripts/doctor.py
-    helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py]
+    helpers: [skills/doctor/SKILL.md, commands/doctor.md, scripts/test_markers.py, scripts/check_doc_paths.py, scripts/test_check_doc_paths.py, .doc-paths-ignore, skills/git-checker/template_drift.py, skills/git-checker/template-history.json, scripts/test_template_drift.py]
     trigger: manual
-    reads: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json, the repo's repo-profile.json and template copies, the PC setup stamp, paste-ack.json, git ls-remote of the plugin repo, state_lint, automode_entries.py check]
+    reads: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json, the repo's repo-profile.json and template copies, skills/git-checker/template-history.json, the repo's agent docs and .doc-paths-ignore, the PC setup stamp, paste-ack.json, git ls-remote of the plugin repo, state_lint, automode_entries.py check]
     writes: [nothing]
     committed: no
     auto_commit: false
