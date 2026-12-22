@@ -1116,7 +1116,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the "ask once on a card" part of D-2026-12-22-template-refresh-ask.
 - **Reopen if:** an automatic refresh breaks a repo's own files, or the owner wants to be asked again.
 
-## D-2026-12-22-python-finder-time-limit: hooks find Python outside WindowsApps first, with a time limit
+## D-2026-12-22-python-finder-time-limit: git commits and Claude sessions look for a real Python first and never wait long on one
 - **Status:** accepted, 2026-12-22 (owner's plugin-problem report in the HB and WS Plugins project)
 - **Source:** on a Windows Server PC every git commit, switch and pull hung with no message: the hook pack ran the Microsoft Store python3 placeholder (first on PATH), which never returned.
 - **Decision:** `find_python` (`hooks/git/state-hook-lib.sh`, also sourced by `hooks/run-py.sh` for the Claude hooks) tries python, `py -3`, then python3; PATH folders outside `Microsoft\WindowsApps` first, WindowsApps last (a real Store Python lives there), then `command -v`. Each try must answer within `WORKSTATION_PY_PROBE_SECS` (default 5 s) or it is stopped, named on stderr and skipped. Python 3.8+ is required in both.
