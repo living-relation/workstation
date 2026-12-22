@@ -27,4 +27,5 @@ Claude Code reaches that folder through its project junction (`autoMemoryDirecto
 - Memory and note files are local only. Never commit them to git.
 - Project-specific rules stay in each repo's own files. Cursor keeps its own memory.
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need the owner's yes.
+- Name what a delete touches (D-2026-12-22-name-deletes): before asking for a yes to delete, overwrite or replace anything, say what each item is in plain words, what replaces it and whether it can be undone. An ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item the owner has not seen named. Cleaning up merged branches still needs no question.
 <!-- /shared-memory:v1 -->

@@ -7,7 +7,8 @@
   Paste texts  plugin PASTE-ID.json   vs  %LOCALAPPDATA%\\Workstation\\paste-ack.json (same PCs; what the owner
                confirmed pasting). Quiet while a snooze in paste-ack.json is active.
 
-It reads a few small files and runs nothing else. Silent when the ids match, when the repo has no
+It reads a few small files and runs nothing else. Silent when the ids match, when the owner chose "not until the
+next version" for this TEMPLATE-ID (`template_refresh_deferred` in repo-profile.json), when the repo has no
 repo-profile.json (state-init not run), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
 It never installs or edits anything. The agent is told to ask the user first, then run a dry run from this plugin
@@ -76,14 +77,21 @@ def findings(cwd: Path) -> list[str]:
     if want_t and root and not _is_plugin_repo(root):
         prof = _profile(root)
         if prof.is_file():
-            have = str(_json(prof).get("template_id", ""))
-            if have != want_t:
+            data = _json(prof)
+            have = str(data.get("template_id", ""))
+            deferred = str(data.get("template_refresh_deferred", ""))
+            if have != want_t and deferred != want_t:
+                script = PLUGIN / "scripts" / "markers.py"
                 out.append(
-                    "Repo files are %s (plugin TEMPLATE-ID %s, this repo %s). Ask the user whether to refresh them now. "
-                    "On a yes: branch, run `python \"%s\" repo-status --repo .`, then the workstation-core:state-init "
-                    "refresh (show the plan first), then `python \"%s\" stamp-repo --repo .`, and open the PR."
-                    % ("not stamped yet" if not have else "behind", want_t, have or "none",
-                       PLUGIN / "scripts" / "markers.py", PLUGIN / "scripts" / "markers.py"))
+                    "Repo files are %s (plugin TEMPLATE-ID %s, this repo %s). Ask the owner once, on a card, after "
+                    "the current task's first result (D-2026-12-22-template-refresh-ask): a) \u2b50 refresh now, "
+                    "b) not until the next version. In a claude.ai project thread, do not ask: tell the main chat in "
+                    "one line and it asks (only the coordinator asks). On a): branch, run `python \"%s\" repo-status "
+                    "--repo .`, then the workstation-core:state-init refresh (show the plan first), then `python "
+                    "\"%s\" stamp-repo --repo .`, and open the PR. On b): run `python \"%s\" defer-repo --repo .` and "
+                    "commit it in this branch's PR; it saves the answer with this TEMPLATE-ID, so no session asks "
+                    "again until the next version."
+                    % ("not stamped yet" if not have else "behind", want_t, have or "none", script, script, script))
     local = os.environ.get("LOCALAPPDATA")
     if want_s and local:
         folder = Path(local) / "Workstation"

@@ -9,7 +9,7 @@
 Project rules live in each repo's AGENTS.md. Shared rules and folder layout live in the AGENTS.md at the root of my Projects folder, if there is one. Read it before saving anything or making a new folder.
 
 ## Replies
-- Questions: check the rules first and never ask what they already answer. Then ask as clickable multiple choice (AskUserQuestion) when available, one card per question, in the workstation-core question format (D-2026-12-21-question-cards); text only where no card tool exists.
+- Questions: check the rules first and never ask what they already answer. Then ask as clickable multiple choice (AskUserQuestion) when available, one card per question and one open card at a time (the next only after the last is answered or closed, the most blocking first), in the workstation-core question format (D-2026-12-21-question-cards); text only where no card tool exists.
 
 ## How to talk to me
 - Plain words at about an 8th-grade level. Define a new term first.
@@ -33,7 +33,7 @@ Project rules live in each repo's AGENTS.md. Shared rules and folder layout live
 - Branch + PR, commit often, `git pull --ff-only`, never force-push, one repo at a time.
 - Never bypass hooks or CI (`--no-verify`) without my yes. Never `git init` a plain folder.
 - Don't start or stop the workstation workers.
-- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes.
+- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes. Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone; an ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item I have not seen named (D-2026-12-22-name-deletes).
 
 ## Context and handoffs
 - At 80% context, tell me and run state-closeout. STATE-<slug>.md is the handoff.

@@ -125,7 +125,7 @@ pr-closeout's last commit on a branch archives the state file: `python ${CLAUDE_
 Live state is in the repo, so close out as usual on the branch. Only notes are missing: put a new preference or fact note you would save in the final reply under "notes to save". Never create a store anywhere else.
 
 ## Hard rules
-- STATE: 30 lines max, the headers above, only `[NEXT]` tags, overwritten each time.
+- STATE: 30 lines max, the headers above, only `[NEXT]` tags, overwritten each time. Each line under 300 characters; Next Single Step at most 2 entries; Latest_ADR at most 3 ids; Last_Verified_SHA re-verified when it is more than 10 trunk commits old. Open or waiting items go to BACKLOG.md or the owner's question list, never under Next Single Step (`state_lint.py` warns; `--strict` fails; D-2026-12-22-state-lint-short).
 - BACKLOG is append only. Close an item with a new `[closed <date>] <item>` line.
 - DECISIONS is append only. A change is a new entry that names the one it supersedes.
 - SPEC and data change only after the owner's yes.

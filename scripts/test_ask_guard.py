@@ -316,3 +316,56 @@ def test_hook_matcher_covers_every_claude_code_card_tool():
     for name in names:
         assert card_tool.search(name), name
         assert re.search(matchers[0], name), f"{name} is a card tool but the ask-guard matcher misses it"
+
+
+# ---------- Mode line (D-2026-12-18-mode-footer, D-2026-12-22-mode-line-guard) ----------
+
+def _profiled(repo, mode="short-lived"):
+    data = {"version": 1, "branch_mode": mode} if mode else {"version": 1}
+    (repo / "repo-profile.json").write_text(json.dumps(data), encoding="utf-8")
+    return repo
+
+
+def test_reply_without_mode_line_is_held_once(repo, tmp_path):
+    _profiled(repo)
+    msg = pre("mcp__hearthbot__post_message", {"text": "Done: the fix is merged."}, repo, session="m1")
+    out = reason(run("pre", msg, tmp_path))
+    assert "Mode: short-lived" in out
+    assert run("pre", msg, tmp_path) is None  # once per session, then let through
+
+
+def test_reply_with_mode_line_passes(repo, tmp_path):
+    _profiled(repo)
+    text = "Done: the fix is merged.\n\nMode: short-lived"
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, session="m2"), tmp_path) is None
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": "Done.\n_Mode: not set_"}, repo, session="m3"),
+               tmp_path) is None
+
+
+def test_mode_not_set_and_no_profile(repo, tmp_path):
+    out = run("pre", pre("mcp__hearthbot__post_message", {"text": "Done."}, repo, session="m4"), tmp_path)
+    assert out is None  # no repo-profile.json: not a set-up repo
+    _profiled(repo, mode=None)
+    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": "Done."}, repo, session="m5"), tmp_path))
+    assert "Mode: not set" in out
+
+
+def test_stop_holds_missing_mode_line_once(repo, tmp_path):
+    _profiled(repo)
+    payload = {"session_id": "m6", "cwd": str(repo), "last_assistant_message": "All checks passed."}
+    out = run("stop", payload, tmp_path)
+    assert out["decision"] == "block" and "Mode: short-lived" in out["reason"]
+    assert run("stop", payload, tmp_path) is None
+
+
+def test_stop_skips_turns_that_talked_through_hearthbot(repo, tmp_path):
+    _profiled(repo)
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": "x\nMode: short-lived"}}]}}])
+    payload = {"session_id": "m7", "cwd": str(repo), "transcript_path": tpath, "last_assistant_message": "noted"}
+    assert run("stop", payload, tmp_path) is None
+
+
+def test_mode_rule_ships_in_plain_reporting():
+    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    assert "`Mode: <branch mode>`" in text and "exempt from the no-jargon rule" in text

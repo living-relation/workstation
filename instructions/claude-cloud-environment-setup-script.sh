@@ -19,7 +19,9 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
 - Ask each ID'd question on a tappable card when there is a card tool (AskUserQuestion; request_decision in claude.ai projects): one card per question, the question
   starts with its ID, choices start with their letter, the pick marked with a star emoji first and set as recommended, and every card lets me type my own answer (no
   typing box: a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text
-  (D-2026-12-21-question-cards).
+  (D-2026-12-21-question-cards). One open card at a time: send the next only after the last is answered or closed, the most blocking first.
+- Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone.
+  An ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item I have not seen named.
 - When a PR needs me to merge it, list it in a `Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds
   on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live
   state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).

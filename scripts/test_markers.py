@@ -72,6 +72,25 @@ class RepoCheck(unittest.TestCase):
             (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000"}))
             self.assertIn("behind", hook(repo)["systemMessage"])
 
+    def test_behind_asks_once_on_a_card_and_a_deferral_is_remembered(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t)
+            git_repo(repo, {"version": 1, "template_id": "000000000000"})
+            msg = hook(repo)["systemMessage"]
+            self.assertIn("once, on a card", msg)
+            self.assertIn("not until the next version", msg)
+            self.assertIn("only the coordinator asks", msg)
+            self.assertIn("defer-repo", msg)
+            markers.defer_repo(repo)
+            data = json.loads((repo / "repo-profile.json").read_text())
+            self.assertEqual(data["template_refresh_deferred"], markers.template_id())
+            self.assertIsNone(hook(repo))  # quiet for this TEMPLATE-ID
+            data["template_refresh_deferred"] = "111111111111"  # an older version's answer
+            (repo / "repo-profile.json").write_text(json.dumps(data))
+            self.assertIn("behind", hook(repo)["systemMessage"])
+            markers.stamp_repo(repo)
+            self.assertNotIn("template_refresh_deferred", json.loads((repo / "repo-profile.json").read_text()))
+
     def test_no_profile_is_silent(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)

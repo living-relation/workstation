@@ -42,3 +42,8 @@ edits are files in `patches/`, never forks.
   negatives are near misses) and output tests in `evals/evals.json` (`skill_name`, `evals`: `id`, `prompt`,
   `expected_output`, `assertions`). Run `python scripts/skill_trigger_eval.py <name>` by hand (signed-in
   Claude Code CLI; 3 runs per query; passes at a 0.5 trigger rate; `--split train|validation`). Not in CI.
+
+**Decision and changelog titles are plain** (D-2026-12-22-plain-update-line): the text after `## D-<date>-<slug>:`
+in `DECISIONS.md` (and a `CHANGELOG.md` heading) is shown to the owner in the plugin update line. Say what changes
+for the owner, with no hook, script, file or tool names, no backticks and no code words. Detail goes in the body.
+`scripts/test_decision_titles.py` checks every title from 2026-12-22 on.
