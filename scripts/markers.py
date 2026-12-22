@@ -35,6 +35,8 @@ from pathlib import Path
 
 WS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WS / "skills" / "git-checker"))
+sys.path.insert(0, str(WS / "scripts" / "state"))
+import state_paths  # noqa: E402
 import template_drift as td  # noqa: E402
 
 # PC setup definition: everything install.ps1 runs or reads. Relative to the plugin root.
@@ -139,22 +141,14 @@ def committed(root: Path, name: str) -> str:
 
 
 def profile_file(repo: Path) -> Path:
-    """repo-profile.json at the repo root, or in the state folder named by git config workstation.stateDir."""
-    import subprocess
-
+    """repo-profile.json at the repo root, or in the state folder the state tools use: env WORKSTATION_STATE_DIR,
+    else git config workstation.stateDir (state_paths.state_subdir; D-2026-12-02-state-subfolder)."""
     root = repo / "repo-profile.json"
     if root.is_file():
         return root
-    try:
-        out = subprocess.run(["git", "-C", str(repo), "config", "--get", "workstation.stateDir"],
-                             capture_output=True, text=True, encoding="utf-8",
-                             errors="replace", timeout=10).stdout.strip()
-    except Exception:
-        out = ""
-    if out and not Path(out).is_absolute() and ".." not in Path(out).parts:
-        sub = repo / out / "repo-profile.json"
-        if sub.is_file():
-            return sub
+    sub = state_paths.state_subdir(repo)
+    if sub and (repo / sub / "repo-profile.json").is_file():
+        return repo / sub / "repo-profile.json"
     return root
 
 

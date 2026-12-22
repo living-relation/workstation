@@ -92,10 +92,12 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             elif st == "EDITED":
                 rows.append(("EDITED", "  copy", "%s: changed in this repo, the refresh keeps it (%s)" % (found, name)))
     if status != "NO-PROFILE":
-        block = repo_profile.read_autopilot(repo)
+        block = repo_profile.read_autopilot(markers.profile_file(repo).parent)  # the state folder's profile
         if block is None:
             rows.append(("MISSING", "Autopilot", "no autopilot block in repo-profile.json"))
-            fixes.append("Autopilot: on a branch, `python \"%s\" autopilot --repo . --default`, then PR." % (WS / "scripts" / "repo_profile.py"))
+            home = markers.profile_file(repo).parent
+            where = "." if home == repo else home.relative_to(repo).as_posix()
+            fixes.append("Autopilot: on a branch, `python \"%s\" autopilot --repo %s --default`, then PR." % (WS / "scripts" / "repo_profile.py", where))
         else:
             rows.append(("OK", "Autopilot", "trust rung %s, test: %s" % (block.get("trust_rung"), block.get("test") or "none (rung 0-1 only)")))
     local = os.environ.get("LOCALAPPDATA")
