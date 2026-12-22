@@ -80,9 +80,13 @@ def in_git(root):
     return out.returncode == 0 and out.stdout.strip() == "true"
 
 
+# harness.design saves a harness as <name>.harness and a part library as <name>.harnesslib.
+HARNESS_EXT = (".harness", ".harnesslib", ".harness.json", ".harn")
+
+
 def _is_harness_file(name):
     low = name.lower()
-    return low.endswith(".harness.json") or low == "harness.json" or low.endswith(".harn")
+    return low == "harness.json" or low.endswith(HARNESS_EXT)
 
 
 def scan_tree(root):
