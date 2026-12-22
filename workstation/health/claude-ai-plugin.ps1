@@ -24,7 +24,23 @@ function Get-WsClaudeSettings([string]$UserRoot) {
     try { return (Get-Content -LiteralPath $settingsPath -Raw -ErrorAction Stop | ConvertFrom-Json) } catch { return $null }
 }
 
-# The synced copy: Found, Path (plugin root), LastSync (newest file time), HasRulesHook,
+# Synced files can all carry the zip default date (1980-01-01): the sync unpacks an archive and keeps its
+# stored times. Any time before 1981 is that default, never a real sync.
+function Test-WsRealSyncTime($When) {
+    return ($null -ne $When -and $When.Year -gt 1980)
+}
+
+# When a synced plugin folder last changed: the newest file time, or the folder's own time when every file
+# carries the zip default date. $null (printed "unknown") when neither is real.
+function Get-WsSyncedFolderTime([string]$Dir) {
+    $newest = @(Get-ChildItem -LiteralPath $Dir -Force -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+    if ($newest.Count -and (Test-WsRealSyncTime $newest[0].LastWriteTime)) { return $newest[0].LastWriteTime }
+    $item = Get-Item -LiteralPath $Dir -Force -ErrorAction SilentlyContinue
+    if ($item -and (Test-WsRealSyncTime $item.LastWriteTime)) { return $item.LastWriteTime }
+    return $null
+}
+
+# The synced copy: Found, Path (plugin root), LastSync (see Get-WsSyncedFolderTime), HasRulesHook,
 # TurnedOffInClaudeCode (enabledPlugins workstation-core@synced = false; fine, Claude Code uses the
 # catalog copy), SyncOff (syncClaudeAiPlugins = false).
 function Get-SyncedWorkstationCore {
@@ -43,18 +59,23 @@ function Get-SyncedWorkstationCore {
     $synced = Join-Path $root 'synced'
     if (-not (Test-Path -LiteralPath $synced -PathType Container)) { return $r }
     # -Force so a .claude-plugin folder is included. Dot folders are hidden on Linux.
+    # An old copy can stay beside the current one (workstation-core and workstation-core~g2): use the newest.
     $files = @(Get-ChildItem -LiteralPath $synced -Force -Recurse -Filter 'plugin.json' -File -ErrorAction SilentlyContinue)
+    $best = $null; $bestTime = $null
     foreach ($f in $files) {
         if (-not (Test-PluginJsonName $f.FullName)) { continue }
         $dir = $f.Directory.FullName
         if ($f.Directory.Name -match '^\.(claude|cursor)-plugin$') { $dir = $f.Directory.Parent.FullName }
-        $r.Found = $true
-        $r.Path = $dir
-        $r.HasRulesHook = (Test-Path -LiteralPath (Join-Path $dir 'hooks\rules-inject.ps1') -PathType Leaf)
-        $newest = @(Get-ChildItem -LiteralPath $dir -Force -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
-        if ($newest.Count) { $r.LastSync = $newest[0].LastWriteTime }
-        break
+        $when = Get-WsSyncedFolderTime $dir
+        if ($null -eq $best -or ($null -ne $when -and ($null -eq $bestTime -or $when -gt $bestTime))) {
+            $best = $dir; $bestTime = $when
+        }
     }
+    if ($null -eq $best) { return $r }
+    $r.Found = $true
+    $r.Path = $best
+    $r.LastSync = $bestTime
+    $r.HasRulesHook = (Test-Path -LiteralPath (Join-Path $best 'hooks\rules-inject.ps1') -PathType Leaf)
     return $r
 }
 
