@@ -140,7 +140,11 @@ function Show-Plugins {
         Write-Off 'Claude Code: not set up on this account (no .claude folder)'
     } else {
         $cc = Get-ClaudeCodeWorkstationCore -UserRoot $HOME
-        if (-not $cc.Installed) {
+        $ccSynced = Get-SyncedWorkstationCore -UserRoot $HOME
+        if (-not $cc.Installed -and $ccSynced.Found -and -not $ccSynced.SyncOff -and -not $ccSynced.TurnedOffInClaudeCode) {
+            # claude.ai sync is the only plugin channel (D-2026-12-18-no-clone-setup, WS PR 215): no command-line copy needed.
+            Write-Ok 'Claude Code: uses the workstation-core copy synced from claude.ai (no command-line copy needed)'
+        } elseif (-not $cc.Installed) {
             Write-Warn "Claude Code: $WsCatalogPluginId is not installed. Commands: INSTALL.md, Claude Code section"
         } elseif (-not $cc.Enabled) {
             Write-Warn "Claude Code: $WsCatalogPluginId is turned off. Run: claude plugin enable $WsCatalogPluginId"
