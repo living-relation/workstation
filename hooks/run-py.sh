@@ -9,7 +9,8 @@
 script="$1"
 [ -n "$script" ] || exit 0
 shift
-case "$0" in */*) here=${0%/*} ;; *) here=. ;; esac
+# $0 may be a Windows path with backslashes (C:\...\hooks\run-py.sh) when Python starts sh directly.
+case "$0" in */* | *\\*) here=${0%[/\\]*} ;; *) here=. ;; esac
 lib="$here/git/state-hook-lib.sh"
 [ -f "$lib" ] || exit 0
 . "$lib"
