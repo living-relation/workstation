@@ -124,6 +124,18 @@ class RepoProfile(unittest.TestCase):
             self.assertIn("harness: yes", proc.stdout)
             self.assertIn("unclear: none", proc.stdout)
 
+    def test_harness_design_files_count_as_harness(self):
+        for name in ("loom.harness", "Parts.HARNESSLIB"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                harness = root / "harness"
+                harness.mkdir()
+                (harness / name).write_text("{}\n", encoding="utf-8")
+                proc = run("scan", "--repo", str(root))
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertIn("harness: yes", proc.stdout)
+                self.assertNotIn("harness", proc.stdout.split("unclear:", 1)[1].splitlines()[0])
+
     def test_named_folder_without_files_of_that_kind_is_unclear(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
