@@ -22,7 +22,10 @@ No hook archives a state file. The PR's last commit does that (`pr-closeout` ste
 `state_manager.py archive-branch`), and the `state-files-gate` CI check blocks a PR that skips it.
 
 `state-hook-lib.sh` is shared by the three. Each hook skips its state steps (and never fails) when the
-repo is not migrated yet (no `STATE.md` at the worktree root), or the tools or Python 3 are missing. Then it
+repo is not migrated yet (no `STATE.md` at the worktree root), or the tools or Python 3.8+ are missing. Python is
+looked for as python, `py -3`, then python3, in PATH folders outside `Microsoft\WindowsApps` first; each try has a
+time limit (`WORKSTATION_PY_PROBE_SECS`, default 5 seconds), so a Microsoft Store placeholder that never answers
+is skipped instead of hanging every commit, switch and pull. Then it
 runs the repo's own hook of the same name, so the pack adds to a repo's hooks instead of replacing them:
 from `workstation.chainHooksPath` when set, else from `<git-common-dir>/hooks` (the repo's `.git/hooks`,
 so an existing setup there, such as the pre-commit framework, keeps running). An executable chained
