@@ -87,9 +87,14 @@ class CloudGitHooksTests(unittest.TestCase):
 
     def test_gone_plugin_copy_is_replaced(self):
         repo = self.make_repo("a")
-        git(repo, "config", "core.hooksPath", "/root/.claude/plugins/synced/x/gone-folder/hooks/git")
+        git(repo, "config", "core.hooksPath", (self.home / ".claude/plugins/synced/x/gone-folder/hooks/git").as_posix())
         cgh.run(repo)
         self.assertEqual(Path(hooks_path(repo)).resolve(), PACK)
+
+    def test_unreadable_path_does_not_crash(self):
+        with mock.patch.object(Path, "is_file", side_effect=PermissionError(13, "denied")):
+            self.assertTrue(cgh.is_old_plugin_pack("/x/workstation-core~g3/hooks/git"))
+            self.assertFalse(cgh.is_old_plugin_pack("/root/.claude/plugins/synced/x/other/hooks/git"))
 
     def test_another_plugins_pack_is_kept(self):
         repo = self.make_repo("a")

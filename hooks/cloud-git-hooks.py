@@ -76,14 +76,18 @@ def is_old_plugin_pack(value: str) -> bool:
         return False
     root = Path(v).parent.parent
     manifest = root / ".claude-plugin" / "plugin.json"
-    if manifest.is_file():
-        try:
-            return json.loads(manifest.read_text(encoding="utf-8")).get("name") == PLUGIN_NAME
-        except (OSError, ValueError):
-            return False
+    try:  # a folder we may not read (another user's home) raises PermissionError on is_file/exists
+        if manifest.is_file():
+            try:
+                return json.loads(manifest.read_text(encoding="utf-8")).get("name") == PLUGIN_NAME
+            except (OSError, ValueError):
+                return False
+        gone = not Path(v).exists()
+    except OSError:
+        gone = False
     if root.name.split("~")[0] == PLUGIN_NAME:
         return True
-    return not Path(v).exists() and "/.claude/plugins/" in v + "/"
+    return gone and "/.claude/plugins/" in v + "/"
 
 
 def find_repos(start: Path) -> list[Path]:
