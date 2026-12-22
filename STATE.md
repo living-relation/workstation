@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 86bdb48
-Updated: 2026-12-22 -- Claude (owner's WS-1 to WS-8 fixes)
+Last_Verified_SHA: 50bb3c7
+Updated: 2026-12-22 -- Claude (automatic repo-files refresh)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-thread-letters to D-2026-12-22-template-refresh-ask)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-auto-template-refresh)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (owner's WS-1 to WS-8 fixes)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-template-refresh-ask
+- Latest_ADR: D-2026-12-22-auto-template-refresh
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-18 @ bea4811 (PC hook leftovers, handoff/ rename)
