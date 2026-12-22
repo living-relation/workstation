@@ -72,15 +72,15 @@ class RepoCheck(unittest.TestCase):
             (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000"}))
             self.assertIn("behind", hook(repo)["systemMessage"])
 
-    def test_behind_asks_once_on_a_card_and_a_deferral_is_remembered(self):
+    def test_behind_is_refreshed_without_asking_and_a_deferral_is_remembered(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
             git_repo(repo, {"version": 1, "template_id": "000000000000"})
             msg = hook(repo)["systemMessage"]
-            self.assertIn("once, on a card", msg)
-            self.assertIn("not until the next version", msg)
-            self.assertIn("only the coordinator asks", msg)
-            self.assertIn("defer-repo", msg)
+            self.assertIn("Refresh them yourself, without asking", msg)
+            self.assertIn("D-2026-12-22-auto-template-refresh", msg)
+            self.assertIn("tell the main chat", msg)
+            self.assertNotIn("Ask the", msg)
             markers.defer_repo(repo)
             data = json.loads((repo / "repo-profile.json").read_text())
             self.assertEqual(data["template_refresh_deferred"], markers.template_id())

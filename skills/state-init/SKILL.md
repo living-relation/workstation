@@ -53,12 +53,12 @@ Add SPEC or DECISIONS to a Light repo only when one is needed. If the profile is
 A plain folder with no git (no `.git` here or above) still gets live state. Read [references/no-git.md](references/no-git.md) for how each step changes; do not run `git init` unless the owner asks.
 
 ## Refresh mode (the "Repo files are behind" notice or `doctor`)
-When `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py repo-status --repo <dir>` prints `BEHIND` or `UNSTAMPED`, the repo already has the layout and only its copies are old. Do not redo the whole init. On a branch: run `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py <dir>`, show the DIFFERS rows as the plan, and on the user's yes overwrite only those copies from the templates (keep a deliberate local change the user names), then step 1d when `repo_profile.py autopilot` exits 2 (adds the shipped default; no question), step 4c, lint, PR. A repo that has no `repo-profile.json` is not refreshed here: run the full init.
+When `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py repo-status --repo <dir>` prints `BEHIND` or `UNSTAMPED`, the repo already has the layout and only its copies are old. Do not redo the whole init. On a branch: run `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py <dir>`, put the DIFFERS rows in the PR as the plan, and overwrite only those copies from the templates without waiting for a yes (D-2026-12-22-auto-template-refresh; keep a deliberate local change the repo's rules, decisions or the owner name), then step 1d when `repo_profile.py autopilot` exits 2 (adds the shipped default; no question), step 4c, lint, PR. A repo that has no `repo-profile.json` is not refreshed here: run the full init.
 
 ## Role table (in the router)
 Read [references/role-table.md](references/role-table.md) when you write or check the router (step 4): it is the table every router carries, with "Read when" for each role.
 
 ## Hard rules
-- Show the plan before any overwrite. Ask before a delete that is not the pre-approved CLAUDE fold. A file already at its template home stays. An older agent doc that conflicts with the template is migrated into that home in the plan.
+- Show the plan before any overwrite (a refresh of an already set-up repo shows it in the PR and does not wait, D-2026-12-22-auto-template-refresh). Ask before a delete that is not the pre-approved CLAUDE fold. A file already at its template home stays. An older agent doc that conflicts with the template is migrated into that home in the plan.
 - Live state goes in the repo's STATE files only, never in the store, `INDEX.md` or a `HANDOFF` file.
 - No secrets, no personal paths in repo files.

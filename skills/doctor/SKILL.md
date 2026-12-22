@@ -21,8 +21,8 @@ The layers (D-2026-12-14-two-markers):
 ## Steps
 1. Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py --repo .`. Show the table as it is.
 2. If it says "Up to date", stop.
-3. If not, offer each fix in plain words and ask once. Never apply without the user's yes:
-   - **Repo files behind:** branch, run the state-init refresh (plan first, then copy the DIFFERS files), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
+3. If not, offer each fix in plain words and ask once. Never apply without the user's yes, except the repo-files refresh:
+   - **Repo files behind:** no question (D-2026-12-22-auto-template-refresh): branch, run the state-init refresh (its plan goes in the PR, then copy the DIFFERS files), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
    - **Autopilot missing:** on a branch, `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
    - **PC setup behind:** follow the workstation-core:pc-setup skill (dry run from this plugin copy, ask which parts, then the real run). Windows PC only; in a cloud session say "run this on your PC".
    - **Paste texts behind:** offer a) ⭐ open them now (`${CLAUDE_PLUGIN_ROOT}/scripts/paste-instructions.ps1 -Only <names>` in a window the user answers; only their Enter records a paste), b) already pasted on another PC or account (`-Ack <names>`), c) later (`-Snooze`, 24 hours). Every Claude Code project and every cloud environment needs the same text.
