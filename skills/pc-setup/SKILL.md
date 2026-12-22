@@ -11,18 +11,18 @@ description: >-
 
 Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
-No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. It also makes a **Workstation setup** shortcut for later re-runs. Re-runs replace what is there (same folder, same shortcut names, same Cursor folder); nothing is copied twice. A PC that already runs from a git clone of the toolkit keeps it: install stops (exit 5) and names the clone; pull it and run its `install.ps1`, or add `-UsePackageHome` to move.
+No clone is needed. `install.ps1` copies the package into its own fixed folder, `%LOCALAPPDATA%\Workstation\package` (the package home), and runs from there. Every run also makes the **Workstation setup** shortcut (in the toolkit's shortcuts folder and on the Desktop) for later re-runs, whichever parts are chosen: never ask about it (D-2026-12-22-setup-shortcut-always). Re-runs replace what is there (same folder, same shortcut names, same Cursor folder); nothing is copied twice. A PC that already runs from a git clone of the toolkit keeps it: install stops (exit 5) and names the clone; pull it and run its `install.ps1`, or add `-UsePackageHome` to move.
 
 ## The parts (every one is optional)
 | Part | What it sets up |
 |---|---|
-| `memory` | Projects folders, the shared memory folder and its link, the Claude Code memory setting, the Projects AGENTS.md block |
-| `shortcuts` | Workstation setup, Health check, Desktop Commander and Claude Code shortcuts |
+| `memory` | Projects folders, the shared memory folder and its link, the Claude Code memory setting for every profile (Work, Personal) and for Claude Code in WSL, the Projects AGENTS.md block |
+| `shortcuts` | Health check, Desktop Commander and Claude Code shortcuts (Workstation setup is made every run) |
 | `cursor` | The Cursor copy of the plugin (it refreshes itself from main afterwards) |
 | `cleanup` | Removes what older setups left: old backup folders, the old cache task, the extra command-line plugin copy |
 | `paste` | Opens each instruction text to paste into Claude and Cursor settings, one at a time |
 
-Preflight (read-only), the small config file, the PC setup stamp and the Health check always run.
+Preflight (read-only), the small config file, the PC setup stamp, the Workstation setup shortcut and the Health check always run.
 
 ## Steps
 1. **Where:** a Windows PC only. In a cloud session, say "run this on your PC" and stop. Never on a PC the user said must not get it.

@@ -16,7 +16,9 @@
   %LOCALAPPDATA%\Workstation\package (the "package home"), and runs from there, so the toolkit and the shortcuts
   have a path that never changes. Run from a clone, the clone stays the package (keep it on main).
   Every part is optional (-Pieces, -Skip, or the menu shown when run by double-click): memory, shortcuts,
-  cursor, cleanup, paste. Preflight, the runtime config, the PC setup stamp and Health check always run.
+  cursor, cleanup, paste. Preflight, the runtime config, the PC setup stamp, the Workstation setup shortcut
+  (toolkit folder and Desktop, so setup can be re-run later; D-2026-12-22-setup-shortcut-always) and Health check
+  always run.
 
   Every path is worked out at run time from the current user and -ProjectsRoot.
   Safe to re-run: it only adds what is missing.
@@ -75,6 +77,9 @@
     An existing Cursor sign-in entry is only reported (WARN), never added or removed.
     Desktop Commander is a manual shortcut only.
   - Everything it adds is listed in <Projects>\_claude\automation-installed-files.txt for uninstall.ps1.
+  - Part memory also points every other Claude Code profile (~\.claude-personal, ClaudeProfiles in toolkit.psd1) and
+    Claude Code inside WSL (default distro, scripts\wsl-memory-link.py) at the same store
+    (D-2026-12-22-memory-all-profiles). A profile already set to another folder is only warned, never changed.
   - Does NOT migrate old memory. See MIGRATION.md.
   - Ends by running Health check (-NoPause: read-only, never prompts) and printing its FAIL / WARN counts.
     The manual steps (admin command, instruction pastes, sign-ins) are the numbered phases printed by
@@ -438,8 +443,8 @@ if (-not $inClone -and -not $atHome -and -not $NoRelocate) {
 
 # ---------------------------------------------------------------- pieces (every part is optional)
 $PieceText = [ordered]@{
-  memory    = 'Projects folders, the shared memory folder and its link, the Claude Code memory setting, the Projects AGENTS.md block'
-  shortcuts = 'Toolkit and Desktop shortcuts (Workstation setup, Health check, Desktop Commander, Claude Code launchers)'
+  memory    = 'Projects folders, the shared memory folder and its link, the Claude Code memory setting (every profile and WSL), the Projects AGENTS.md block'
+  shortcuts = 'Toolkit and Desktop shortcuts (Health check, Desktop Commander, Claude Code launchers). Workstation setup is always made'
   cursor    = 'Cursor copy of the plugin (it refreshes itself from main afterwards)'
   cleanup   = 'Remove what older setups left: old backup folders, the old cache task, the extra command-line plugin copy'
   paste     = 'Paste the instruction texts into each Claude and Cursor settings box, one at a time'
@@ -646,6 +651,69 @@ if ($PieceOn.memory) {
     }
   }
 
+  # 7d. Every other Claude Code profile on this PC (ClaudeProfiles in toolkit.psd1, plus any ~\.claude-* folder with
+  #     plugins\installed_plugins.json) uses the same store through the same link: autoMemoryDirectory = $AutoMemValue
+  #     in its settings.json (D-2026-12-22-memory-all-profiles). A profile already set to another value is left alone.
+  if (-not $AutoMemAtStore -and -not $DeferHook) {
+    $profNames = New-Object System.Collections.Generic.List[string]
+    foreach ($n in @($TK.ClaudeProfiles)) { if ($n -and -not $profNames.Contains([string]$n)) { $profNames.Add([string]$n) } }
+    foreach ($d in @(Get-ChildItem -LiteralPath $UserHome -Directory -Force -Filter '.claude-*' -ErrorAction SilentlyContinue)) {
+      if ((Test-Path -LiteralPath (Join-Path $d.FullName 'plugins\installed_plugins.json')) -and -not $profNames.Contains($d.Name)) { $profNames.Add($d.Name) }
+    }
+    foreach ($pn in $profNames) {
+      $pDir = Join-Path $UserHome $pn
+      $pSet = Join-Path $pDir 'settings.json'
+      $pExisted = Test-Path -LiteralPath $pSet
+      $pRaw = ''; $pObj = $null
+      try {
+        if ($pExisted) { $pRaw = [IO.File]::ReadAllText($pSet) }
+        if ($pRaw.Trim()) { $pObj = $pRaw | ConvertFrom-Json } else { $pObj = New-Object psobject }
+      } catch { Note 'ERROR' "could not parse $pSet (left unchanged): $($_.Exception.Message)"; continue }
+      $pCur = $null; if ($pObj.PSObject.Properties['autoMemoryDirectory']) { $pCur = [string]$pObj.autoMemoryDirectory }
+      if ($pCur -eq $AutoMemValue) { Note 'OK' "$pn uses the shared store: autoMemoryDirectory already $AutoMemValue"; continue }
+      if ($pCur) { Note 'WARN' "$pn has autoMemoryDirectory '$pCur', not the shared store link: left alone (include that folder in MIGRATION.md, then set it to $AutoMemValue)"; continue }
+      $pObj | Add-Member -NotePropertyName autoMemoryDirectory -NotePropertyValue $AutoMemValue
+      Invoke-Change "$pn shares the store: set autoMemoryDirectory = $AutoMemValue in $pSet" {
+        if (-not (Test-Path -LiteralPath $pDir)) { New-RecordedDir $pDir }
+        Write-JsonChecked $pSet $pObj $pRaw $pExisted
+        Add-ManifestJson @{ kind = 'automem'; target = $pn; value = $AutoMemValue; hadPrior = $false; prior = $null; createdFile = (-not $pExisted) }
+      }
+    }
+  }
+
+  # 7e. Claude Code inside WSL (default distro) uses the same store: scripts\wsl-memory-link.py makes the link
+  #     ~/.claude/projects/<key>/memory -> the store and sets autoMemoryDirectory in each WSL profile
+  #     (D-2026-12-22-memory-all-profiles). No WSL, or no Claude Code in it: skipped. Test mode never touches WSL.
+  if (-not $AutoMemAtStore -and -not $DeferHook) {
+    $wslPy = Join-Path $PSScriptRoot 'scripts\wsl-memory-link.py'
+    $wslExe = $null
+    if (-not $testMode -and ($env:OS -eq 'Windows_NT')) { $wslExe = Get-Command wsl.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($testMode) { Note 'SKIP' 'test mode (-UserHome): WSL memory link not checked' }
+    elseif (-not $wslExe) { Note 'SKIP' 'no WSL on this PC: WSL memory link not needed' }
+    elseif (-not (Test-Path -LiteralPath $wslPy)) { Note 'ERROR' "not found: $wslPy" }
+    else {
+      $ErrorActionPreference = 'Continue'
+      $distros = @(& $wslExe.Source -l -q 2>$null | ForEach-Object { ("$_" -replace "`0", '').Trim() } | Where-Object { $_ })
+      $ErrorActionPreference = 'Stop'
+      if (-not $distros.Count) { Note 'SKIP' 'no WSL distro installed: WSL memory link not needed' }
+      else {
+        $wslFull = [IO.Path]::GetFullPath($wslPy)
+        $wslLin = '/mnt/' + $wslFull.Substring(0, 1).ToLowerInvariant() + ($wslFull.Substring(2) -replace '\\', '/')
+        $wslArgs = @('--', 'python3', $wslLin, '--store', $Store, '--projects-root', $ProjectsRoot)
+        if ($WhatIf) { $wslArgs += '--dry-run' }
+        $ErrorActionPreference = 'Continue'
+        try { $wslOut = @(& $wslExe.Source @wslArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_.Trim() }); $wslCode = $LASTEXITCODE }
+        catch { $wslOut = @("$($_.Exception.Message)"); $wslCode = 1 }
+        $ErrorActionPreference = 'Stop'
+        if ($wslCode) { Note 'WARN' ("WSL memory link did not run (exit $wslCode): " + (($wslOut | Select-Object -Last 2) -join ' ')) }
+        else {
+          foreach ($l in $wslOut) { if ($l -match '^(DONE|WOULD|OK|SKIP|WARN) (.*)$') { Note $Matches[1] ('WSL ' + $Matches[2]) } }
+          if (-not $WhatIf -and @($wslOut | Where-Object { $_ -like 'DONE *' }).Count) { Add-ManifestJson @{ kind = 'wsl-memory'; store = $Store; projectsRoot = $ProjectsRoot } }
+        }
+      }
+    }
+  }
+
   # 7c. No third-party installs (decision D-2026-11-26-no-third-party-installs): no MCP servers, no other Claude Code
   #     plugins and no pluginConfigs. What an older install added stays as it is.
 
@@ -703,7 +771,12 @@ elseif (Test-Path -LiteralPath $WsConfig) {
     Add-ManifestJson @{ kind = 'file'; path = $WsConfig; sha256 = (Get-Sha $WsConfig) }
   }
 }
-if ($PieceOn.shortcuts) {
+# The Workstation setup shortcut (Always = $true in toolkit.psd1) is made on every run, part or not: it is how the
+# owner re-runs setup later (D-2026-12-22-setup-shortcut-always). The other shortcuts come only with part shortcuts.
+$scAlwaysOnly = -not $PieceOn.shortcuts
+$scList = @($TK.Shortcuts | Where-Object { $_ -and (-not $scAlwaysOnly -or $_.Always -eq $true) })
+if ($scList.Count) {
+  if ($scAlwaysOnly) { Note 'INFO' ('part shortcuts not chosen: only the ' + (($scList | ForEach-Object { $_.Name }) -join ', ') + ' shortcut is made (always made, so setup can be re-run later)') }
   $shortcutScript = Join-Path $BridgeDir $TK.ShortcutsInstaller
   $scDir = [IO.Path]::GetFullPath((Join-Path $PkgRoot $TK.ShortcutFolder)).TrimEnd('\')
   $rcDir = Join-Path $scDir 'rc'
@@ -714,6 +787,7 @@ if ($PieceOn.shortcuts) {
     elseif (-not (Get-ChildItem -LiteralPath $rcDir -Force -ErrorAction SilentlyContinue)) { $rcState = 'empty' }
     else { $rcState = 'busy' }
   }
+  if ($scAlwaysOnly) { $rcState = 'absent' }
   if ($rcState -eq 'empty') {
     if ($WhatIf) { Note 'WOULD' "remove empty folder $rcDir" }
     elseif ($testMode) { Note 'SKIP' "test mode: would remove empty folder $rcDir" }
@@ -728,12 +802,12 @@ if ($PieceOn.shortcuts) {
   if ($DesktopDir) { $DesktopDir = [IO.Path]::GetFullPath($DesktopDir).TrimEnd('\') }
   $launchLib = Join-Path $BridgeDir 'claude-launch\claude-launch-lib.ps1'
   if (Test-Path -LiteralPath $launchLib) { . $launchLib }
-  $deskNames = @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true } | ForEach-Object { $_.Name })
+  $deskNames = @($scList | Where-Object { $_.Desktop -eq $true } | ForEach-Object { $_.Name })
   $deskNote = ''
   if ($deskNames -and $DesktopDir) { $deskNote = " Desktop links ($($deskNames -join ', ')) also go in '$DesktopDir'." }
-  $shortcutPlan = "create manual links in '$scDir': " + (($TK.Shortcuts | ForEach-Object { $_.Name }) -join ', ') + '.' + $deskNote + ' No sign-in link. WSL links only when wsl -l -q lists a distro.'
+  $shortcutPlan = "create manual links in '$scDir': " + (($scList | ForEach-Object { $_.Name }) -join ', ') + '.' + $deskNote + ' No sign-in link. WSL links only when wsl -l -q lists a distro.'
   if ((Test-Path -LiteralPath $launchLib) -and $DesktopDir) {
-    $handMade = Get-HandMadeDesktopLinks -DesktopDir $DesktopDir -Shortcuts $TK.Shortcuts -ToolkitDir $BridgeDir
+    $handMade = Get-HandMadeDesktopLinks -DesktopDir $DesktopDir -Shortcuts $scList -ToolkitDir $BridgeDir
     foreach ($lp in $handMade) {
       if (-not $lp) { continue }
       if ($WhatIf -or $testMode) { Note 'WOULD' "replace hand-made Desktop link $lp (no backup kept)" }
@@ -741,11 +815,11 @@ if ($PieceOn.shortcuts) {
     }
   }
   if ($testMode) { Note 'SKIP' "test mode (-UserHome): not running $(Split-Path $shortcutScript -Leaf). It would $shortcutPlan" }
-  elseif ($WhatIf) { Note 'WOULD' "run $shortcutScript -LinkDir `"$scDir`" -DesktopDir `"$DesktopDir`" -NoPause: $shortcutPlan" }
+  elseif ($WhatIf) { Note 'WOULD' "run $shortcutScript -LinkDir `"$scDir`" -DesktopDir `"$DesktopDir`" -NoPause$(if ($scAlwaysOnly) { ' -AlwaysOnly' }): $shortcutPlan" }
   elseif (-not (Test-Path -LiteralPath $shortcutScript)) { Note 'ERROR' "not found: $shortcutScript" }
   else {
     $scDirPre = Test-Path -LiteralPath $scDir
-    $scPre = @{}; foreach ($sc in $TK.Shortcuts) { $scPre[$sc.Name] = Test-Path -LiteralPath (Join-Path $scDir "$($sc.Name).lnk") }
+    $scPre = @{}; foreach ($sc in $scList) { $scPre[$sc.Name] = Test-Path -LiteralPath (Join-Path $scDir "$($sc.Name).lnk") }
     $scRecorded = @()
     if (Test-Path -LiteralPath $ManifestPath) {
       foreach ($ln in @([IO.File]::ReadAllLines($ManifestPath) | Where-Object { $_ -like 'json|*' })) {
@@ -754,17 +828,19 @@ if ($PieceOn.shortcuts) {
     }
     $hostExe = 'powershell.exe'
     if ($env:OS -ne 'Windows_NT') { $hostExe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName }
-    & $hostExe -NoProfile -ExecutionPolicy Bypass -File $shortcutScript -LinkDir $scDir -StartupDir $StartupFolder -DesktopDir $DesktopDir -NoPause
+    $scArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $shortcutScript, '-LinkDir', $scDir, '-StartupDir', $StartupFolder, '-DesktopDir', $DesktopDir, '-NoPause')
+    if ($scAlwaysOnly) { $scArgs += '-AlwaysOnly' }
+    & $hostExe @scArgs
     $scExit = $LASTEXITCODE
     if (-not $scDirPre -and (Test-Path -LiteralPath $scDir)) { Add-ManifestJson @{ kind = 'shortcut-dir'; path = $scDir } }
-    foreach ($sc in $TK.Shortcuts) {
+    foreach ($sc in $scList) {
       $lp = Join-Path $scDir "$($sc.Name).lnk"
       $want = Join-Path $BridgeDir $sc.Script
       $rec = @($scRecorded | Where-Object { [string]$_.path -ieq $lp })
       if ((Test-Path -LiteralPath $lp) -and (-not $scPre[$sc.Name] -or ($rec.Count -and -not @($rec | Where-Object { [string]$_.script -ieq $want }).Count))) { Add-ManifestJson @{ kind = 'shortcut'; path = $lp; script = $want } }
     }
     if ($DesktopDir) {
-      foreach ($sc in @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true })) {
+      foreach ($sc in @($scList | Where-Object { $_.Desktop -eq $true })) {
         if (-not $sc) { continue }
         $lp = Join-Path $DesktopDir "$($sc.Name).lnk"
         $want = Join-Path $BridgeDir $sc.Script
@@ -776,7 +852,7 @@ if ($PieceOn.shortcuts) {
     if ($scExit -eq 0) { Note 'DONE' "manual shortcuts in $scDir (they do not start at sign-in)" }
     else { Note 'WARN' "$(Split-Path $shortcutScript -Leaf) reported failures (exit $scExit). See its output above." }
   }
-} else { Note 'SKIP' 'part shortcuts not chosen: no shortcuts made' }
+} else { Note 'SKIP' 'no shortcuts listed in toolkit.psd1: none made' }
 # An old installed toolkit copy (LegacyFolders) is never moved or deleted; it is only reported.
 foreach ($lf in @($TK.LegacyFolders | Where-Object { $_ })) {
   $lp = Join-Path $ProjectsRoot $lf
