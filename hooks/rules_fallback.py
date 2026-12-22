@@ -8,7 +8,7 @@ and only on SessionStart or SubagentStart:
 It prints the same text as the PowerShell hook of that name, built from the same sources:
 - rules-inject: the marked blocks in memory/templates (claude-global-memory-section.md,
   questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md, question-cards.md); with
-  `-Part 1` or `-Part 2` (passed on by run-ps.sh) only that half, as rules-inject.ps1 -Part does.
+  `-Part 1`, `-Part 2` or `-Part 3` (passed on by run-ps.sh) only that third, as rules-inject.ps1 -Part does.
   A block is skipped when ~/.claude/CLAUDE.md already has it. Placeholders come from
   WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither (a cloud
   session), they stay as labels such as <Projects>, so the rules still load.
@@ -88,17 +88,18 @@ def _file_has_marker(path, name):
         return False
 
 
-PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"),
-         ("plugin-problems.md", "plugin-problems"))
-PART2 = (("pr-watch.md", "pr-watch"), ("plain-reporting.md", "plain-reporting"), ("pr-merges.md", "pr-merges"),
-         ("question-cards.md", "question-cards"))
+PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"))
+PART2 = (("plugin-problems.md", "plugin-problems"), ("pr-watch.md", "pr-watch"),
+         ("plain-reporting.md", "plain-reporting"))
+PART3 = (("pr-merges.md", "pr-merges"), ("question-cards.md", "question-cards"))
 HEADS = {
     0: "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, "
        "plain reporting, PRs waiting for the owner's merge, question cards). They apply to this session.",
-    1: "rules-inject: workstation-core rules, part 1 of 2 (memory store, question format, plugin problems). "
+    1: "rules-inject: workstation-core rules, part 1 of 3 (memory store, question format). They apply to this session.",
+    2: "rules-inject: workstation-core rules, part 2 of 3 (plugin problems, PR watching, plain reporting). "
        "They apply to this session.",
-    2: "rules-inject: workstation-core rules, part 2 of 2 (PR watching, plain reporting, PRs waiting for the "
-       "owner's merge, question cards). They apply to this session.",
+    3: "rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner's merge, question cards). "
+       "They apply to this session.",
 }
 
 
@@ -123,7 +124,7 @@ def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0):
         }
     own = Path(user_home) / ".claude" / "CLAUDE.md"
     parts = []
-    pairs = PART1 if part == 1 else PART2 if part == 2 else PART1 + PART2
+    pairs = {1: PART1, 2: PART2, 3: PART3}.get(part, PART1 + PART2 + PART3)
     for file_name, marker in pairs:
         if _file_has_marker(own, marker):
             continue
@@ -217,7 +218,7 @@ def state_text(payload):
 
 def main(argv):
     part = 0
-    if len(argv) == 4 and argv[2].lower() == "-part" and argv[3] in ("1", "2"):
+    if len(argv) == 4 and argv[2].lower() == "-part" and argv[3] in ("1", "2", "3"):
         part = int(argv[3])
     elif len(argv) != 2:
         return 3

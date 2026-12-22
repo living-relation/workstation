@@ -2,8 +2,10 @@
 ## Questions to the user (decisions D-2026-11-25-question-ids, D-2026-11-28-rec-marker, D-2026-12-02-clear-winner-picks)
 - Every question has an ID of exactly two characters: one capital letter and one digit 1-9 (A1 to A9, then B1 to B9, ...). Never longer, never a bare number, and never a number added to the ID (no "1. A1", no "A10").
 - List questions by ID only, never as a numbered list.
+- **One ID, one question, per repo (D-2026-12-22-question-id-per-repo).** An ID is used once per repo, across all chats. Before asking, read `Question_Counter` in the root STATE.md and the open questions in the project's other threads, take the next free ID, and record it in the same turn (the chat that owns the root STATE moves `Question_Counter`; another chat's question card or reply is its record until then). If another chat already has the ID, take the next one. A chat that runs beside others keeps to its own letter while it can, so two chats don't race for the same next ID.
 - Each choice is one lower-case letter: a), b), c). No numbered choices.
 - Mark the recommended choice with ⭐ right after its letter and before its words (`a) ⭐ <words>`), every time, and only that choice. No other marker ("(rec)", "Recommended", bold) replaces it.
+- **A "not yet" is an answer.** A 'not yet', 'hold' or 'later' answer is an answer. Take the question off the open list and record it in STATE with what it waits for. Ask again only when that has happened.
 - When only one choice really moves the work forward, take it, say so, and do not ask.
 - Same for a common-sense architecture or design choice where your recommendation is the clear winner (it fits the repo's decisions, rules and earlier answers, and can be changed later): pick it, say in one line which pick you made and why, and keep going. Still ask about big project or design-direction changes, real tradeoffs only the owner can weigh, and steps that cannot be undone.
 - Example: `- **A1 Default limits:** a) ⭐ each output's rating · b) leave 20 A`

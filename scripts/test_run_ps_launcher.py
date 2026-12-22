@@ -293,9 +293,9 @@ def test_python_fallback_loads_the_rules(tmp_path):
 
 @needs_sh
 @needs_posix
-def test_python_fallback_splits_the_rules_into_two_parts_under_the_hook_cap(tmp_path):
+def test_python_fallback_splits_the_rules_into_three_parts_under_the_hook_cap(tmp_path):
     # Claude Code shows only a preview of hook output past 10,000 characters (D-2026-12-20-merge-list),
-    # so hooks.json runs rules-inject twice, -Part 1 and -Part 2, and each half must stay under the cap.
+    # so hooks.json runs rules-inject three times, -Part 1 to -Part 3, and each third must stay under the cap.
     folder = _python_only(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
@@ -303,23 +303,26 @@ def test_python_fallback_splits_the_rules_into_two_parts_under_the_hook_cap(tmp_
     payload = '{"session_id":"py-2","hook_event_name":"SessionStart"}'
     one = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "1"))
     two = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "2"))
-    for result in (one, two):
+    three = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "3"))
+    results = (one, two, three)
+    for result in results:
         assert result.returncode == 0, result.stderr
         assert len(result.stdout) < 9500
-    assert one.stdout.startswith("rules-inject: workstation-core rules, part 1 of 2")
-    for marker in ("shared-memory", "questions", "plugin-problems"):
-        assert f"<!-- {marker}:v1 -->" in one.stdout and f"<!-- {marker}:v1 -->" not in two.stdout
-    assert two.stdout.startswith("rules-inject: workstation-core rules, part 2 of 2")
-    for marker in ("pr-watch", "plain-reporting", "pr-merges", "question-cards"):
-        assert f"<!-- {marker}:v1 -->" in two.stdout and f"<!-- {marker}:v1 -->" not in one.stdout
+    groups = (("shared-memory", "questions"), ("plugin-problems", "pr-watch", "plain-reporting"),
+              ("pr-merges", "question-cards"))
+    for n, (result, markers) in enumerate(zip(results, groups), start=1):
+        assert result.stdout.startswith(f"rules-inject: workstation-core rules, part {n} of 3")
+        for marker in markers:
+            assert f"<!-- {marker}:v1 -->" in result.stdout
+            assert all(f"<!-- {marker}:v1 -->" not in other.stdout for other in results if other is not result)
 
 
-def test_hooks_json_runs_both_rule_parts():
+def test_hooks_json_runs_all_three_rule_parts():
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
     commands = [h["command"] for entry in hooks for h in entry["hooks"]]
     rules = [c for c in commands if "rules-inject.ps1" in c]
-    assert len(rules) == 2
-    assert rules[0].endswith("-Part 1") and rules[1].endswith("-Part 2")
+    assert len(rules) == 3
+    assert [r[-7:] for r in rules] == ["-Part 1", "-Part 2", "-Part 3"]
 
 
 @needs_sh
