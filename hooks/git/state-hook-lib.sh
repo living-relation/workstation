@@ -28,6 +28,13 @@ probe_python() {
   probe_ticks=0
   while kill -0 "$probe_pid" 2>/dev/null; do
     if [ "$probe_ticks" -ge $((limit * 10)) ]; then
+      # Git Bash cannot signal the Store placeholder (AppInstallerPythonRedirector.exe): end it by its
+      # Windows process id. The hook goes on either way; it never waits for the stopped try.
+      probe_winpid=
+      [ -r "/proc/$probe_pid/winpid" ] && probe_winpid=$(cat "/proc/$probe_pid/winpid" 2>/dev/null)
+      if [ -n "$probe_winpid" ] && command -v taskkill >/dev/null 2>&1; then
+        taskkill //F //T //PID "$probe_winpid" >/dev/null 2>&1
+      fi
       kill -9 "$probe_pid" 2>/dev/null
       echo "git hooks: '$1' did not answer within ${limit}s (a Microsoft Store placeholder?), so it was skipped." >&2
       return 1
