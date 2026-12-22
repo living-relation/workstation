@@ -23,7 +23,8 @@ catalogs with auto-update off, and plugins whose source is another repo. It only
 uninstalls, enables, disables or deletes anything.
 
 Silent and does nothing on a machine without %LOCALAPPDATA%\\Workstation (cloud sessions, PCs where install.ps1
-never ran) or without `claude` on PATH. Fails open: any error is exit 0 with no output.
+never ran) or without `claude` on PATH. Inside WSL (WSL_DISTRO_NAME set, no LOCALAPPDATA) it runs too, for WSL's own
+configs, with its files in ~/.local/state/workstation. Fails open: any error is exit 0 with no output.
 Files (all in %LOCALAPPDATA%\\Workstation): plugin-autoupdate.json (last pass, and whether its note was shown),
 plugin-autoupdate.lock (one pass at a time), plugin-autoupdate.log (last 300 lines).
 Off switch for the owner only: WORKSTATION_PLUGIN_AUTOUPDATE=off.
@@ -68,10 +69,20 @@ def _iso(t: float) -> str:
 
 def ws_folder() -> Path | None:
     local = os.environ.get("LOCALAPPDATA")
-    if not local:
-        return None
-    f = Path(local) / "Workstation"
-    return f if f.is_dir() else None
+    if local:
+        f = Path(local) / "Workstation"
+        return f if f.is_dir() else None
+    # WSL: its own Claude Code configs (~/.claude, ~/.claude-personal) hold command-line copies the Windows pass
+    # cannot see, so a WSL session runs its own pass. State lives in ~/.local/state/workstation (made on first use).
+    if os.environ.get("WSL_DISTRO_NAME"):
+        base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+        f = Path(base) / "workstation"
+        try:
+            f.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return None
+        return f
+    return None
 
 
 def interval_s() -> float:
