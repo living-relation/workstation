@@ -174,7 +174,7 @@ class HookOrder(Base):
 
 class Hook(unittest.TestCase):
     def run_hook(self, env_extra):
-        env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_PLUGIN_AUTOUPDATE")}
+        env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_PLUGIN_AUTOUPDATE", "WSL_DISTRO_NAME")}
         env.update(env_extra)
         r = subprocess.run([sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, env=env,
                            timeout=30)
@@ -185,6 +185,20 @@ class Hook(unittest.TestCase):
         self.assertEqual(self.run_hook({}), "")
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self.run_hook({"LOCALAPPDATA": d}), "")
+
+    def test_wsl_uses_its_own_state_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "XDG_STATE_HOME", "WSL_DISTRO_NAME")}
+            saved = dict(os.environ)
+            try:
+                os.environ.clear(); os.environ.update(env)
+                self.assertIsNone(pa.ws_folder(), "no LOCALAPPDATA and not WSL (cloud): silent")
+                os.environ["WSL_DISTRO_NAME"] = "Ubuntu"
+                os.environ["XDG_STATE_HOME"] = d
+                self.assertEqual(pa.ws_folder(), Path(d) / "workstation")
+                self.assertTrue((Path(d) / "workstation").is_dir())
+            finally:
+                os.environ.clear(); os.environ.update(saved)
 
     def test_off_switch(self):
         with tempfile.TemporaryDirectory() as d:
