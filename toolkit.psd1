@@ -15,6 +15,11 @@
   StateFolder        = 'Workstation'
   ConfigFile         = 'workstation.json'
 
+  # Second Claude Code profile folders (under the user's home) that share the memory store with ~\.claude
+  # (D-2026-12-22-memory-all-profiles). '.claude-personal' is the folder the Claude Code (Personal) launcher uses.
+  # A ~\.claude-* folder with plugins\installed_plugins.json counts too; other ~\.claude-* folders are not profiles.
+  ClaudeProfiles     = @('.claude-personal')
+
   CommonScript       = 'health\workstation-common.ps1'
   HealthScript       = 'health\workstation-status.ps1'
   StatusScript       = 'repo-status.ps1'
@@ -29,7 +34,8 @@
   ShortcutFolder     = 'shortcuts'
   Shortcuts          = @(
     # Re-runs PC setup from the newest workstation-core on this PC, no clone needed (D-2026-12-18-no-clone-setup).
-    @{ Name = 'Workstation setup'; Script = 'pc-setup.ps1'; Icon = 162; Desktop = $true }
+    # Always = $true: made on every install run, even when part shortcuts is not chosen (D-2026-12-22-setup-shortcut-always).
+    @{ Name = 'Workstation setup'; Script = 'pc-setup.ps1'; Icon = 162; Desktop = $true; Always = $true }
     @{ Name = 'Health check'; Script = 'health\workstation-status.ps1'; Icon = 23 }
     @{ Name = 'Prune caches'; Script = 'maintenance\prune-caches.ps1'; Icon = 32 }
     @{ Name = 'Start Cursor worker'; Script = 'cursor-worker\start-cursor-worker.ps1'; Icon = 137 }

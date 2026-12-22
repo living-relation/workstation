@@ -649,7 +649,7 @@ foreach ($dk in @($desks | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
         $generated = Test-GeneratedDesktopLink -Shell $script:Wsh -LnkPath $l.FullName -ScriptPath (Join-Path $BridgeDir ([string]$desktopEntry.Script))
       }
       if ($generated -or ($ours -and $isNew)) { Add-Finding 'ALREADY-INSTALLED' 'shortcuts' $l.FullName $(if ($sp) { "runs $sp" } else { 'generated shortcut' }) }
-      else { Add-Finding 'WARN' 'shortcuts' $l.FullName 'replace: hand-made Desktop link with the same name; install backs it up, then the shortcuts installer replaces it' }
+      else { Add-Finding 'WARN' 'shortcuts' $l.FullName 'replace: hand-made Desktop link with the same name; the shortcuts installer replaces it (no backup kept)' }
       continue
     }
     if ($ours -and $isNew -and $l.DirectoryName -ieq $ScDir) { Add-Finding 'ALREADY-INSTALLED' 'shortcuts' $l.FullName "runs $sp" }

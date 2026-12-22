@@ -37,6 +37,15 @@ Check 'one Stop shortcut for all accounts' @($tk.Shortcuts | Where-Object { $_.N
 Check 'old DC start not made' @($tk.Shortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' }).Count 0
 Check 'old DC start retired' @($tk.RetiredShortcuts | Where-Object { $_.Name -eq 'Start Desktop Commander' -and $_.Script -eq 'start-dc-remote.ps1' }).Count 1
 
+# Workstation setup is the one Always link (D-2026-12-22-setup-shortcut-always); -AlwaysOnly makes only it.
+$always = @($tk.Shortcuts | Where-Object { $_.Always -eq $true })
+Check 'one always shortcut' $always.Count 1
+Check 'always shortcut is Workstation setup' $always[0].Name 'Workstation setup'
+Check 'always shortcut is on the Desktop' ($always[0].Desktop -eq $true) True
+$instText = Get-Content -LiteralPath (Join-Path $repo 'install.ps1') -Raw
+Check 'install passes -AlwaysOnly when part shortcuts is off' $instText.Contains('if ($scAlwaysOnly) { $scArgs += ''-AlwaysOnly'' }') True
+Check 'install no longer skips every shortcut' ($instText -match 'part shortcuts not chosen: no shortcuts made') False
+
 $startup = 0
 if ($tk.StartupLinks) { $startup = @($tk.StartupLinks).Count }
 Check 'no startup links' $startup 0
@@ -69,6 +78,17 @@ if ($wsh) {
     $s = $wsh.CreateShortcut($oldLnk); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c my-own-script.cmd'; $s.Save()
     & pwsh -NoProfile -File $maker -LinkDir $tmp -DesktopDir $desk -NoPause | Out-Null
     Check 'changed old link stays' (Test-Path -LiteralPath $oldLnk) True
+    # -AlwaysOnly: only Workstation setup (folder + Desktop), no other link, and an old retired link is left alone.
+    $t2 = Join-Path $tmp 'always'; $d2 = Join-Path $tmp 'always-desk'
+    New-Item -ItemType Directory -Path $t2 -Force | Out-Null
+    $old2 = Join-Path $t2 'Start Desktop Commander.lnk'
+    $s = $wsh.CreateShortcut($old2); $s.TargetPath = 'C:\Windows\System32\cmd.exe'; $s.Arguments = '/c start-dc-remote.ps1 -Show'; $s.Save()
+    & pwsh -NoProfile -File $maker -LinkDir $t2 -DesktopDir $d2 -NoPause -AlwaysOnly | Out-Null
+    Check 'always-only: setup link in folder' (Test-Path -LiteralPath (Join-Path $t2 'Workstation setup.lnk')) True
+    Check 'always-only: setup link on Desktop' (Test-Path -LiteralPath (Join-Path $d2 'Workstation setup.lnk')) True
+    Check 'always-only: no health link' (Test-Path -LiteralPath (Join-Path $t2 'Health check.lnk')) False
+    Check 'always-only: no Claude Code Desktop link' (Test-Path -LiteralPath (Join-Path $d2 'Claude Code (Personal).lnk')) False
+    Check 'always-only: retired link left alone' (Test-Path -LiteralPath $old2) True
 } else { 'SKIP retired shortcut test (Windows only)' }
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 

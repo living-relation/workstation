@@ -30,6 +30,8 @@
     toolkit files an older install copied into <Projects>\_workstation or _bridge) only while unchanged, and
     folders install created (only if empty). The toolkit itself runs from the repo clone; uninstall never touches
     the clone's files. Runtime logs under %LOCALAPPDATA%\<StateFolder> stay (that folder is kept while not empty),
+  - autoMemoryDirectory in other Claude Code profiles (~\.claude-personal) and the WSL link and settings, only while
+    they still have install's value (D-2026-12-22-memory-all-profiles),
   - junctions install created (the link only; the notes stay in the store),
   - the manual shortcuts and shortcut folder install created (only while a link still runs its script),
   - the Cursor.lnk autostart if install created it. Existing Cursor autostarts are never touched.
@@ -258,7 +260,7 @@ if (Test-Path -LiteralPath $SettingsPath) {
   if ($s) {
     $changes = @()
     # autoMemoryDirectory: restore exactly what the manifest says was there before install.
-    $amRec = @($ManifestJson | Where-Object { $_.kind -eq 'automem' }) | Select-Object -First 1
+    $amRec = @($ManifestJson | Where-Object { $_.kind -eq 'automem' -and (-not $_.target -or $_.target -eq 'claude') }) | Select-Object -First 1
     $amPre = @($ManifestJson | Where-Object { $_.kind -eq 'automem-preexisting' }).Count -gt 0
     $curAm = $null; if ($s.PSObject.Properties['autoMemoryDirectory']) { $curAm = [string]$s.autoMemoryDirectory }
     if ($amPre -and -not $amRec) { Note 'OK' "autoMemoryDirectory was already set before install; left as is ($curAm)" }
@@ -300,6 +302,40 @@ if (Test-Path -LiteralPath $SettingsPath) {
     if ($changes.Count) {
       Invoke-Change ("update $SettingsPath (" + ($changes -join '; ') + ')') { Write-JsonChecked $SettingsPath $s $rawS }
     } else { Note 'OK' 'settings.json has nothing from install' }
+  }
+}
+
+# 2a. Other Claude Code profiles (D-2026-12-22-memory-all-profiles): autoMemoryDirectory is removed only while it still
+#     has the value install set; a settings.json install created goes too when nothing else is left in it.
+foreach ($m in @($ManifestJson | Where-Object { $_.kind -eq 'automem' -and $_.target -and $_.target -ne 'claude' })) {
+  $pSet = Join-Path (Join-Path $UserHome ([string]$m.target)) 'settings.json'
+  if (-not (Test-Path -LiteralPath $pSet)) { continue }
+  $pRaw = [IO.File]::ReadAllText($pSet); $pObj = $null
+  try { $pObj = $pRaw | ConvertFrom-Json } catch { Note 'ERROR' "could not parse $pSet (left unchanged)"; continue }
+  $pCur = $null; if ($pObj -and $pObj.PSObject.Properties['autoMemoryDirectory']) { $pCur = [string]$pObj.autoMemoryDirectory }
+  if ($pCur -ne [string]$m.value) { if ($pCur) { Note 'WARN' "$($m.target): autoMemoryDirectory changed since install ($pCur); left alone" }; continue }
+  $pObj.PSObject.Properties.Remove('autoMemoryDirectory')
+  if ($m.createdFile -and @($pObj.PSObject.Properties).Count -eq 0) {
+    Invoke-Change "remove $pSet (install created it; nothing else in it)" { Remove-Item -LiteralPath $pSet -Force }
+  } else {
+    Invoke-Change "update $pSet (remove autoMemoryDirectory; there was none before install)" { Write-JsonChecked $pSet $pObj $pRaw }
+  }
+}
+# 2a-WSL. The WSL link and settings install recorded: scripts\wsl-memory-link.py --remove undoes only its own.
+$wslRec = @($ManifestJson | Where-Object { $_.kind -eq 'wsl-memory' }) | Select-Object -First 1
+if ($wslRec) {
+  $wslPy = Join-Path $PSScriptRoot 'scripts\wsl-memory-link.py'
+  $wslExe = $null; if (-not $testMode -and $env:OS -eq 'Windows_NT') { $wslExe = Get-Command wsl.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+  if (-not $wslExe -or -not (Test-Path -LiteralPath $wslPy)) { Note 'SKIP' 'WSL memory link: WSL or the helper script not found here; left as is' }
+  else {
+    $wslFull = [IO.Path]::GetFullPath($wslPy)
+    $wslLin = '/mnt/' + $wslFull.Substring(0, 1).ToLowerInvariant() + ($wslFull.Substring(2) -replace '\\', '/')
+    $wslArgs = @('--', 'python3', $wslLin, '--store', ([string]$wslRec.store -replace '\\', '/'), '--projects-root', ([string]$wslRec.projectsRoot -replace '\\', '/'), '--remove')
+    if ($WhatIf) { $wslArgs += '--dry-run' }
+    $ErrorActionPreference = 'Continue'
+    $wslOut = @(& $wslExe.Source @wslArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_.Trim() })
+    $ErrorActionPreference = 'Stop'
+    foreach ($l in $wslOut) { if ($l -match '^(DONE|WOULD|OK|SKIP|WARN) (.*)$') { Note $Matches[1] ('WSL ' + $Matches[2]) } }
   }
 }
 

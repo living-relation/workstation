@@ -4,6 +4,8 @@
 # A WSL entry (Args contains -Wsl) is created only when wsl -l -q lists a distro.
 # A hand-made Desktop link with the same name is replaced; no backup is kept (D-2026-12-08-no-backups).
 # -WhatIf changes nothing.
+# -AlwaysOnly makes only the Always = $true entries (Workstation setup) and nothing else: no rc, retired or Startup
+# clean-up (install.ps1 uses it when part shortcuts is not chosen; D-2026-12-22-setup-shortcut-always).
 # Also removes an old "Desktop Commander Remote" Startup link when it still runs start-dc-remote.ps1 (no backup kept),
 # and each RetiredShortcuts link in -LinkDir that still runs its listed script (no backup kept).
 param(
@@ -11,7 +13,8 @@ param(
     [string]$StartupDir,
     [string]$DesktopDir,
     [switch]$NoPause,
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$AlwaysOnly
 )
 $ErrorActionPreference = 'Continue'
 $toolkit = $PSScriptRoot
@@ -32,7 +35,7 @@ if ($PSBoundParameters.ContainsKey('DesktopDir')) {
 # Old installs left shortcuts\rc behind after the per-project remote links were removed.
 # Remove that folder only when it is empty and is not a link.
 $rcDir = Join-Path $linkDir 'rc'
-if (Test-Path -LiteralPath $rcDir -PathType Container) {
+if (-not $AlwaysOnly -and (Test-Path -LiteralPath $rcDir -PathType Container)) {
     $rcItem = Get-Item -LiteralPath $rcDir -Force
     $rcLink = [bool]($rcItem.Attributes -band [IO.FileAttributes]::ReparsePoint)
     # Windows PowerShell 5.1: @($null).Count is 1, so test the result itself.
@@ -71,6 +74,7 @@ $distros = Get-WslDistroNames
 $failed = 0
 foreach ($sc in @($TK.Shortcuts)) {
     if (-not $sc) { continue }
+    if ($AlwaysOnly -and $sc.Always -ne $true) { continue }
     $script = Join-Path $toolkit $sc.Script
     if ((Test-ShortcutNeedsWsl $sc) -and (-not $distros -or $distros.Length -eq 0)) {
         Write-Host "skipped $($sc.Name) (no WSL distro)"
@@ -105,7 +109,7 @@ foreach ($sc in @($TK.Shortcuts)) {
 }
 # Retired shortcuts: removed by exact name, and only while they still run their listed script.
 foreach ($r in @($TK.RetiredShortcuts)) {
-    if (-not $r) { continue }
+    if (-not $r -or $AlwaysOnly) { continue }
     $lp = Join-Path $linkDir ($r.Name + '.lnk')
     if (-not (Test-Path -LiteralPath $lp)) { continue }
     $old = $wsh.CreateShortcut($lp)
@@ -114,7 +118,7 @@ foreach ($r in @($TK.RetiredShortcuts)) {
     Remove-Item -LiteralPath $lp -Force
     Write-Host "removed retired shortcut $($r.Name)"
 }
-if ($StartupDir -and (Test-Path -LiteralPath $StartupDir)) {
+if (-not $AlwaysOnly -and $StartupDir -and (Test-Path -LiteralPath $StartupDir)) {
     foreach ($r in @($TK.RetiredStartupLinks)) {
         if (-not $r) { continue }
         $lp = Join-Path $StartupDir ($r.Name + '.lnk')

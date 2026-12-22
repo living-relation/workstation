@@ -116,6 +116,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/state/state_lint.py` | Lint STATE files against STATE schema v1. Stdlib only. |
 | `scripts/state/state_manager.py` | Create, check and archive the live-state files in the repo. Stdlib only. |
 | `scripts/state/state_paths.py` | Resolve the repo's live-state folder, the per-branch STATE file and the notes store. Stdlib only. |
+| `scripts/wsl-memory-link.py` | Point Claude Code inside WSL at the one shared memory store (D-2026-12-22-memory-all-profiles). |
 
 ## skills
 
