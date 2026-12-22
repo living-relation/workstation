@@ -40,6 +40,11 @@ question IDs (from the card call itself and from the transcript). A text message
 that asks an ID'd question with choices that never had a card is held once, with the card steps. Sending the same
 text again means this surface has no card tool: the guard stops asking for cards for the rest of the session.
 A question already on a card (a reminder line in the open-question list) needs no Checked: line.
+
+Mode line (D-2026-12-18-mode-footer, D-2026-12-22-mode-line-guard): in a repo set up with workstation-core (a
+repo-profile.json at its root), the last line of every reply is `Mode: <branch mode>` or `Mode: not set`. A message
+(pre: reply, post_message) or finished reply (stop) without it is held once per session, then let through. The stop
+check skips a turn that talked to the owner through hearthbot tools (its final text is not shown to the owner).
 """
 from __future__ import annotations
 
@@ -657,6 +662,57 @@ def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
             "asks the owner to choose in plain text. " + CARD_STEPS)
 
 
+# ---------- mode line ----------
+
+MODE_LINE = re.compile(r"^[\s>*_`~-]*mode\s*[:\-]\s*\S", re.I)
+
+
+def repo_mode(cwd: str) -> str | None:
+    """The branch mode of the set-up repo holding cwd ('not set' when its profile has none), else None."""
+    try:
+        p = Path(cwd)
+        p = p if p.is_dir() else p.parent
+    except OSError:
+        return None
+    for d in [p, *p.parents]:
+        try:
+            prof = d / "repo-profile.json"
+            if prof.is_file():
+                try:
+                    data = json.loads(prof.read_text(encoding="utf-8"))
+                except ValueError:
+                    data = {}
+                mode = str(data.get("branch_mode") or "").strip() if isinstance(data, dict) else ""
+                return mode or "not set"
+            if (d / ".git").exists():
+                return None
+        except OSError:
+            return None
+    return None
+
+
+def has_mode_line(text: str) -> bool:
+    tail = [line for line in (text or "").splitlines() if line.strip()][-3:]
+    return any(MODE_LINE.match(line) for line in tail)
+
+
+def mode_check(text: str, payload: dict, session: str) -> str | None:
+    """The hold reason when a reply in a set-up repo lacks its Mode line (once per session), else None."""
+    if not (text or "").strip():
+        return None
+    mode = repo_mode(str(payload.get("cwd") or os.getcwd()))
+    if mode is None or has_mode_line(text):
+        return None
+    state = load_state(session)
+    if state.get("mode_held"):
+        return None
+    state["mode_held"] = True
+    save_state(session, state)
+    return ("ask-guard (Mode line, D-2026-12-18-mode-footer): this repo is set up with workstation-core, so the last "
+            f"line of every reply to the owner is `Mode: {mode}`. Add it as the last line and send again. The guard "
+            "holds a reply for this only once per session.")
+
+
 # ---------- modes ----------
 
 LOOKUP_HINT = 'python "{script}" lookup "<your question>"'
@@ -813,6 +869,8 @@ def run_pre(payload: dict) -> int:
         units, has_id = drop_carded(units, has_id, carded)
         between = cards_between(text, payload, session)
     reason = decide(units, has_id, is_text, text, payload, "pre", between)
+    if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
+        reason = mode_check(text, payload, session)
     if reason:
         deny(reason)
     return 0
@@ -829,6 +887,10 @@ def run_stop(payload: dict) -> int:
         iter_entries(str(payload.get("transcript_path") or "")))
     units, has_id = drop_carded(units, has_id, carded)
     held = decide(units, has_id, True, text, payload, "stop", cards_between(text, payload, session, "stop"))
+    if not held:
+        _, uses = split_turn(iter_entries(str(payload.get("transcript_path") or "")))
+        if not any(str(u.get("name") or "").startswith("mcp__hearthbot__") for u in uses):
+            held = mode_check(text, payload, session)
     if held:
         print(json.dumps({"followup_message": held} if is_cursor(payload) else {"decision": "block", "reason": held}))
     return 0

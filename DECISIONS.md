@@ -1065,3 +1065,46 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - The session-start rules now print in three parts (`rules-inject -Part 1/2/3`; part 1 memory store and questions, part 2 plugin problems, PR watching and plain reporting, part 3 merge list and question cards), because part 1 had no room under Claude Code's 10,000-character hook cap (D-2026-12-20-merge-list). Each part stays under 9,500 characters (tests).
 - **Rejected:** an ask-guard check that an ID is free across chats (the hook cannot see other chats; a check against `Question_Counter` alone would also hold a re-listed open question); a fixed reserved letter per thread as a hard rule (a plain repo with no coordinator has no one to hand out letters, so it stays a "keep to your own letter while you can" habit); trimming older rule text to fit two parts (risks losing a rule).
 - **Reopen if:** two chats still reuse an ID after this, or a hook can read the project's other threads.
+
+## D-2026-12-22-thread-letters: each thread asks with its own question letter, and a clash is re-IDed
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-1)
+- **Source:** the owner, 2026-12-22: on 2026-12-21 "N1" was a sign-in card in one thread and, minutes later, a card about deleting 7 old files in another; N1 was also used in the main chat on 2026-12-18; PRs 731 and 732 both took H4. The STATE counter only moves when a PR merges, so parallel threads read the same value, and "N1 b" could have hit the delete question.
+- **Decision:** an ID is unique across every open question in the project, not just one chat. The coordinator gives each thread its own letter in its brief, and the thread uses only that letter. With no letter given, the chat checks the counter on the trunk, the counter in every open PR and the other chats' open cards, then takes the next letter nobody is using. If two open questions share an ID, the newer one is re-IDed and the chat says so. In `memory/templates/questions.md`, `skills/coordinator-kit/SKILL.md` (the brief names the letter) and the project paste text.
+- **Supersedes:** the "keep to your own letter while you can" habit and the rejected "fixed reserved letter per thread" in D-2026-12-22-question-id-per-repo: where a coordinator exists, the letter is now handed out; a repo with no coordinator uses the check above.
+- **Reopen if:** two open questions still share an ID after this.
+
+## D-2026-12-22-state-lint-short: the state check flags long lines, extra next steps and an old verified commit
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-2)
+- **Source:** the owner, 2026-12-22: that repo's STATE.md passed the lint with one 1,471-character line, 6 entries under Next Single Step (5 tagged [OPEN] or [WAIT]), over 20 decisions in Latest_ADR and a Last_Verified_SHA a month old. Both plugins' own STATE files also had very long lines.
+- **Decision:** `scripts/state/state_lint.py` warns on a line over 300 characters, more than 2 entries under Next Single Step, any bracketed tag there except [NEXT], more than 3 ids in Latest_ADR, and (with `--repo`, root STATE.md) a Last_Verified_SHA more than 10 first-parent commits behind HEAD. Warn mode first: warnings print as `WARN` lines and exit 0; `--strict` or `WORKSTATION_STATE_LINT_STRICT=1` makes them fail. The Stop hook and pre-commit still block only on the schema violations. Rule text in `.claude/rules/00-state-protocol.md` and state-closeout: open or waiting items go to BACKLOG.md or the owner's question list, never under Next Single Step.
+- **Reopen if:** repos are cleaned up (then make strict the default), or the limits prove too tight.
+
+## D-2026-12-22-mode-line-guard: a reply without its Mode line is held once
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-3)
+- **Source:** the owner, 2026-12-22: asked on 2026-12-18 for the branch mode at the bottom of every reply (D-2026-12-18-mode-footer); in one thread 3 of 18 replies since had it. Nothing checked it.
+- **Decision:** the plain-reporting rule says the last line of every reply in a set-up repo (one with repo-profile.json) is `Mode: <mode>` or `Mode: not set`, exempt from the no-jargon rule. The ask-guard hook holds a hearthbot reply or post, or a finished reply (Stop), without it once per session, then lets it through. The Stop check skips a turn that talked to the owner through hearthbot tools, because its final text is not shown to the owner.
+- **Reopen if:** the line is still missing often (then hold every time), or it gets in the way where the owner doesn't want it.
+
+## D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-4)
+- **Source:** the owner's standing rule of 2026-12-18: "ask all questions using a mult choice card i can click, one at a time". The card rule allowed up to 4 per call and never said to wait.
+- **Decision:** one open card at a time in each chat; the next card goes out only after the last one is answered or closed. Ask the question that blocks the most work first and keep working on the rest meanwhile; the other open questions wait in the reply's question list. In `memory/templates/question-cards.md` and every paste text that carries the card rule.
+- **Reopen if:** the owner wants several cards at once again.
+
+## D-2026-12-22-name-deletes: before asking to delete anything, name each item in plain words
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-6)
+- **Source:** the owner, 2026-12-15, after an agent listed files to delete by bare codes and the owner almost approved one they wanted: "rather than giving arbitrary file names as a string of letters and numbers, tell me what it is next time. you almost deleted something i didn't want you to."
+- **Decision:** before asking for a yes to delete, overwrite or replace anything, say what each item is in plain words, what replaces it and whether it can be undone. An ID or file code goes in brackets after the name, never alone. A general "delete the old files" is not a yes for an item the owner has not seen named. The standing permission to clean up merged branches is unchanged. In `memory/templates/question-cards.md`, the shared memory section and every paste text.
+- **Reopen if:** the owner wants a different format for delete lists.
+
+## D-2026-12-22-plain-update-line: plugin update lines show one plain item, with no repeats
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-7)
+- **Source:** the owner, 2026-12-22: update lines repeated themselves ("One tolerance block per part type; One tolerance block per part type, in one table"), used jargon, and one reply carried three of them.
+- **Decision:** the update announcer uses the changelog titles when there are any, otherwise the decision titles; drops a title that repeats another (same words, or one starts the other); shows one item plus "(+N more)". When an earlier line was not sent yet (no assistant message in the transcript carries it), the new line covers from the oldest unsent version to the newest and replaces it. Decision and changelog titles say what changes for the owner, with no hook, script or file names (CONTRIBUTING; a test checks new titles).
+- **Reopen if:** the line still repeats or carries jargon.
+
+## D-2026-12-22-template-refresh-ask: the "repo files are behind" question is asked once and remembered
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-8)
+- **Source:** the owner, 2026-12-22: the session-start notice told agents to ask about refreshing a repo's template files; st185-link-ecu-config fell behind and no such question ever reached the owner.
+- **Decision:** the notice says to ask once, on a card, after the current task's first result: a) refresh now, b) not until the next version. In a claude.ai project thread only the main chat asks. On b), `scripts/markers.py defer-repo` saves the answer with the current TEMPLATE-ID as `template_refresh_deferred` in repo-profile.json (committed in the branch's PR), and the notice stays quiet until the TEMPLATE-ID changes. `stamp-repo` clears it.
+- **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.

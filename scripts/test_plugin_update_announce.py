@@ -147,9 +147,56 @@ class Labels(Base):
         titles = [t for _, t in pa.entries(self.root)]
         self.assertEqual(titles, ["Shiny new thing", "Plain dated decision"])
 
-    def test_summary_caps_at_two(self):
+    def test_summary_shows_one_item(self):
         now = [("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")]
-        self.assertEqual(pa.summary(["d"], now), "A; B (+1 more)")
+        self.assertEqual(pa.summary(["d"], now), "A (+2 more)")
+        self.assertEqual(pa.summary(["b", "c", "d"], now), "A")
+
+    def test_summary_prefers_changelog_and_drops_repeats(self):
+        now = [("log:2026-12-21:One tolerance block per part type, in one table",
+                "One tolerance block per part type, in one table"),
+               ("D-2026-12-21-tol", "One tolerance block per part type")]
+        self.assertEqual(pa.summary([], now), "One tolerance block per part type, in one table")
+        decisions = [("D-2", "One tolerance block per part type"),
+                     ("D-1", "One tolerance block per part type, in one table"), ("D-0", "Other thing")]
+        self.assertEqual(pa.summary([], decisions), "One tolerance block per part type (+1 more)")
+
+    def _transcript(self, texts):
+        path = self.tmp / "t.jsonl"
+        rows = [{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": x}]}}
+                for x in texts]
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        return str(path)
+
+    def test_unsent_updates_merge_into_one_line(self):
+        tpath = self._transcript(["working on it"])
+        self.run_hook({"session_id": "s9", "hook_event_name": "SessionStart", "transcript_path": tpath})
+        r2 = self.synced / "workstation-core~g2"
+        self.make_copy(r2, "0106", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second thing"])
+        out = json.loads(self.run_hook({"session_id": "s9", "transcript_path": tpath}, r2))
+        self.assertIn("WS updated from 0105 to 0106: second thing", out["hookSpecificOutput"]["additionalContext"])
+        r3 = self.synced / "workstation-core~g3"
+        self.make_copy(r3, "0107", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second thing",
+                                    "D-2026-12-20-c: third thing"])
+        ctx = json.loads(self.run_hook({"session_id": "s9", "transcript_path": tpath}, r3))[
+            "hookSpecificOutput"]["additionalContext"]
+        self.assertIn("WS updated from 0105 to 0107: third thing (+1 more)", ctx)
+        self.assertIn("send only this one", ctx)
+
+    def test_sent_update_starts_a_new_line(self):
+        tpath = self._transcript(["working"])
+        self.run_hook({"session_id": "s8", "hook_event_name": "SessionStart", "transcript_path": tpath})
+        r2 = self.synced / "workstation-core~g2"
+        self.make_copy(r2, "0106", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second thing"])
+        self.run_hook({"session_id": "s8", "transcript_path": tpath}, r2)
+        tpath = self._transcript(["done\nWS updated from 0105 to 0106: second thing"])
+        r3 = self.synced / "workstation-core~g3"
+        self.make_copy(r3, "0107", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second thing",
+                                    "D-2026-12-20-c: third thing"])
+        ctx = json.loads(self.run_hook({"session_id": "s8", "transcript_path": tpath}, r3))[
+            "hookSpecificOutput"]["additionalContext"]
+        self.assertIn("WS updated from 0106 to 0107: third thing", ctx)
+        self.assertNotIn("send only this one", ctx)
 
 
 class Wiring(unittest.TestCase):

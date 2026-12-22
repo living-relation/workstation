@@ -184,15 +184,51 @@ def entries(root: Path) -> list[tuple[str, str]]:
     return out
 
 
+def _norm(title: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", title.lower())).strip()
+
+
 def summary(old_keys: list[str], now: list[tuple[str, str]]) -> str:
+    """One plain item plus "(+N more)" (D-2026-12-22-plain-update-line): the changelog titles when there are any,
+    else the decision titles; a title that repeats another (same words, or one starts the other) is dropped."""
     seen = set(old_keys)
-    new = [t for k, t in now if k not in seen]
+    new = [(k, t) for k, t in now if k not in seen]
     if not new:
         return "no new decision or changelog entry (small fixes; see the plugin repo's history)"
-    text = "; ".join(new[:2])
-    if len(new) > 2:
-        text += f" (+{len(new) - 2} more)"
+    logs = [t for k, t in new if k.startswith("log:")]
+    titles: list[str] = []
+    for title in logs or [t for _, t in new]:
+        n = _norm(title)
+        if not n or any(n.startswith(_norm(k)) or _norm(k).startswith(n) for k in titles):
+            continue
+        titles.append(title)
+    text = titles[0]
+    if len(titles) > 1:
+        text += f" (+{len(titles) - 1} more)"
     return text
+
+
+def announced(transcript: str, line_start: str) -> bool:
+    """True when an assistant message in the transcript tail already carries line_start, or when there is no
+    transcript to read (then nothing is merged)."""
+    if not transcript:
+        return True
+    try:
+        with open(transcript, "rb") as handle:
+            size = handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, size - 4 * 1024 * 1024))
+            raw = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return True
+    for row in raw.splitlines():
+        try:
+            entry = json.loads(row)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and (entry.get("type") == "assistant" or entry.get("role") == "assistant"):
+            if line_start in json.dumps(entry.get("message") or entry.get("content") or "", ensure_ascii=False):
+                return True
+    return False
 
 
 def store_dir() -> Path:
@@ -237,17 +273,31 @@ def check(payload: dict, root: Path) -> str | None:
     if old and old.get("fingerprint") == fp:
         return None
     folder.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record), encoding="utf-8")
-    prune(folder)
     if not old:
+        path.write_text(json.dumps(record), encoding="utf-8")
+        prune(folder)
         return None
     before, after = str(old.get("label") or "unknown"), label
     if before == after:
         before, after = f"{before} ({str(old.get('fingerprint') or '')[:7]})", f"{after} ({fp[:7]})"
-    line = f"{SHORT} updated from {before} to {after}: {summary(old.get('entries') or [], now)}"
+    base_entries = old.get("entries") or []
+    pending = old.get("pending") if isinstance(old.get("pending"), dict) else None
+    merged = False
+    # An earlier line not yet sent to the owner: one line per plugin, from the oldest unsent version to the newest
+    # (D-2026-12-22-plain-update-line).
+    if pending and not announced(str(payload.get("transcript_path") or ""), str(pending.get("line_start") or "")):
+        before = str(pending.get("from") or before)
+        base_entries = pending.get("entries") or base_entries
+        merged = True
+    line_start = f"{SHORT} updated from {before} to {after}:"
+    record["pending"] = {"from": before, "entries": base_entries, "line_start": line_start}
+    path.write_text(json.dumps(record), encoding="utf-8")
+    prune(folder)
+    line = f"{line_start} {summary(base_entries, now)}"
+    note = (" It replaces the earlier WS updated line you have not sent yet: send only this one." if merged else "")
     return (f"Plugin update ({NAME}, D-2026-12-19-announce-plugin-updates): this plugin changed since this "
             f"{'Cursor chat last started' if cursor else 'session last checked'}. End your next reply to the owner "
-            f"with this one plain line, once:\n{line}")
+            f"with this one plain line, once:\n{line}{note}")
 
 
 def main() -> int:

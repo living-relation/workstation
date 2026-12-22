@@ -148,3 +148,55 @@ class LintCliTests(TempDirCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortnessWarningTests(TempDirCase):
+    """D-2026-12-22-state-lint-short: warn mode first; --strict makes them fail."""
+
+    def write(self, name, text):
+        path = self.tmp / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_valid_state_has_no_warnings(self):
+        self.assertEqual(state_lint.warn_text(VALID_STATE), [])
+
+    def test_long_line_warns(self):
+        text = VALID_STATE.replace("Ship the sample feature", "x" * 301)
+        self.assertTrue(any("has 314 characters" in w for w in state_lint.warn_text(text)))
+        self.assertEqual(state_lint.lint_text(text), [])  # a warning, not a violation
+
+    def test_next_step_entries_and_tags_warn(self):
+        text = VALID_STATE.replace("- [NEXT] Edit docs/sample.md",
+                                   "- [NEXT] Edit docs/sample.md\n- [OPEN] ask the owner\n- [WAIT] CI")
+        warnings = state_lint.warn_text(text)
+        self.assertTrue(any("3 entries" in w for w in warnings))
+        self.assertTrue(any("[OPEN]" in w for w in warnings) and any("[WAIT]" in w for w in warnings))
+
+    def test_latest_adr_over_three_warns(self):
+        text = VALID_STATE.replace("- Latest_ADR: none", "- Latest_ADR: D-1, D-2, D-3, D-4")
+        self.assertTrue(any("Latest_ADR lists 4" in w for w in state_lint.warn_text(text)))
+        ok = VALID_STATE.replace("- Latest_ADR: none", "- Latest_ADR: D-1, D-2, D-3")
+        self.assertEqual(state_lint.warn_text(ok), [])
+
+    def test_cli_warn_mode_exits_0_strict_exits_2(self):
+        path = self.write("STATE.md", VALID_STATE.replace("Ship the sample feature", "x" * 400))
+        result = run_tool("state_lint.py", path)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("WARN", result.stdout)
+        self.assertEqual(run_tool("state_lint.py", "--strict", path).returncode, 2)
+        self.assertEqual(run_tool("state_lint.py", path, env={"WORKSTATION_STATE_LINT_STRICT": "1"}).returncode, 2)
+
+    def test_old_verified_sha_warns_in_repo_mode(self):
+        repo = make_repo(self.tmp)
+        commit_file(repo, "a.txt", "a")
+        import subprocess
+        sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"], capture_output=True,
+                             text=True).stdout.strip()
+        commit_file(repo, "STATE.md", VALID_STATE.replace("Last_Verified_SHA: none", "Last_Verified_SHA: " + sha))
+        commit_file(repo, "BACKLOG.md", "# BACKLOG\n")
+        for i in range(11):
+            commit_file(repo, "f%d.txt" % i, str(i))
+        result = run_tool("state_lint.py", "--repo", repo)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("trunk commits old", result.stdout)

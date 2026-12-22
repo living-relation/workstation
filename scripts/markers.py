@@ -17,6 +17,8 @@ is stale, so a change to a template or setup file cannot merge without its new i
     python scripts/markers.py write                 rewrite the committed id files
     python scripts/markers.py check                 exit 1 when a committed file is stale
     python scripts/markers.py stamp-repo --repo D   record TEMPLATE-ID as `template_id` in D's repo-profile.json
+    python scripts/markers.py defer-repo --repo D   save the owner's "not until the next version" answer for this
+                                                    TEMPLATE-ID (`template_refresh_deferred`; D-2026-12-22-template-refresh-ask)
     python scripts/markers.py repo-status --repo D  print SAME / BEHIND / UNSTAMPED / NO-PROFILE for repo D
     python scripts/markers.py paste-status          print OK / MISSING / CHANGED per paste text on this PC
 """
@@ -172,6 +174,22 @@ def repo_status(repo: Path, plugin_root: Path = WS) -> tuple[str, str, str]:
     return ("SAME" if have == want else "BEHIND"), want, have
 
 
+def defer_repo(repo: Path) -> Path:
+    """Save "not until the next version" for this TEMPLATE-ID, so markers-check stays quiet until it changes."""
+    p = profile_file(repo)
+    data = {}
+    if p.is_file():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data["template_refresh_deferred"] = template_id()
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return p
+
+
 def stamp_repo(repo: Path) -> Path:
     p = profile_file(repo)
     data = {}
@@ -183,13 +201,14 @@ def stamp_repo(repo: Path) -> Path:
     if not isinstance(data, dict):
         data = {}
     data["template_id"] = template_id()
+    data.pop("template_refresh_deferred", None)
     p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["show", "write", "check", "stamp-repo", "repo-status", "paste-status"])
+    ap.add_argument("cmd", choices=["show", "write", "check", "stamp-repo", "defer-repo", "repo-status", "paste-status"])
     ap.add_argument("--repo", default=".")
     a = ap.parse_args(argv)
     t, s = template_id(), setup_id()
@@ -225,6 +244,9 @@ def main(argv=None) -> int:
     repo = Path(a.repo).resolve()
     if a.cmd == "stamp-repo":
         print("stamped %s template_id %s" % (stamp_repo(repo), t))
+        return 0
+    if a.cmd == "defer-repo":
+        print("saved %s template_refresh_deferred %s (quiet until the next TEMPLATE-ID)" % (defer_repo(repo), t))
         return 0
     status, want, have = repo_status(repo)
     print("%s plugin=%s repo=%s" % (status, want, have or "-"))

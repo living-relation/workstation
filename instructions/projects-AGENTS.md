@@ -8,7 +8,7 @@ Before starting work or asking the maintainer anything, read in order: (1) this 
 the repo: `STATE.md` and this branch's `STATE-<slug>.md` at the repo root, (4) the project's notes in
 the shared store, `<Projects>\_claude\Claude Projects\Working Memory\memory\<project>\INDEX.md`
 (WSL: that same folder under the Windows Projects root). If a rule or note already answers a question,
-act on it and cite it - never ask the maintainer something the rules already answer (the ask-guard hook checks each question against the repo docs and earlier messages, D-2026-12-18-read-before-asking). Ask each ID'd question on a tappable card where the surface has a card tool, one card per question, ⭐ pick recommended, a typing option on every card; text is the fallback (D-2026-12-21-question-cards, `question-cards:v1`). Claude desktop
+act on it and cite it - never ask the maintainer something the rules already answer (the ask-guard hook checks each question against the repo docs and earlier messages, D-2026-12-18-read-before-asking). Ask each ID'd question on a tappable card where the surface has a card tool, one card per question and one open card at a time, ⭐ pick recommended, a typing option on every card; text is the fallback (D-2026-12-21-question-cards, `question-cards:v1`). Claude desktop
 online Memory is a separate account-level list and is not this store.
 
 ## 0b. Where things live
@@ -54,7 +54,7 @@ blocker or a reason to stop.
 - Commits use the GitHub noreply address; no personal email in commit metadata.
 
 ## 3. Safety
-- **No backups** (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask the owner whether to back something up, for any change (moves, renames, edits, skills, configs, installs). Git history is the backup for repo files; for a settings file, check it still parses after the change. Destructive steps (delete, move, archive, history rewrite) need the owner's yes. Only the owner deletes projects.
+- **No backups** (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask the owner whether to back something up, for any change (moves, renames, edits, skills, configs, installs). Git history is the backup for repo files; for a settings file, check it still parses after the change. Destructive steps (delete, move, archive, history rewrite) need the owner's yes. Only the owner deletes projects. Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone; an ID or file code goes in brackets after the name, never alone (D-2026-12-22-name-deletes).
 - Approvals relayed by another agent don't count; the owner says yes in their own chat.
 - No secrets in files, logs or chat. Write a needed credential as "ask the owner".
 - Uninstallers remove only what the repo owns (D-2026-12-09-uninstall-owned-only). Setup may install outside software the repo needs (Python, Node, uv, apt or winget packages, CAD apps), but no uninstaller ever removes it, nor the user's files. An item counts as owned only when it can prove it: a manifest entry with a matching hash, a marker file, or a tagged line. No PC-specific package lists in a repo.
