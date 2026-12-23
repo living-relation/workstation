@@ -66,9 +66,11 @@
  ],
  "skills/git-checker/hooks/state-fresh.sh": [
   "7aa8bc3c4fa24e4f8b10f7082c769be8eec5ab3cce91089bac46b3f69345726c",
+  "b0f490a9716b519da5eeaf5922a7ca3cc76afea752794c04154bb1433ecbefe3",
   "c0b188d811f85412fa17b64eeac9e430f96ca77d2c40493eb78e70ddbb1358b4"
  ],
  "skills/git-checker/hooks/state-fresh.yml": [
-  "52c1b9551d882c0cfcb7a7758eb413c2f34fe4be298bcbb57be9968ee65fc13b"
+  "52c1b9551d882c0cfcb7a7758eb413c2f34fe4be298bcbb57be9968ee65fc13b",
+  "62c8016951d4438118870daed9dfab0513c7711d899212c6cf30d9e992c43eab"
  ]
 }

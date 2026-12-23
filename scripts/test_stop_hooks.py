@@ -24,7 +24,9 @@ REPORT = ROOT / "hooks" / "projects-root-report.ps1"
 CI = ROOT / "hooks" / "pr-ci-guard.py"
 NUDGE_PS = ROOT / "context" / "claude" / "pr-closeout-nudge.ps1"
 FALLBACK = ROOT / "hooks" / "hook_fallback.py"
+LAUNCHER = ROOT / "hooks" / "run-ps.sh"
 SHELL = shutil.which("powershell") or shutil.which("pwsh")
+SH = shutil.which("sh")
 
 
 class Base(unittest.TestCase):
@@ -65,6 +67,8 @@ class ContextGuard(Base):
         payload = {"session_id": session, "transcript_path": str(path), "hook_event_name": "Stop"}
         if runner == "ps":
             proc = self.ps(GUARD, payload, "-Mode", "stop", **env)
+        elif runner == "hook":  # the command hooks.json runs
+            proc = self.run_cmd([SH, str(LAUNCHER), str(GUARD), "-Mode", "stop", "-FromPlugin"], payload, **env)
         else:
             proc = self.run_cmd([sys.executable, str(FALLBACK), "context-guard"], payload, **env)
         return "CONTEXT PRESSURE" in proc.stdout
@@ -73,11 +77,45 @@ class ContextGuard(Base):
         return ["ps", "py"] if SHELL else ["py"]
 
     def test_large_lines_finish_inside_the_hook_timeout(self):
+        # The whole hook command is timed as a PC runs it. The PowerShell script on its own is timed after one
+        # PowerShell start: a cold start takes 4 to 10 s before the script begins (measured 2026-12-23), which is
+        # why the hook runs Python first, and says nothing about how the script handles large lines.
         path = self.transcript(900_000, big_lines=8)
-        for runner in self.runners():
+        if SHELL:
+            self.run_cmd([SHELL, "-NoProfile", "-Command", "'{}' | ConvertFrom-Json"], {})
+        for runner in (["hook"] if SH else []) + self.runners():
             start = time.monotonic()
             self.assertTrue(self.fire(runner, "big-" + runner, path), runner)
             self.assertLess(time.monotonic() - start, 10, runner)  # hooks.json timeout is 15 s
+
+    @unittest.skipUnless(SH and os.name != "nt", "needs sh and a PATH of symlinks")
+    def test_hook_runs_python_first_and_powershell_without_it(self):
+        path = self.transcript(900_000)
+        bins = self.tmp / "bin"
+        bins.mkdir()
+        for name in ("sh", "cat", "sleep", "kill", "mktemp", "rm", "uname", "dirname"):
+            if shutil.which(name):
+                (bins / name).symlink_to(shutil.which(name))
+        fake = bins / "powershell"
+        fake.write_text("#!/bin/sh\necho POWERSHELL RAN\n", encoding="utf-8")
+        fake.chmod(0o755)
+        payload = {"session_id": "first", "transcript_path": str(path), "hook_event_name": "Stop"}
+        cmd = [SH, str(LAUNCHER), str(GUARD), "-Mode", "stop", "-FromPlugin"]
+        self.assertIn("POWERSHELL RAN", self.run_cmd(cmd, payload, PATH=str(bins)).stdout)
+        (bins / "python3").symlink_to(sys.executable)
+        out = self.run_cmd(cmd, payload, PATH=str(bins)).stdout
+        self.assertIn("CONTEXT PRESSURE", out)
+        self.assertNotIn("POWERSHELL RAN", out)
+
+    def test_statusline_numbers_win_over_the_transcript(self):
+        path = self.transcript(900_000)
+        state = self.tmp / ".claude" / "compaction-backups" / ".state"
+        state.mkdir(parents=True)
+        for runner in self.runners():
+            (state / f"low{runner}.pct").write_text("100000,150000", encoding="utf-8")
+            (state / f"high{runner}.pct").write_text("150000,150000", encoding="utf-8")
+            self.assertFalse(self.fire(runner, "low" + runner, path), runner)
+            self.assertTrue(self.fire(runner, "high" + runner, path), runner)
 
     def test_wording_fits_a_chat_with_no_repo(self):
         path = self.transcript(160_000)

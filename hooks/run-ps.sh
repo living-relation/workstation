@@ -3,6 +3,11 @@
 # Runs the script with powershell, else pwsh (stdin, stdout and the exit code pass through, so exit 2
 # still blocks). Claude Code runs hook commands with sh -c on Linux and macOS and with Git Bash on Windows.
 #
+# context-guard is the exception: its Python twin (hooks/hook_fallback.py) runs first when find_python
+# (git/state-hook-lib.sh) finds a usable Python, and PowerShell only when it does not. Starting PowerShell
+# from a cold disk takes 4 to 10 s before the script's first line, Python about 1 s, and the hook has 15 s
+# (D-2026-12-23-context-guard-python-first).
+#
 # With neither on PATH (Linux cloud sessions, containers, WSL) it always exits 0:
 # - PreToolUse for git-safety-guard: hooks/git_safety_guard.py runs with python3 (else python), the same
 #   rules as the PowerShell guard (D-2026-12-08-cloud-git-guard). No Python: no output.
@@ -23,6 +28,16 @@
 script="$1"
 [ -n "$script" ] || exit 0
 shift
+case "$script" in
+  *context-guard.ps1)
+    # $0 may be a Windows path with backslashes when Python starts sh directly.
+    case "$0" in */* | *\\*) here=${0%[/\\]*} ;; *) here=. ;; esac
+    if [ -f "$here/git/state-hook-lib.sh" ] && . "$here/git/state-hook-lib.sh" && find_python; then
+      # shellcheck disable=SC2086
+      exec "$PY_EXE" $PY_ARGS "$here/hook_fallback.py" context-guard
+    fi
+    ;;
+esac
 for shell_name in powershell pwsh; do
   if command -v "$shell_name" >/dev/null 2>&1; then
     exec "$shell_name" -NoProfile -ExecutionPolicy Bypass -File "$script" "$@"

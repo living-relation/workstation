@@ -82,3 +82,52 @@ def test_record_never_drops_a_version():
     h = {GATE: ["0" * 64]}
     out = td.record(h)
     assert "0" * 64 in out[GATE] and td.fingerprint((ROOT / GATE).read_bytes()) in out[GATE]
+
+
+# --- a shared repo with its state in a sub-folder (D-2026-12-23-drift-shared-repo) ---
+SUB = "docs/module"
+
+
+def _shared_repo(tmp_path):
+    """Copies live in docs/module/ci/: one an older shipped version, one current; nothing at the root."""
+    ci = tmp_path / SUB / "ci"
+    ci.mkdir(parents=True)
+    (ci / "state-files-gate.sh").write_bytes(OLD)
+    (ci / "state-fresh.sh").write_bytes((ROOT / "skills" / "git-checker" / "hooks" / "state-fresh.sh").read_bytes())
+    return tmp_path
+
+
+def test_shared_repo_copies_in_the_state_folder_are_found(tmp_path, monkeypatch, capsys):
+    repo = _shared_repo(tmp_path)
+    monkeypatch.setenv("WORKSTATION_STATE_DIR", SUB)
+    rows = td.drift(repo, _history())
+    assert ("BEHIND", GATE, SUB + "/ci/state-files-gate.sh") in rows
+    assert _status(rows, "state-fresh.sh") == "SAME"
+    assert td.main([str(repo)]) == 0
+    out = capsys.readouterr().out
+    assert "MISSING" not in out and " missing" not in out
+    assert "16 not kept in this shared repo (state in docs/module)" in out
+    td.apply(repo, _history())
+    assert (repo / SUB / "ci" / "state-files-gate.sh").read_bytes() == (ROOT / GATE).read_bytes()
+    assert not (repo / ".github").exists()
+
+
+def test_state_folder_can_be_given_or_come_from_git(tmp_path, monkeypatch, capsys):
+    import subprocess
+    monkeypatch.delenv("WORKSTATION_STATE_DIR", raising=False)
+    repo = _shared_repo(tmp_path)
+    assert _status(td.drift(repo, _history()), "state-files-gate.sh") == "MISSING"  # nothing names the folder
+    assert td.main([str(repo), "--state-dir", SUB]) == 0
+    assert SUB + "/ci/state-fresh.sh" in capsys.readouterr().out
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "workstation.stateDir", SUB], check=True)
+    assert _status(td.drift(repo, _history()), "state-files-gate.sh") == "BEHIND"
+
+
+def test_shared_repo_workflow_at_the_root_is_still_found(tmp_path, monkeypatch):
+    repo = _shared_repo(tmp_path)
+    monkeypatch.setenv("WORKSTATION_STATE_DIR", SUB)
+    flows = repo / ".github" / "workflows"
+    flows.mkdir(parents=True)
+    (flows / "state-fresh.yml").write_text("name: ours, with the folder passed in\n")
+    assert ("EDITED", "skills/git-checker/hooks/state-fresh.yml", ".github/workflows/state-fresh.yml") in td.drift(repo)

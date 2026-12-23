@@ -11,6 +11,11 @@ ever shipped, so a copy that differs can be told apart (D-2026-12-22-refresh-kee
            list it in the refresh PR for the owner to merge by hand
   MISSING  no copy at any usual path (fine when the repo does not use that check)
 
+A shared repo keeps its state in a sub-folder (env WORKSTATION_STATE_DIR, else git config workstation.stateDir, or
+--state-dir) and may keep its copies there too, because the root belongs to someone else. There each template is looked
+for in <state folder>/ci/, then under the state folder at its usual path, then at its usual path from the root, and the
+ones the repo does not keep are counted but not listed as missing (D-2026-12-23-drift-shared-repo).
+
     python template_drift.py [<repo>] [--strict]   read-only; --strict exits 1 on BEHIND or EDITED
     python template_drift.py [<repo>] --apply      copy the template over every BEHIND copy; EDITED copies are kept
     python template_drift.py --record              (plugin repo) add each template's current fingerprint to the history
@@ -28,6 +33,8 @@ from pathlib import Path
 WS = Path(__file__).resolve().parents[2]
 HOOKS = WS / "skills" / "git-checker" / "hooks"
 HISTORY = Path(__file__).resolve().parent / "template-history.json"
+sys.path.insert(0, str(WS / "scripts" / "state"))
+import state_paths  # noqa: E402
 
 TEMPLATES = [
     (HOOKS / "state-check.sh", [".github/state-check.sh", "scripts/state-check.sh"]),
@@ -75,14 +82,29 @@ def save_history(history: dict[str, list[str]], path: Path = HISTORY) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def drift(repo, history: dict[str, list[str]] | None = None):
+def state_dir(repo, given: str | None = None) -> str:
+    """The repo's state sub-folder ('' = the root): the one given, else as the state tools find it."""
+    env = {state_paths.ENV_STATE_DIR: given} if given else None
+    return state_paths.state_subdir(Path(repo), env=env)
+
+
+def places(candidates: list[str], sub: str) -> list[str]:
+    """Where a copy may be, nearest first. Workflows run only from the root's .github/workflows/."""
+    if not sub:
+        return candidates
+    near = [f"{sub}/ci/{Path(c).name}" for c in candidates[:1]] + [f"{sub}/{c}" for c in candidates]
+    return near + candidates
+
+
+def drift(repo, history: dict[str, list[str]] | None = None, sub: str | None = None):
     """[(status, template relative to the workstation clone, repo path or '')]"""
     repo = Path(repo)
+    sub = state_dir(repo) if sub is None else sub
     history = load_history() if history is None else history
     rows = []
     for template, candidates in TEMPLATES:
         name = template.relative_to(WS).as_posix()
-        found = next((c for c in candidates if (repo / c).is_file()), "")
+        found = next((c for c in places(candidates, sub) if (repo / c).is_file()), "")
         if not found:
             rows.append(("MISSING", name, ""))
         elif repo.resolve() == WS.resolve() and (repo / found).resolve() == template.resolve():
@@ -98,10 +120,10 @@ def drift(repo, history: dict[str, list[str]] | None = None):
     return rows
 
 
-def apply(repo, history: dict[str, list[str]] | None = None) -> list[tuple[str, str, str]]:
+def apply(repo, history: dict[str, list[str]] | None = None, sub: str | None = None) -> list[tuple[str, str, str]]:
     """Copy the template over each BEHIND copy (bytes as shipped). EDITED and other rows are left alone."""
     repo = Path(repo)
-    rows = drift(repo, history)
+    rows = drift(repo, history, sub)
     for status, name, found in rows:
         if status == "BEHIND":
             (repo / found).write_bytes((WS / name).read_bytes())
@@ -141,6 +163,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("repo", nargs="?", default=".")
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--state-dir", help="state folder of a shared repo (default: env WORKSTATION_STATE_DIR, else git "
+                    "config workstation.stateDir)")
     ap.add_argument("--apply", action="store_true", help="copy the template over BEHIND copies; keep EDITED ones")
     ap.add_argument("--record", action="store_true", help="plugin repo: add the current template fingerprints")
     ap.add_argument("--seed-from-git", action="store_true", help="plugin repo: add every past version from git")
@@ -150,13 +174,19 @@ def main(argv=None):
         print("template history: %d templates, %d versions" % (
             len(load_history()), sum(len(v) for v in load_history().values())))
         return 0
-    rows = apply(a.repo) if a.apply else drift(a.repo)
+    sub = state_dir(a.repo, a.state_dir)
+    if a.state_dir and not sub:
+        ap.error("--state-dir must be a folder inside the repo, as a relative path")
+    rows = apply(a.repo, sub=sub) if a.apply else drift(a.repo, sub=sub)
     for status, name, found in rows:
+        if sub and status == "MISSING":
+            continue
         label = "COPIED" if a.apply and status == "BEHIND" else status
         print(f"{label:8} {name}" + (f" -> {found}" if found else ""))
     count = {s: sum(1 for r in rows if r[0] == s) for s in ("SAME", "BEHIND", "EDITED", "MISSING")}
-    print("template drift: %d behind%s, %d edited in the repo (kept), %d same, %d missing" % (
-        count["BEHIND"], " (copied)" if a.apply else "", count["EDITED"], count["SAME"], count["MISSING"]))
+    print("template drift: %d behind%s, %d edited in the repo (kept), %d same, %d %s" % (
+        count["BEHIND"], " (copied)" if a.apply else "", count["EDITED"], count["SAME"], count["MISSING"],
+        f"not kept in this shared repo (state in {sub})" if sub else "missing"))
     return 1 if a.strict and (count["BEHIND"] or count["EDITED"]) else 0
 
 

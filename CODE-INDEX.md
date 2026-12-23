@@ -27,7 +27,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `.github/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `.github/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `.github/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
-| `.github/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
+| `.github/state-fresh.sh` | Trunk STATE freshness gate (block; no label skips it). |
 
 ## context
 
@@ -51,7 +51,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
-| `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
+| `hooks/hook_fallback.py` | Python versions of the Stop, PreCompact and PostToolUse hooks. |
 | `hooks/keeper-guard.py` | keeper-guard: the artifact keeper keeps its two reply habits and keeps teaching its own skill |
 | `hooks/markers-check.py` | markers-check: SessionStart. Compares short ids and speaks only when one differs |
 | `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
@@ -134,7 +134,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/git-checker/hooks/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `skills/git-checker/hooks/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `skills/git-checker/hooks/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
-| `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
+| `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; no label skips it). |
 | `skills/git-checker/template_drift.py` | Template drift: compare a repo's copies of the workstation template files with this clone's versions. |
 | `skills/iterative-cleaning/refcheck.py` | Stale-reference check for prose docs in a git repo (stdlib only). |
 | `skills/session-start/scripts/session_scan.py` | Session-start scan: the fixed, read-only checks of the session-start skill in one run. Stdlib only. |
