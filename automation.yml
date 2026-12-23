@@ -1,6 +1,6 @@
 # automation.yml: every script, hook and job in this repo, grouped by tool (format: skills/git-checker).
 # Check it (read-only): python skills/git-checker/hooks/registry-check.py
-# state-check only posts a PR comment. Only gen-inventory and gen-code-index write a tracked file by hand.
+# state-check only posts a PR comment. Only gen-inventory, gen-code-index and gen-decision-list write a tracked file by hand.
 # trigger: manual | git-hook:<name> | agent-hook:<event> | called-by:<id>. "(inferred)" = read from the code, not run.
 # STALE-OUTPUT compares content: an entry whose reads/script were committed after its writes gets its run_cmd
 # re-run in a temp copy, and is flagged only if a declared output changes. slow: true (optional, default false)
@@ -102,10 +102,21 @@ automations:
     enabled: true
     run_cmd: python3 scripts/gen-code-index.py
     check_cmd: python3 scripts/test_gen_code_index.py
+  - id: gen-decision-list
+    script: scripts/gen-decision-list.py
+    helpers: [scripts/test_gen_decision_list.py]
+    trigger: manual
+    reads: [DECISIONS.md, archives/DECISIONS-*.md]
+    writes: [SHORT-DECISION-LIST.md]
+    committed: yes
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 scripts/gen-decision-list.py
+    check_cmd: python3 scripts/gen-decision-list.py --check
   - id: code-index
     script: .github/workflows/code-index.yml
     trigger: pr-check
-    reads: [CODE-INDEX.md, the git tree at HEAD]
+    reads: [CODE-INDEX.md, SHORT-DECISION-LIST.md, the git tree at HEAD]
     writes: []
     committed: no
     auto_commit: false
@@ -552,10 +563,10 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_window_cleanup.py
   - id: status-board
     script: hooks/status-board.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, skills/artifact-keeper/assets/board-page.html, skills/artifact-keeper/references/board-data.md, scripts/test_status_board.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, skills/artifact-keeper/assets/board-page.html, skills/artifact-keeper/references/board-data.md, scripts/test_status_board.py, skills/artifact-keeper/assets/board-page-history.txt]
     trigger: agent-hook:SessionStart+Stop (Claude hooks/hooks.json via hooks/run-py.sh); render, record and check run by the session
     reads: [hook payload on stdin (session id, working folder), the board page template, the project's board record (shared files status-board/ws-board-record.json; a first-version record under status-board/board.json is carried over once, else the repo's repo-profile.json status_board entry)]
-    writes: [the project's board record (link, template version, a two-hour claim), "a rendered page at the path given to render", a per-session owed mark in the temp folder (workstation-status-board/<session>.json)]
+    writes: [the project's board record (link, template version, a two-hour claim), "a rendered page at the path given to render", a per-session owed mark in the temp folder (workstation-status-board/<session>.json), "a copy of the board link in each repo's repo-profile.json (status_boards list, one link per project)"]
     committed: no
     auto_commit: false
     enabled: true

@@ -1,5 +1,6 @@
 # Fail if CODE-INDEX.md does not match a fresh run of scripts/gen-code-index.py (a script was added,
-# removed, or its first comment line changed without regenerating the index).
+# removed, or its first comment line changed without regenerating the index), or SHORT-DECISION-LIST.md does
+# not match a fresh run of scripts/gen-decision-list.py.
 name: code-index
 
 on:
@@ -28,5 +29,7 @@ jobs:
           python-version-file: .python-version
       - name: CODE-INDEX.md is up to date
         run: python3 scripts/gen-code-index.py --check
+      - name: SHORT-DECISION-LIST.md is up to date
+        run: python3 scripts/gen-decision-list.py --check
       - name: Test the generator
         run: python3 scripts/test_gen_code_index.py

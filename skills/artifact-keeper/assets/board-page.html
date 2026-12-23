@@ -38,7 +38,6 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
 .kb-dec .r{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-right:6px}
 .kb a{color:inherit}
 .kb-muted{color:var(--color-fg-muted)}
-.kb-weblink{font-size:.85em;opacity:.75}
 .kb.phases-top>header{order:-2} .kb.phases-top>#phases{order:-1}
 .kb-ctx{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:4px 0 0}
 .kb ul.kb-lines{margin:4px 0 0;padding-left:1.1em}
@@ -148,7 +147,6 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
   </div>
 </div>
 <script>
-  function appLink(td,url){ if(matchMedia('(pointer: coarse)').matches) return; if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; const label=(web.textContent||'Open').replace(/ ↗$/,''); web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent=label; a.title='Open in desktop app'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
 
 (function(){
   // every time on the board is shown in Eastern Time
@@ -225,7 +223,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
       const td = tr.insertCell(); const th = Array.isArray(r.threads) ? r.threads : [];
       if (!th.length){ td.className='kb-muted'; td.textContent = r.idle || ''; return; }
       th.forEach((t, i) => { const box=document.createElement('div'); if (i) box.style.marginTop='6px';
-        if (/^https:\/\//.test(t.url||'')){ const a=document.createElement('a'); a.href=t.url; a.target='_blank'; a.rel='noopener'; a.textContent=(t.title||'Open')+' ↗'; box.appendChild(a); appLink(box, t.url); } else box.textContent = t.title || '';
+        if (/^https:\/\//.test(t.url||'')){ const a=document.createElement('a'); a.href=t.url; a.target='_blank'; a.rel='noopener'; a.textContent=(t.title||'Open')+' ↗'; box.appendChild(a); } else box.textContent = t.title || '';
         if (t.note){ const n=document.createElement('p'); n.className='kb-ctx'; n.textContent=t.note; box.appendChild(n); }
         td.appendChild(box); });
     });
@@ -254,7 +252,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     rows.forEach((r) => {
       const tr = tb.insertRow(); cell(tr, r.id); const what = cell(tr, r.item); if (r.context){ const c=document.createElement('p'); c.className='kb-ctx'; c.textContent=r.context; what.appendChild(c); } lines(what, r.choices); cell(tr, r.status, chipClass(r.status)||'warn');
       const td = tr.insertCell();
-      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); }
       cell(tr, r.since); cell(tr, r.where); });
   });
 
@@ -282,7 +280,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     rows.forEach((r) => {
       const tr = tb.insertRow(); if (byPhase){ cell(tr, r.phase); cell(tr, r.when, r.when === 'now' ? 'warn' : ''); } cell(tr, r.repo); cell(tr, r.date); cell(tr, r.item);
       const td = tr.insertCell();
-      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); }
     });
   });
   dash.draw('drows', (tb) => {
@@ -293,7 +291,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     d.data.forEach((r) => {
       const tr = tb.insertRow(); cell(tr, r.area); cell(tr, r.item); cell(tr, r.age_days == null ? '' : d3.format('.0f')(r.age_days)); cell(tr, d3.format('.1f')(r.points));
       const td = tr.insertCell();
-      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); }
     });
   });
   let ifilt = 'all';
@@ -336,7 +334,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     if (!rows.length) return failRow(tb, 6, d.data.length ? 'Nothing needs action.' : 'No artifacts or files listed yet.');
     rows.forEach((r) => { const tr = tb.insertRow(); cell(tr, r.name); cell(tr, r.status, chipClass(r.status)); cell(tr, r.action);
       const td = tr.insertCell();
-      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); }
       cell(tr, r.made); cell(tr, r.why); });
   });
 
