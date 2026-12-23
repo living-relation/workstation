@@ -1495,7 +1495,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** an automatic re-run breaks a PC, or the owner wants to be asked again.
 
 ## D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened
-- **Status:** accepted, 2026-12-23
+- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-23-test-browser-chrome
 - **Source:** the owner, 2026-12-23: "any session performing tests of any kind on the desktop or in a browser MUST close it's windows, tabs, and terminals when finished, if they aren't still needed", with a screenshot of a taskbar full of globe icons.
 - **Context (looked at on that PC, nothing closed):** 18 app windows of one local drawing editor, 2 of them already showing only `127.0.0.1`. Each was opened with `msedge --app=http://127.0.0.1:<port>`. All belong to the one Edge process the owner browses with, because a running browser takes over a new window. The test servers were gone. So stopping the server does not close the window, ending the process that started it does nothing, and ending Edge would close the owner's own pages. The windows carry no trace of which session opened them.
 - **Decision:** `hooks/window-cleanup.py`, on in Claude Code and Cursor. A window is closed only on proof: its process carries the session's mark (`CLAUDE_CODE_SESSION_ID`, inherited by every child), or its page comes from a local address served by a process with that mark. Only that window is closed, never a shared program. The turn is held once with the list; a window the owner still needs is kept with a reason; unanswered, the proven ones are closed. Unproven ones are listed and need `--sure`. A dead session's leftovers go at the next session start.
