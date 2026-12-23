@@ -1476,3 +1476,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a list of other products' names (every new plugin would need a line here); always passing `-AcceptConflicts` (hides real conflicts); renaming the script or the other product's shortcut (installed shortcuts already point at the old name).
 - **Supersedes:** none.
 - **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.
+
+## D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened
+- **Status:** accepted, 2026-12-23
+- **Source:** the owner, 2026-12-23: "any session performing tests of any kind on the desktop or in a browser MUST close it's windows, tabs, and terminals when finished, if they aren't still needed", with a screenshot of a taskbar full of globe icons.
+- **Context (looked at on that PC, nothing closed):** 18 app windows of one local drawing editor, 2 of them already showing only `127.0.0.1`. Each was opened with `msedge --app=http://127.0.0.1:<port>`. All belong to the one Edge process the owner browses with, because a running browser takes over a new window. The test servers were gone. So stopping the server does not close the window, ending the process that started it does nothing, and ending Edge would close the owner's own pages. The windows carry no trace of which session opened them.
+- **Decision:** `hooks/window-cleanup.py`, on in Claude Code and Cursor. A window is closed only on proof: its process carries the session's mark (`CLAUDE_CODE_SESSION_ID`, inherited by every child), or its page comes from a local address served by a process with that mark. Only that window is closed, never a shared program. The turn is held once with the list; a window the owner still needs is kept with a reason; unanswered, the proven ones are closed. Unproven ones are listed and need `--sure`. A dead session's leftovers go at the next session start.
+- **Tests on a PC through a remote tool:** a hook in a cloud session cannot see the PC's desktop. It sees the command, so a test or window-opening command must go through the helper's `run`, which closes what it opened by itself and has a time limit, all in the same remote call.
+- **Not covered:** a tab a program adds to a browser window that was already open, when the command text does not show it; Cursor sessions get no mark, so there every window is "not proven" unless `run` was used; windows opened from Fusion or another app that a session on another machine drives; a terminal that Windows Terminal hosts is listed as "not proven".
+- **Tests:** `scripts/test_window_cleanup.py`; on Windows CI it opens real Edge windows, the owner's and a test's in one Edge process, and checks that only the test's closes.
+- **Rejected:** closing by title or program name (the owner uses the same editor and browser); closing every local page with no server behind it (it may hold the owner's unsaved work); a scheduled sweep (cannot tell whose a window is); a written rule alone.
+- **Supersedes:** none.
+- **Reopen if:** Cursor gives its commands a session mark, or browsers stop giving a page's address to accessibility tools.

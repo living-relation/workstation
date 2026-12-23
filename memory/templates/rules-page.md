@@ -36,6 +36,7 @@ They apply to this session; the repo's own AGENTS.md, DECISIONS and rules also b
 - Nothing a project relies on lives only in an artifact, a card or a chat: artifacts are copies the owner may delete any time.
 - At 80% context, tell the owner and run state-closeout; STATE-<slug>.md is the handoff; no HANDOFF files. [held]
 - No backups: never copy files aside, make `.bak` files or backup folders; git is the backup. [held]
+- Test windows: when a test on the desktop or in a browser ends, close every window, tab and terminal it opened, unless the owner still needs it (then say so). Never open a test page in the owner's own browser, never close what you can't tie to your own test, never end a browser, Fusion or a terminal by name. On a PC, also through a remote tool, start tests with `python "$env:LOCALAPPDATA\agent-window-cleanup\window_cleanup.py" run <name> -- <command>`: it closes what it opened. [held]
 - Clean-up: delete your own leftovers that nothing uses and that can be rebuilt or are filed, without asking; check first, name them afterwards. Anything the owner made or uploaded, an only copy or unclear use: ask first, naming each item in plain words, what replaces it and whether it can be undone.
 
 ### 5. Coordinator only: a claude.ai project's main chat, or a chat the owner made coordinator (full text: coordinator-kit → coordinator.md)
