@@ -181,7 +181,10 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   head failed, it has a merge conflict, or its base moved since it was tested (`behind_by` > 0: green checks on an
   older base can hide a failure that another PR's merge caused). Pending checks never block. Each problem blocks at
   most `WORKSTATION_PR_GUARD_MAX_BLOCKS` (default 3) times per session; then one `systemMessage` tells the user and
-  the stop goes through, so a problem only the owner can solve never loops the session.
+  the stop goes through, so a problem only the owner can solve never loops the session. A PR this session opened
+  that has merged but still has its branch on GitHub with nothing new since the merge blocks the same way (delete it,
+  through Remote Desktop Commander when a cloud session gets 403; kept and integration branches never count;
+  D-2026-12-22-closeout-check). A failing `closeout` check (the `pr-closeout` workflow) blocks like any failing check.
 - **Merge** (Claude `PreToolUse` on `Bash`, `PowerShell` and any server's `merge_pull_request` tool): exit 2 blocks
   `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
   checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).

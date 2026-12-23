@@ -42,6 +42,17 @@ automations:
     enabled: true
     run_cmd: bash .github/state-fresh.sh origin/main HEAD
     check_cmd: python3 scripts/test_state_fresh.py
+  - id: pr-closeout
+    script: .github/workflows/pr-closeout.yml
+    helpers: [.github/pr-closeout-check.py, skills/git-checker/hooks/pr-closeout-check.py, skills/git-checker/hooks/pr-closeout.yml, scripts/test_pr_closeout_check.py]
+    trigger: pr-check
+    reads: [the PR event (body, labels, branch), PR diff against the base, .state-check-paths]
+    writes: []
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 .github/pr-closeout-check.py --repo living-relation/workstation --pr <n>
+    check_cmd: python3 scripts/test_pr_closeout_check.py
   - id: hook-pre-commit
     script: .githooks/pre-commit
     helpers: [scripts/guard-staged.sh, scripts/run-gitleaks.sh]

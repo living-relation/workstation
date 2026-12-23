@@ -1,5 +1,6 @@
 # PostToolUse nudge (2026-10-28): after a shell call that ran `gh pr create` and printed a
-# PR URL, or a GitHub-MCP create_pull_request, tell the agent to run the pr-closeout skill
+# PR URL, or a GitHub-MCP create_pull_request, tell the agent to run the pr-closeout skill; after a merge that
+# worked, tell it to finish the close-out (branch delete, close-out check; D-2026-12-22-closeout-check)
 # (state file on the same PR branch; memory only for preferences, rules and
 # cross-project facts; hygiene). One script for Claude Code
 # (tools Bash / PowerShell) and Cursor (postToolUse, tool Shell). Never blocks. Prints "{}" when it has nothing to say, because
@@ -54,6 +55,57 @@ function Test-CreatesPullRequest([string]$Command, [string]$Shell) {
     }
   }
   return $false
+}
+
+# After a merge that worked: finish the close-out (D-2026-12-22-closeout-check). Returns @(owner, repo, number) for a
+# `gh api` PUT to repos/<o>/<r>/pulls/<n>/merge, @('', '', 0) for `gh pr merge`, else $null. Same rule as
+# hooks/hook_fallback.py merges_pull_request.
+function Get-MergedPullRequest([string]$Command, [string]$Shell) {
+  if ($Command -notmatch '(?i)\bgh\b') { return $null }
+  . (Join-Path $PSScriptRoot '..\..\hooks\shell-words.ps1')
+  foreach ($c in (Get-ShellCommands $Command $Shell)) {
+    if ($c.Name -ne 'gh') { continue }
+    $words = New-Object 'System.Collections.Generic.List[string]'
+    $all = @($c.Args)
+    for ($k = 0; $k -lt $all.Count; $k++) {
+      $w = [string]$all[$k]
+      if ($w -ceq '-R' -or $w -ceq '--repo') { $k++; continue }
+      $words.Add($w)
+    }
+    if ($words.Count -ge 2 -and $words[0] -ceq 'pr' -and $words[1] -ceq 'merge') { return @('', '', 0) }
+    if ($words.Count -ge 2 -and $words[0] -ceq 'api') {
+      $rest = ' ' + (($words | Select-Object -Skip 1) -join ' ')
+      $m = [regex]::Match($rest, 'repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/merge(?![\w/-])')
+      if ($m.Success -and $rest -match '(?i)\s(-X\s*|--method[\s=]+)PUT\b') {
+        return @($m.Groups[1].Value, $m.Groups[2].Value, [int]$m.Groups[3].Value)
+      }
+    }
+  }
+  return $null
+}
+
+$target = $null
+if ($tool -in 'Bash', 'PowerShell', 'Shell') {
+  $kindM = if ($tool -eq 'Bash') { 'bash' } elseif ($tool -eq 'PowerShell') { 'powershell' } else { 'any' }
+  try { $target = Get-MergedPullRequest "$($in.tool_input.command)" $kindM } catch { $target = $null }
+} elseif ($tool -match '(?i)merge_pull_request$') {
+  $num = 0; [int]::TryParse("$($in.tool_input.pullNumber)$($in.tool_input.pull_number)", [ref]$num) | Out-Null
+  $target = @("$($in.tool_input.owner)", "$($in.tool_input.repo)", $num)
+}
+if ($null -ne $target -and "$resp" -match '(?i)\\?"merged\\?"\s*:\s*true|successfully merged|merged pull request') {
+  $o = $target[0]; $r = $target[1]; $n = $target[2]
+  if ($o -and $r -and $n) { $what = "https://github.com/$o/$r/pull/$n" }
+  else {
+    $u = [regex]::Match("$resp", 'https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)')
+    if ($u.Success) { $what = $u.Value; $o = $u.Groups[1].Value; $r = $u.Groups[2].Value; $n = $u.Groups[3].Value }
+    else { $what = '(the one you just merged)'; $o = '<owner>'; $r = '<repo>'; $n = '<n>' }
+  }
+  $check = ((Join-Path $PSScriptRoot '..\..\skills\git-checker\hooks\pr-closeout-check.py') -replace '\\', '/')
+  try { $check = ([IO.Path]::GetFullPath($check)) -replace '\\', '/' } catch { }
+  $mctx = "Pull request $what just merged. Finish its close-out now (pr-closeout, After the merge): delete its branch on GitHub and in every clone unless the branch mode keeps it (a cloud session gets 403 from GitHub: delete it on the owner's PC through Remote Desktop Commander); do any after-merge step your repo or project rules name. Then run the close-out check: python `"$check`" --repo $o/$r --pr $n and put its last line (close-out: complete) in your report. The Stop check holds your turn while the merged branch is still on GitHub."
+  if ($cursor) { @{ additional_context = $mctx } | ConvertTo-Json -Compress }
+  else { @{ hookSpecificOutput = @{ hookEventName = 'PostToolUse'; additionalContext = $mctx } } | ConvertTo-Json -Compress }
+  exit 0
 }
 
 if ($tool -in 'Bash', 'PowerShell', 'Shell') {

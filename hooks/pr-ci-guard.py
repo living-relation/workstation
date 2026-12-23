@@ -15,6 +15,8 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
   - the PR has a merge conflict with its base,
   - the base branch moved since the PR head was tested (compare behind_by > 0): the green checks ran on an
     older base, so another PR merging first can hide a failure.
+  - a PR this session opened has merged, but its branch is still on GitHub with nothing pushed since the merge
+    (short-lived cleanup, pr-closeout step 7; kept and integration branches never count; D-2026-12-22-closeout-check).
   Pending checks never block (the PR subscription or a check-in wakes the agent when they finish).
   Loop limit: each problem (repo, PR, head sha, problem, behind count) blocks at most
   WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
@@ -44,6 +46,7 @@ command; a path ending in .py runs with this Python).
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -210,6 +213,22 @@ def branch_profile(repo_dir: Path) -> dict:
     return {}
 
 
+def keep_branches(repo_dir: Path) -> set[str]:
+    """keep_branches from repo-profile.json (repo root or state folder): branches cleanup never deletes."""
+    places = [repo_dir]
+    sub = os.environ.get("WORKSTATION_STATE_DIR") or git(repo_dir, "config", "--get", "workstation.stateDir")
+    if sub:
+        places.insert(0, repo_dir / sub)
+    for place in places:
+        try:
+            data = json.loads((place / "repo-profile.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("keep_branches"), list):
+            return {str(b) for b in data["keep_branches"]}
+    return set()
+
+
 def _age_minutes(stamp: str | None) -> float:
     try:
         t = datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
@@ -291,6 +310,31 @@ def open_pr_for_branch(owner: str, repo: str, branch: str) -> int | None:
     return None
 
 
+KEPT_BRANCHES = re.compile(r"^(main|master|dev|develop|development|trunk|staging|production)$|^(release|hotfix)/")
+
+
+def merged_leftover(owner: str, repo: str, number: int, keep: set[str]) -> dict | None:
+    """A merged PR whose head branch is still on GitHub at the merged head (nothing pushed since): delete it."""
+    pr = gh_api(f"repos/{owner}/{repo}/pulls/{number}")
+    if not isinstance(pr, dict) or not pr.get("merged_at"):
+        return None
+    head = pr.get("head") or {}
+    ref, sha = head.get("ref") or "", head.get("sha") or ""
+    if not ref or not sha or KEPT_BRANCHES.search(ref) or any(k and fnmatch.fnmatchcase(ref, k) for k in keep):
+        return None
+    if str((head.get("repo") or {}).get("full_name") or "").lower() != f"{owner}/{repo}".lower():
+        return None  # a fork's branch is not ours to delete
+    live = gh_api(f"repos/{owner}/{repo}/git/ref/heads/{quote(ref, safe='/')}")
+    if not isinstance(live, dict) or ((live.get("object") or {}).get("sha") or "") != sha:
+        return None  # gone, unreadable, or reused with new commits
+    return {
+        "owner": owner, "repo": repo, "number": number, "url": pr.get("html_url") or "",
+        "head_sha": sha, "head_ref": ref, "base": (pr.get("base") or {}).get("ref") or "",
+        "failing": [], "pending": [], "stuck": [], "total": 0, "no_checks": False,
+        "conflict": False, "behind": 0, "leftover": ref,
+    }
+
+
 def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
     o, r, n, base = info["owner"], info["repo"], info["number"], info["base"]
     where = f"{o}/{r} PR #{n} ({info['head_ref']} -> {base}) {info['url']}".rstrip()
@@ -301,6 +345,14 @@ def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
                      "fix the cause and push. A slow or flaky test is a bug to fix (for example a time limit "
                      "that is too tight), not a reason to re-run until green. Re-run alone only when the log "
                      "shows a GitHub or network outage.")
+    if info.get("leftover"):
+        ref = info["leftover"]
+        lines.append(f"  * Merged, but its branch {ref} is still on GitHub with nothing new since the merge. Run "
+                     f"pr-closeout's after-merge steps: delete it on GitHub (gh api -X DELETE repos/{o}/{r}/git/refs/"
+                     f"heads/{ref}) and in your clone (git branch -D {ref}). In a cloud session GitHub refuses the "
+                     f"delete (403): delete it on the owner's PC through Remote Desktop Commander (git -C <the PC's "
+                     f"clone> push origin --delete {ref}). Starting the next piece of work on it? Push that first; "
+                     "a branch with new commits does not count.")
     if info["conflict"]:
         lines.append(f"  * Merge conflict with {base}: git fetch origin {base} && git merge origin/{base}, "
                      "resolve, run the tests, push.")
@@ -327,12 +379,12 @@ def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
 
 
 def blocking(info: dict) -> bool:
-    return bool(info["failing"] or info["conflict"] or info["behind"] > 0)
+    return bool(info["failing"] or info["conflict"] or info["behind"] > 0 or info.get("leftover"))
 
 
 def problem_key(info: dict) -> str:
     kinds = "+".join(k for k, on in (("failing", info["failing"]), ("conflict", info["conflict"]),
-                                       ("behind", info["behind"] > 0)) if on)
+                                       ("behind", info["behind"] > 0), ("leftover", info.get("leftover"))) if on)
     return f"{info['owner']}/{info['repo']}#{info['number']}@{info['head_sha']}:{kinds}:{info['behind']}"
 
 
@@ -376,8 +428,10 @@ def run_stop(payload: dict) -> int:
             break
         seen.add((owner.lower(), repo.lower(), number))
         info = inspect_pr(owner, repo, number)
+        prof = branch_profile(cwd)
+        if info is None and time.monotonic() <= deadline:  # not open: merged with its branch left behind?
+            info = merged_leftover(owner, repo, number, {prof.get("integration_branch") or ""} | keep_branches(cwd))
         if info and blocking(info):
-            prof = branch_profile(cwd)
             info["integration"] = prof.get("mode") == "integration" and prof.get("integration_branch") == info["head_ref"]
             found.append(info)
     for repo_dir in find_repos(cwd):
@@ -420,8 +474,12 @@ def run_stop(payload: dict) -> int:
             spent.append(info)
     save_counts(path, counts)
     if block:
-        lines = ["pr-ci-guard: you own this open PR until it merges, and it is not mergeable as it stands. "
-                 "Fix it before you end your turn (D-2026-12-08-pr-ci-guard):"]
+        if all(i.get("leftover") for i in block):
+            lines = ["pr-ci-guard: you merged this PR, but its close-out is not finished. Finish it before you end "
+                     "your turn (D-2026-12-22-closeout-check):"]
+        else:
+            lines = ["pr-ci-guard: you own this PR until it merges and its branch is cleaned up, and it is not done "
+                     "as it stands. Fix it before you end your turn (D-2026-12-08-pr-ci-guard):"]
         for info in block:
             lines.extend(fix_lines(info))
         lines.append("If you truly cannot fix it now (it needs the owner's decision or access you lack), say so "
@@ -435,8 +493,9 @@ def run_stop(payload: dict) -> int:
         return 0
     names = ", ".join(f"{i['owner']}/{i['repo']} #{i['number']}" for i in spent)
     if not is_cursor(payload):
-        print(json.dumps({"systemMessage": f"pr-ci-guard: {names} still has failing checks, a conflict or a stale "
-                                           f"base after {max_blocks} tries. The agent should say why in its reply."}))
+        print(json.dumps({"systemMessage": f"pr-ci-guard: {names} still has failing checks, a conflict, a stale "
+                                           f"base or a merged branch left behind after {max_blocks} tries. The "
+                                           "agent should say why in its reply."}))
     return 0
 
 
