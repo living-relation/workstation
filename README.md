@@ -80,17 +80,7 @@ claude plugin update workstation-core@workstation-plugins
 
 **Install in one repo (Claude Code)**
 
-Run both from inside the target repo, then commit its `.claude/settings.json` through a PR. The first command writes the catalog source to that file and the second turns the plugin on there. The install command alone only writes the plugin line, and it fails on a PC that does not have the catalog yet.
-
-```powershell
-claude plugin marketplace add living-relation/workstation --scope project
-```
-
-```powershell
-claude plugin install workstation-core@workstation-plugins --scope project
-```
-
-Committing the file does not install the plugin on other clones. In each other clone, run the install command above once. On a PC that does not have the catalog yet, run `claude plugin marketplace add living-relation/workstation` first.
+Don't. A copy turned on in one repo's `.claude/settings.json` (`--scope project`) outranks the claude.ai synced copy in every clone of that repo, so it would bring back the second channel that decision D-2026-12-18-one-plugin-channel removed. PC setup only reports such a copy, because removing it edits that repo's settings file. Every repo already gets the plugin from the synced copy.
 
 **Cursor**
 
