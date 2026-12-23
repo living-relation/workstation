@@ -3,6 +3,9 @@
 # (--force, --force-with-lease, -f, +refspec), commits while on main/master, and pushes to main/master.
 # Allowed on main (D-2026-12-19-new-repo-path): the starter commit of a brand-new repo (no commit yet, every remote
 # has no branches) and the first push of main into an empty remote. Force pushes and hook skips stay denied.
+# Deny (D-2026-12-22-guard-init-hooks-path): `git config` that points core.hooksPath away from a hook folder
+# (a path ending in hooks/git or .githooks is fine) or removes it. Ask for the owner's yes: `git init` in a
+# folder that is not a repo yet. A repo under the temp folder or a _scratch folder is left alone by both.
 # Warn only (decision D-2026-12-02-git-safety-guard): `git pull` without --ff-only, and `git branch -D` /
 # `git worktree remove --force` (merged branches are cleaned by the branch-sweep hook; delete by hand only your own merged leftovers).
 # The command is split into words by shell-words.ps1, so a quoted option such as "--force" counts, while a
@@ -27,6 +30,23 @@ function Write-Deny {
     hookSpecificOutput = [ordered]@{
       hookEventName = 'PreToolUse'
       permissionDecision = 'deny'
+      permissionDecisionReason = $Msg
+    }
+  }
+  [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 5))
+  exit 0
+}
+
+# Ask: Claude Code and Cursor's shell event both stop and show the owner the question.
+function Write-Ask {
+  param([string]$Msg)
+  $obj = [ordered]@{
+    permission = 'ask'
+    user_message = $Msg
+    agent_message = $Msg
+    hookSpecificOutput = [ordered]@{
+      hookEventName = 'PreToolUse'
+      permissionDecision = 'ask'
       permissionDecisionReason = $Msg
     }
   }
@@ -74,6 +94,65 @@ function Test-UnderTemp([string]$Path) {
     foreach ($cand in @($tt, ('/private' + $tt))) { if ($p.StartsWith($cand, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
   }
   return $false
+}
+# A folder for throwaway work: under the temp folder, or inside a _scratch folder.
+function Test-ScratchPlace([string]$Path) {
+  if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+  if (Test-UnderTemp $Path) { return $true }
+  return ((([string]$Path -replace '\\', '/').TrimEnd('/') + '/') -match '(?i)/_scratch/')
+}
+# Why a `git config` call is refused: it points core.hooksPath away from a hook folder, or removes it.
+# Reading the value is fine, and so is a path that ends in hooks/git (the hook pack) or .githooks.
+function Get-HooksPathChange($Words, [string]$GitDir) {
+  $mode = ''; $wide = $false
+  $positional = New-Object 'System.Collections.Generic.List[string]'
+  $all = @($Words)
+  $k = 0
+  while ($k -lt $all.Count) {
+    $w = [string]$all[$k]; $k++
+    if ($w.StartsWith('-') -and $w.Length -gt 1) {
+      $low = ($w -split '=')[0].ToLowerInvariant()
+      if ($low -eq '--unset' -or $low -eq '--unset-all') { $mode = 'unset' }
+      elseif ((@('--get', '--get-all', '--get-regexp', '--get-urlmatch', '--list', '-l', '--show-origin', '--show-scope', '--name-only') -contains $low) -and -not $mode) { $mode = 'read' }
+      elseif ($low -eq '--global' -or $low -eq '--system') { $wide = $true }
+      if (@('-f', '--file', '--blob', '--type', '--default', '--comment', '--value') -ccontains $w) { $k++ }
+      continue
+    }
+    $positional.Add($w)
+  }
+  $readVerbs = @('get', 'list', 'get-all', 'get-regexp', 'get-urlmatch', 'get-color', 'get-colorbool')
+  if ($positional.Count -and -not $mode) {
+    $verb = $positional[0].ToLowerInvariant()
+    if ($readVerbs -contains $verb) { $mode = 'read'; $positional.RemoveAt(0) }
+    elseif ($verb -eq 'unset') { $mode = 'unset'; $positional.RemoveAt(0) }
+    elseif ($verb -eq 'set') { $positional.RemoveAt(0) }
+  }
+  if (-not $positional.Count -or $positional[0].ToLowerInvariant() -ne 'core.hookspath' -or $mode -eq 'read') { return '' }
+  if (-not $wide -and (Test-ScratchPlace $GitDir)) { return '' }
+  if ($mode -eq 'unset') { return 'it removes core.hooksPath, which turns the commit checks off' }
+  if ($positional.Count -lt 2) { return '' }
+  if ((([string]$positional[1]) -replace '\\', '/').TrimEnd('/') -match '(?i)(^|/)(hooks/git|\.githooks)$') { return '' }
+  return 'it points core.hooksPath away from the hook pack, which turns the commit checks off'
+}
+# Why a `git init` needs the owner's yes: the folder is not a repo yet and is not a throwaway place.
+# -Known is false when the folder cannot be told (a cd or -C into a variable): then nothing is asked.
+function Get-PlainFolderInit($Words, [string]$GitDir, [bool]$Known) {
+  $positional = New-Object 'System.Collections.Generic.List[string]'
+  $all = @($Words)
+  $k = 0
+  while ($k -lt $all.Count) {
+    $w = [string]$all[$k]; $k++
+    if ($w.StartsWith('-') -and $w.Length -gt 1) {
+      if (@('--template', '--separate-git-dir', '-b', '--initial-branch', '--object-format', '--ref-format') -ccontains $w) { $k++ }
+      continue
+    }
+    $positional.Add($w)
+  }
+  $target = $GitDir
+  if ($positional.Count) { $target = Resolve-GuardDir $GitDir $positional[0] }
+  if (-not $Known -or -not $target) { return '' }
+  if ((Test-ScratchPlace $target) -or (Test-Path -LiteralPath (Join-Path $target '.git'))) { return '' }
+  return "git init would turn a plain folder into a repo ($target). A new repo is made with the new-repo skill; a throwaway test repo belongs under the temp folder"
 }
 function Test-ThrowawayRepo([string]$Dir) {
   if ([string]::IsNullOrWhiteSpace($Dir) -or -not (Test-Path -LiteralPath $Dir -PathType Container)) { return $false }
@@ -203,26 +282,29 @@ function Read-GitOptions([string]$Sub, $Words) {
   return $r
 }
 
-# Returns @{ Deny = <reason or ''>; Warn = <reason or ''> } for one command line. -Branch is the branch of
+# Returns @{ Deny = <reason or ''>; Warn = <reason or ''>; Ask = <reason or ''> } for one command line. -Branch is the branch of
 # -Cwd when the caller knows it; other folders (cd, git -C) are asked with git.
 function Find-GitSafetyIssue {
   param([string]$Command, [string]$Branch, [string]$Cwd, [string]$Shell = 'any')
   $deny = ''
   $warn = ''
+  $ask = ''
   $branches = @{}
   if ($PSBoundParameters.ContainsKey('Branch')) { $branches["$Cwd"] = $Branch }
   $dir = "$Cwd"
+  $known = -not [string]::IsNullOrWhiteSpace($dir)
   $switched = $null
   $stack = New-Object 'System.Collections.Generic.Stack[object]'
   foreach ($c in (Get-ShellCommands $Command $Shell)) {
-    if ($c.Mark -eq 'push') { $stack.Push(@($dir, $switched)); continue }
-    if ($c.Mark -eq 'pop') { if ($stack.Count) { $saved = $stack.Pop(); $dir = $saved[0]; $switched = $saved[1] }; continue }
+    if ($c.Mark -eq 'push') { $stack.Push(@($dir, $switched, $known)); continue }
+    if ($c.Mark -eq 'pop') { if ($stack.Count) { $saved = $stack.Pop(); $dir = $saved[0]; $switched = $saved[1]; $known = $saved[2] }; continue }
     $words = @($c.Args)
     if (@('cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location') -contains $c.Name) {
       $to = @($words | Where-Object { -not ([string]$_).StartsWith('-') -and $_ -ne '/d' })
       if ($to.Count) {
         $new = Resolve-GuardDir $dir ([string]$to[0])
-        if ($new -and ($c.Sep -eq '&&' -or (Test-Path -LiteralPath $new -PathType Container))) { $dir = $new; $switched = $null }
+        if ($new -and ($c.Sep -eq '&&' -or (Test-Path -LiteralPath $new -PathType Container))) { $dir = $new; $switched = $null; $known = $true }
+        else { $known = $false }
       }
     }
     if ($c.Name -ne 'git') {
@@ -231,12 +313,13 @@ function Find-GitSafetyIssue {
     }
     # Global options come before the subcommand.
     $gitDir = $dir
+    $gitKnown = $known
     $k = 0
     while ($k -lt $words.Count -and ([string]$words[$k]).StartsWith('-')) {
       $opt = [string]$words[$k]
       $value = ''
       if (($k + 1) -lt $words.Count) { $value = [string]$words[$k + 1] }
-      if ($opt -ceq '-C') { $new = Resolve-GuardDir $gitDir $value; if ($new) { $gitDir = $new }; $k += 2; continue }
+      if ($opt -ceq '-C') { $new = Resolve-GuardDir $gitDir $value; if ($new) { $gitDir = $new } else { $gitKnown = $false }; $k += 2; continue }
       if (($opt -ceq '-c' -and $value -match '(?i)^core\.hooksPath(=|$)') -or $opt -match '(?i)^--config-env=core\.hooksPath=') { $deny = 'it overrides core.hooksPath, which skips the repo hooks' }
       if (@('-c', '--git-dir', '--work-tree', '--namespace', '--config-env') -ccontains $opt) { $k += 2; continue }
       $k++
@@ -249,6 +332,8 @@ function Find-GitSafetyIssue {
     $o = Read-GitOptions $sub $rest
     if ($o.NoVerify) { $deny = 'it uses --no-verify, which skips the repo hooks'; break }
     if ($sub -eq 'commit' -and $o.Short.Contains('n')) { $deny = 'git commit -n skips the repo hooks (same as --no-verify)'; break }
+    if ($sub -eq 'config') { $why = Get-HooksPathChange $rest $gitDir; if ($why) { $deny = $why; break } }
+    if ($sub -eq 'init' -and -not $ask) { $ask = Get-PlainFolderInit $rest $gitDir $gitKnown }
 
     $current = ''
     if ($sub -eq 'commit' -or $sub -eq 'push') {
@@ -305,7 +390,7 @@ function Find-GitSafetyIssue {
     }
     if ($switched -and $c.Sep -ne '&&' -and $c.Sep -ne '|' -and $switched.Branch -notmatch '^(main|master)$') { $switched = $null }
   }
-  return @{ Deny = $deny; Warn = $warn }
+  return @{ Deny = $deny; Warn = $warn; Ask = $ask }
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
@@ -324,6 +409,7 @@ if ($MyInvocation.InvocationName -ne '.') {
   if ($r.Deny) {
     Write-Deny "Blocked by git-safety-guard: $($r.Deny). Only the owner can run this, outside the agent. Rules: CONTRIBUTING.md (branch -> PR -> owner's yes; no --no-verify; no force-push)."
   }
+  if ($r.Ask) { Write-Ask "git-safety-guard: $($r.Ask). It runs only on the owner's yes." }
   if ($r.Warn) { Write-Warn "git-safety-guard warning: $($r.Warn)." }
   Exit-Allow
 }

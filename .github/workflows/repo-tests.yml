@@ -1,4 +1,5 @@
-# Full Python and PowerShell test suite for living-relation/workstation only.
+# Full Python and PowerShell test suite for living-relation/workstation only, plus the file guard and
+# secret scan on the files a change adds or edits (job guard), so a session with no commit checks cannot skip them.
 # Do not copy this workflow into other repos, state-init, or git-checker templates.
 # Repos that only use workstation should keep their own CI.
 name: repo-tests
@@ -70,3 +71,28 @@ jobs:
           CI: "true"
           WORKSTATION_PASTE_SIDE_EFFECT_LOG: ${{ runner.temp }}\paste-side-effects.log
         run: python scripts/run_repo_tests.py
+
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: file guard on the files this change adds or edits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git reset -q --soft "$BASE" 2>/dev/null || git reset -q --soft HEAD~1
+          sh scripts/guard-staged.sh
+      - name: no backup copies or HANDOFF files in the same changes
+        run: |
+          HOOK_DIR="$PWD/hooks/git"
+          . hooks/git/state-hook-lib.sh
+          leftover_files_step "$PWD"
+      - name: pinned gitleaks on the same changes
+        run: |
+          sh scripts/fetch-gitleaks.sh
+          sh scripts/run-gitleaks.sh

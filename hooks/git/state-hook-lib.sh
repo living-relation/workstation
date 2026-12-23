@@ -230,3 +230,43 @@ gitleaks_step() {
   fi
   return 0
 }
+
+# Leftover files never go into a commit: a backup copy (D-2026-12-08-no-backups; git is the backup) or a
+# HANDOFF file (the branch's STATE file is the handoff; no HANDOFF or handoffs/ files). Looks only at the
+# files this commit adds, copies or renames, in every repo, migrated or not. A path listed in .guard-allow
+# at the repo root (one per line) is skipped. Returns 1 and names each file (D-2026-12-22-leftover-files-step).
+leftover_files_step() {
+  lf_root=$1
+  lf_found=0
+  lf_list=$(git -C "$lf_root" -c core.quotePath=false diff --cached --name-only --diff-filter=ACR 2>/dev/null) || return 0
+  [ -n "$lf_list" ] || return 0
+  while IFS= read -r lf_file; do
+    [ -n "$lf_file" ] || continue
+    if [ -f "$lf_root/.guard-allow" ] && grep -qxF -- "$lf_file" "$lf_root/.guard-allow"; then
+      continue
+    fi
+    lf_lc=$(printf '%s' "$lf_file" | tr 'A-Z' 'a-z')
+    lf_base=${lf_lc##*/}
+    lf_kind=
+    case "$lf_base" in
+      *.bak | *.bak.* | *.backup | *.orig | *~ | *" - copy" | *" - copy."* | *" - copy ("*)
+        lf_kind="a backup copy (git is the backup)" ;;
+      handoff | handoff*.md | handoff*.txt)
+        lf_kind="a HANDOFF file (this branch's STATE file is the handoff)" ;;
+    esac
+    case "/$lf_lc" in
+      */handoffs/*) lf_kind="a HANDOFF file (this branch's STATE file is the handoff)" ;;
+    esac
+    if [ -n "$lf_kind" ]; then
+      echo "pre-commit: $lf_file is $lf_kind." >&2
+      lf_found=1
+    fi
+  done <<LF_EOF
+$lf_list
+LF_EOF
+  if [ "$lf_found" -eq 1 ]; then
+    echo "pre-commit: take it out of the commit (git restore --staged <file>). A file that must stay is listed in .guard-allow, one path per line, on the owner's yes. Never bypass with --no-verify." >&2
+    return 1
+  fi
+  return 0
+}

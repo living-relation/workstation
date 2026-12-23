@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 95b76b9
+Last_Verified_SHA: 60a56f2
 Updated: 2026-12-22 -- Claude (close-out label loophole closed: the label only waives a PR that changed nothing)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-closeout-label-limits, D-2026-12-22-live-branch-mode)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-closeout-label-limits, D-2026-12-22-leftover-files-step)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (close-out label loophole closed: the label only w
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-closeout-label-limits, D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs
+- Latest_ADR: D-2026-12-22-closeout-label-limits, D-2026-12-22-leftover-files-step, D-2026-12-22-guard-init-hooks-path
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-22 @ bad224c (merged branches, 3 old backlog lines closed)
