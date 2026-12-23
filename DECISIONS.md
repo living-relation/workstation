@@ -1613,3 +1613,13 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** a hand-kept list (it goes stale); short summaries of each rule (a second text that drifts from the first); changing the shared session-start skill or the state-init template (that would move every repo).
 - **Supersedes:** none.
 - **Reopen if:** agents miss a rule because its title did not show that it applied, or the list grows past what one read can hold.
+
+## D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board
+- **Status:** accepted, 2026-12-23 (follows the owner's rule that every project has one status board, D-2026-12-23-status-board-everywhere, and D-2026-12-23-repo-not-artifacts: nothing a project relies on lives only outside the repo)
+- **Context:** A claude.ai project keeps its board record in the project's shared files. A session on a PC (Remote Control, a desktop chat in a clone) cannot see those files. Started inside a repo, the hook read "no board on record" and asked that session to make one: a second board for a project that already had one.
+- **Decision:**
+  - When a record is kept in shared files, the hook also writes the board's link into each repo's `repo-profile.json` under `status_boards`, when a board is recorded and, for boards recorded earlier, at the next session start. It is committed with that repo's next commit.
+  - `status_boards` is a list with one link per project, because a repo can be attached to more than one project. A project adds its own link, or puts a new link in the place of its own old one, and never touches another project's.
+  - A session with no record of its own that finds a copy treats the board as in place: it never asks to make or remake it. Only a session that can read the real record decides whether the board is behind.
+  - The copy is a copy. The record in the shared files stays the one that counts.
+- **Consequences:** The first session of each project after this update leaves a one-line change in each repo's profile to commit. Until that is merged, a PC session in that repo can still be asked once. Tests: `scripts/test_status_board.py`.
