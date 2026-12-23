@@ -158,6 +158,8 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-drift-shared-repo: the template check finds copies kept in a shared repo's state folder
 - D-2026-12-23-state-fresh-no-label: no label skips the check that the trunk's state file was rewritten
 - D-2026-12-23-no-window-jobs: background jobs never open a terminal window on Windows
+- D-2026-12-23-tapped-card-is-answered: a tapped answer on a question card counts as the answer
+- D-2026-12-23-questions-in-scope: the owner gets questions only about the project's own repos
 - D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
 
