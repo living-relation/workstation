@@ -469,3 +469,58 @@ class IntegrationMode(GuardBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergedBranchLeftBehind(GuardBase):
+    """Stop scan: a PR this session opened has merged, but its branch is still on GitHub (D-2026-12-22-closeout-check)."""
+
+    def transcript(self):
+        path = self.tmp / "sess.jsonl"
+        use = {"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                        "input": {"command": "gh pr create --fill"}}]}}
+        result = {"message": {"content": [{"type": "tool_result", "tool_use_id": "t1",
+                                           "content": f"https://github.com/{O}/{R}/pull/{N}\n"}]}}
+        path.write_text(json.dumps(use) + "\n" + json.dumps(result) + "\n", encoding="utf-8")
+        return str(path)
+
+    def merged_fixture(self, branch_sha=SHA, ref=BR):
+        data = pr_fixture(state="closed")
+        pr = data[f"repos/{O}/{R}/pulls/{N}"]
+        pr["merged_at"] = "2026-12-22T10:00:00Z"
+        pr["head"] = {"sha": SHA, "ref": ref, "repo": {"full_name": f"{O}/{R}"}}
+        if branch_sha:
+            data[f"repos/{O}/{R}/git/ref/heads/{ref}"] = {"object": {"sha": branch_sha}}
+        return data
+
+    def test_branch_left_after_merge_blocks(self):
+        self.set_fixture(self.merged_fixture())
+        code, out, _ = self.stop(transcript_path=self.transcript())
+        self.assertEqual(code, 0)
+        reason = json.loads(out)["reason"]
+        self.assertIn("close-out is not finished", reason)
+        self.assertIn(f"its branch {BR} is still on GitHub", reason)
+        self.assertIn("Remote Desktop Commander", reason)
+
+    def test_deleted_or_reused_branch_is_quiet(self):
+        self.set_fixture(self.merged_fixture(branch_sha=None))
+        self.assertEqual(self.stop(transcript_path=self.transcript())[1], "")
+        self.set_fixture(self.merged_fixture(branch_sha="b" * 40))
+        self.assertEqual(self.stop(session="s2", transcript_path=self.transcript())[1], "")
+
+    def test_kept_branches_are_quiet(self):
+        self.set_fixture(self.merged_fixture(ref="release/2.0"))
+        self.assertEqual(self.stop(transcript_path=self.transcript())[1], "")
+        (self.repo / "repo-profile.json").write_text(json.dumps({"keep_branches": ["feat/*"]}), encoding="utf-8")
+        self.set_fixture(self.merged_fixture())
+        self.assertEqual(self.stop(session="s2", transcript_path=self.transcript())[1], "")
+
+    def test_merged_pr_not_opened_by_the_session_is_quiet(self):
+        self.set_fixture(self.merged_fixture())
+        self.assertEqual(self.stop()[1], "")
+
+    def test_block_limit_holds_for_a_left_branch(self):
+        self.set_fixture(self.merged_fixture())
+        outs = [self.stop(transcript_path=self.transcript())[1] for _ in range(5)]
+        self.assertTrue(all('"decision": "block"' in o for o in outs[:3]))
+        self.assertIn("merged branch left behind", outs[3])
+        self.assertEqual(outs[4], "")

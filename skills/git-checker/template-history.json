@@ -3,6 +3,7 @@
   "1de5fc214c3f1da6b83a8f14cab55279396ada6bd2a3349ded3df0463bb116a4",
   "5e3a45207bc5ffb0e162ebd7fd023679f69537073243d17697ed3e686e51446c",
   "67f836b79b379fb10bfdb54935fd2c764ce67f28975b934d665ab00b3a3589a8",
+  "cbde026576f6d5a61e3d81cc80fb1d400e85a0d7953f8c53657a7601855bb55a",
   "fe904f7bdc77e1f8ba39c4b32a4088ac6dd1fe22809efb2885e29e60c1ab08b2"
  ],
  ".github/workflows/no-claude-md.yml": [
@@ -26,6 +27,12 @@
  ],
  "scripts/test_check_no_claude_md.py": [
   "df7ce229ea632581257506192581cf0f81dc3122f688c474a57b0c067ecdf8b5"
+ ],
+ "skills/git-checker/hooks/pr-closeout-check.py": [
+  "3d8c7a48c26bf50ea5657c6ab2576b2a8a359b8f869f42f82acee2b8dce4913a"
+ ],
+ "skills/git-checker/hooks/pr-closeout.yml": [
+  "d2dab8cfd635515a16beb382e809dc679635d33014c8affd5ce1f9c521708042"
  ],
  "skills/git-checker/hooks/registry-check.py": [
   "3164f376b86e0ba4c0a2774a504f11e72c0b775185bbdb4af6b6658b374b76f0",
