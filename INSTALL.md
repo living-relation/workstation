@@ -3,7 +3,7 @@
 ## Three words used everywhere
 
 - **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
-- **PC setup**: the setup below, once per PC, not per repo. No clone needed. A session-start notice says when it is behind (`SETUP-ID`), and the `doctor` skill shows it.
+- **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), Claude Code re-runs it by itself at the next session start with the same parts and no question; the `doctor` skill shows it.
 - **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); the agent offers a refresh PR.
 
 ## PC setup (no clone needed)

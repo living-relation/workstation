@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: abfbb4a
-Updated: 2026-12-23 -- Claude (the artifact keeper ships its status board page as a template)
+Last_Verified_SHA: 7b33199
+Updated: 2026-12-23 -- Claude (every project using the plugin gets one status board from the template)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins, D-2026-12-23-cursor-cloud-loads-from-github)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (the artifact keeper ships its status board page a
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins, D-2026-12-23-cursor-cloud-loads-from-github
+- Latest_ADR: D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

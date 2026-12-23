@@ -7,6 +7,9 @@ TEMPLATE-ID  fingerprint of the files state-init copies into working repos (the 
 SETUP-ID     fingerprint of the files that define the PC setup (install.ps1 and what it reads). install.ps1
              writes the value it ran from to %LOCALAPPDATA%\\Workstation\\setup-id.json.
 
+SETUP-ID-HISTORY every SETUP-ID so far, oldest first, so an older plugin copy never rolls back a PC that a newer one
+             set up (D-2026-12-23-auto-pc-setup). `write` adds the new id.
+
 PASTE-ID.json one fingerprint per paste text (the files scripts/paste-instructions.ps1 opens). The PC records what
              the owner confirmed pasting in %LOCALAPPDATA%\\Workstation\\paste-ack.json (paste-instructions.ps1 writes it).
 
@@ -53,6 +56,7 @@ SETUP_FILES = [
 ]
 TEMPLATE_FILE = "TEMPLATE-ID"
 SETUP_FILE = "SETUP-ID"
+SETUP_HISTORY = "SETUP-ID-HISTORY"  # every SETUP-ID so far, oldest first (D-2026-12-23-auto-pc-setup)
 PASTE_FILE = "PASTE-ID.json"
 PASTE_SCRIPT = "scripts/paste-instructions.ps1"
 PASTE_ACK = "paste-ack.json"
@@ -75,6 +79,20 @@ def template_id(root: Path = WS) -> str:
 
 def setup_id(root: Path = WS) -> str:
     return _fingerprint(root, SETUP_FILES)
+
+
+def setup_history(root: Path = WS) -> list[str]:
+    """Every SETUP-ID so far, oldest first. An id that is not in it belongs to a newer setup than this copy."""
+    p = root / SETUP_HISTORY
+    return p.read_text(encoding="utf-8").split() if p.is_file() else []
+
+
+def setup_status(have: str, root: Path = WS) -> str:
+    """SAME, BEHIND, or NEWER (this PC was set up by a newer version than this copy) for a PC's setup_id."""
+    if have and have == committed(root, SETUP_FILE):
+        return "SAME"
+    history = setup_history(root)
+    return "NEWER" if have and history and have not in history else "BEHIND"
 
 
 def paste_places(root: Path = WS) -> list[tuple[str, str]]:
@@ -214,13 +232,17 @@ def main(argv=None) -> int:
     if a.cmd == "write":
         (WS / TEMPLATE_FILE).write_text(t + "\n", encoding="utf-8")
         (WS / SETUP_FILE).write_text(s + "\n", encoding="utf-8")
+        past = [i for i in setup_history() if i != s] + [s]
+        (WS / SETUP_HISTORY).write_text("\n".join(past) + "\n", encoding="utf-8")
         (WS / PASTE_FILE).write_text(paste_ids_text(), encoding="utf-8")
-        print("wrote TEMPLATE-ID %s, SETUP-ID %s, PASTE-ID.json" % (t, s))
+        print("wrote TEMPLATE-ID %s, SETUP-ID %s (and its history), PASTE-ID.json" % (t, s))
         return 0
     if a.cmd == "check":
         bad = [n for n, v in ((TEMPLATE_FILE, t), (SETUP_FILE, s)) if committed(WS, n) != v]
         if committed_paste_ids() != paste_ids():
             bad.append(PASTE_FILE)
+        if setup_history()[-1:] != [s]:
+            bad.append(SETUP_HISTORY)
         for n in bad:
             print("%s is stale: run python scripts/markers.py write" % n)
         return 1 if bad else 0
