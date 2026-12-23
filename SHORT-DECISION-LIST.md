@@ -127,7 +127,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-22-closeout-check: every pull request is checked for its close-out, before and after the merge [PARTLY REPLACED: "the `no-state-change` label skips the rewrite and archive marks" part superseded by D-2026-12-22-closeout-label-limits]
 - D-2026-12-22-guard-init-hooks-path: making a plain folder a repo needs the owner's yes, and the commit checks cannot be switched off
 - D-2026-12-22-leftover-files-step: a commit that adds a backup copy or a handoff note is refused
-- D-2026-12-23-keeper-guard: the artifact keeper's replies always end with the artifact list, and it is reminded to log each lesson
+- D-2026-12-23-keeper-guard: the artifact keeper's replies always end with the artifact list, and it is reminded to log each lesson [PARTLY REPLACED: part superseded by D-2026-12-23-keeper-changed-only (the reply list is now only what changed)]
 - D-2026-12-23-decision-back-links: an older decision now says which later one replaced it, and a check keeps it that way
 - D-2026-12-22-closeout-label-limits: the no-change label waives the branch notes only for a pull request that changed nothing, and never after the merge [PARTLY REPLACED: part superseded by D-2026-12-23-state-fresh-no-label (the state-fresh workflow no longer skips on the label)]
 - D-2026-12-22-dead-pieces-out: three pieces that did nothing are taken out or quieted, and one old GitHub rule is left alone on purpose
@@ -160,6 +160,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-no-window-jobs: background jobs never open a terminal window on Windows
 - D-2026-12-23-tapped-card-is-answered: a tapped answer on a question card counts as the answer
 - D-2026-12-23-questions-in-scope: the owner gets questions only about the project's own repos
+- D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed, thread links are plain, and every item passes a scope test
 - D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
 

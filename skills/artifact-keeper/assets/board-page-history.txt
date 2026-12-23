@@ -1,0 +1,8 @@
+# Every version of board-page.html that shipped, oldest first; the last line is the current one.
+# A version is the first 12 characters of the file's sha256. status-board.py reads this list: a board made
+# from a listed older version is "behind" and gets remade; a version that is not listed was made by a newer
+# copy of the plugin and is left alone. Add a line whenever board-page.html changes (a test fails until you do).
+3a42e8fb724a 2026-12-23 first shipped template
+d5cb19432f4a 2026-12-23 optional parts, plain-page version
+c47a38989d12 2026-12-23 Eastern Time, phone layout, live file read
+0f06c90d08df 2026-12-23 one normal link per thread
