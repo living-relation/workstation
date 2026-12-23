@@ -58,6 +58,12 @@ One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call wi
 a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
 close_decision after it in the transcript is held once per new card ID.
 
+Project sessions (D-2026-12-22-project-session-guard): in a claude.ai project session (CLAUDE_CODE_PROJECTS_SESSION=1,
+or a hearthbot call seen in this session) plain reply text never reaches the owner, so the stop side skips the
+handoff, merge-list, end-of-turn and Mode checks there; each hearthbot reply or post is checked before it is sent.
+Such a session keeps no transcript on disk, so the open-card check goes by this guard's own record: the IDs of the
+last card it let through, cleared by a close_decision call.
+
 Copy-ready handoffs (D-2026-12-22-copy-ready-handoffs): a message whose lines ask the owner to tell, pass, paste or
 forward something to another chat, thread, project, agent or session, and that has no fenced code block holding the
 handoff, is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; stop: once). Lines in the agent's own
@@ -647,8 +653,12 @@ def open_card_check(tool: str, data: dict, payload: dict, session: str) -> str |
     new_ids = card_ids(tool, data)
     if not new_ids:
         return None
-    opened = open_card_ids(iter_entries(str(payload.get("transcript_path") or "")), new_ids)
+    entries = iter_entries(str(payload.get("transcript_path") or ""))
     state = load_state(session)
+    if entries:
+        opened = open_card_ids(entries, new_ids)
+    else:  # claude.ai project sessions keep no transcript on disk: go by the cards this guard let through
+        opened = [i for i in state.get("open_cards") or [] if i not in new_ids]
     held = set(state.get("card_wait_held") or [])
     if not opened or set(new_ids) <= held:
         return None
@@ -659,6 +669,26 @@ def open_card_check(tool: str, data: dict, payload: dict, session: str) -> str |
             f"{', '.join(new_ids)} in the reply's question list and send its card once {opened[0]} is answered or "
             "closed (close_decision when the owner answered in words). If that card was answered or never shown, "
             "send this one again: the guard holds each card for this only once.")
+
+
+def note_open_cards(tool: str, data: dict, session: str) -> None:
+    """Record the IDs of a request_decision / ask_decision card that went out, as the session's open card."""
+    ids = card_ids(tool, data) if ASYNC_CARD.search(tool) else []
+    if ids:
+        state = load_state(session)
+        state["open_cards"] = ids
+        save_state(session, state)
+
+
+def owner_reads_tools_only(session: str, uses: list[dict]) -> bool:
+    """True where plain reply text never reaches the owner: a claude.ai project session (main chat or thread), where
+    only hearthbot tool calls do. Such a session has no transcript on disk, so the environment and this guard's own
+    record of a hearthbot call count as well as the turn's tool uses."""
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        return True
+    if any(str(u.get("name") or "").startswith("mcp__hearthbot__") for u in uses):
+        return True
+    return bool(load_state(session).get("hearthbot"))
 
 
 def carded_from_transcript(entries: list[dict]) -> set[str]:
@@ -1164,9 +1194,17 @@ def run_pre(payload: dict) -> int:
     tool = str(payload.get("tool_name") or "")
     data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     is_card = bool(CARD_TOOL.search(tool))
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    if tool.startswith("mcp__hearthbot__"):
+        state = load_state(session)
+        closing = bool(CLOSE_CARD.search(tool))
+        if not state.get("hearthbot") or (closing and state.get("open_cards")):
+            state["hearthbot"] = True
+            if closing:
+                state["open_cards"] = []
+            save_state(session, state)
     if not (is_card or re.match(r"^mcp__hearthbot__(reply|post_message|this_task)$", tool)):
         return 0
-    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
     state = load_state(session)
     if is_card:
         ids = card_ids(tool, data)
@@ -1192,6 +1230,8 @@ def run_pre(payload: dict) -> int:
                   or mode_check(text, payload, session))
     if reason:
         deny(reason)
+    else:
+        note_open_cards(tool, data, session)
     return 0
 
 
@@ -1208,7 +1248,7 @@ def run_stop(payload: dict) -> int:
     held = decide(units, has_id, True, text, payload, "stop", cards_between(text, payload, session, "stop"))
     if not held:
         _, uses = split_turn(iter_entries(str(payload.get("transcript_path") or "")))
-        if not any(str(u.get("name") or "").startswith("mcp__hearthbot__") for u in uses):
+        if not owner_reads_tools_only(session, uses):
             held = relay_check(text, session, limit=1)
             if held:
                 held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
