@@ -46,6 +46,7 @@ def test_a_project_with_no_board_is_asked_to_make_one(tmp_path):
     text = start(tmp_path, project(tmp_path))
     assert "STATUS BOARD OWED" in text and "render" in text and "record --url" in text
     assert "same link" in text and "never delete" in text  # an older status page is replaced over its own link
+    assert "plain page" in text and "leave it exactly as it is" in text  # a plain page is never published over
 
 
 def test_a_folder_that_does_not_use_the_plugin_is_left_alone(tmp_path):

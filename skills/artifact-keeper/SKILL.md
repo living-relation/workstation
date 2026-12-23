@@ -79,7 +79,9 @@ artifact and file list with a verdict each; latest decisions; recent pull reques
   files, the stale meter's formula, and the helper script that builds them for projects on GitHub.
 - Every project that uses this plugin has exactly one board. A project's older status page of another kind is
   replaced by it: publish the board over that page's link as a new version, so the old one stays in its history,
-  and tell the user in one plain line what was replaced. Replace only what is clearly a status board.
+  and tell the user in one plain line what was replaced. Replace only what is clearly a status board, and only
+  a page of the same kind (one that loads saved data files). A plain page is left as it is: the board gets a
+  new link and the user is told both, because the template breaks at a plain page's link.
 - Start from the page template, `assets/board-page.html` (how to use it is in that reference); do not design a
   new page. A link to a project thread offers the desktop app first, with a web link beside it.
 - **Live data**: a page that shows project state should load its data when opened, from saved data files this

@@ -144,11 +144,13 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
     if why == "missing":
         head = ("STATUS BOARD OWED: this project uses workstation-core and has no status board on record. Make it "
                 "in this session, without asking, before the turn that finishes your own task ends.")
-        publish = ("3. Look at the project's artifacts first. If it already has a status board or status page of "
-                   "another kind, publish the new board over that same link (a new version, so the old one stays in "
-                   "its history and can be brought back) and tell the owner in one plain line what was replaced. "
-                   "Replace only something that is clearly a status board; never delete anything. No such page: "
-                   "publish a new one.")
+        publish = ("3. Look at the project's artifacts first. If it already has a status board or status page, check "
+                   "what kind of page it is. A data-board page (it loads its numbers from saved data files): publish "
+                   "the new board over that same link (a new version, so the old one stays in its history and can be "
+                   "brought back) and tell the owner in one plain line what was replaced. A plain page, or any page "
+                   "you are not sure about: leave it exactly as it is, publish the board at a new link, and tell the "
+                   "owner both links; the template would break at a plain page's link. Replace only something that "
+                   "is clearly a status board; never delete anything. No such page: publish a new one.")
     else:
         head = ("STATUS BOARD BEHIND: the board page template changed since this project's board was made "
                 f"({entry.get('url')}). Remake the page from the new template in this session, without asking.")
