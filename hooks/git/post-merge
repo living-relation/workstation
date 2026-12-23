@@ -9,6 +9,7 @@
 # D-2026-12-08-plugin-auto-update). Never blocks. Then runs the repo's own post-merge.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$HOOK_DIR/state-hook-lib.sh"
+already_ran post-merge && exit 0
 
 merged_branch() {
   subject=$(git reflog -1 --format=%gs 2>/dev/null)

@@ -190,16 +190,29 @@ chain_hook() {
     *" $hook_name "*) return 0 ;;
   esac
   WORKSTATION_HOOK_CHAINING="${WORKSTATION_HOOK_CHAINING:-} $hook_name"
-  export WORKSTATION_HOOK_CHAINING
+  WORKSTATION_HOOK_CHAINING_IN=$(pwd -P)
+  export WORKSTATION_HOOK_CHAINING WORKSTATION_HOOK_CHAINING_IN
   chain=$(chain_dir) || chain=
   if [ -n "$chain" ]; then
     run_hook_in "$chain" "$hook_name" "$@" || return $?
   fi
   tool_hooks=$(git config --get workstation.toolHooksPath 2>/dev/null)
+  # That tool holds core.hooksPath again: it called this pack and runs its own hook by itself.
+  [ "$tool_hooks" = "$(git config --get core.hooksPath 2>/dev/null)" ] && tool_hooks=
   if [ -n "$tool_hooks" ] && [ "$tool_hooks" != "$chain" ]; then
     run_hook_in "$tool_hooks" "$hook_name" "$@" || return $?
   fi
   return 0
+}
+
+# True when a hook this pack chained to has called the pack again for the same hook in the same repo (Cursor's
+# dispatcher does, for every hook): the pack's own steps ran already, so they are not repeated. A git command
+# that a chained hook runs in another repo is still checked.
+already_ran() {
+  case " ${WORKSTATION_HOOK_CHAINING:-} " in
+    *" $1 "*) [ "${WORKSTATION_HOOK_CHAINING_IN:-}" = "$(pwd -P)" ] ;;
+    *) return 1 ;;
+  esac
 }
 
 # The gitleaks binary for the secret scan, in this order: $WORKSTATION_GITLEAKS (a path; used by the

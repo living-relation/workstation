@@ -345,10 +345,13 @@ Cursor's hook dispatcher. Any other value (husky, another tool) is left alone. W
 pack: `workstation.chainHooksPath` gets the repo's `.githooks` (D-2026-12-08-keep-hooks-path) or the folder Cursor had
 replaced, `workstation.toolHooksPath` gets Cursor's dispatcher.
 
-**Cursor's take-over:** a Cursor worker session ("My Machines") points `core.hooksPath` at `~/.cursor/agent-hooks/<id>`,
-which only has `commit-msg` and `prepare-commit-msg`, and leaves it there afterwards. Cursor has no setting for it
-(Cursor staff, forum.cursor.com topic 178986, 2026-11-23), so it is repaired, not prevented. Commits made between the
-take-over and the next session start on that PC are not checked by the pack; the repo's CI checks still are. Commits from
+**Cursor's take-over:** a Cursor worker session ("My Machines") points `core.hooksPath` at `~/.cursor/agent-hooks/<id>`
+and leaves it there afterwards. Older versions put only `commit-msg` and `prepare-commit-msg` in it, so until the next
+session start on that PC no other check runs (the repo's CI checks still do). Newer ones (seen 2026-12-23) have every hook
+and call the folder they replaced, so the pack still runs, once. Cursor staff said there is no way to turn it off
+(forum.cursor.com topic 178986, 2026-11-23); the README in Cursor's folder since names `git config cursor.agentHooks
+false` (not tried here). It would also drop Cursor's co-author hook, which the owner keeps, so the take-over is repaired,
+not prevented. Commits from
 Cursor's Source Control panel skipped every git hook from 3.15.6 until the fix announced for 3.22 (topic 167914): use the terminal
 on an older version.
 

@@ -31,6 +31,7 @@ from `workstation.chainHooksPath` when set, else from `<git-common-dir>/hooks` (
 so an existing setup there, such as the pre-commit framework, keeps running). An executable chained
 hook runs directly with its own shebang; any other runs with `sh`. After that it runs the hook of the same name from
 `workstation.toolHooksPath`, when set: another tool's folder that had taken `core.hooksPath` over (Cursor's dispatcher).
+When such a tool calls the pack back, the pack does not repeat its own steps for that commit.
 A hook that reads its input (`pre-push`) should be in only one of the two folders: the first one reads it all.
 
 ## Secret scan (gitleaks)

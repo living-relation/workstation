@@ -24,8 +24,7 @@ never ran there. The hook does, every session:
        - empty, or another or gone copy of this plugin's pack: set to the pack;
        - in a repo that uses the state template also: the repo's own .githooks or .git/hooks, a .../hooks/git folder
          that is not there (a moved clone, or Cursor's broken join <repo>/C:/.../hooks/git), and Cursor's hook
-         dispatcher (~/.cursor/agent-hooks/<id>, which a Cursor worker session leaves behind and Cursor has no
-         setting for): set to the pack;
+         dispatcher (~/.cursor/agent-hooks/<id>, which a Cursor worker session leaves behind): set to the pack;
        - anything else (husky, another tool): left alone.
      Nothing that ran before is dropped: workstation.chainHooksPath gets the repo's .githooks, or the folder Cursor's
      dispatcher had saved as the original, and workstation.toolHooksPath gets the dispatcher; the pack runs both.

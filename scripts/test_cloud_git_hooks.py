@@ -179,8 +179,9 @@ class CloudGitHooksTests(unittest.TestCase):
         self.assertEqual(len([h for h in cursor["sessionStart"] if "cloud-git-hooks.py" in h["command"]]), 1)
 
 
-# What Cursor leaves in a clone (forum.cursor.com 178986 and 155256): one script linked under two hook names, which
-# first runs the hook of the same name from the folder it replaced, then adds the co-author line.
+# What Cursor leaves in a clone (forum.cursor.com 178986 and 155256): one script linked under two hook names (newer
+# versions: under every hook name), which first runs the hook of the same name from the folder it replaced, then adds
+# the co-author line.
 DISPATCHER = """#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
 name=$(basename "$0")
@@ -222,12 +223,12 @@ class PcTests(CloudGitHooksTests):
     def get(self, repo, key):
         return git(repo, "config", "--get", key, check=False).stdout.strip()
 
-    def cursor_takes_over(self, repo):
+    def cursor_takes_over(self, repo, names=("commit-msg", "prepare-commit-msg")):
         folder = self.home / ".cursor" / "agent-hooks" / "QzpcYWJj"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / ".cursor-original-hooks-path").write_text(self.get(repo, "core.hooksPath") or
                                                             str(repo / ".git" / "hooks"))
-        for name in ("commit-msg", "prepare-commit-msg"):
+        for name in names:
             (folder / name).write_text(DISPATCHER, newline="\n")
             (folder / name).chmod(0o755)
         git(repo, "config", "core.hooksPath", folder.as_posix())
@@ -372,6 +373,46 @@ class PcTests(CloudGitHooksTests):
         git(repo, "commit", "-q", "-m", "fine")
         self.assertTrue((repo / "own-ran").exists())
         self.assertEqual(git(repo, "log", "-1", "--format=%B").stdout.count("Co-authored-by: Cursor"), 1)
+
+    def test_newer_cursor_folder_does_not_run_the_checks_twice(self):
+        """Seen on the owner's PC, 2026-12-23: Cursor's folder now has every hook name, so its pre-commit calls the
+        pack back. The checks run once, before the repair and after it."""
+        repo = self.make_repo("a")
+        (repo / ".githooks").mkdir()
+        (repo / ".githooks" / "pre-commit").write_text("#!/bin/sh\necho own >> own-ran\n", newline="\n")
+        (repo / ".githooks" / "pre-commit").chmod(0o755)
+        cgh.run(repo)
+        every = ("pre-commit", "commit-msg", "prepare-commit-msg", "post-checkout")
+        self.cursor_takes_over(repo, names=every)
+        os.environ["WORKSTATION_GITLEAKS"] = str(self.tmp / "none")  # the scan then says it was skipped, once per run
+        for step in ("Cursor holds the path", "repaired", "Cursor took it again"):
+            if step == "Cursor took it again":
+                self.cursor_takes_over(repo, names=every)
+            (repo / "own-ran").unlink(missing_ok=True)
+            (repo / "a.txt").write_text(step)
+            git(repo, "add", "a.txt")
+            p = git(repo, "commit", "-q", "-m", step)
+            self.assertEqual(p.stderr.count("gitleaks is not installed"), 1, step)
+            self.assertEqual((repo / "own-ran").read_text().split(), ["own"], step)
+            self.assertEqual(git(repo, "log", "-1", "--format=%B").stdout.count("Co-authored-by: Cursor"), 1, step)
+            cgh.run(repo)
+        self.assertEqual(Path(hooks_path(repo)).resolve(), PACK)
+
+    def test_a_commit_in_another_repo_from_a_chained_hook_is_still_checked(self):
+        a, b = self.make_repo("a"), self.make_repo("b")
+        cgh.run(self.projects)
+        (b / "x.bak").write_text("x")
+        git(b, "add", "x.bak")
+        (a / ".git" / "hooks").mkdir(exist_ok=True)
+        inner = a / ".git" / "hooks" / "pre-commit"
+        inner.write_text(f"#!/bin/sh\nunset GIT_DIR GIT_INDEX_FILE GIT_PREFIX GIT_WORK_TREE\n"
+                         f"cd '{b.as_posix()}' && git commit -q -m inner\n", newline="\n")
+        inner.chmod(0o755)
+        (a / "a.txt").write_text("x")
+        git(a, "add", "a.txt")
+        p = git(a, "commit", "-q", "-m", "outer", check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("x.bak is a backup copy", p.stderr)
 
     def test_worktree_with_its_own_setting(self):
         repo = self.make_repo("a")
