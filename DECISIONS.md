@@ -1242,6 +1242,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a repo needs such a file often enough that `.guard-allow` grows, or leftovers still reach a PR from a session without the hook pack.
 
 ## D-2026-12-23-keeper-guard: the artifact keeper's replies always end with the artifact list, and it is reminded to log each lesson
+- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-23-keeper-changed-only (the reply list is now only what changed)
 - **Context:** The artifact-keeper skill (D-2026-12-22-artifact-keeper) says every reply ends with the project's artifact list and every correction goes back into the skill in the same pass. The owner asked for hooks so the keeper keeps updating itself ("build hooks and rules for yourself so that you constantly update yourself as the template so it's a self-development loop"). Both habits were only words, and the list missed a page another thread had made.
 - **Decision:** `hooks/keeper-guard.py` marks a session as a keeper when the Skill tool is called for artifact-keeper or its slash command is typed, and touches no other session. In a keeper session a reply with no artifact list at its end is held once (sent again unchanged, it goes through), and each wake adds one line asking for the lesson to be logged in the same pass. The skill now says to build the list from a live lookup, and its board helper reads decisions from each repo's log.
 - **Why not hold replies until a lesson is logged:** a hook cannot tell whether a message held a lesson, and a hold must never leave the user with silence.
@@ -1595,3 +1596,13 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `state-fresh.yml` has no label condition any more, and the script, the gate docs and the workflow say the same. A code PR always needs the trunk `STATE.md` rewritten.
 - **Supersedes:** part of D-2026-12-12-state-fresh-gate and D-2026-12-22-closeout-label-limits (both kept the skip).
 - **Reopen if:** a repo needs code PRs that record nothing (then give it a narrower code rule in `.state-check-paths`).
+
+## D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed
+- **Status:** accepted, 2026-12-23 (the owner, card J2: "b) Only changes, everywhere")
+- **Context:** On 2026-12-22 the owner asked the keeper thread of one project for the full artifact list at the end of every reply. The skill and its guard hook carried that to every project. In another project the owner found a keeper reply too long and could not see what he had to do. His rule of 2026-12-23 is that a reply holds only the result and what he must act on.
+- **Decision:**
+  - A keeper's reply names only the artifacts that changed in that pass (made, updated, replaced, deleted, newly ageing), after the result and what the owner must do. Nothing changed: no list. This holds in every project, the first keeper thread too.
+  - The full list lives on the status board's artifact section, kept right from a live lookup on every pass. It is shown in a reply only when the owner asks.
+  - The keeper guard no longer holds a reply with no list. It holds once a reply that ends with more than 3 listed artifacts; sent again unchanged it goes through.
+- **Supersedes:** the owner's 2026-12-22 request for the full list in every reply, and the list half of D-2026-12-23-keeper-guard.
+- **Reopen if:** the owner misses the full list in replies.

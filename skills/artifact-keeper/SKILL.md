@@ -118,31 +118,29 @@ for again and again, a decision made from scattered notes. Say what it replaces.
 - Artifacts are copies the owner may delete at any time (D-2026-12-23-repo-not-artifacts): every open question, decision and checklist shown on a board also lives in its repo (`BACKLOG.md`, DECISIONS, STATE), and the board is built from there, never the other way round.
 - State as fact only what this pass checked. Mark anything else "not confirmed".
 
-## The artifact list at the end of every reply (the owner's rule, 2026-12-22)
+## Artifacts in a reply: only what changed (the owner's rule, 2026-12-23)
 
-Every reply ends with a running list of the project's artifacts, as very short bullets:
+A reply holds the result and what the owner must do, in that order. After those, name only the artifacts that
+changed in this pass: made, updated, replaced, deleted, or newly ageing. One very short bullet each: the title
+as a link, a few words on what changed, and a flag only when it is ageing. Nothing changed: no list at all.
 
-- the title, as a link that opens the artifact;
-- a few words on what it is for;
-- the date it was made;
-- a flag, shown **only** when the item is ageing or stale: its content is behind its source, or nothing has
-  refreshed it for 7 days. No flag means current. Say in three or four words why it is flagged.
+The full list lives on the status board (its artifact section: title, what it is for, date made, a flag only
+when ageing or stale). Show the full list in a reply only when the owner asks for it.
 
-Build the list from a live lookup in every reply, never from memory or from the last reply: other threads make
-pages too, and theirs belong in the list the moment they exist. Use two sources and compare them:
+Keep the board's list right from a live lookup on every pass, never from memory: other threads make pages too.
+Use two sources and compare them:
 
 - the project's artifact listing tool. It can miss pages, name a page that was deleted, or (an account-wide
   list) show other projects' pages;
 - the saved page links in the project's shared files (one small link file per page, where the surface keeps them).
 
 Open any entry that is in only one of the two, or that you did not expect, before you show or drop it. Add each
-new page to the board's artifact rows in the same pass. An item leaves the list in the reply that reports its
-removal.
+new page to the board's artifact rows in the same pass.
 
 ## Keep this skill learning (the owner's rule, 2026-12-22)
 
 A hook backs this up in Claude Code and claude.ai threads (keeper guard): once this skill is called it holds a
-reply that has no artifact list, once, and reminds you on every wake to log the lesson.
+reply that ends with a full artifact list (more than 3), once, and reminds you on every wake to log the lesson.
 
 This skill is its own template: what a run learns goes back into it.
 

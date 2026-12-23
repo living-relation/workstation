@@ -1,4 +1,4 @@
-"""keeper-guard: an artifact keeper's replies end with the artifact list, and each wake reminds it to log lessons
+"""keeper-guard: an artifact keeper's replies name only the artifacts that changed, and each wake reminds it to log lessons
 (D-2026-12-23-keeper-guard)."""
 from __future__ import annotations
 
@@ -47,35 +47,40 @@ def test_other_sessions_are_never_touched(tmp_path):
     assert post(NO_LIST, tmp_path) is None
 
 
-def test_reply_without_the_list_is_held_once_then_goes_through(tmp_path):
-    become_keeper(tmp_path)
-    assert denied(post(NO_LIST, tmp_path))
-    assert post(NO_LIST, tmp_path) is None            # sent again unchanged
-    assert denied(post(NO_LIST, tmp_path))            # the next reply is checked afresh
+FULL_LIST = ("Done.\n\n**Artifacts**\n" + "\n".join(f"- [Page {n}](https://claude.ai/artifact/p{n}): made 2026-12-2{n}"
+                                                    for n in range(1, 6)) + "\n\nMode: short-lived")
 
 
-def test_reply_with_the_list_passes_and_resets(tmp_path):
+def test_reply_with_the_full_list_is_held_once_then_goes_through(tmp_path):
     become_keeper(tmp_path)
+    out = post(FULL_LIST, tmp_path)
+    assert denied(out) and "only the artifacts that changed" in out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert post(FULL_LIST, tmp_path) is None          # sent again unchanged (the owner asked for the full list)
+    assert denied(post(FULL_LIST, tmp_path))          # the next reply is checked afresh
+
+
+def test_reply_with_no_list_or_only_the_changed_ones_passes(tmp_path):
+    become_keeper(tmp_path)
+    assert post(NO_LIST, tmp_path) is None
     assert post(WITH_LIST, tmp_path) is None
-    assert post("All clear.\n\nNo artifacts in this project yet.", tmp_path) is None
-    assert denied(post("I looked at the artifacts today.\nNothing changed.", tmp_path))  # a mention is not a list
+    assert post("I looked at the artifacts today.\nNothing changed.", tmp_path) is None
 
 
 def test_keeper_mark_is_per_session(tmp_path):
     become_keeper(tmp_path, "s1")
-    assert post(NO_LIST, tmp_path, session="s2") is None
+    assert post(FULL_LIST, tmp_path, session="s2") is None
 
 
 def test_slash_command_marks_the_session_and_each_wake_reminds(tmp_path):
     out = run("prompt", {"session_id": "s3", "prompt": "/workstation-core:artifact-keeper"}, tmp_path)
     assert "lesson" in out["hookSpecificOutput"]["additionalContext"]
     assert run("prompt", {"session_id": "s3", "prompt": "the list is too long"}, tmp_path) is not None
-    assert denied(post(NO_LIST, tmp_path, session="s3"))
+    assert denied(post(FULL_LIST, tmp_path, session="s3"))
 
 
 def test_off_switch_and_bad_input_fail_open(tmp_path):
     become_keeper(tmp_path)
-    assert post(NO_LIST, tmp_path, WORKSTATION_KEEPER_GUARD="off") is None
+    assert post(FULL_LIST, tmp_path, WORKSTATION_KEEPER_GUARD="off") is None
     tmp = tmp_path / "tmp"
     proc = subprocess.run([sys.executable, str(GUARD), "pre"], input="not json", capture_output=True, text=True,
                           env=dict(os.environ, TMPDIR=str(tmp)), timeout=30)

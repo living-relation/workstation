@@ -344,12 +344,12 @@ Claude Code only.
 
 ## Keeper guard (`keeper-guard.py`, `run-py.sh`)
 
-D-2026-12-23-keeper-guard. Holds an artifact keeper (the manual-only `artifact-keeper` skill) to two habits a hook
+D-2026-12-23-keeper-guard, D-2026-12-23-keeper-changed-only. Holds an artifact keeper (the manual-only `artifact-keeper` skill) to two habits a hook
 can see. A session is marked as a keeper by a Skill call for artifact-keeper or its slash command; every other
 session exits at once.
-- **pre** (PreToolUse `Skill` and `mcp__hearthbot__post_message|reply`): a reply with no artifact list at its end
-  (a line naming artifacts with a linked line under it, or "no artifacts") is held once; sent again unchanged it
-  goes through.
+- **pre** (PreToolUse `Skill` and `mcp__hearthbot__post_message|reply`): a reply that ends with a full artifact list
+  (a line naming artifacts with more than 3 linked lines under it) is held once; sent again unchanged it goes
+  through. A keeper's reply names only the artifacts that changed (D-2026-12-23-keeper-changed-only).
 - **prompt** (UserPromptSubmit): one line on each wake: log a lesson from this message into the skill in the same
   pass, and load the skill again if a compaction dropped it.
 
