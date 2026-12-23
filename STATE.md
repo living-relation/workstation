@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 95b76b9
-Updated: 2026-12-23 -- Claude (repo cleanup, PR 237: replaced decisions back-linked + check, short start guide, stale docs, backlog upkeep)
+Last_Verified_SHA: 57554e4
+Updated: 2026-12-22 -- Claude (close-out label loophole closed: the label only waives a PR that changed nothing)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard, D-2026-12-22-leftover-files-step)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-closeout-label-limits, D-2026-12-23-decision-back-links)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (repo cleanup, PR 237: replaced decisions back-lin
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard, D-2026-12-22-leftover-files-step
+- Latest_ADR: D-2026-12-22-closeout-label-limits, D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
