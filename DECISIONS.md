@@ -1495,7 +1495,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** an automatic re-run breaks a PC, or the owner wants to be asked again.
 
 ## D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened
-- **Status:** accepted, 2026-12-23
+- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-23-test-browser-chrome
 - **Source:** the owner, 2026-12-23: "any session performing tests of any kind on the desktop or in a browser MUST close it's windows, tabs, and terminals when finished, if they aren't still needed", with a screenshot of a taskbar full of globe icons.
 - **Context (looked at on that PC, nothing closed):** 18 app windows of one local drawing editor, 2 of them already showing only `127.0.0.1`. Each was opened with `msedge --app=http://127.0.0.1:<port>`. All belong to the one Edge process the owner browses with, because a running browser takes over a new window. The test servers were gone. So stopping the server does not close the window, ending the process that started it does nothing, and ending Edge would close the owner's own pages. The windows carry no trace of which session opened them.
 - **Decision:** `hooks/window-cleanup.py`, on in Claude Code and Cursor. A window is closed only on proof: its process carries the session's mark (`CLAUDE_CODE_SESSION_ID`, inherited by every child), or its page comes from a local address served by a process with that mark. Only that window is closed, never a shared program. The turn is held once with the list; a window the owner still needs is kept with a reason; unanswered, the proven ones are closed. Unproven ones are listed and need `--sure`. A dead session's leftovers go at the next session start.
@@ -1505,3 +1505,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** closing by title or program name (the owner uses the same editor and browser); closing every local page with no server behind it (it may hold the owner's unsaved work); a scheduled sweep (cannot tell whose a window is); a written rule alone.
 - **Supersedes:** none.
 - **Reopen if:** Cursor gives its commands a session mark, or browsers stop giving a page's address to accessibility tools.
+
+## D-2026-12-23-test-browser-chrome: tests use Chrome, never Edge, and one window for every try
+- **Status:** accepted, 2026-12-23
+- **Source:** the owner, 2026-12-23, in another of his projects, passed on by its main chat: "Never use Edge. Use chrome. That's what everyone else uses too." He also objected that every test try opens a new window.
+- **Context:** the clean-up helper itself started Edge first and Chrome only when Edge was missing, always with a new window, and its handoff text named Edge.
+- **Decision:** the helper opens pages in Chrome only, with a throwaway profile. One profile per run, so the first page opens the window and later pages are tabs in it; `open <address> --run <name>` adds one, and `run <name> --again` is the next try and keeps the window. `--hidden` loads pages headless. Chrome missing: it says so, opens nothing and never falls back. A command that starts Edge is refused, headless too, unless the owner asked for a test in Edge (`# owner asked for edge`, `run --edge`).
+- **Clean-up still knows Edge:** a program can open the default browser or Edge by itself. Such a window is closed as before, and the agent is told to change how that program opens its page.
+- **A name in use is refused without `--again`,** so one session never takes over another's run by accident.
+- **Not covered:** a program that opens its own app window on every start still opens a new one each try; start it without its window and use `open`.
+- **Tests:** `scripts/test_window_cleanup.py`; on Windows CI the close tests run with real Chrome and real Edge, and three tries stay in one Chrome window.
+- **Rejected:** Edge as a fallback (the owner does not want it at all); reloading one tab through Chrome's debug port (more to break, and tabs close with the window).
+- **Supersedes:** in D-2026-12-23-window-cleanup, only which browser the helper starts.
+- **Reopen if:** the owner wants another test browser, or a PC cannot have Chrome.
