@@ -27,5 +27,11 @@
     "typecheck": null,
     "ui": null
   },
-  "template_id": "9ea6abc3763f"
+  "template_id": "9ea6abc3763f",
+  "status_boards": [
+    {
+      "url": "https://claude.ai/artifact/CcJxrJA4m7oVQAxjTTCSMy",
+      "made": "2026-12-23"
+    }
+  ]
 }
