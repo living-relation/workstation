@@ -9,14 +9,17 @@ Plugin copies update by themselves while a chat is open (claude.ai sync swaps th
 refreshes, the command-line copy updates in the background). Nothing told the owner. This hook reads the version
 of the copy it runs from and compares it with the last version this session saw:
   - first run in a session: only records the version, says nothing;
+  - changed between the session's start and its first prompt (the plugins sync while it starts): records it, says
+    nothing, because a new session has nothing to be told (D-2026-12-23-short-update-line);
   - unchanged version: says nothing;
   - changed version: tells the agent to end its next reply with one plain line, once per change:
-        "WS updated from <old> to <new>: <one-line summary>"
-    and records the new version.
-Version label, first found: the claude.ai synced copy's counter (manifest.json beside the copy, e.g. 0106), the
-Cursor copy's .source-commit, the command-line copy's install commit (installed_plugins.json), a clone's git HEAD,
-else the TEMPLATE-ID. A change is any change of that label or of plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md
-or CHANGELOG.md. The summary names the decision or changelog entries that are new since the old version.
+        "WS updated: <what changed>"
+    and records the new version. The line never shows a version, an ID or a commit.
+Version label (kept in the record only, to notice a change), first found: the claude.ai synced copy's counter
+(manifest.json beside the copy, e.g. 0106), the Cursor copy's .source-commit, the command-line copy's install commit
+(installed_plugins.json), a clone's git HEAD, else the TEMPLATE-ID (the Claude desktop app's own copy). A change is any change of that label or of plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md
+or CHANGELOG.md. The line names the newest decision or changelog entry since the old version, cut to
+70 characters, plus "(+N more)".
 
 Storage: one small file per session under the Claude config folder (CLAUDE_CONFIG_DIR, else ~/.claude):
 plugin-update-seen/<session id>.workstation-core.json. Never in a repo. Files older than 14 days are removed.
@@ -39,7 +42,8 @@ NAME = "workstation-core"
 ID_FILES = ("TEMPLATE-ID", "SETUP-ID")
 NOTE_FILES = ("DECISIONS.md", "CHANGELOG.md")
 KEEP_DAYS = 14
-MAX_TITLE = 90
+MAX_TITLE = 70
+MIN_CUT = 25
 
 D_HEAD = re.compile(r"^##\s+(D-\d{4}-\d{2}-\d{2}-[\w-]+)\s*:\s*(.+?)\s*$")
 DATED = re.compile(r"^-\s+(\d{4}-\d{2}-\d{2})\s*:\s*(.+?)\s*$")
@@ -158,9 +162,20 @@ def fingerprint(root: Path, label: str) -> str:
     return h.hexdigest()[:16]
 
 
+def _clean(text: str) -> str:
+    return re.sub(r"[`*_]", "", text).strip().rstrip(".")
+
+
 def _clip(text: str) -> str:
-    text = re.sub(r"[`*_]", "", text).strip().rstrip(".")
-    return text if len(text) <= MAX_TITLE else text[: MAX_TITLE - 3].rstrip() + "..."
+    """At most MAX_TITLE characters: cut at the last comma, colon, semicolon or bracket that leaves a readable part,
+    else at a word with "..."."""
+    if len(text) <= MAX_TITLE:
+        return text
+    head = text[: MAX_TITLE - 2]
+    cut = max(head.rfind(mark) for mark in (", ", "; ", ": ", " ("))
+    if cut >= MIN_CUT:
+        return text[:cut]
+    return head.rsplit(" ", 1)[0].rstrip(" ,;:(") + "..."
 
 
 def entries(root: Path) -> list[tuple[str, str]]:
@@ -169,17 +184,17 @@ def entries(root: Path) -> list[tuple[str, str]]:
     for line in _read(root / "CHANGELOG.md").splitlines():  # newest at the top
         m = LOG_HEAD.match(line)
         if m:
-            out.append((f"log:{m.group(1)}:{m.group(2)[:60]}", _clip(m.group(2))))
+            out.append((f"log:{m.group(1)}:{m.group(2)[:60]}", _clean(m.group(2))))
     dec: list[tuple[str, str]] = []
     for line in _read(root / "DECISIONS.md").splitlines():  # newest at the bottom
         m = D_HEAD.match(line)
         if m:
-            dec.append((m.group(1), _clip(m.group(2))))
+            dec.append((m.group(1), _clean(m.group(2))))
             continue
         m = DATED.match(line)
         if m:
             title = re.split(r"\s\(|\.\s", m.group(2), maxsplit=1)[0]
-            dec.append((f"dec:{m.group(1)}:{m.group(2)[:60]}", _clip(title)))
+            dec.append((f"dec:{m.group(1)}:{m.group(2)[:60]}", _clean(title)))
     out.extend(reversed(dec))
     return out
 
@@ -194,7 +209,7 @@ def summary(old_keys: list[str], now: list[tuple[str, str]]) -> str:
     seen = set(old_keys)
     new = [(k, t) for k, t in now if k not in seen]
     if not new:
-        return "no new decision or changelog entry (small fixes; see the plugin repo's history)"
+        return "small fixes"
     logs = [t for k, t in new if k.startswith("log:")]
     titles: list[str] = []
     for title in logs or [t for _, t in new]:
@@ -202,17 +217,18 @@ def summary(old_keys: list[str], now: list[tuple[str, str]]) -> str:
         if not n or any(n.startswith(_norm(k)) or _norm(k).startswith(n) for k in titles):
             continue
         titles.append(title)
-    text = titles[0]
+    text = _clip(titles[0])
     if len(titles) > 1:
         text += f" (+{len(titles) - 1} more)"
     return text
 
 
-def announced(transcript: str, line_start: str) -> bool:
-    """True when an assistant message in the transcript tail already carries line_start, or when there is no
+def announced(transcript: str, line: str) -> bool:
+    """True when an assistant message in the transcript tail already carries line, or when there is no
     transcript to read (then nothing is merged)."""
     if not transcript:
         return True
+    needle = json.dumps(line, ensure_ascii=False)[1:-1]
     try:
         with open(transcript, "rb") as handle:
             size = handle.seek(0, os.SEEK_END)
@@ -226,7 +242,7 @@ def announced(transcript: str, line_start: str) -> bool:
         except ValueError:
             continue
         if isinstance(entry, dict) and (entry.get("type") == "assistant" or entry.get("role") == "assistant"):
-            if line_start in json.dumps(entry.get("message") or entry.get("content") or "", ensure_ascii=False):
+            if needle in json.dumps(entry.get("message") or entry.get("content") or "", ensure_ascii=False):
                 return True
     return False
 
@@ -269,35 +285,38 @@ def check(payload: dict, root: Path) -> str | None:
         old = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         old = None
-    record = {"label": label, "fingerprint": fp, "entries": [k for k, _ in now], "updated": int(time.time())}
+    # Records made before D-2026-12-23-short-update-line have no "prompted": those sessions were already in use.
+    new_session = not cursor and bool(old) and old.get("prompted", True) is False
+    prompted = bool(old and not new_session) or str(payload.get("hook_event_name") or "") != "SessionStart"
+    record = {"label": label, "fingerprint": fp, "entries": [k for k, _ in now], "prompted": prompted,
+              "updated": int(time.time())}
     if old and old.get("fingerprint") == fp:
+        if new_session and prompted:
+            path.write_text(json.dumps(dict(old, prompted=True)), encoding="utf-8")
         return None
     folder.mkdir(parents=True, exist_ok=True)
-    if not old:
+    if not old or new_session:
         path.write_text(json.dumps(record), encoding="utf-8")
         prune(folder)
         return None
-    before, after = str(old.get("label") or "unknown"), label
-    if before == after:
-        before, after = f"{before} ({str(old.get('fingerprint') or '')[:7]})", f"{after} ({fp[:7]})"
     base_entries = old.get("entries") or []
     pending = old.get("pending") if isinstance(old.get("pending"), dict) else None
     merged = False
-    # An earlier line not yet sent to the owner: one line per plugin, from the oldest unsent version to the newest
-    # (D-2026-12-22-plain-update-line).
-    if pending and not announced(str(payload.get("transcript_path") or ""), str(pending.get("line_start") or "")):
-        before = str(pending.get("from") or before)
-        base_entries = pending.get("entries") or base_entries
-        merged = True
-    line_start = f"{SHORT} updated from {before} to {after}:"
-    record["pending"] = {"from": before, "entries": base_entries, "line_start": line_start}
+    # An earlier line not yet sent to the owner: one line per plugin, covering everything since the oldest unsent
+    # version (D-2026-12-22-plain-update-line). "line_start" is the older record's name for it.
+    if pending:
+        sent = str(pending.get("line") or pending.get("line_start") or "")
+        if not announced(str(payload.get("transcript_path") or ""), sent):
+            base_entries = pending.get("entries") or base_entries
+            merged = True
+    line = f"{SHORT} updated: {summary(base_entries, now)}"
+    record["pending"] = {"entries": base_entries, "line": line}
     path.write_text(json.dumps(record), encoding="utf-8")
     prune(folder)
-    line = f"{line_start} {summary(base_entries, now)}"
     note = (" It replaces the earlier WS updated line you have not sent yet: send only this one." if merged else "")
     return (f"Plugin update ({NAME}, D-2026-12-19-announce-plugin-updates): this plugin changed since this "
             f"{'Cursor chat last started' if cursor else 'session last checked'}. End your next reply to the owner "
-            f"with this one plain line, once:\n{line}{note}")
+            f"with this one plain line, once, exactly as written (add no version, ID or commit):\n{line}{note}")
 
 
 def main() -> int:
