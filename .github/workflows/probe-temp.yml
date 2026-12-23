@@ -1,0 +1,16 @@
+name: probe-temp
+on:
+  push:
+    branches: [living-relation/project-thread-t8j74q]
+permissions: {}
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: python .probe/probe.py
