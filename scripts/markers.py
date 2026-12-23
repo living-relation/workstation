@@ -17,7 +17,8 @@ The ids live in committed files at the plugin root (`TEMPLATE-ID`, `SETUP-ID`, `
 is stale, so a change to a template or setup file cannot merge without its new id. Line endings are ignored.
 
     python scripts/markers.py show                  print both computed ids
-    python scripts/markers.py write                 rewrite the committed id files
+    python scripts/markers.py write                 rewrite the committed id files, and the template_id in this
+                                                    repo's own repo-profile.json
     python scripts/markers.py check                 exit 1 when a committed file is stale
     python scripts/markers.py stamp-repo --repo D   record TEMPLATE-ID as `template_id` in D's repo-profile.json
     python scripts/markers.py defer-repo --repo D   save the owner's "not until the next version" answer for this
@@ -235,7 +236,8 @@ def main(argv=None) -> int:
         past = [i for i in setup_history() if i != s] + [s]
         (WS / SETUP_HISTORY).write_text("\n".join(past) + "\n", encoding="utf-8")
         (WS / PASTE_FILE).write_text(paste_ids_text(), encoding="utf-8")
-        print("wrote TEMPLATE-ID %s, SETUP-ID %s (and its history), PASTE-ID.json" % (t, s))
+        stamp_repo(WS)  # this repo keeps copies of its own templates, so its stamp moves with them
+        print("wrote TEMPLATE-ID %s, SETUP-ID %s (and its history), PASTE-ID.json and this repo's own stamp" % (t, s))
         return 0
     if a.cmd == "check":
         bad = [n for n, v in ((TEMPLATE_FILE, t), (SETUP_FILE, s)) if committed(WS, n) != v]
@@ -243,6 +245,8 @@ def main(argv=None) -> int:
             bad.append(PASTE_FILE)
         if setup_history()[-1:] != [s]:
             bad.append(SETUP_HISTORY)
+        if repo_status(WS)[2] != t:
+            bad.append("repo-profile.json (template_id)")
         for n in bad:
             print("%s is stale: run python scripts/markers.py write" % n)
         return 1 if bad else 0

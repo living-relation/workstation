@@ -38,6 +38,13 @@ class CommittedIds(unittest.TestCase):
         self.assertEqual(markers.committed(ROOT, "SETUP-ID"), markers.setup_id(),
                          "a setup file changed: run python scripts/markers.py write")
 
+    def test_this_repo_is_not_behind_its_own_templates(self):
+        """2026-12-23: this repo read "behind" for days, because nothing moved its own stamp with the templates."""
+        self.assertEqual(markers.repo_status(ROOT)[0], "SAME", "run python scripts/markers.py write")
+        r = subprocess.run([sys.executable, str(ROOT / "skills" / "git-checker" / "template_drift.py"), str(ROOT),
+                            "--strict"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, "this repo's own copies differ from the templates:\n" + r.stdout)
+
     def test_setup_history_ends_with_the_current_id(self):
         history = markers.setup_history()
         self.assertEqual(history[-1], markers.setup_id(), "run python scripts/markers.py write")
