@@ -180,21 +180,31 @@ def state_text(payload):
     if not tools:
         return None
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    # The live branch mode first (D-2026-12-22-live-branch-mode): it fetches the trunk (at most every 10 minutes),
+    # and covers a folder that holds several set-up clones.
+    mode_text = None
+    try:
+        modes = subprocess.run(
+            [sys.executable, str(tools / "state_paths.py"), "--modes", "--fetch", "--repo", str(cwd), "--json"],
+            capture_output=True, text=True, encoding="utf-8", env=env, timeout=30,
+        )
+        mode_text = json.loads(modes.stdout).get("text") or None if modes.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        mode_text = None
     try:
         result = subprocess.run(
             [sys.executable, str(tools / "state_paths.py"), "--repo", str(cwd), "--json"],
             capture_output=True, text=True, encoding="utf-8", env=env, timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
-        return None
-    if not result.stdout.strip():
-        return None
+        return ("state-inject: " + mode_text) if mode_text else None
     try:
-        info = json.loads(result.stdout)  # printed even with exit 1 (no git): a no-git folder keeps its mode line
+        info = json.loads(result.stdout) if result.stdout.strip() else {}  # printed even with exit 1 (no git)
     except ValueError:
-        return None
-    mode_line = info.get("mode_line") if (info.get("state_ready") or info.get("has_profile")) else None
+        info = {}
+    mode_line = (mode_text or info.get("mode_line")) if (info.get("state_ready") or info.get("has_profile")) else None
     if not info.get("project") or not info.get("state_dir") or not info.get("state_ready"):
+        mode_line = mode_line or mode_text
         return ("state-inject: " + mode_line) if mode_line else None
     target = Path(str(info.get("state_file") or ""))
     note = None

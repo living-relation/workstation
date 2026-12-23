@@ -28,7 +28,8 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
 - Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it
   on my PC through Remote Desktop Commander.
 - More than two merged branches still open: delete them, only those my own accounts opened, never an integration branch.
-- In a repo set up with workstation-core, end every reply with `Mode: <branch mode>` (repo-profile.json), or `Mode: not set`. One mode per repo; only I change it.
+- In a repo set up with workstation-core, end every reply with `Mode: <branch mode>` (the trunk's repo-profile.json, not an older branch copy), or `Mode: not set`. One mode per repo; only I change it.
+- If I need to tell another chat, project or agent something, put the whole handoff in one code block in that reply, ready to copy. Never just "tell the X chat to do Y".
 - Tell me what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. PR links are fine.
 - If a workstation-core skill, hook or script is broken, do not edit the plugin. End your reply with a "Plugin problem: workstation-core" block for the HB and WS Plugins project.
 PREFS

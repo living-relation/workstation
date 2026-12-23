@@ -382,6 +382,17 @@ def test_python_fallback_state_inject_prints_the_state_file(tmp_path):
     result = _run([folder, git_dir], payload, script=STATE, tmpdir=tmp_path)
     assert result.returncode == 0, result.stderr
     assert "Mode: no-git" in result.stdout
+    # a folder holding set-up clones, the start folder of a cloud or project session (D-2026-12-22-live-branch-mode)
+    clones = tmp_path / "clones"
+    for name in ("alpha", "beta"):
+        (clones / name).mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(clones / name)], check=True)
+        (clones / name / "repo-profile.json").write_text('{"branch_mode": "short-lived"}', encoding="utf-8")
+    payload = json.dumps({"session_id": "py-5", "hook_event_name": "SessionStart", "cwd": str(clones)})
+    result = _run([folder, git_dir], payload, script=STATE, tmpdir=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "alpha short-lived, beta short-lived" in result.stdout
+    assert "last line `Mode: short-lived`" in result.stdout
 
 
 @needs_sh
