@@ -339,9 +339,9 @@ automations:
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-state-protected-files-guard.ps1
   - id: state-git-hooks
     script: [hooks/git/pre-commit, hooks/git/post-checkout, hooks/git/post-merge, hooks/git/applypatch-msg, hooks/git/pre-applypatch, hooks/git/post-applypatch, hooks/git/pre-merge-commit, hooks/git/prepare-commit-msg, hooks/git/commit-msg, hooks/git/post-commit, hooks/git/pre-rebase, hooks/git/post-rewrite, hooks/git/pre-push, hooks/git/pre-auto-gc]
-    helpers: [hooks/git/state-hook-lib.sh, hooks/git/README.md, hooks/tests/test-state-git-hooks.ps1, hooks/tests/test-state-sot-hooks.ps1, scripts/test_git_hook_passthrough.py, scripts/test_git_hook_gitleaks.py, scripts/test_find_python.py]
+    helpers: [hooks/git/state-hook-lib.sh, hooks/git/README.md, hooks/tests/test-state-git-hooks.ps1, hooks/tests/test-state-sot-hooks.ps1, scripts/test_git_hook_passthrough.py, scripts/test_git_hook_gitleaks.py, scripts/test_git_hook_leftover_files.py, scripts/test_find_python.py]
     trigger: git-hook:pre-commit+post-checkout+post-merge, plus pass-through for the other client hooks (installed per repo with git config core.hooksPath; chains to workstation.chainHooksPath)
-    reads: [git config workstation.stateTools workstation.chainHooksPath workstation.stateLint, WORKSTATION_STATE_TOOLS, VERIFIED.lock, .claude/sot.json and the checks it lists, STATE.md and STATE-*.md at the worktree root, staged changes, .gitleaks.toml and .gitleaks-version of the repo, WORKSTATION_GITLEAKS; calls scripts/state state_lint, state_manager, deliverable_lock and sot_guard, and gitleaks (repo .tools, the pack clone's .tools, or PATH; skipped with a note when missing)]
+    reads: [git config workstation.stateTools workstation.chainHooksPath workstation.stateLint, WORKSTATION_STATE_TOOLS, VERIFIED.lock, .claude/sot.json and the checks it lists, STATE.md and STATE-*.md at the worktree root, staged changes, .gitleaks.toml, .gitleaks-version and .guard-allow of the repo, WORKSTATION_GITLEAKS; calls scripts/state state_lint, state_manager, deliverable_lock and sot_guard, and gitleaks (repo .tools, the pack clone's .tools, or PATH; skipped with a note when missing)]
     writes: [an untracked STATE-<slug>.md at the worktree root on a new branch checkout (post-checkout; never the root STATE.md), removes untracked TASK.md after a merge; post-merge only warns about a STATE-*.md left on the trunk]
     committed: no
     auto_commit: false
@@ -491,9 +491,9 @@ automations:
     check_cmd: python -m unittest discover scripts/state/tests -p test_move_integrity.py
   - id: repo-tests
     script: .github/workflows/repo-tests.yml
-    helpers: [scripts/run_repo_tests.py, scripts/test_install_catalog.py, scripts/paste-instructions.ps1, scripts/find_git_bash.py, scripts/test_state_files_gate.py, scripts/test_find_git_bash.py, workstation/health/tests/test-cleanup-settings.ps1]
-    trigger: pr-check
-    reads: [scripts/**, workstation/**/tests/**, hooks/tests/**, context/claude/tests/**, memory/hooks/tests/**, claude/tests/**]
+    helpers: [scripts/run_repo_tests.py, scripts/test_install_catalog.py, scripts/paste-instructions.ps1, scripts/find_git_bash.py, scripts/test_state_files_gate.py, scripts/test_find_git_bash.py, workstation/health/tests/test-cleanup-settings.ps1, scripts/guard-staged.sh, scripts/fetch-gitleaks.sh, scripts/run-gitleaks.sh, hooks/git/state-hook-lib.sh]
+    trigger: pr-check (jobs linux and windows run the tests; job guard runs the file guard, the leftover-files step and the pinned gitleaks on the files the change adds or edits)
+    reads: [scripts/**, workstation/**/tests/**, hooks/tests/**, context/claude/tests/**, memory/hooks/tests/**, claude/tests/**, the files the PR changes]
     writes: []
     committed: no
     auto_commit: false
@@ -504,7 +504,7 @@ automations:
     script: hooks/git-safety-guard.ps1
     helpers: [hooks/tests/test-git-safety-guard.ps1, hooks/hooks.json, hooks/cursor-hooks.json]
     trigger: agent-hook:PreToolUse (Claude hooks/hooks.json; Cursor hooks/cursor-hooks.json)
-    reads: [tool payload on stdin, current git branch of the payload cwd]
+    reads: [tool payload on stdin, current git branch of the payload cwd, whether the folder a git init names is a repo or a throwaway place]
     writes: []
     committed: no
     auto_commit: false
