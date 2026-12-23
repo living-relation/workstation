@@ -407,7 +407,7 @@ automations:
     helpers: [scripts/state/README.md, scripts/state/tests/test_state_paths.py]
     trigger: manual
     reads: [git metadata of the repo or worktree (state folder = worktree root); repo-profile.json in the working copy and on the remote trunk refs (live branch mode, --modes also for the clones one level below a folder); WORKSTATION_MEMORY_STORE, user .claude memory-link-guard.config.json and settings.json (notes store only)]
-    writes: [with --fetch: the remote trunk refs (git fetch origin, at most every 10 minutes) and its stamp <git common dir>/workstation/mode-fetch.json]
+    writes: ["with --fetch, the remote trunk refs (git fetch origin, at most every 10 minutes) and the stamp workstation/mode-fetch.json in the git common folder"]
     committed: no
     auto_commit: false
     enabled: true
@@ -502,7 +502,7 @@ automations:
   - id: pr-ci-guard
     script: hooks/pr-ci-guard.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, scripts/test_pr_ci_guard.py]
-    trigger: agent-hook:Stop+PreToolUse (Claude hooks/hooks.json via hooks/run-py.sh, Stop and PreToolUse Bash|mcp__github__merge_pull_request; Cursor hooks/cursor-hooks.json stop)
+    trigger: agent-hook:Stop+PreToolUse (Claude hooks/hooks.json via hooks/run-py.sh, Stop and PreToolUse Bash|mcp__github__merge_pull_request; Cursor hooks/cursor-hooks.json stop and preToolUse Shell|merge_pull_request)
     reads: [hook payload on stdin, repo-profile.json branch mode (repo root or workstation.stateDir folder), the checked-out branch and origin remote of the repo at the payload cwd (or of each repo one folder below it), GitHub REST through gh api (PR, check runs, commit status, compare)]
     writes: [a per-session block counter in the temp folder (workstation-pr-guard/<session>.json)]
     committed: no

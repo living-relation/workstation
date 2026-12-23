@@ -23,7 +23,9 @@ merge: blocks (exit 2) a PR merge call while that PR has failing or pending chec
   that moved since its checks ran. It also blocks when no check has started on the PR head while the base's
   newest commit has checks (CI never ran), and names any check still unfinished after
   WORKSTATION_PR_GUARD_STUCK_MINUTES (default 60) as stuck: a check that never runs or never finishes is a
-  problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks). Recognised: `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge`, and the
+  problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks). Recognised: `gh api -X PUT .../pulls/<n>/merge`,
+  turning on auto-merge (`gh api -X PUT .../pulls/<n>/ccr/auto_merge`, which merges the moment GitHub's required checks
+  pass, and a repo can require none), `gh pr merge`, and the
   GitHub MCP merge_pull_request tool.
 
 Branch mode (repo-profile.json at the repo root, or in the state folder named by git config workstation.stateDir /
@@ -453,7 +455,10 @@ def run_stop(payload: dict) -> int:
     return 0
 
 
-MERGE_API = re.compile(r"repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pulls/(\d+)/merge(?![\w/-])")
+MERGE_API = re.compile(r"repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pulls/(\d+)/(?:merge|(?:ccr/)?auto_merge)(?![\w/-])")
+# The same merge call with the PR number in a shell variable ($N, ${N}, $(...)): the guard cannot look the PR up,
+# so it blocks and asks for the number written out (D-2026-12-22-merge-guard-gaps).
+MERGE_API_UNRESOLVED = re.compile(r"repos/[^/\s]+/[^/\s]+/pulls/\$[({]?\w*[)}]?[^/\s]*/(?:merge|(?:ccr/)?auto_merge)(?![\w/-])")
 PUT_FLAG = re.compile(r"(?:-X\s*|--method[=\s]+)['\"]?PUT\b", re.IGNORECASE)
 
 
@@ -490,6 +495,8 @@ def merge_targets(payload: dict) -> list[tuple[str, str, int | None]]:
             text = " ".join(words)
             if PUT_FLAG.search(text) or re.search(r"(?i)\s-method\s+PUT\b", text):
                 out.extend((m.group(1), m.group(2), int(m.group(3))) for m in MERGE_API.finditer(text))
+                if MERGE_API_UNRESOLVED.search(text):
+                    out.append(("?", "?", None))
         if c.name != "gh":
             continue
         repo, rest, args = None, [], iter(c.args)
@@ -517,6 +524,13 @@ def run_merge(payload: dict) -> int:
         return 0
     cwd = Path(payload.get("cwd") or os.getcwd())
     problems, styles = [], []
+    unresolved = [t for t in targets if t[0] == "?"]
+    targets = [t for t in targets if t[0] != "?"]
+    if unresolved:
+        styles.append("- The PR number in this merge call is a shell variable, so the merge guard cannot check that "
+                      "PR's checks. Write the number out (one merge call per PR, for example "
+                      "gh api -X PUT repos/<owner>/<repo>/pulls/<number>/merge) and send it again "
+                      "(D-2026-12-22-merge-guard-gaps).")
     for owner, repo, number in targets:
         if not owner:
             slug = parse_slug(git(cwd, "remote", "get-url", "origin"))
