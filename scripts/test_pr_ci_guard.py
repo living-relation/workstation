@@ -275,6 +275,20 @@ class MergeMode(GuardBase):
         self.assertEqual(code, 2)
         self.assertIn("No check has started", err)
 
+    def test_merge_blocked_while_a_workflow_is_still_queued(self):
+        data = pr_fixture()  # the checks that exist all passed, but a workflow has not started its jobs yet
+        data[f"repos/{O}/{R}/actions/runs?head_sha={SHA}&per_page=100"] = {"workflow_runs": [
+            {"name": "repo-tests", "status": "queued", "conclusion": None, "created_at": "2099-01-01T00:00:00Z"}]}
+        self.set_fixture(data)
+        command = f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge -f merge_method=merge"
+        code, _, err = self.merge(command)
+        self.assertEqual(code, 2)
+        self.assertIn("workflow repo-tests (queued)", err)
+        data[f"repos/{O}/{R}/actions/runs?head_sha={SHA}&per_page=100"]["workflow_runs"][0].update(
+            status="completed", conclusion="success")
+        self.set_fixture(data)
+        self.assertEqual(self.merge(command), (0, "", ""))
+
     def test_repo_without_ci_can_merge(self):
         self.set_fixture(pr_fixture(checks=()))
         self.assertEqual(self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge")[0], 0)
@@ -607,6 +621,17 @@ class MergeWhenGreen(GuardBase):
         self.assertIn("Failing checks: unit", reason)
         self.assertIn("stops asking after 3 tries", reason)
         self.assertNotIn("Merge it now", reason)
+
+    def queued(self, data, status="queued", created="2099-01-01T00:00:00Z"):
+        data[f"repos/{O}/{R}/actions/runs?head_sha={SHA}&per_page=100"] = {"workflow_runs": [
+            {"name": "repo-tests", "status": status, "conclusion": None, "created_at": created},
+            {"name": "state-check", "status": "completed", "conclusion": "success", "created_at": created}]}
+        return data
+
+    def test_queued_workflow_with_no_checks_yet_is_not_green(self):
+        self.profile()
+        self.set_fixture(self.queued(pr_fixture()))  # every visible check passed; the test workflow has not started
+        self.assertEqual(self.stop(transcript_path=self.transcript(self.WATCH)), (0, "", ""))
 
     def test_missing_transcript_file_asks_nothing(self):
         self.profile()

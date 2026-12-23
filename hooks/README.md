@@ -181,6 +181,8 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   (merge it; a draft, the shared integration PR and a repo with no clone under the cwd never count); or the PR is open
   and the transcript shows no call that watches it (`subscribe_pr_activity` or a scheduled check-in naming the PR, or
   `set_monitor`). Either one lets the agent say why instead, and is not asked again.
+  A workflow run on the PR head that has not finished counts as a pending check in both modes, even before its jobs
+  appear as checks (a queued workflow shows none, so the PR can read as all green while its tests have not started).
 - **Merge** (Claude `PreToolUse` on `Bash`, `PowerShell` and any server's `merge_pull_request` tool): exit 2 blocks
   `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
   checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).

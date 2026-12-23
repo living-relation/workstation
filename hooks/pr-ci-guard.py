@@ -28,7 +28,8 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
   WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
   with one systemMessage, so a problem the agent cannot fix (needs the owner) never loops the session.
 merge: blocks (exit 2) a PR merge call while that PR has failing or pending checks, a conflict, or a base
-  that moved since its checks ran. It also blocks when no check has started on the PR head while the base's
+  that moved since its checks ran. A workflow run on the PR head that has not finished counts as pending even
+  before its jobs show up as checks (a queued workflow has none yet). It also blocks when no check has started on the PR head while the base's
   newest commit has checks (CI never ran), and names any check still unfinished after
   WORKSTATION_PR_GUARD_STUCK_MINUTES (default 60) as stuck: a check that never runs or never finishes is a
   problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks). Recognised: `gh api -X PUT .../pulls/<n>/merge`,
@@ -363,6 +364,16 @@ def check_details(owner: str, repo: str, sha: str) -> tuple[list[str], list[str]
         elif st.get("state") == "pending":
             pending.append(name)
             if _age_minutes(st.get("created_at")) > limit:
+                stuck.append(name)
+    # A workflow that is queued has no check runs yet, so its jobs are invisible above and the PR can read as all
+    # green while tests have not started (D-2026-12-22-merge-when-green). Any unfinished workflow run on this
+    # commit counts as pending, and as stuck past the same limit.
+    flows = gh_api(f"repos/{owner}/{repo}/actions/runs?head_sha={sha}&per_page=100")
+    for flow in (flows or {}).get("workflow_runs", []) or [] if isinstance(flows, dict) else []:
+        if flow.get("status") != "completed":
+            name = f"workflow {flow.get('name') or 'run'} ({flow.get('status') or 'not started'})"
+            pending.append(name)
+            if _age_minutes(flow.get("created_at")) > limit:
                 stuck.append(name)
     return failing, pending, stuck, total
 
