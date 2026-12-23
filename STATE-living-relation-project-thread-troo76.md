@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: living-relation/project-thread-troo76
 Last_Verified_SHA: 9f52a5e
-Updated: 2026-12-22 -- Claude (coordinator duties + guard)
+Updated: 2026-12-22 -- Claude (coordinator duties + guard; holds made short so a reply is never trapped)
 
 ## Current Goal
 - Objective: Every project's main chat runs as coordinator: loads the coordinator kit, briefs threads with branch mode and question letter, checks their reports, fixes slips; a guard holds it to that.
@@ -13,7 +13,7 @@ Updated: 2026-12-22 -- Claude (coordinator duties + guard)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Open the PR, run pr-closeout, merge when every check passes, then roll the plugin onto both PCs.
+- [NEXT] PR 230: merge when every check passes, then roll the plugin onto both PCs.
 
 ## Pointers
 - Branch_States: none

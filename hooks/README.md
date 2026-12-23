@@ -149,14 +149,21 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 D-2026-12-22-coordinator-duties. A claude.ai project's main chat is the coordinator; the duties load with the rules
 (`coordinator.md`, part 3), and this hook holds the main chat to the parts a hook can see. The main chat and its
 threads have the same environment, so the session is marked as the coordinator by its first
-`mcp__hearthbot__start_thread` or `ask_decision` call (only the main chat has them) or by loading the coordinator-kit
-skill (Skill call, a Read of its `SKILL.md`, or its slash command).
-- **pre** (PreToolUse `start_thread|ask_decision|post_message`), in a marked session: holds the call until the kit is
-  loaded in this session; holds a `start_thread` brief that names no branch mode (`short-lived`, `integration`,
-  `no-git`, `Mode: not set`, `no repo`) or no question letter; holds a `post_message` with a "waiting on you" line
-  that has no link (card or PR) or an open-question line with no link to its card. At most
-  `WORKSTATION_COORDINATOR_GUARD_MAX_BLOCKS` (default 2) holds in a row per check, then it lets the call through.
-- **post** (PostToolUse `Skill|Read`): a coordinator-kit load marks the kit as loaded and the session as coordinator.
+`mcp__hearthbot__start_thread` or `ask_decision` call (only the main chat has them) or by a Skill call for
+coordinator-kit (or its slash command). A hold must never leave the owner with silence, so every hold is short:
+- **pre** (PreToolUse `Skill` and `mcp__hearthbot__start_thread|ask_decision|post_message|message_thread`), in a
+  marked session:
+  - **kit:** `start_thread`, `ask_decision` and `post_message` are held until the coordinator-kit skill has been
+    called, at most `WORKSTATION_COORDINATOR_GUARD_MAX_BLOCKS` (default 2) times between compactions; then they go
+    through. A Skill call counts even if it fails; nothing is held when the skill file is missing.
+  - **brief:** a `start_thread` with a written brief that names no branch mode (`short-lived`, `integration`,
+    `no-git`, `Mode: not set`, `no repo`) or no question letter is held once; sent again it goes through. A thread
+    started with no brief text is never held. Either way the coordinator is reminded, on that call and on the
+    next three wakes, until a `message_thread` carries both.
+  - **reply:** a `post_message` with a "waiting on you" line that has no link (card or PR), or an open-question
+    line with no link to its card, is held once; sent again unchanged it goes through. "Not waiting on you" lines
+    pass, and so does a question whose card this session posted in the last 15 minutes or that rides on the same
+    message.
 - **prompt** (UserPromptSubmit): each wake of a marked session gets one reminder line: check thread reports
   against the kit's report check, send misses back, nudge quiet threads.
 - **compact** (SessionStart `compact|clear`): the kit must be loaded again.

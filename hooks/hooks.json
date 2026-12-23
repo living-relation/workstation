@@ -55,7 +55,7 @@
         ]
       },
       {
-        "matcher": "^mcp__hearthbot__(start_thread|ask_decision|post_message)$",
+        "matcher": "^Skill$|^mcp__hearthbot__(start_thread|ask_decision|post_message|message_thread)$",
         "hooks": [
           {
             "type": "command",
@@ -82,16 +82,6 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1\" -FromPlugin",
             "timeout": 15
-          }
-        ]
-      },
-      {
-        "matcher": "^(Skill|Read)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/coordinator-guard.py\" post",
-            "timeout": 10
           }
         ]
       }
