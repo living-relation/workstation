@@ -40,8 +40,9 @@ def owner(text, stamp="2026-12-18T10:00:00Z"):
 
 
 def run(mode, payload, tmp_path, *args, **env):
-    full = dict(os.environ, TMPDIR=str(tmp_path / "tmp"), TEMP=str(tmp_path / "tmp"), TMP=str(tmp_path / "tmp"),
-                **env)
+    full = dict(os.environ, TMPDIR=str(tmp_path / "tmp"), TEMP=str(tmp_path / "tmp"), TMP=str(tmp_path / "tmp"))
+    full.pop("CLAUDE_CODE_PROJECTS_SESSION", None)  # a test that means a project session sets it itself
+    full.update(env)
     (tmp_path / "tmp").mkdir(exist_ok=True)
     proc = subprocess.run([sys.executable, str(GUARD), mode, *args], input=json.dumps(payload), capture_output=True,
                           text=True, encoding="utf-8", env=full, timeout=60)
@@ -190,7 +191,8 @@ def test_hooks_are_wired():
     pre_groups = [g for g in claude["PreToolUse"] if any("ask-guard.py\" pre" in h["command"] for h in g["hooks"])]
     assert len(pre_groups) == 1
     assert pre_groups[0]["matcher"] == ("^AskUserQuestion$|"
-                                        "^mcp__hearthbot__(reply|post_message|this_task|request_decision|ask_decision)$")
+                                        "^mcp__hearthbot__(reply|post_message|this_task|request_decision|ask_decision|"
+                                            "close_decision)$")
     assert any("ask-guard.py\" stop" in h["command"] and "run-py.sh" in h["command"]
                for g in claude["Stop"] for h in g["hooks"])
     cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -620,3 +622,44 @@ def test_finished_reply_without_the_merge_section_is_flagged_once(tmp_path):
     out = run("stop", payload, tmp_path)
     assert out and "already reached the owner" in out["reason"] and "follow-up" in out["reason"]
     assert run("stop", payload, tmp_path) is None
+
+
+# ---------- claude.ai project sessions: no transcript, plain text never reaches the owner ----------
+
+def _stop_payload(tmp_path, cwd, session, text):
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {
+        "role": "assistant", "content": [{"type": "text", "text": text}]}}])
+    return {"hook_event_name": "Stop", "session_id": session, "cwd": str(cwd), "transcript_path": tpath}
+
+
+def test_project_session_text_is_not_checked_at_the_end_of_a_turn(repo, tmp_path):
+    _profiled(repo)
+    text = "The rollout is finished. [app #12](https://github.com/o/app/pull/12) is waiting for your merge."
+    assert run("stop", _stop_payload(tmp_path, repo, "p1", text), tmp_path, CLAUDE_CODE_PROJECTS_SESSION="1") is None
+    assert run("stop", _stop_payload(tmp_path, repo, "p2", text), tmp_path)  # any other session: flagged
+
+
+def test_a_session_that_posted_through_hearthbot_is_not_checked_at_the_end_of_a_turn(repo, tmp_path):
+    _profiled(repo)
+    post = pre("mcp__hearthbot__post_message", {"text": "All set.\n\nMode: short-lived"}, repo, session="p3")
+    assert run("pre", post, tmp_path) is None
+    payload = {"hook_event_name": "Stop", "session_id": "p3", "cwd": str(repo), "transcript_path": "",
+               "last_assistant_message": "The rollout is finished and the final reply is posted."}
+    assert run("stop", payload, tmp_path) is None
+
+
+def test_open_card_is_remembered_without_a_transcript(tmp_path):
+    assert run("pre", _card("K1", "p4", "", tmp_path), tmp_path) is None
+    out = reason(run("pre", _card("K2", "p4", "", tmp_path), tmp_path))
+    assert "one card at a time" in out and "K1" in out and "K2" in out
+    assert run("pre", _card("K2", "p4", "", tmp_path), tmp_path) is None  # sent again: the guard holds it once
+    out = reason(run("pre", _card("K3", "p4", "", tmp_path), tmp_path))
+    assert "K2" in out and "K1" not in out  # the open card is now the one that went out last
+
+
+def test_close_decision_clears_the_open_card(tmp_path):
+    assert run("pre", _card("K1", "p5", "", tmp_path), tmp_path) is None
+    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_1", "chose": 0}, tmp_path, session="p5")
+    assert run("pre", close, tmp_path) is None
+    assert run("pre", _card("K2", "p5", "", tmp_path), tmp_path) is None
+
