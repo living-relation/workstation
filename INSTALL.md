@@ -115,7 +115,7 @@ $dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path
 | Cursor chat | Loads the PC copy? | How the plugin gets there |
 | --- | --- | --- |
 | Cursor editor or `cursor-agent` on the PC | yes, skills and hooks | the copy |
-| Worker on your PC (My Machines) | skills and rules yes, hooks no | the copy; the User Rules carry the rules |
+| Worker on your PC (My Machines) | skills and rules yes, hooks no; only when the worker was started on Cursor CLI 2026.11.19 or later (D-2026-12-23-cursor-worker-plugins) | the copy; the User Rules carry the rules |
 | Cloud machine, started from the web, phone or desktop | no | the User Rules tell the agent to read the plugin from GitHub |
 | Terminal app `grok` | no (it reads `~/.grok/plugins`) | the same, if it gets your User Rules (not checked) |
 

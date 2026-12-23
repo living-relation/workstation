@@ -284,8 +284,10 @@ and, at most once every 30 minutes per PC (`WORKSTATION_CURSOR_REFRESH_MINUTES`)
 compares `.source-commit` in the copy with `git ls-remote <repository> HEAD`; when they differ it shallow-clones main to
 a temp folder, replaces the copy's top-level items (skip list from `workstation/cursor-copy-lib.ps1`; `local.toml` is
 kept), drops items main no longer has, writes `.source-commit` and deletes the temp clone. The next Cursor chat gets one
-note telling the agent to ask for **Developer: Reload Window** (or, after a failure, where the log is). Acts only from a
-Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workstation` or git. Touches no other plugin.
+note telling the agent to ask for **Developer: Reload Window** (or, after a failure, where the log is). Chats on a
+Cursor worker load the copy but run no plugin hooks, so Claude Code's SessionStart runs this hook too: it starts the same
+pass for this PC's Cursor copy, when there is one, and says nothing (D-2026-12-23-cursor-worker-plugins). In Cursor it
+acts only from a Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workstation` or git. Touches no other plugin.
 Dry run: `python hooks/cursor-copy-refresh.py run --dest <copy> --dry-run`. Off switch for the owner only:
 `WORKSTATION_CURSOR_REFRESH=off`.
 

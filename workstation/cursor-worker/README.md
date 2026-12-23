@@ -6,6 +6,8 @@ Start lists the folders in `<Projects>\active` on this PC and starts one worker 
 
 The projects root is the one `install.ps1` saved in `%LOCALAPPDATA%\Workstation\workstation.json`. If that file is missing, the root is taken from this clone's location (`<Projects>\active\workstation`). It is not hard-coded, so each PC can use its own profile path.
 
+Plugins: a worker loads the plugins in `~/.cursor/plugins/local` (skills and rules, not hooks) only from Cursor CLI 2026.11.19 on, and never updates itself. Start runs `agent update` first when the CLI is older, and Health check warns when a running worker is older: Stop it, then Start it again (D-2026-12-23-cursor-worker-plugins).
+
 ## Command
 
 Start runs this (options before `start`, as the CLI reference requires):

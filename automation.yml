@@ -562,8 +562,8 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_markers.py
   - id: cursor-copy-refresh
     script: hooks/cursor-copy-refresh.py
-    helpers: [hooks/cursor-hooks.json, workstation/cursor-copy-lib.ps1, scripts/test_cursor_copy_refresh.py]
-    trigger: agent-hook:sessionStart (Cursor hooks/cursor-hooks.json); starts its own detached background pass
+    helpers: [hooks/cursor-hooks.json, hooks/hooks.json, hooks/run-py.sh, workstation/cursor-copy-lib.ps1, scripts/test_cursor_copy_refresh.py]
+    trigger: agent-hook:sessionStart (Cursor hooks/cursor-hooks.json); agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh, for this PC's Cursor copy); starts its own detached background pass
     reads: ["the Cursor copy's .source-commit and .claude-plugin/plugin.json repository", "git ls-remote HEAD of that repository (background pass only)"]
     writes: ["the Cursor copy ~/.cursor/plugins/local/workstation-core (top-level items replaced from a fresh main clone; local.toml kept)", "LOCALAPPDATA Workstation cursor-copy-refresh.json, .lock, .log, cursor-copy-refresh-run.py and a temp clone it deletes"]
     committed: no

@@ -11,6 +11,9 @@ if (-not (Test-Path variable:WsProjectsRoot)) { . $__cwPaths }
 $CwMarker = 'workstation=manual'
 $CwPortFirst = 8791
 $CwPortLast = 8810
+# A worker loads ~/.cursor/plugins/local only from this CLI version on, and a running worker does not update itself
+# (https://cursor.com/docs/cloud-agent/self-hosted/pool "Home folder config", checked 2026-12-23).
+$CwPluginCliMin = '2026.11.19'
 
 function Get-CwProcesses {
     if ($env:WORKSTATION_FAKE_PROCS) {
@@ -149,6 +152,35 @@ function Resolve-AgentCli {
             $p = Join-Path $root $name
             if (Test-Path -LiteralPath $p) { return $p }
         }
+    }
+    return $null
+}
+
+# Newest version installed beside the CLI launcher (versions\2026.12.01-2cce722), as '2026.12.01'. $null when unknown.
+function Get-AgentCliVersion([string]$Cli) {
+    if (-not $Cli) { return $null }
+    $dir = Join-Path (Split-Path -Parent $Cli) 'versions'
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+    $names = @(Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d{4}\.\d{2}\.\d{2}-[0-9a-f]+$' } | ForEach-Object { $_.Name } | Sort-Object)
+    if ($names.Count -eq 0) { return $null }
+    return $names[-1].Substring(0, 10)
+}
+
+# Unknown version: not called old, so a new install layout never blocks or nags.
+function Test-CliTooOldForPlugins([string]$Version) {
+    if ($Version -notmatch '^\d{4}\.\d{2}\.\d{2}$') { return $false }
+    return ([string]::CompareOrdinal($Version, $CwPluginCliMin) -lt 0)
+}
+
+# The version a running worker of ours uses for this folder, read from its process path. $null when not shown.
+function Get-RunningWorkerVersion($Procs, [string]$Folder) {
+    foreach ($p in @($Procs)) {
+        $cmd = "$($p.CommandLine)"
+        if (-not (Test-OurWorkerCommand $cmd)) { continue }
+        if (-not (Test-SamePath (Get-FlagValue $cmd '--worker-dir') $Folder)) { continue }
+        $m = [regex]::Match($cmd, '(?i)[\\/]versions[\\/](\d{4}\.\d{2}\.\d{2})-')
+        if ($m.Success) { return $m.Groups[1].Value }
     }
     return $null
 }
@@ -378,6 +410,12 @@ function Get-CursorWorkerHealthLines {
             '{0} pid {1} ({2})' -f $nm, $_.Pid, $folder
         })
         $lines += [pscustomobject]@{ Level = 'RUN'; Text = ('Cursor worker RUNNING (manual): {0}: {1}' -f $rows.Count, ($bits -join '; ')) }
+    }
+    foreach ($r in $rows) {
+        $ver = Get-RunningWorkerVersion $procs $r.Folder
+        if (Test-CliTooOldForPlugins $ver) {
+            $lines += [pscustomobject]@{ Level = 'WARN'; Text = ('Cursor worker for {0} runs Cursor CLI {1}, too old to load plugins in its chats (needs {2}). Run Stop Cursor worker, then Start Cursor worker: Start updates it.' -f $r.Folder, $ver, $CwPluginCliMin) }
+        }
     }
     foreach ($d in @(Get-DeadWorkerRecords -Procs $procs)) {
         $fix = 'Start Cursor worker again for that folder.'
