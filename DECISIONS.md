@@ -1444,7 +1444,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** in D-2026-12-23-repo-not-artifacts, "open questions go in the repo's `BACKLOG.md` under `## Open questions`" for repos that name their own file.
 - **Reopen if:** a repo keeps open questions in a form the check cannot find by ID (an issue tracker, a table without IDs), or a role-table row names a file that is not where its questions live.
 
-## D-2026-12-23-shortcut-owner: a shortcut counts as a second Workstation toolkit only when its script sits in one
+## D-2026-12-23-shortcut-owner: another program's setup shortcut no longer stops Workstation setup
 - **Status:** accepted, 2026-12-23 (a problem report from the owner, 2026-12-23)
 - **Source:** `install.ps1 -WhatIf` on a PC with another plugin's setup shortcut on the Desktop reported it as a CONFLICT, and a CONFLICT stops a real install. Preflight picked shortcuts by script file name only, and `pc-setup.ps1` (in the list since D-2026-12-18-no-clone-setup) is a name other products use too.
 - **Decision:** `preflight.ps1`, shortcuts section. A shortcut that has none of our shortcut names, and does not run this toolkit or a legacy script, counts only when its script sits in a Workstation toolkit: the script's folder, or one of the two folders above it, holds `toolkit.psd1` or a toolkit marker file (`health\workstation-common.ps1`, or a legacy common script, so a toolkit folder copied without its package still counts).
