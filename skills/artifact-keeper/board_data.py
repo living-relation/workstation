@@ -286,15 +286,19 @@ def build(folder):
                           "age_days": round(days, 1), "points": branch_points(days),
                           "link": a.get("link", ""), "link_label": a.get("link_label", "Open")})
     prs.sort(key=lambda r: r["merged"] or "9999", reverse=True)
-    finish.sort(key=lambda r: r["date"] or "0")
+    finish += src.get("finish", [])  # hand-kept rows, for example by phase: phase, when (now, next, later), item
+    finish.sort(key=lambda r: r.get("date") or "0")
     drift.sort(key=lambda r: -r["points"])
     items = src.get("open_items", [])
     sets = {"summary": [summarize(items, arts, prs, finish, drift, problems)], "open_items": items, "finish": finish,
             "drift": drift, "artifacts": arts, "decisions": decisions, "prs": prs}
+    if src.get("phases"):  # optional apps-by-phase table: one row per app and phase
+        sets["phases"] = src["phases"]
     meta = [{"label": "Built by", "value": "artifact-keeper board_data.py"}, {"label": "As of", "value": src.get("asof", "")}]
     (folder / "data").mkdir(exist_ok=True)
     for name, rows in sets.items():
-        (folder / "data" / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, indent=1), encoding="utf-8")
+        own = [{"updatedAt": src.get("asof", "")}] if name == "phases" else meta
+        (folder / "data" / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": own}, indent=1), encoding="utf-8")
     for problem in problems:
         print(f"WARNING: {problem}", file=sys.stderr)
     return sets["summary"][0]

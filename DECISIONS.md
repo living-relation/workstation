@@ -1520,7 +1520,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the owner wants another test browser, or a PC cannot have Chrome.
 
 ## D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking
-- **Status:** accepted, 2026-12-23 (the owner: "every project must get a status board if it doesn't have one ... it must be enforced")
+- **Status:** accepted, 2026-12-23 (the owner: "every project must get a status board if it doesn't have one ... it must be enforced"); part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version)
 - **Context:** The status board page lived only in the files of the project it was first built in. The owner asked for the template to ship in the plugin, for every project using the plugin to get a board made from it automatically, for a project's older status page of another kind to be replaced by it, and for boards to follow the template when it changes.
 - **Decision:**
   - The page ships in the artifact-keeper skill (`assets/board-page.html`). Its version is the hash of the file, so nothing is hand-numbered.
@@ -1532,4 +1532,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a hand-kept version number (it gets forgotten); one board per repo (a project can hold several repos); deleting the older status page (it cannot be undone).
 - **Supersedes:** part of D-2026-12-22-artifact-keeper (manual start only: the board itself is now made unasked).
 - **Reopen if:** pages can be published without a session, or projects need to opt out.
+
+## D-2026-12-23-board-plain-and-optional-parts: the status board template also renders as a plain page, and has optional parts
+- **Status:** accepted, 2026-12-23 (asked for by another project's main chat through the coordinator; the owner's rule that an older status page is replaced by the template stands behind it)
+- **Context:** D-2026-12-23-status-board-everywhere left plain pages alone, because the template needed a data board's page features. One project keeps its status page as a plain page at a link its owner uses, and needs a table of apps by phase, questions with their choices, and a finish line by phase.
+- **Decision:**
+  - `status-board.py render --plain --data <folder>` writes one self-contained page with the data built in and small stand-ins for the data board's page features, from the same template file. It is published over a plain page's link as a new version and recorded with `--plain`; when the template changes, the session is told to remake it the same way. Checked in a headless browser and by publishing over a throwaway plain page.
+  - Optional parts that show only when their data exists: the apps-by-phase table (`phases` file; `--phases top` puts it at the very top), `context` and `choices` on question rows, `phase` and `when` on finish rows.
+  - The board record in a project's shared files is now `status-board/ws-board-record.json`, marked as the hook's own, and the hook writes no other file there. The first version used `status-board/board.json`, a name one project already used for its own data, and added an entry to that file. A record under the old name is carried over once; from a project's own file only that added entry is taken out again.
+  - `record --hold "<why>"` keeps the hook quiet for 7 days for a project that is moving its own status page over on purpose; then it asks again.
+- **Known limits:** a plain page shows the data as of its last render; it has to be rendered and published again at each refresh.
+- **Supersedes:** part of D-2026-12-23-status-board-everywhere (a plain page is no longer left alone; the record's file name).
+- **Reopen if:** plain pages gain a way to load saved data files.
 
