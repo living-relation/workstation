@@ -18,7 +18,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a repo must hold state that cannot be public, or the CI gate blocks real merges it should not.
 
 ## D-2026-11-23-claude-code-catalog: Claude Code installs workstation-core from the repo catalog
-- **Status:** accepted, 2026-11-23 (Dan)
+- **Status:** accepted, 2026-11-23 (Dan); part superseded by D-2026-11-24-install-runs-catalog (install runs the commands); Claude Code part superseded by D-2026-12-18-one-plugin-channel (claude.ai sync is the only channel)
 - **Source:** Dan's Grok Bot chat answers Y and Z (2026-11-23 ET).
 - **Context:** the claude.ai synced copy in Claude Code did not refresh after merges (DansPC stayed on the 2026-11-21 copy after Check for updates, a full restart and `claude plugin update workstation-core@synced`, which Claude Code refuses for synced plugins). The work PC had no synced copy at all. So Claude Code never got `hooks/rules-inject.ps1`.
 - **Decision:**
@@ -38,7 +38,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** keeping the packer as an optional local tool.
 - **Reopen if:** a consumer still needs a committed skill zip and cannot use the plugin.
 ## D-2026-11-24-hook-loud-fail: a failed rules hook says so
-- **Status:** accepted, 2026-11-24 (Dan)
+- **Status:** accepted, 2026-11-24 (Dan); run-ps.sh bullet superseded by D-2026-11-24-no-powershell-quiet; paste-text bullet superseded by D-2026-12-03-no-paste-header-check
 - **Source:** Dan approved the loud-fail and SubagentStart items in the Grok Bot chat that opened this change.
 - **Context:** `rules-inject.ps1` and `state-inject.ps1` exited 0 with no output on any error, and `run-ps.sh` did the same when PowerShell was missing. A session could start with no memory-store or lock rules and no sign that they were missing. Claude Code `SessionStart` `additionalContext` also does not reach a Task-tool subagent.
 - **Decision:**
@@ -53,7 +53,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Cursor's `subagentStart` grows an `additional_context` field, or Claude Code starts passing `SessionStart` context into Task-tool subagents.
 
 ## D-2026-11-24-install-runs-catalog: install runs the catalog commands; no npm and no local MCP
-- **Status:** accepted, 2026-11-24 (Dan)
+- **Status:** accepted, 2026-11-24 (Dan); superseded 2026-12-18 by D-2026-12-18-one-plugin-channel
 - **Source:** Dan's approval of items AL, AK, AM, and AQ (2026-11-24).
 - **Context:** D-2026-11-23-claude-code-catalog put the Claude Code catalog commands in the docs and rejected having install scripts run them. PC setup also depended on an agent freely reading SETUP-PROMPT.txt. A local npm package or MCP server was considered as another way to ship the same tools.
 - **Decision:**
@@ -66,7 +66,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Claude Code's catalog install must stay manual, or a non-Windows host needs these tools as an npm package or a local MCP server.
 
 ## D-2026-11-23-health-indicators: health check marks running, stopped and plugin versions
-- **Status:** accepted, 2026-11-23 (Dan)
+- **Status:** accepted, 2026-11-23 (Dan); Cursor copy bullet superseded by D-2026-12-15-cursor-copy-full-compare
 - **Source:** Dan's Grok Bot chat answers AA-AH and AO (2026-11-23 ET, "reask").
 - **Context:** the health check printed `[ OK ]` for a stopped Desktop Commander remote and a stopped Cursor worker, missed a worker that died right after Start ("Authentication required for worker mode"), missed the worker the Cursor app starts by itself, said nothing about which workstation-core version each app had, and passed the Claude Code lock check on any stray `rules-inject.ps1` under `.claude\plugins`. The lock-script loop also ran `status -Name h` twice.
 - **Decision:**
@@ -116,7 +116,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a consumer repo needs its own Windows suite (add it there, do not reuse this workflow as a template).
 
 ## D-2026-11-24-fusion-desktop-lock: a separate per-PC lock for local Fusion Desktop
-- **Status:** accepted, 2026-11-24 (Dan)
+- **Status:** accepted, 2026-11-24 (Dan); Fusion MCP parts superseded by D-2026-11-24-no-fusion-mcp
 - **Source:** Dan's Grok Bot message t1393u (2026-11-24 ET): "I need a fusion lock back. Fusion compute doesn't give same functionality so agents still want fusion desktop. It can be a separate lock file from harness design."
 - **Context:** #108 retired the Fusion lock when Fusion work moved to Autodesk's official MCP servers. Fusion Compute MCP (headless cloud) cannot do everything, so agents still drive local Fusion Desktop (its built-in MCP at `127.0.0.1:27182`, scripts in the app, or the UI), and two agents must not drive it at once.
 - **Decision:**
@@ -129,7 +129,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Fusion Compute MCP covers what agents need from Fusion Desktop, or Fusion Desktop gets a safe multi-agent mode.
 
 ## D-2026-11-24-no-fusion-mcp: no Fusion MCP and no Fusion add-ins in this repo
-- **Status:** accepted, 2026-11-24 (Dan)
+- **Status:** accepted, 2026-11-24 (Dan); "nothing is scheduled" wording superseded by D-2026-11-28-maintenance-auto-prune
 - **Source:** Dan's Grok Bot message t1401u (2026-11-24 ET): "the fusion MCP isn't need to be in the workstation or handbuilt any more. not using it anymore. just keep all fusion specific add ins out of it because they really need to be up to the user"
 - **Context:** D-2026-11-24-fusion-desktop-lock named the Fusion Desktop MCP (`127.0.0.1:27182`) and the Fusion Compute and Data MCP servers in the lock rule, the paste files, the hooks and the app-locks template. Dan no longer uses any Fusion MCP.
 - **Decision:**
@@ -142,7 +142,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Dan starts using a Fusion MCP again.
 
 ## D-2026-11-25-question-ids: two-character question IDs, listed by ID only
-- **Status:** accepted, 2026-11-25 (Dan)
+- **Status:** accepted, 2026-11-25 (Dan); (rec) wording superseded by D-2026-11-28-rec-marker
 - **Source:** Dan in a claude.ai coordinator chat (2026-11-24/25): question IDs are one letter and one digit; "All questions must be one letter and number question id. Not numbered also."; "Moving forward if there's only one 'real' choice to move project forward, use your recommendation. No reason to ask me everything"; B2a: put the rule in workstation-core as its own PR.
 - **Context:** coordinator-kit only said IDs come from `Question_Counter`; counters had grown past 2 characters (H55), and the end-of-turn line in the paste files asked for a numbered list, so questions got both a number and an ID.
 - **Decision:**
@@ -154,7 +154,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** more than 26 x 9 open questions are ever needed in one counter.
 
 ## D-2026-11-26-hooks-in-plugin: the three workstation hooks ship in the workstation-core plugin
-- **Status:** accepted, 2026-11-26 (Dan)
+- **Status:** accepted, 2026-11-26 (Dan); pluginConfigs part superseded by D-2026-11-26-no-third-party-installs
 - **Source:** Dan's Grok Bot chat answers t1414u ("Yes", move the hooks into the plugin) and t1416u ("They work. Put them in the package"), 2026-11-26 ET.
 - **Context:** `install.ps1` copied memory-link-guard, context-guard and pr-closeout-nudge into `~\.claude\hooks`, wired them (and a context-guard `statusLine`) in `~\.claude\settings.json`, and copied `handoff-at-80.py` into `~\.cursor\hooks` with `~\.cursor\hooks.json` entries and an `armed` flag. A plugin user who never ran install got none of them.
 - **Decision:**
@@ -168,7 +168,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a client runs plugin hooks differently from its docs (Cowork, Cursor My Machines workers), or the transcript usage reading proves wrong on a 1M-context model.
 
 ## D-2026-11-26-no-third-party-installs: workstation installs only workstation-core items
-- **Status:** accepted, 2026-11-26 (Dan); amended 2026-11-26 (Dan): our own Desktop Commander remote scripts and shortcuts stay.
+- **Status:** accepted, 2026-11-26 (Dan); amended 2026-11-26 (Dan): our own Desktop Commander remote scripts and shortcuts stay; Desktop Commander shortcut count superseded by D-2026-11-30-dc-account-shortcuts
 - **Source:** Dan's Grok Bot chat, 2026-11-26 ET: "Any plugins that are not managed by us are none of our business and should not be included in an install... The only things we should install are those items related to the workstation core repo package"; card answer t1416s6192 ("Remove claude/, Desktop Commander and the CLAUDE.md+AGENTS.md setting from workstation"); amendment t1417u ("I want the shortcuts we made because we made them").
 - **Context:** `install.ps1` step 7c ran `claude/claude-setup.ps1`, which merged 6 MCP servers from `claude/mcp-servers.json` into `~\.claude.json` (prompting for API keys) and installed the official-marketplace plugins listed in `claude/plugins.json`. The toolkit also ships our own Desktop Commander phone-remote scripts, shortcuts and health checks (they run `npx @wonderwhy-er/desktop-commander@latest remote` only when Start is clicked; install never installed Desktop Commander), and install set `pluginConfigs` (Project instructions = claude-md-and-agents-md) in `~\.claude\settings.json`. The `claude/` items and `pluginConfigs` are not workstation-core items.
 - **Decision:**
@@ -193,7 +193,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Claude Code reads `AGENTS.md` on its own, so the pointer is no longer needed.
 
 ## D-2026-11-28-rec-marker: every recommended choice is marked with ⭐, and the question rule loads in every session
-- **Status:** accepted, 2026-11-28 (Dan)
+- **Status:** accepted, 2026-11-28 (Dan); Question_Counter part superseded by D-2026-12-18-item-id-two-digits
 - **Source:** Claude Code cloud chat session_01LBrZysuHzUuaj22cwXLigG, 2026-11-28: "Workstation core needs to enforce questions that get asked using 2 character ids, 1 letter, and 1 number. Never more. Each multiple choice answer uses a lower case letter. No normal numbered questions, and no numbers used in combination with the 2 character question id."; "every recommended answer for questions needs to be marked with the same emoji"; answers A1a (enforce it in workstation-core) and A2b (Claude Code opens the PR).
 - **Context:** D-2026-11-25-question-ids put the ID rule in coordinator-kit and the paste files only. The concise skill had no ID rule (its examples used `w3`, `p1`) and marked the recommendation with `(rec)`, so agents drifted to IDs such as `q10`. `state_lint.py` accepted any `Question_Counter` value (its test used `Q22`).
 - **Decision:**
@@ -206,7 +206,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** an app cannot show ⭐.
 
 ## D-2026-11-28-maintenance-auto-prune: install keeps no backups; caches are pruned on a schedule
-- **Status:** accepted, 2026-11-28 (Dan)
+- **Status:** accepted, 2026-11-28 (Dan); scheduled-task parts superseded by D-2026-12-07-prune-caches-manual; no-backups part widened by D-2026-12-08-no-backups
 - **Source:** Claude Code cloud chat session_01LBrZysuHzUuaj22cwXLigG, 2026-11-28: "I do not need backups for any install. stop workstation from making backups every time. i don't want to keep any backups for installs, that's not normal practice."; "we need to change workstation rules about 'nothing runs auto' because that's not correct. that comment was in regards to batch pull or ff requests, not everything everywhere. i want those to auto prune at intervals or when things get to certain age."; answer E3a: the health check shows cache sizes; caches auto-prune by age.
 - **Context:** every `install.ps1` and `uninstall.ps1` run copied changed files into `<Projects>\_archive\automation-install-backup-<time>` / `automation-uninstall-backup-<time>` and left `.bak-<time>` copies next to `settings.json`, `workstation.json` and `~\.cursor\hooks.json`; `make-shortcuts.ps1` copied a retired Startup link into `%LOCALAPPDATA%\Workstation\backups`. The rule text said nothing runs on its own and no scheduled task exists, as a blanket rule, while it was meant for batch git pull, push or merge jobs. The uv and npm caches, Claude Desktop logs and `~\.claude\compaction-backups` grew without limit.
 - **Decision:**
@@ -293,7 +293,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a shared repo needs two state folders, or cloud sessions keep missing the env setting.
 
 ## D-2026-12-03-drift-checks: weekly read-only drift checks, shown as a Claude Code session banner
-- **Status:** accepted, 2026-12-03 (Dan)
+- **Status:** accepted, 2026-12-03 (Dan); weekly-task part superseded by D-2026-12-07-prune-caches-manual
 - **Source:** Dan, 2026-12-03, handoff TODO 5 and answer "a) Claude session banner" instead of the retired phone watcher.
 - **Context:** two Claude accounts, the Claude Desktop app and the terminal CLI share one PC and drift apart without notice: plugin copies at different versions, a hook wired by hand and by a plugin, junctions whose target moved, a repo inside OneDrive, a terminal Claude Code older than the one Desktop bundles. Nothing looked for these, and there is no phone alert to report them.
 - **Decision:**
@@ -346,7 +346,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a session that does run the hooks starts without the rules and nothing says so.
 
 ## D-2026-12-07-claude-code-shortcuts: Claude Code shortcuts are generated on each PC
-- **Status:** accepted, 2026-12-07 (the user)
+- **Status:** accepted, 2026-12-07 (the user); Windows Terminal command shape superseded by D-2026-12-08-wt-semicolon; Desktop-link backup exception superseded by D-2026-12-08-no-backups
 - **Source:** the user asked for the same Claude Code Personal and Work Desktop shortcuts on any PC, from per-PC values, instead of hand-made `.lnk` files.
 - **Context:** a hand-made Desktop shortcut stored a full `C:\Users\<user>\...` path. The Desktop folder is not redirected to OneDrive, so a shortcut file copied from one PC does not work on another: the user folder differs, and there is no shared Desktop to put one copy on.
 - **Decision:**
@@ -359,7 +359,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the Desktop is redirected to a shared folder, or Claude Code grows a per-account switch that does not need `CLAUDE_CONFIG_DIR`.
 
 ## D-2026-12-07-prune-caches-manual: cache cleanup is manual and asks how many days to keep
-- **Status:** accepted, 2026-12-07 (the user)
+- **Status:** accepted, 2026-12-07 (the user); uv launch part superseded by D-2026-12-07-prune-uv-and-wsl
 - **Source:** the user, 2026-12-07: the cache cleanup (`maintenance/prune-caches.ps1`, the Workstation-PruneCaches scheduled task) must be manual only and must ask how many days of data to keep before it cleans.
 - **Context:** D-2026-11-28-maintenance-auto-prune registered a per-user task, Workstation-PruneCaches, with a Sunday weekly trigger and a trigger 15 minutes after sign-in. It pruned with a silent 30-day default and always exited 0. The health check warned when that task was missing.
 - **Decision:**
@@ -394,7 +394,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Windows Terminal stops treating `;` as a separator, or a quoted semicolon starts reaching the shell unchanged.
 
 ## D-2026-12-08-plugin-auto-update: installed plugin copies update by themselves; no manual "update plugins" step
-- **Status:** accepted, 2026-12-08 (the user, answer E4 a in the plugin boundary cleanup)
+- **Status:** accepted, 2026-12-08 (the user, answer E4 a in the plugin boundary cleanup); hook rejection superseded by D-2026-12-16-plugin-autoupdate-hook
 - **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-08 ET: rely on auto-update and drop the manual chore and its BACKLOG lines.
 - **Context:** the after-merge "update plugins" step named an update-plugins skill that never existed, and left one `[BKLG]` line per merge per PC (about ten open). Claude Code's plugin docs (code.claude.com/docs/en/plugins/loading) say a plugin turned on at claude.ai re-syncs each time Claude Code starts, command-line catalogs auto-update when `autoUpdate` is on (the `/plugin` Marketplaces toggle or the `extraKnownMarketplaces` entry), and `/reload-plugins` applies a change in an open session.
 - **Decision:**
@@ -469,7 +469,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a repo needs a deliberate local change to a template.
 
 ## D-2026-12-09-agent-cleanup-scope: agents clean what they made that nothing else cleans
-- **Status:** accepted, 2026-12-09 (the user); its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode
+- **Status:** accepted, 2026-12-09 (the user); its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode; long-lived-branch protection finished by D-2026-12-18-branch-sweep
 - **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET: deleting everything after a merge "doesn't work with my 2 working styles change, for long lived branches"; GitHub and Claude have their own settings for merged branches; cleanup "should be more about old abandoned or orphaned worktrees or unmerged changes, scratch files, temporary backups, duplicates, stale files ... things it created outside of the working repo folder", and it should not ask about files it did not make "unless they are blatant rule breakers".
 - **Decision:**
   - An agent deletes, without asking, what it made and no setting cleans: scratch clones, scratch and temp files, temp backups, duplicates, anything it made outside the working repo folder, and its own abandoned or orphaned worktree.
@@ -573,7 +573,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** parallel PRs conflict on `STATE.md` often enough to cost more than the stale state did.
 
 ## D-2026-12-12-branch-delete-by-mode: merged branches are deleted or kept by branch mode
-- **Status:** accepted, 2026-12-12 (the user, answer X3)
+- **Status:** accepted, 2026-12-12 (the user, answer X3); "only the agent that opened or merged it" limit superseded by D-2026-12-18-branch-sweep
 - **Source:** the user, 2026-12-12: "if using the short lived mode, branches delete after merge. If using the integration mode, they don't so the branch gets reused." Before that, the same day, the user kept six merged feeder branches deleted when asked.
 - **Context:** D-2026-12-09-agent-cleanup-scope left merged branches to GitHub and Claude settings, while D-2026-12-08-branch-modes says a short-lived branch is deleted after merge. With GitHub's "Automatically delete head branches" turned off (it also deletes an integration branch when its batched PR merges), merged short-lived branches piled up and agents read the two rules differently.
 - **Decision:**
@@ -585,7 +585,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** GitHub can auto-delete head branches except named ones, or an agent deletes a branch that held unmerged work.
 
 ## D-2026-12-14-autopilot-skills: issue-driven "autopilot" skills, adapted from Matt Pocock's MIT skills
-- **Status:** accepted, 2026-12-14 (the user); optional-block part superseded 2026-12-14 by D-2026-12-14-autopilot-default
+- **Status:** accepted, 2026-12-14 (the user); optional-block part superseded 2026-12-14 by D-2026-12-14-autopilot-default; spark CAD pilot and roll-out to other repos dropped 2026-12-18 by the owner (this project works only in the WS and HB repos)
 - **Source:** the user, project thread "Plan hands-off issue-driven workflow", 2026-12-13/14: asked for a hands-off, issue-driven workflow in workstation-core for iterative improvement, domain-driven work and UI testing; answered A1 (copy and adapt), A2 (pilot on the spark CAD module), A3 (start at trust rung 1), B1 (specs in GitHub issues), B2 (plain skill names), G1 (go, Phase 1). Plan: hands-off-workflow/plan.md in the project files.
 - **Context:** agents asked many questions and each request needed hand-holding. Matt Pocock's public skills (MIT) split work into grill, spec, tickets, implement, review and retro, but he grills at length; the owner wants fewer prompts.
 - **Decision:**
@@ -622,7 +622,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** `issue-run` passes about 80 lines or agents skip the review step.
 
 ## D-2026-12-14-autopilot-default: the plugin ships the autopilot profile and every repo gets it
-- **Status:** accepted, 2026-12-14 (the user: "autopilot profile was supposed to be included in WS plugin. it would install as part of that plugin")
+- **Status:** accepted, 2026-12-14 (the user: "autopilot profile was supposed to be included in WS plugin. it would install as part of that plugin"); rung 1 default superseded by D-2026-12-18-merge-without-asking
 - **Source:** project thread "Ship autopilot profile in WS plugin", 2026-12-14.
 - **Context:** D-2026-12-14-autopilot-skills made the `autopilot` block in `repo-profile.json` optional and asked for it once per repo. No default file shipped, the script's own fallback rung was 0, the doctor did not check it, and `issue-run` stopped in any repo without it, so the owner had to set it up by hand per repo.
 - **Decision:**
@@ -650,7 +650,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** agents in Cursor sessions without hooks keep missing the rule.
 
 ## D-2026-12-15-dc-chrome-signin-profile: the device-verify link can open in a chosen Chrome profile
-- **Status:** accepted, 2026-12-15 (the user: the work account's first sign-in opened in the last-used personal Chrome profile)
+- **Status:** accepted, 2026-12-15 (the user: the work account's first sign-in opened in the last-used personal Chrome profile); -ArgumentList bullet superseded by D-2026-12-15-dc-chrome-profile-spaces
 - **Source:** the user's request, 2026-12-15. Desktop Commander 0.3.6 calls `open(verification_uri_complete)`. `open` 11.0.4 on Windows spawns PowerShell `-EncodedCommand` running `Start '<url>'`, which uses the default browser. `open` ignores `BROWSER`. Desktop Commander has no profile option.
 - **Context:** one PC keeps two Desktop Commander accounts. The verify link `https://mcp.desktopcommander.app/device/verify?user_code=...` opened in whichever Chrome profile was used last, so the work copy was signed in as the personal account.
 - **Decision:**
@@ -768,7 +768,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the owner wants new questions to use two digits too; then the questions:v1 rule changes with it.
 
 ## D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core
-- **Status:** accepted, 2026-12-18 (owner's plugin-problem report).
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report); widened by D-2026-12-17-paste-texts-name-the-plugin
 - **Context:** the chat, project, cloud and Cursor paste texts never told Claude to use workstation-core, so a session with no hook (claude.ai chat, cloud, Cursor worker) found the skills only by matching. hooks/README.md said "chat runs no hooks"; the plugin platform page (claude.com/docs/plugins/platform-support, checked 2026-12-18) says chat ignores plugin hooks and Cowork loads them, and chat and Cowork are merging into one app.
 - **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
 - **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
@@ -787,7 +787,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Cursor adds update channels for personal marketplaces or local plugins, or the copy layout changes.
 
 ## D-2026-12-18-branch-sweep: a SessionStart hook deletes merged branches and old clean worktrees by itself
-- **Status:** accepted, 2026-12-18 (the user)
+- **Status:** accepted, 2026-12-18 (the user); extended by D-2026-12-18-sweep-owners-trigger; "silent in cloud sessions" part superseded by D-2026-12-18-cloud-full-capability
 - **Source:** the user, project "HB and WS Plugins", 2026-12-18: "Auto cleanup of old worktrees and merged branches ... I don't turn on GitHub auto delete because that would hurt repos using integration mode. So it's got to be part of WS", and "I want that to be an automatic thing or hook that prompts you, built into ws". A project repo had two old worktrees, and merged agent branches had piled up on GitHub.
 - **Context:** D-2026-12-12-branch-delete-by-mode left deleting to the agent that opened or merged the PR (pr-closeout step 7). Agents end before the merge, or forget, so merged branches and worktrees stayed. The 2026-12-09 reason for not deleting after merge (long-lived branches get reused) still holds, so the sweep must never touch them.
 - **Decision:**
@@ -1054,7 +1054,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Claude Code stops setting `CLAUDE_CODE_REMOTE` in cloud sessions, or cloud clones start arriving with a hooks path set.
 
 ## D-2026-12-22-question-id-per-repo: question IDs are unique per repo, "not yet" is an answer, plugin problems reach the main chat
-- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from custom-pdm and claude.ai project chats, parts 1 to 4)
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from custom-pdm and claude.ai project chats, parts 1 to 4); letter habit superseded by D-2026-12-22-thread-letters
 - **Source:** the owner, 2026-12-22: the main chat's `ask_decision` cards were never checked by the ask-guard hook; in custom-pdm, K1, J4, J5 and J7 each meant two different questions (both K1 cards open at once on 2026-12-21); E3 stayed on the open list after a "not yet" answer; an HB plugin-problem block from 2026-12-22 sat in a thread until the owner asked.
 - **Decision:**
   - The ask-guard PreToolUse matcher in `hooks/hooks.json` also covers `mcp__hearthbot__ask_decision` (the guard already handled it). A test checks that every card tool Claude Code can call (`AskUserQuestion` and each hearthbot name in the guard's `CARD_TOOL`) matches the matcher. The question-card rule names `ask_decision` for a claude.ai project's main chat.
@@ -1134,7 +1134,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the line still repeats or carries jargon.
 
 ## D-2026-12-22-template-refresh-ask: the "repo files are behind" question is asked once and remembered
-- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-8)
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-8); "ask once on a card" part superseded by D-2026-12-22-auto-template-refresh
 - **Source:** the owner, 2026-12-22: the session-start notice told agents to ask about refreshing a repo's template files; st185-link-ecu-config fell behind and no such question ever reached the owner.
 - **Decision:** the notice says to ask once, on a card, after the current task's first result: a) refresh now, b) not until the next version. In a claude.ai project thread only the main chat asks. On b), `scripts/markers.py defer-repo` saves the answer with the current TEMPLATE-ID as `template_refresh_deferred` in repo-profile.json (committed in the branch's PR), and the notice stays quiet until the TEMPLATE-ID changes. `stamp-repo` clears it.
 - **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.
@@ -1209,7 +1209,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the main chat gets its own marker in the environment (then mark it at session start), or the guard holds a real coordinator message often enough to be noise.
 
 ## D-2026-12-22-closeout-check: every pull request is checked for its close-out, before and after the merge
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat: "make sure finished threads are running a PR close out after each merge or after each PR is created. Is that being enforced?" and "That also needs to be enforced as a rule")
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat: "make sure finished threads are running a PR close out after each merge or after each PR is created. Is that being enforced?" and "That also needs to be enforced as a rule"); "the `no-state-change` label skips the rewrite and archive marks" part superseded by D-2026-12-22-closeout-label-limits
 - **Source:** a check of the 38 PRs merged on 2026-12-22 (HB 149-172, WS 216-229). Every one rewrote the trunk `STATE.md` (the `state-fresh` gate blocks otherwise), but only 23 had every close-out mark: HB 10 of 24, WS 13 of 14. 13 never archived their own branch state file (11 never made one, 1 archived a different file) and 2 had no `State:` line. Nothing checked those marks: the pr-closeout hook only reminds, after the PR opens, and nothing at all ran after a merge. GitHub branches were clean, but only because agents remembered.
 - **Decision:** close-out becomes a check, not a reminder.
   - `skills/git-checker/hooks/pr-closeout-check.py` checks one PR for its marks: a `State:` line in the body; the trunk `STATE.md` rewritten when code changed; a trunk `STATE.md` the PR changes passes the state format (the `state_lint.py` rules without `--strict`, carried in the check because a repo's CI has no plugin scripts; a test compares the two so they cannot drift. The rule audit found the gap: the commit hook checks only the branch's own state file, so a 46-line trunk file with finished-item tags went through); this branch's own state file archived (`archives/STATE-<branch slug>-<date>.md` added, none left at the top); and, for a merged PR, its branch gone from GitHub (or reused with new commits, or kept: main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*, the integration branch, `keep_branches`). It prints one line per mark and `close-out: complete` or `close-out: missing <marks>`. The `no-state-change` label skips the rewrite and archive marks, never the `State:` line or the format of a `STATE.md` the PR does change. Bot PRs are skipped.
@@ -1237,6 +1237,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `hooks/keeper-guard.py` marks a session as a keeper when the Skill tool is called for artifact-keeper or its slash command is typed, and touches no other session. In a keeper session a reply with no artifact list at its end is held once (sent again unchanged, it goes through), and each wake adds one line asking for the lesson to be logged in the same pass. The skill now says to build the list from a live lookup, and its board helper reads decisions from each repo's log.
 - **Why not hold replies until a lesson is logged:** a hook cannot tell whether a message held a lesson, and a hold must never leave the user with silence.
 
+## D-2026-12-23-decision-back-links: an older decision now says which later one replaced it, and a check keeps it that way
+- **Status:** accepted, 2026-12-23 (the owner asked for the cleanup skills to run on this repo; no rule changes, only cross-links)
+- **Source:** WS repo cleanup thread, 2026-12-23 (repo-cleanup and iterative-cleaning).
+- **Context:** 23 entries had parts replaced by later decisions, but only the newer entry said so (on its Supersedes line). An agent reading only the older entry, for example the 2026-11-23 command-line catalog install, would follow a rule that no longer holds.
+- **Decision:**
+  - Each older entry's Status line now names the later entry that replaced it, in full (`superseded by <id>`) or in part (`part superseded by <id>`, with a few words on which part). No entry was removed or reworded otherwise.
+  - New rule in `CONTRIBUTING.md`: a PR that adds a `Supersedes:` line also adds the back-link to the older entry. `scripts/test_decision_links.py` fails when one is missing. A `Supersedes:` line that starts with `none` names nothing replaced.
+  - Same cleanup: the plugin layout and update detail moved from `AGENTS.md` to `CONTRIBUTING.md` ("Plugin layout and updates", word for word); `CONTRIBUTING.md` now says agents merge their own PRs once every check passes (it still said "owner's yes"); the README no longer tells a repo to commit a project-scope plugin copy (against D-2026-12-18-one-plugin-channel); finished or dropped `BACKLOG.md` lines moved to `archives/BACKLOG-20261223.md` with what was checked (D-2026-12-09-deep-clean).
+- **Rejected:** moving replaced entries out of the log now (a records move needs the owner's yes; it is a BACKLOG option); rewriting old entries (the log is append-only).
+- **Reopen if:** the back-link check flags a reference that is not a replacement.
+
 ## D-2026-12-22-closeout-label-limits: the no-change label waives the branch notes only for a pull request that changed nothing, and never after the merge
 - **Status:** accepted, 2026-12-22 (the owner, same evening: close-out "needs to be enforced as a rule"; the coordinator found the gap within an hour of D-2026-12-22-closeout-check landing)
 - **Source:** the `no-state-change` label was put on HB PRs 174 and 177 after they had merged (GitHub's event log: merged 00:04 and 00:22 UTC, labelled 01:18 UTC, taken off again 20 seconds later on the coordinator's word). Both had rewritten the trunk `STATE.md` and neither had filed its branch notes, yet both flipped to `close-out: complete`. The check's own fix text offered the label ("Truly nothing to record: label no-state-change"), and so did the `state-fresh` failure message. An escape an agent can apply to itself, even after the fact, is not enforcement.
@@ -1246,4 +1257,5 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - A code PR therefore always needs the trunk `STATE.md` rewrite and its own archived state file. The `state-fresh` workflow still skips on the label (D-2026-12-12-state-fresh-gate is unchanged), but the close-out check does not, so the label no longer gets a code PR through.
   - Wording: the check's fix text, the `state-fresh` failure message, the pr-closeout skill, the gate docs and the state protocol rule no longer offer the label as a way out; they say what it is limited to and "never add it to turn a check green".
   - Tests: one per case in `scripts/test_pr_closeout_check.py` (counts on a docs-only PR; ignored with code, with the trunk state, with a branch state file; put on before the merge, after it, or with no record; an open PR).
+- **Supersedes:** the sentence "The `no-state-change` label skips the rewrite and archive marks" in D-2026-12-22-closeout-check: the label now waives the archive mark only, and only on a PR that changes no code and no state file, put on before the merge.
 - **Reopen if:** a repo needs code PRs that record nothing (then give that repo a narrower code rule in `.state-check-paths`, not the label back), or agents start labelling docs-only PRs that do carry decisions.
