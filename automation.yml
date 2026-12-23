@@ -114,8 +114,8 @@ automations:
     check_cmd: python3 scripts/test_gen_code_index.py
   - id: install
     script: install.ps1
-    helpers: [preflight.ps1, ownership-notes.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, workstation/health/tests/test-preflight-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/retire-cli-copy.ps1, scripts/retire-cli-copy.py, scripts/wsl-memory-link.py, scripts/test_memory_profiles.py, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py]
-    trigger: manual
+    helpers: [preflight.ps1, ownership-notes.ps1, workstation/make-shortcuts.ps1, workstation/claude-launch/start-claude-code.ps1, workstation/claude-launch/claude-launch-lib.ps1, workstation/health/tests/test-claude-shortcuts.ps1, workstation/health/tests/test-preflight-shortcuts.ps1, install.cmd, cleanup-legacy.ps1, scripts/test_install_link_skills.py, workstation/health/claude-ai-plugin.ps1, scripts/retire-cli-copy.ps1, scripts/retire-cli-copy.py, scripts/wsl-memory-link.py, scripts/test_memory_profiles.py, scripts/paste-instructions.ps1, scripts/test_install_catalog.py, scripts/test_install_no_backups.py, scripts/test_install_unattended.py, SETUP-ID-HISTORY]
+    trigger: manual, or the agent after the markers-check notice (-Unattended)
     reads: [toolkit.psd1, memory/templates/**, instructions/**, context/**, memory/hooks/**, skills/**, claude/**]
     writes: [outside the repo (inferred) - LOCALAPPDATA Workstation folder (incl. the package home copy of this package when run from a plugin copy or download), user .claude settings and hooks, the user-scope command-line copy of workstation-core and its catalog (removed, part cleanup, only where the claude.ai copy exists), user .claude.json MCP servers, Projects _claude store, manual shortcuts/*.lnk, Desktop Claude Code shortcuts, deletes old workstation backup copies (step 9f), removes a leftover per-user scheduled task Workstation-PruneCaches (no .bak files)]
     committed: no
@@ -552,19 +552,19 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_window_cleanup.py
   - id: markers
     script: scripts/markers.py
-    helpers: [scripts/test_markers.py, TEMPLATE-ID, SETUP-ID, PASTE-ID.json, skills/git-checker/template_drift.py]
+    helpers: [scripts/test_markers.py, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, skills/git-checker/template_drift.py]
     trigger: manual
     reads: [the template files named in skills/git-checker/template_drift.py, the PC setup files named in scripts/markers.py, the paste texts listed in scripts/paste-instructions.ps1, a repo's repo-profile.json, "LOCALAPPDATA Workstation paste-ack.json (paste-status)"]
-    writes: [TEMPLATE-ID, SETUP-ID, PASTE-ID.json (write), a repo's repo-profile.json template_id (stamp-repo) or template_refresh_deferred (defer-repo)]
+    writes: [TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json (write), a repo's repo-profile.json template_id (stamp-repo) or template_refresh_deferred (defer-repo)]
     committed: yes
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/markers.py show
   - id: markers-check
     script: hooks/markers-check.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, PASTE-ID.json, scripts/markers.py, scripts/test_markers.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, scripts/markers.py, scripts/test_markers.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh)
-    reads: [TEMPLATE-ID, SETUP-ID and PASTE-ID.json in the plugin, repo-profile.json template_id and template_refresh_deferred of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json, paste-ack.json and workstation.json (Windows PC)"]
+    reads: [TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY and PASTE-ID.json in the plugin, repo-profile.json template_id and template_refresh_deferred of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json, paste-ack.json and workstation.json (Windows PC)"]
     writes: [nothing; prints one systemMessage only when an id differs]
     committed: no
     auto_commit: false

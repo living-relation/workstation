@@ -599,7 +599,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the skills still prompt too often, a pilot PR ships a wrong guess the Assumptions list did not show, or his skills change in a way worth re-adapting.
 
 ## D-2026-12-14-two-markers: two short ids say when repo files or the PC setup are behind the plugin
-- **Status:** accepted, 2026-12-14 (the user, "Drop it. Your recommendations on all": A1 a, A2 a, A3 b, A4 a, A5 a, A6 a, A7 a)
+- **Status:** accepted, 2026-12-14 (the user, "Drop it. Your recommendations on all": A1 a, A2 a, A3 b, A4 a, A5 a, A6 a, A7 a); part superseded by D-2026-12-23-auto-pc-setup
 - **Source:** the user, 2026-12-13 and 2026-12-14: updates to WS and HB had to be pushed to every repo by hand, they forgot to ask whether a repo was current, and "install" meant three different things. They proposed comparing one value on the plugin side with one on the installed side and prompting when they drift.
 - **Context:** the plugin copy updates itself (claude.ai sync, or the catalog with auto-update). Two other layers do not: the files `state-init` copies into each repo (CI scripts, workflows, rules text) and the PC setup `install.ps1` makes (junction, settings, shortcuts, Projects layout). A plugin copy cannot do either: Claude Code plugins hold skills, hooks, agents, MCP/LSP servers, monitors and a `bin/` folder, and auto-install only Node packages (code.claude.com plugin docs, components and loading pages).
 - **Decision:**
@@ -842,7 +842,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a Claude surface the owner uses stops getting synced plugins.
 
 ## D-2026-12-18-no-clone-setup: PC setup runs from the plugin copy, and every part is optional
-- **Status:** accepted, 2026-12-18 (the owner: B2 a, "install must be optional for any piece the user doesn't want").
+- **Status:** accepted, 2026-12-18 (the owner: B2 a, "install must be optional for any piece the user doesn't want").; part superseded by D-2026-12-23-auto-pc-setup
 - **Context:** PC setup needed a clone of this repo because the toolkit, shortcuts and stamp pointed at it. The synced plugin copy already holds every file setup needs, but its folder name changes with each version.
 - **Decision:**
   - `install.ps1` run from anything that is not a git clone copies the package into `%LOCALAPPDATA%\Workstation\package` (the package home) and runs from there with the same parameters. A clone stays the package. uninstall.ps1 removes the package home (manifest kind `package-home`).
@@ -1476,6 +1476,23 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** a list of other products' names (every new plugin would need a line here); always passing `-AcceptConflicts` (hides real conflicts); renaming the script or the other product's shortcut (installed shortcuts already point at the old name).
 - **Supersedes:** none.
 - **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.
+
+## D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question
+- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat)
+- **Source:** the owner, 2026-12-23, when asked whether to run a behind setup: "i thought we made that automatic?", then "it should be automatic on every PC itls installed on". Only the repo files were automatic (D-2026-12-22-auto-template-refresh); the PC setup notice still told the agent to ask and to do a dry run.
+- **Decision:**
+  - When the session-start notice says PC setup is behind, the agent tells the user in one line, runs `install.ps1 -Unattended` in the background and reports the result in one line. No question, no dry run. It holds on every PC where setup ran before; no PC is named anywhere.
+  - Same parts as last time (saved in the PC setup stamp). A stamp with no parts comes from a version that always set up everything, so it means all parts.
+  - `-Unattended` never waits for a person: no menu, no Plugins page, no editor or clipboard, no "Press Enter", no admin window. The Cursor copy is still made. A changed text to paste is left to the paste notice, which still asks.
+  - On a PC that runs from a clone it updates that clone first, only when it is a clean `main`, with `git pull --ff-only`. Otherwise it leaves the clone alone and says why (exit 5).
+  - One run at a time: a second session that starts it stops at once.
+  - An older plugin copy never rolls a PC back. `SETUP-ID-HISTORY` lists every setup id in order; an id that is not in a copy's list was set by a newer version, so the notice, the doctor and `-Unattended` leave that PC alone. Two Claude profiles that sync at different times would otherwise undo each other's setup at every session start.
+  - Still asked: a first setup, a change of parts, and a preflight CONFLICT (exit 2, nothing changed).
+- **Known limits:** the notice runs in Claude Code only, so a PC where only Cursor is used updates at its next Claude Code session. A PC set up from a test branch whose id never reached `main` counts as newer and stays quiet until someone runs setup there.
+- **Tests:** `scripts/test_install_unattended.py` (current, newer, second run, clean clone, clone on a branch, clone with changes, saved parts, a full run in a temp home, no prompt when the Cursor rules text changed), `scripts/test_markers.py` (notice text, unknown parts, newer PC, history ends with the current id).
+- **Rejected:** the session-start check running the installer by itself (nobody would see a CONFLICT or a failure); comparing dates (synced plugin files all carry the same made-up date); asking once per version (the owner wants no question).
+- **Supersedes:** in D-2026-12-14-two-markers, "ask the user, then run a dry run first" for PC setup; in D-2026-12-18-no-clone-setup, the same for the behind notice.
+- **Reopen if:** an automatic re-run breaks a PC, or the owner wants to be asked again.
 
 ## D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened
 - **Status:** accepted, 2026-12-23
