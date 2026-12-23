@@ -290,13 +290,25 @@ def session_pushes(payload: dict) -> list[dict] | None:
     return out
 
 
+def same_dir_key(path: str) -> str:
+    """A folder path in one comparable form: links and Windows short names (RUNNER~1) resolved, forward slashes,
+    lower case. git prints the long real path while a session can record the short or linked one."""
+    if not path:
+        return ""
+    try:
+        path = os.path.realpath(path)
+    except (OSError, ValueError):
+        pass
+    return path.replace("\\", "/").rstrip("/").lower()
+
+
 def worktree_dirs(repo_dir: Path) -> list[str]:
-    """The repo's folder and the folder of each of its worktrees, as lower-case forward-slash paths."""
+    """The repo's folder and the folder of each of its worktrees, each as a same_dir_key."""
     out = [str(repo_dir)]
     for line in (git(repo_dir, "worktree", "list", "--porcelain") or "").splitlines():
         if line.startswith("worktree "):
             out.append(line[len("worktree "):])
-    return list(dict.fromkeys(x.replace("\\", "/").rstrip("/").lower() for x in out if x))
+    return list(dict.fromkeys(same_dir_key(x) for x in out if x))
 
 
 def push_in_repo(push: dict, slug: str, dirs: list[str], single: bool) -> bool:
@@ -308,7 +320,7 @@ def push_in_repo(push: dict, slug: str, dirs: list[str], single: bool) -> bool:
         return slug in slugs
     if single:
         return True
-    cwd = push["cwd"].replace("\\", "/").rstrip("/").lower()
+    cwd = same_dir_key(push["cwd"])
     text = push["command"].replace("\\", "/").lower()
     return any(cwd == d or cwd.startswith(d + "/") for d in dirs) or any(
         re.search(rf"(?<![\w.-]){re.escape(d.rsplit('/', 1)[-1])}(?![\w.-])", text) for d in dirs)

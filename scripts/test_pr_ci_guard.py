@@ -237,6 +237,23 @@ class StopMode(GuardBase):
         root = {"session_id": "s2", "cwd": str(self.tmp), "hook_event_name": "Stop", "transcript_path": log}
         self.assertEqual(json.loads(self.run_hook("stop", root)[1])["decision"], "block")
 
+    def test_push_from_a_folder_recorded_under_another_spelling_still_counts(self):
+        # A session can record its folder through a link or a Windows short name (RUNNER~1) while git prints the
+        # long real path: the same folder must still match.
+        self._git("checkout", "-q", "main")
+        wt = self.tmp / "elsewhere" / "wt"
+        self._git("worktree", "add", "-q", str(wt), BR)
+        link = self.tmp / "elsewhere" / "link"
+        try:
+            os.symlink(wt, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("no folder links on this machine")
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        log = self.session_log(command="git push 2>&1 | tail -1", output=f"   1234567..89abcde  {BR} -> {BR}\n",
+                               cwd=str(link))
+        root = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop", "transcript_path": log}
+        self.assertEqual(json.loads(self.run_hook("stop", root)[1])["decision"], "block")
+
     def test_spent_time_budget_makes_no_github_calls(self):
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
         payload = {"session_id": "s1", "cwd": str(self.repo), "hook_event_name": "Stop"}
