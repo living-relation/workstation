@@ -489,6 +489,131 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class MergeWhenGreen(GuardBase):
+    """Stop scan, PRs this session opened: green and still open, or opened and not watched (D-2026-12-22-merge-when-green)."""
+
+    def transcript(self, *extra):
+        path = self.tmp / "sess.jsonl"
+        use = {"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                        "input": {"command": "gh pr create --fill"}}]}}
+        result = {"message": {"content": [{"type": "tool_result", "tool_use_id": "t1",
+                                           "content": f"https://github.com/{O}/{R}/pull/{N}\n"}]}}
+        calls = [{"message": {"content": [{"type": "tool_use", "id": f"w{i}", "name": name, "input": data}]}}
+                 for i, (name, data) in enumerate(extra)]
+        path.write_text("\n".join(json.dumps(x) for x in (use, result, *calls)) + "\n", encoding="utf-8")
+        return str(path)
+
+    WATCH = ("mcp__claude-code-remote__subscribe_pr_activity", {"owner": O, "repo": R, "pullNumber": N})
+
+    def profile(self, rung=3, **more):
+        (self.repo / "repo-profile.json").write_text(json.dumps(
+            {"branch_mode": "short-lived", "autopilot": {"trust_rung": rung}, **more}), encoding="utf-8")
+
+    def reason(self, **kw):
+        code, out, _ = self.stop(**kw)
+        self.assertEqual(code, 0)
+        return json.loads(out)["reason"] if out else ""
+
+    def test_green_unmerged_pr_is_held_once(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        reason = self.reason(transcript_path=self.transcript(self.WATCH))
+        self.assertIn("Every check has passed on the current base", reason)
+        self.assertIn("Merge it now", reason)
+        self.assertIn("One thing is left", reason)
+        self.assertNotIn("stops asking after", reason)
+        self.assertEqual(self.stop(transcript_path=self.transcript(self.WATCH)), (0, "", ""))  # asked once
+
+    def test_green_pr_is_quiet_when_the_repo_keeps_merges_for_the_owner(self):
+        self.set_fixture(pr_fixture())
+        for rung in (1, 2):
+            self.profile(rung)
+            self.assertEqual(self.stop(session=f"r{rung}", transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+        (self.repo / "repo-profile.json").unlink()  # no profile at all: unknown repo, never push a merge
+        self.assertEqual(self.stop(session="none", transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+
+    def test_green_pr_is_quiet_while_github_still_needs_something(self):
+        self.profile()
+        for i, change in enumerate(({"mergeable_state": "blocked"}, {"mergeable_state": "unstable"}, {"draft": True})):
+            data = pr_fixture()
+            data[f"repos/{O}/{R}/pulls/{N}"].update(change)
+            self.set_fixture(data)
+            self.assertEqual(self.stop(session=f"g{i}", transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+
+    def test_running_checks_and_no_checks_are_not_green(self):
+        self.profile()
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),)))
+        self.assertEqual(self.stop(transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+        self.set_fixture(pr_fixture(checks=()))
+        self.assertEqual(self.stop(session="s2", transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+
+    def test_shared_integration_pr_is_not_pushed_to_merge(self):
+        self.profile(branch_mode="integration", integration_branch=BR, base_branch="main")
+        self.set_fixture(pr_fixture())
+        self.assertEqual(self.stop(transcript_path=self.transcript(self.WATCH)), (0, "", ""))
+
+    def test_a_pr_found_only_by_its_branch_is_never_pushed_to_merge(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        self.assertEqual(self.stop(), (0, "", ""))  # no transcript: this session did not open it
+
+    def test_new_push_that_goes_green_is_asked_again(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        self.assertIn("Merge it now", self.reason(transcript_path=self.transcript(self.WATCH)))
+        data = json.loads(json.dumps(pr_fixture()).replace(SHA, "c" * 40))
+        self.set_fixture(data)
+        self.assertIn("Merge it now", self.reason(transcript_path=self.transcript(self.WATCH)))
+
+    def test_unwatched_pr_is_held_once(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),)))
+        reason = self.reason(transcript_path=self.transcript())
+        self.assertIn("nothing in this session watches it", reason)
+        self.assertIn("subscribe_pr_activity", reason)
+        self.assertNotIn("Merge it now", reason)
+        data = json.loads(json.dumps(pr_fixture(checks=(("unit", "in_progress", None),))).replace(SHA, "c" * 40))
+        self.set_fixture(data)  # a later push does not ask again
+        self.assertEqual(self.stop(transcript_path=self.transcript()), (0, "", ""))
+
+    def test_watch_calls_that_count(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),)))
+        ways = (self.WATCH,
+                ("mcp__ccd_session__set_monitor", {"auto_fix": True}),
+                ("mcp__claude-code-remote__send_later", {"message": f"check https://github.com/{O}/{R}/pull/{N}"}),
+                ("CronCreate", {"prompt": f"look at PR #{N}"}))
+        for i, way in enumerate(ways):
+            self.assertEqual(self.stop(session=f"w{i}", transcript_path=self.transcript(way)), (0, "", ""), way[0])
+
+    def test_watch_calls_that_do_not_count(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),)))
+        ways = (("mcp__claude-code-remote__subscribe_pr_activity", {"owner": O, "repo": R, "pullNumber": N * 10 + 1}),
+                ("mcp__claude-code-remote__send_later", {"message": "check the weather"}),
+                ("Bash", {"command": f"echo subscribe_pr_activity {N}"}))
+        for i, way in enumerate(ways):
+            self.assertIn("nothing in this session watches it",
+                          self.reason(session=f"n{i}", transcript_path=self.transcript(way)), way[0])
+
+    def test_green_pr_asks_for_the_merge_not_the_watch(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        reason = self.reason(transcript_path=self.transcript())
+        self.assertIn("Merge it now", reason)
+        self.assertNotIn("nothing in this session watches it", reason)
+
+    def test_failing_pr_keeps_the_usual_block(self):
+        self.profile()
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        reason = self.reason(transcript_path=self.transcript())
+        self.assertIn("Failing checks: unit", reason)
+        self.assertIn("stops asking after 3 tries", reason)
+        self.assertNotIn("Merge it now", reason)
+
+    def test_missing_transcript_file_asks_nothing(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        self.assertEqual(self.stop(transcript_path=str(self.tmp / "gone.jsonl")), (0, "", ""))
+
+
 class MergedBranchLeftBehind(GuardBase):
     """Stop scan: a PR this session opened has merged, but its branch is still on GitHub (D-2026-12-22-closeout-check)."""
 
