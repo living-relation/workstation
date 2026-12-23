@@ -6,6 +6,8 @@ Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly
     python hooks/ask-guard.py pre    < PreToolUse payload  (Claude: AskUserQuestion and the hearthbot
                                                               reply, post_message, this_task and
                                                               request_decision tools)
+    python hooks/ask-guard.py post   < PostToolUse payload (request_decision, ask_decision: note the card's message id)
+    python hooks/ask-guard.py prompt < UserPromptSubmit payload (a tapped card counts as answered)
     python hooks/ask-guard.py stop   < Stop payload        (Claude Stop, Cursor stop)
     python hooks/ask-guard.py lookup "<question text>" [--repo DIR]   (the agent runs this itself, any time)
 
@@ -89,7 +91,9 @@ Project sessions (D-2026-12-22-project-session-guard): in a claude.ai project se
 or a hearthbot call seen in this session) plain reply text never reaches the owner, so the stop side skips the
 handoff, merge-list, end-of-turn and Mode checks there; each hearthbot reply or post is checked before it is sent.
 Such a session keeps no transcript on disk, so the open-card check goes by this guard's own record: the IDs of the
-last card it let through, cleared by a close_decision call.
+last card it let through, cleared by a close_decision call or by the owner's tap on that card
+(D-2026-12-23-tapped-card-is-answered). A tap arrives as a wake with reason="decision-chosen" and the card's message
+id in a decision_id note; only the prompt hook reads it, so the same words in a tool result never count.
 
 Copy-ready handoffs (D-2026-12-22-copy-ready-handoffs): a message whose lines ask the owner to tell, pass, paste or
 forward something to another chat, thread, project, agent or session, and that has no fenced code block holding the
@@ -106,6 +110,7 @@ with message_coordinator (a thread) or resolve_project_session + send_message (a
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import math
 import os
@@ -786,6 +791,67 @@ def open_card_ids(entries: list[dict], new_ids: list[str]) -> list[str]:
                     if i not in new_ids and i not in opened:
                         opened.append(i)
     return opened
+
+
+WAKE = re.compile(r"<wake\b(?=[^>]*\breason=\"decision-chosen\")[^>]*>(.*?)</wake>", re.S)
+RELAYED = re.compile(r"<coordinator-relay\b.*?</coordinator-relay>", re.S)
+
+
+def tapped_cards(prompt: str) -> list[tuple[str, list[str]]]:
+    """(message id, question IDs named in the tap's own text) for each card the owner tapped, from the wakes in this
+    prompt. The id comes only from the notes after the project element, never from a message inside it."""
+    found = []
+    for body in WAKE.findall(RELAYED.sub("", prompt)):
+        message, _, notes = body.rpartition("</project>")
+        hit = re.search(r"\bdecision_id\s*=\s*(cmsg_\w+)", notes)
+        if hit:
+            asked = html.unescape(html.unescape(message)).rpartition("on the decision card asking")[2]
+            found.append((hit.group(1), re.findall(r"^\W*([A-Z]\d{1,2})\b", asked)))
+    return found
+
+
+def run_prompt(payload: dict) -> int:
+    """Clear a tapped card from the session's open cards: by message id, or by question ID for a card whose message id
+    was never noted (it went out before this version)."""
+    taps = tapped_cards(str(payload.get("prompt") or ""))
+    if not taps:
+        return 0
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
+    noted = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
+    done: set[str] = set()
+    for message_id, ids in taps:
+        if message_id in noted:
+            done |= set(noted.pop(message_id))
+        else:
+            known = {i for card in noted.values() for i in card}
+            done |= {i for i in ids if i not in known}
+    if done:
+        state["open_cards"] = [i for i in state.get("open_cards") or [] if i not in done]
+        state["card_messages"] = noted
+        save_state(session, state)
+        if any(c.get("session") == session and c.get("id") in done for c in noted_cards()):
+            note_shared_card(session, [(str(c.get("id")), str(c.get("question") or "")) for c in noted_cards()
+                                       if c.get("session") == session and c.get("id") not in done])
+    return 0
+
+
+def run_post(payload: dict) -> int:
+    """Note the message id a posted card got, so the owner's tap on it can be matched."""
+    tool = str(payload.get("tool_name") or "")
+    data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    ids = card_ids(tool, data) if ASYNC_CARD.search(tool) else []
+    answer = json.dumps(payload.get("tool_response"), ensure_ascii=False)
+    hit = re.search(r"\b(?:message|decision)_id\W+(cmsg_\w+)", answer)
+    every = set(re.findall(r"\bcmsg_\w+", answer))
+    message_id = hit.group(1) if hit else every.pop() if len(every) == 1 else ""
+    if ids and message_id:
+        session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+        state = load_state(session)
+        noted = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
+        state["card_messages"] = dict(list({**noted, message_id: ids}.items())[-20:])
+        save_state(session, state)
+    return 0
 
 
 def open_card_check(tool: str, data: dict, payload: dict, session: str) -> str | None:
@@ -1843,6 +1909,10 @@ def main(argv: list[str]) -> int:
             return 0
         if mode == "pre":
             return run_pre(payload)
+        if mode == "post":
+            return run_post(payload)
+        if mode == "prompt":
+            return run_prompt(payload)
         if mode == "stop":
             return run_stop(payload)
     except Exception:  # fail open: a broken guard must never block or loop a session
