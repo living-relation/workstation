@@ -46,6 +46,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/ask-guard.py` | ask-guard: look in the repo's own docs before asking the owner anything (D-2026-12-18-read-before-asking). |
 | `hooks/branch-sweep.py` | branch-sweep: SessionStart. Deletes merged branches and old, clean worktrees by itself, and tells the agent |
 | `hooks/cloud-git-hooks.py` | cloud-git-hooks: SessionStart, cloud sessions only. Switches the workstation git hook pack on in each cloud clone |
+| `hooks/coordinator-guard.py` | coordinator-guard: the coordinator follows its duties in every project (D-2026-12-22-coordinator-duties). |
 | `hooks/cursor-copy-refresh.py` | cursor-copy-refresh: Cursor sessionStart. Keeps this plugin's Cursor copy (~/.cursor/plugins/local/workstation-core) |
 | `hooks/drift-banner.ps1` | SessionStart hook (Claude Code): banner of the drift check's WARN findings; reads only drift.json. |
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
@@ -124,6 +125,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
+| `skills/artifact-keeper/board_data.py` | Build the artifact keeper's status board data files (stdlib only; needs the gh command signed in). |
 | `skills/git-checker/git-checker.ps1` | (no description comment) |
 | `skills/git-checker/git-checker.sh` | Read-only check of local git clones vs origin/main. Only runs `git fetch`. |
 | `skills/git-checker/hooks/pr-closeout-check.py` | PR close-out check: did the agent close out this pull request? (D-2026-12-22-closeout-check) |
