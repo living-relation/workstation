@@ -1608,6 +1608,29 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** marking only each command (one missed command, or one that git itself starts, brings the windows back); running the clean-up less often (fewer windows, same fault).
 - **Reopen if:** a background job needs a window.
 
+## D-2026-12-23-tapped-card-is-answered: a tapped answer on a question card counts as the answer
+- **Status:** accepted, 2026-12-23 (a bug report from this project's main chat: the owner tapped answers on two cards, and each time the next card was still held once)
+- **Context:** a project chat keeps no transcript on its machine, so the one-card-at-a-time check went by its own note of the last card, and only a call that closes a card cleared that note. A tap closes the card without such a call.
+- **Decision:**
+  - The guard notes the message id a card gets when it is posted. When the owner's tap arrives as the chat's next prompt, it takes that card out of the open ones, and out of the project's shared list of open cards.
+  - The tap is matched by the card's message id, which stands in a note outside the message itself. A card posted before this version has no noted id; it is matched by its question ID.
+  - Only the prompt counts. The same words in a tool result, in a message from another chat or in a typed message change nothing.
+- **Known limits:** an answer the owner types in words still needs the call that closes the card.
+- **Rejected:** counting any later message that says "chose" (another chat's report says that too).
+- **Reopen if:** a tap reaches the chat in another shape.
+
+## D-2026-12-23-questions-in-scope: the owner gets questions only about the project's own repos
+- **Status:** accepted, 2026-12-23 (the owner, in another project's chat: "never ask about projects that are not in this repo. spark robotic stuff is out of scope here. figure out what triggered that rule break")
+- **Context:** a helper thread suggested refreshing a page that belongs to other work, and that project's main chat turned the suggestion into a question for the owner. No rule said which work a question may be about.
+- **Decision:**
+  - Before a question goes to the owner, the agent checks that it is about the work in the project's attached repos, or the project's own goal when it has no repo. If it isn't, the question is dropped.
+  - An optional suggestion from a thread, a keeper or a tool does not become a question by itself.
+  - A handoff or a message to another project that the owner asked about stays in scope.
+  - The coordinator checks the same on every thread report. It is in the one-page rules, the question rules and the coordinator duties.
+- **Known limits:** a rule only. No hook checks it: a question rarely names its repo, and a hook cannot tell which page or part belongs to which project, so a check would hold good questions or miss the bad ones.
+- **Rejected:** holding a question that names another project (it would hold questions about handoffs the owner asked for).
+- **Reopen if:** an out-of-scope question reaches the owner again.
+
 ## D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed, thread links are plain, and every item passes a scope test
 - **Status:** accepted, 2026-12-23 (the owner: card J2 "b) Only changes, everywhere"; his link test on Windows; "never ask about projects that are not in this repo")
 - **Context:** On 2026-12-22 the owner asked the keeper thread of one project for the full artifact list at the end of every reply. The skill and its guard hook carried that to every project. In another project the owner found a keeper reply too long and could not see what he had to do. His rule of 2026-12-23 is that a reply holds only the result and what he must act on.
