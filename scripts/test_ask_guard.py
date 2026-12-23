@@ -185,6 +185,18 @@ def test_word_forms_match(repo):
     assert "DECISIONS.md" in proc.stdout, proc.stdout
 
 
+def test_lookup_finds_an_archived_decision(repo):
+    """D-2026-12-23-decision-archive: a decision moved out of the log is still found."""
+    (repo / "archives").mkdir(exist_ok=True)
+    (repo / "archives" / "DECISIONS-20261223.md").write_text(
+        "# Moved\n\n## D-2026-01-05-lobby-wall-paint: lobby wall colour\n- **Decision:** paint the lobby wall green.\n",
+        encoding="utf-8")
+    for question in ("paint colour for the lobby wall", "D-2026-01-05-lobby-wall-paint"):
+        proc = subprocess.run([sys.executable, str(GUARD), "lookup", question, "--repo", str(repo)],
+                              capture_output=True, text=True, encoding="utf-8")
+        assert "archives/DECISIONS-20261223.md" in proc.stdout.replace("\\", "/"), proc.stdout
+
+
 def test_lookup_cli(repo):
     proc = subprocess.run([sys.executable, str(GUARD), "lookup", "make backup copies before moving files",
                            "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")

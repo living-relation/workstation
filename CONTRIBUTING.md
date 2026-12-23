@@ -52,6 +52,16 @@ decision, add `superseded by <new id>` (or `part superseded by <new id>`, with a
 entry's Status line in the same PR. A `Supersedes:` line that starts with `none` names nothing replaced.
 `scripts/test_decision_links.py` checks it.
 
+**Replaced and finished decisions move to the archive** (D-2026-12-23-decision-archive): an entry that is fully replaced,
+or only records finished one-off work, moves word for word from `DECISIONS.md` to `archives/DECISIONS-<date>.md`. An
+entry with any part still in force, or unclear, stays. Every decision id written in this repo must lead to an entry in
+one of the two; the same test checks it.
+
+**The short decision list is generated** (D-2026-12-23-short-decision-list): after any change to `DECISIONS.md` or
+`archives/DECISIONS-*.md`, run `python3 scripts/gen-decision-list.py` and commit `SHORT-DECISION-LIST.md`. Never edit it
+by hand; after a merge conflict in it, run the script again. Sessions choose what to read from it, so a title must
+say what the decision is about, and a Status line which part was replaced.
+
 **Decision and changelog titles are plain** (D-2026-12-22-plain-update-line): the text after `## D-<date>-<slug>:`
 in `DECISIONS.md` (and a `CHANGELOG.md` heading) is shown to the owner in the plugin update line. Say what changes
 for the owner, with no hook, script, file or tool names, no backticks and no code words. Detail goes in the body.
