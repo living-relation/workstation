@@ -6,7 +6,7 @@ Updated: 2026-12-22 -- Claude (reply guard fits claude.ai project sessions: unse
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-project-session-guard, D-2026-12-23-decision-back-links)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-project-session-guard, D-2026-12-23-retire-handoff-forwarder, D-2026-12-23-decision-back-links)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (reply guard fits claude.ai project sessions: unse
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-project-session-guard, D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard
+- Latest_ADR: D-2026-12-22-project-session-guard, D-2026-12-23-retire-handoff-forwarder, D-2026-12-23-decision-back-links
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
