@@ -30,6 +30,14 @@ def test_skill_called_matches_plain_and_plugin_names_only():
     assert not ste.skill_called(json.dumps({"type": "result", "result": "doctor"}), "doctor")
 
 
+def test_a_failed_run_is_an_error_but_the_turn_cap_is_not():
+    def result(**kw):
+        return json.dumps({"type": "result", **kw})
+    assert ste.run_error(result(is_error=True, subtype="success", result="usage limit reached")) == "usage limit reached"
+    assert ste.run_error(result(is_error=True, subtype="error_max_turns")) == ""
+    assert ste.run_error("noise\n" + event("doctor") + "\n" + result(is_error=False, subtype="success")) == ""
+
+
 def test_every_trigger_file_in_this_repo_lists(tmp_path):
     r = subprocess.run([sys.executable, str(SCRIPT), "--list"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr

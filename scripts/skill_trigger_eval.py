@@ -10,8 +10,11 @@ should_trigger true, and below it for should_trigger false.
 Each query sits in a fixed split, train (about 70%) or validation (about 30%), picked from a hash of
 its text, so the split never changes between runs. Tune descriptions on train; judge on validation.
 
-Not run in CI: it costs model calls and needs a sign-in. Runs only read: Bash, Edit, Write and
-NotebookEdit are turned off for the child runs. If this plugin is also installed (claude.ai sync), the
+Not run in CI: it costs model calls and needs a sign-in. Runs only read: the child runs get the Skill tool and
+nothing else, no MCP servers or connectors (--strict-mcp-config), start in an empty folder and stop after
+2 turns. With connectors a query like "wrap up this PR" could act for real; with file tools a run spends its
+turns looking around the PC before it picks a skill, which reads as a miss. On the CLI's default model a run
+costs far more than on a small one: screen with --model haiku first. If this plugin is also installed (claude.ai sync), the
 child run may load two copies; either copy's Skill call counts.
 
 Exit 0 when every query passes, 1 when any fails, 2 on a usage or setup error.
@@ -24,10 +27,11 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NO_WRITE_TOOLS = ["Bash", "Edit", "Write", "NotebookEdit"]
+ONLY_TOOLS = "Skill"  # an allow list: a run can pick a skill, and nothing else
 
 
 def split_of(query: str) -> str:
@@ -68,16 +72,33 @@ def load_queries(skill_dir: Path) -> list[dict]:
 def run_once(claude: str, query: str, plugin_dir: Path, model: str | None, timeout: int) -> str:
     cmd = [claude, "-p", query, "--output-format", "stream-json", "--verbose",
            "--plugin-dir", str(plugin_dir), "--no-session-persistence",
-           "--disallowedTools", *NO_WRITE_TOOLS]
+           "--max-turns", "2", "--strict-mcp-config", "--tools", ONLY_TOOLS]
     if model:
         cmd += ["--model", model]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout, stdin=subprocess.DEVNULL)
+        with tempfile.TemporaryDirectory(prefix="trigger-eval-", ignore_cleanup_errors=True) as empty:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=timeout, stdin=subprocess.DEVNULL, cwd=empty)
     except subprocess.TimeoutExpired as e:
         out = e.stdout or ""
         return out.decode("utf-8", "replace") if isinstance(out, bytes) else out
+    problem = run_error(proc.stdout or "")
+    if problem:
+        raise ValueError(f"claude run failed: {problem}")
     return proc.stdout or ""
+
+
+def run_error(stream: str) -> str:
+    """Why the run failed (sign-in, usage limit), or "". Such a run is not a "did not trigger"; the turn cap is fine."""
+    for line in stream.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result" and event.get("is_error"):
+            if event.get("subtype") != "error_max_turns":
+                return str(event.get("result") or event.get("subtype"))[:300]
+    return ""
 
 
 def main(argv=None) -> int:
@@ -124,8 +145,12 @@ def main(argv=None) -> int:
             if args.list:
                 print(f"  [{split:10}] want={'yes' if want else 'no ':3}  {query}")
                 continue
-            hits = sum(skill_called(run_once(claude, query, plugin_dir, args.model, args.timeout), name)
-                       for _ in range(args.runs))
+            try:
+                hits = sum(skill_called(run_once(claude, query, plugin_dir, args.model, args.timeout), name)
+                           for _ in range(args.runs))
+            except ValueError as e:
+                print(f"skill_trigger_eval: {e}", file=sys.stderr)
+                return 2
             rate = hits / args.runs
             ok = (rate >= args.threshold) == want
             passed += ok
