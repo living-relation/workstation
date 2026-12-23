@@ -250,16 +250,6 @@ automations:
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/health/drift-check.ps1 -NoWrite
     check_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File workstation/health/tests/test-drift.ps1
-  - id: drift-banner
-    script: hooks/drift-banner.ps1
-    helpers: [hooks/hooks.json, hooks/tests/test-drift-banner.ps1]
-    trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-ps.sh; not wired in Cursor yet)
-    reads: [LOCALAPPDATA Workstation drift.json]
-    writes: []
-    committed: no
-    auto_commit: false
-    enabled: true
-    run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File hooks/tests/test-drift-banner.ps1
   - id: cleanup-legacy
     script: cleanup-legacy.ps1
     trigger: manual
@@ -279,7 +269,7 @@ automations:
     enabled: true
   - id: check-upstream
     script: workstation/check-upstream.ps1
-    helpers: [.github/workflows/check-upstream.yml, workstation/tests/test-check-upstream.ps1]
+    helpers: [workstation/tests/test-check-upstream.ps1]
     trigger: manual
     reads: [skills/**]
     writes: []

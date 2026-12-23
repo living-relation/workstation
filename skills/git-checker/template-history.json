@@ -49,7 +49,8 @@
  "skills/git-checker/hooks/state-check.sh": [
   "411c66152f1998ff7536f103cb2dacf510794e52fcf97712fe8d20773f34d4f4",
   "44c4bbaee46a9c27c7502cb5b2347b969e3778d6932a090ab3d62f0ab360f1de",
-  "501b97e75e9c2ed5df744ce0655a39b0d11ca88b515d4aaba75dd240c45e4d9b"
+  "501b97e75e9c2ed5df744ce0655a39b0d11ca88b515d4aaba75dd240c45e4d9b",
+  "b7c3a0abbd169f2f40b2a5c75b95543d1a77132c63fc4f3a902ed3f4e7d942c9"
  ],
  "skills/git-checker/hooks/state-check.yml": [
   "6275b0676d244fde0c60b6909b2bd4d7c06b5d74ac6e1dc4784e9eb5fbb379ac",
