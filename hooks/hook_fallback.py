@@ -13,7 +13,10 @@ PowerShell hook of that name does, for Claude Code only (Cursor hooks call power
   the transcript's newest usage, blocks the stop once so the agent runs state-closeout. PreCompact re-arms.
   Marker files: <claude config>/compaction-backups/.state/<session>.fired, as the PowerShell hook.
 - pr-closeout-nudge (PostToolUse): after a shell call that opened a pull request (`gh pr create`, or
-  `gh api` POST to repos/<owner>/<repo>/pulls) and printed its URL, tells the agent to run pr-closeout.
+  `gh api` POST to repos/<owner>/<repo>/pulls) and printed its URL, tells the agent to run pr-closeout; after a
+  merge that worked (`gh api` PUT to .../pulls/<n>/merge, `gh pr merge`, a GitHub MCP merge), tells it to finish
+  the close-out: delete the branch, run the close-out check
+  (D-2026-12-22-closeout-check).
 Any error prints nothing and exits 0: a hook fallback never breaks the session.
 """
 import json
@@ -38,6 +41,15 @@ NUDGE = (
     "and cross-project facts, each fact once, signed. Run the repo's gates, and report in a few lines. Skip "
     "any step that does not apply."
 )
+MERGED_NUDGE = (
+    "Pull request {what} just merged. Finish its close-out now (pr-closeout, After the merge): delete its branch on "
+    "GitHub and in every clone unless the branch mode keeps it (a cloud session gets 403 from GitHub: delete it on "
+    "the owner's PC through Remote Desktop Commander); do any after-merge step your repo or project rules name. Then run the "
+    "close-out check: python \"{check}\" --repo {slug} --pr {number} and put its last line (close-out: complete) "
+    "in your report. The Stop check holds your turn while the merged branch is still on GitHub."
+)
+MERGE_API = re.compile(r"repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/merge(?![\w/-])")
+MERGED_OK = re.compile(r'(?i)\\?"merged\\?"\s*:\s*true|successfully merged|merged pull request')
 CONTEXT_REASON = (
     "CONTEXT PRESSURE: context is at {used}K tokens, near the compaction point. Invoke the state-closeout "
     "skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest "
@@ -256,11 +268,68 @@ def context_guard(payload, out):
     return 0
 
 
+def merges_pull_request(command, shell="any"):
+    """(owner, repo, number) for a `gh api` PUT to .../pulls/<n>/merge, ("", "", 0) for `gh pr merge`, else None.
+
+    Same rule as context/claude/pr-closeout-nudge.ps1; words inside a search or a message do not count.
+    """
+    if not re.search(r"(?i)\bgh\b", command):
+        return None
+    if str(HOOKS) not in sys.path:
+        sys.path.insert(0, str(HOOKS))
+    import shell_words
+
+    for cmd in shell_words.commands(command, shell):
+        if cmd.name != "gh":
+            continue
+        words = [w for w in cmd.args]
+        plain = [w for i, w in enumerate(words) if w not in ("-R", "--repo") and (i == 0 or words[i - 1] not in ("-R", "--repo"))]
+        if plain[:2] == ["pr", "merge"]:
+            return ("", "", 0)
+        if plain[:1] == ["api"]:
+            rest = " " + " ".join(plain[1:])
+            m = MERGE_API.search(rest)
+            if m and re.search(r"(?i)\s(-X\s*|--method[\s=]+)PUT\b", rest):
+                return (m.group(1), m.group(2), int(m.group(3)))
+    return None
+
+
+def merged_nudge(payload, out, tool, tool_input):
+    """After a merge that worked: tell the agent to finish the close-out (branch delete, close-out check)."""
+    if tool in ("Bash", "PowerShell"):
+        kind = {"Bash": "bash", "PowerShell": "powershell"}.get(tool, "any")
+        target = merges_pull_request(str(tool_input.get("command") or ""), kind)
+    elif re.search(r"(?i)merge_pull_request$", tool):
+        target = (str(tool_input.get("owner") or ""), str(tool_input.get("repo") or ""),
+                  int(tool_input.get("pullNumber") or tool_input.get("pull_number") or 0))
+    else:
+        return False
+    if target is None:
+        return False
+    response = json.dumps(payload.get("tool_response"))
+    if not MERGED_OK.search(response):
+        return False
+    owner, repo, number = target
+    url = PR_URL.search(response)
+    if owner and repo and number:
+        what = f"https://github.com/{owner}/{repo}/pull/{number}"
+    else:
+        what = url.group(0) if url else "(the one you just merged)"
+        m = re.match(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)", what)
+        owner, repo, number = (m.group(1), m.group(2), int(m.group(3))) if m else ("<owner>", "<repo>", "<n>")
+    check = PLUGIN / "skills" / "git-checker" / "hooks" / "pr-closeout-check.py"
+    out.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": MERGED_NUDGE.format(
+        what=what, check=check.as_posix(), slug=f"{owner}/{repo}", number=number)}}) + "\n")
+    return True
+
+
 def pr_closeout_nudge(payload, out):
     if wired_by_hand("PostToolUse", "pr-closeout-nudge.ps1"):
         return 0
     tool = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    if merged_nudge(payload, out, tool, tool_input):
+        return 0
     if tool in ("Bash", "PowerShell"):
         kind = {"Bash": "bash", "PowerShell": "powershell"}.get(tool, "any")
         if not creates_pull_request(str(tool_input.get("command") or ""), kind):

@@ -195,3 +195,34 @@ def test_launcher_routes_stop_to_the_fallback_and_passes_exit_2(home, tmp_path):
                             capture_output=True, text=True, env=env, timeout=60)
     assert result.returncode == 2, result.stderr
     assert "state-lint-stop" in result.stderr
+
+
+# --- pr-closeout-nudge after a merge (D-2026-12-22-closeout-check) ---
+MERGED = '{"sha":"abc","merged":true,"message":"Pull Request successfully merged"}'
+
+
+@pytest.mark.parametrize("command,response,expect", [
+    ("gh api -X PUT repos/org/repo/pulls/9/merge -f merge_method=merge", MERGED, True),
+    ("gh api repos/org/repo/pulls/9/merge --method PUT", MERGED, True),
+    ("gh pr merge 9 --merge", "Merged pull request org/repo#9 https://github.com/org/repo/pull/9", True),
+    ("gh api -X PUT repos/org/repo/pulls/9/merge", '{"message":"Pull Request is not mergeable"}', False),
+    ("echo 'gh api -X PUT repos/org/repo/pulls/9/merge'", MERGED, False),
+    ("gh api repos/org/repo/pulls/9/merge", MERGED, False),
+])
+def test_after_merge_nudge(home, command, response, expect):
+    code, out, _ = _run("pr-closeout-nudge", {"tool_name": "Bash", "tool_input": {"command": command},
+                                               "tool_response": {"stdout": response}})
+    assert code == 0
+    if expect:
+        ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+        assert "just merged" in ctx and "--repo org/repo --pr 9" in ctx and "pr-closeout-check.py" in ctx
+        assert "Remote Desktop Commander" in ctx
+    else:
+        assert "just merged" not in out
+
+
+def test_after_merge_nudge_for_the_mcp_tool(home):
+    code, out, _ = _run("pr-closeout-nudge", {"tool_name": "mcp__github__merge_pull_request",
+                                               "tool_input": {"owner": "org", "repo": "repo", "pullNumber": 9},
+                                               "tool_response": {"merged": True}})
+    assert code == 0 and "--repo org/repo --pr 9" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
