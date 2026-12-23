@@ -348,6 +348,25 @@ session exits at once.
 Per-session mark in the temp folder (`workstation-keeper/`). Fails open. Off switch: `WORKSTATION_KEEPER_GUARD=off`.
 Tests: `scripts/test_keeper_guard.py`.
 
+## Test window clean-up (`window-cleanup.py`, `run-py.sh`)
+
+D-2026-12-23-window-cleanup. A session closes the windows, tabs and terminals its own tests opened, and nothing else.
+The file's own header says what counts as proof, what is never touched and what is not covered.
+- **start / end** (SessionStart, SessionEnd): notes the windows already open; copies itself to
+  `%LOCALAPPDATA%\agent-window-cleanup\window_cleanup.py` (one fixed path a remote session can call); closes what a
+  session that died left behind.
+- **pre** (PreToolUse, commands and remote `start_process`): refuses a command that would open a page in the owner's
+  own browser, or run tests on a PC through a remote tool, unless it goes through `run`. Ways past, written in the
+  command: `# for the owner` (they asked to see it), `# no window`, or a headless run.
+- **post** (PostToolUse and PostToolUseFailure): notes new windows, browser tabs and apps.
+- **stop**: holds the turn once with the list and the exact close / keep commands. Unanswered, proven windows are
+  closed at the next stop; anything not proven is asked twice at most and never closed by itself.
+
+By hand: `list`, `close`, `keep`, `done <session>`, and `run <name> [--hold] [--for SECONDS] -- <command>` /
+`end-run <name>`. Only Windows desktops are watched; in a cloud session the remote-tool check and the tab list still
+work. Another installed copy of this hook shares the folder and the first one takes each event. Raise `VERSION` in the
+file with every change. Fails open. Off switch for the owner only: `AGENT_WINDOW_CLEANUP=off`.
+Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real one with Edge on Windows CI).
 ## Status board (`status-board.py`, `run-py.sh`)
 
 D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page

@@ -73,6 +73,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(Bash|PowerShell)$|^mcp__.*__(start_process|interact_with_process|fusion_mcp_execute)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" pre",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -92,6 +102,16 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1\" -FromPlugin",
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "^(Bash|PowerShell)$|^mcp__.*__(start_process|interact_with_process|fusion_mcp_execute)$|^mcp__.*__(tabs_create_mcp|tabs_create|preview_start|navigate|browser_navigate|tabs_close_mcp|tabs_close|browser_close|computer_open_application|open_application)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" post",
+            "timeout": 20
           }
         ]
       }
@@ -121,6 +141,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" stop",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" stop",
+            "timeout": 30
           },
           {
             "type": "command",
@@ -174,6 +199,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/cloud-git-hooks.py\"",
             "timeout": 45
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" start",
+            "timeout": 15
           },
           {
             "type": "command",
@@ -242,6 +272,29 @@
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh\" \"${CLAUDE_PLUGIN_ROOT}/context/claude/context-guard.ps1\" -Mode precompact -FromPlugin",
             "timeout": 60,
             "statusMessage": "Re-arming the context handoff..."
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "^(Bash|PowerShell)$|^mcp__.*__(start_process|interact_with_process|fusion_mcp_execute)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" post",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/window-cleanup.py\" end",
+            "timeout": 10
           }
         ]
       }

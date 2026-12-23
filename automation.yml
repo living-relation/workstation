@@ -540,6 +540,16 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 -m pytest -q scripts/test_keeper_guard.py
+  - id: window-cleanup
+    script: hooks/window-cleanup.py
+    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, scripts/test_window_cleanup.py]
+    trigger: agent-hook:SessionStart+PreToolUse+PostToolUse+PostToolUseFailure+Stop+SessionEnd (Claude hooks/hooks.json via hooks/run-py.sh; Cursor hooks/cursor-hooks.json); its run, close and keep commands by hand
+    reads: [hook payload on stdin, the open windows of this user's desktop, their processes' environment mark, local listening ports]
+    writes: ["LOCALAPPDATA agent-window-cleanup (else ~/.cache): per-session notes, claims, a copy of itself, throwaway browser profiles", closes windows and processes the session itself opened]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_window_cleanup.py
   - id: status-board
     script: hooks/status-board.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, skills/artifact-keeper/assets/board-page.html, skills/artifact-keeper/references/board-data.md, scripts/test_status_board.py]

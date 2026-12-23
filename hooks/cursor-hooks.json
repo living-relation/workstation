@@ -18,6 +18,10 @@
       {
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-update-announce.py\"",
         "timeout": 10
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" start",
+        "timeout": 15
       }
     ],
     "preToolUse": [
@@ -41,6 +45,11 @@
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" merge",
         "matcher": "Shell|merge_pull_request",
         "timeout": 60
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" pre",
+        "timeout": 15,
+        "matcher": "Shell|start_process|interact_with_process|fusion_mcp_execute"
       }
     ],
     "postToolUse": [
@@ -51,6 +60,11 @@
       {
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1\" -FromPlugin",
         "matcher": "Shell|create_pull_request"
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" post",
+        "timeout": 20,
+        "matcher": "Shell|start_process|fusion_mcp_execute|tabs_|browser_navigate|browser_close|open_application"
       }
     ],
     "beforeShellExecution": [
@@ -82,11 +96,22 @@
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/ask-guard.py\" stop",
         "timeout": 20,
         "loop_limit": 1
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" stop",
+        "timeout": 30,
+        "loop_limit": 1
       }
     ],
     "preCompact": [
       {
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/context/cursor/run-handoff-at-80.ps1\"",
+        "timeout": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" end",
         "timeout": 10
       }
     ]

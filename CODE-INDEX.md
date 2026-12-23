@@ -73,6 +73,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/state-lint-stop.ps1` | Stop hook. Lints this session's STATE file (STATE.md on a trunk branch, else STATE-<branch-slug>.md) |
 | `hooks/status-board.py` | status-board: every project that uses workstation-core has one status board, made from the plugin's page |
 | `hooks/subagent-rules.ps1` | SubagentStart hook (Claude Code only). SessionStart additionalContext does not reach a Task-tool |
+| `hooks/window-cleanup.py` | window-cleanup: a session closes the windows, tabs and terminals its own tests opened, and nothing else. |
 
 ## instructions
 
