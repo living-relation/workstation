@@ -3,7 +3,8 @@
 (D-2026-12-14-two-markers, D-2026-12-17-paste-prompt). Claude Code runs it through hooks/run-py.sh.
 
   Repo files   plugin TEMPLATE-ID     vs  `template_id` in the working repo's repo-profile.json
-  PC setup     plugin SETUP-ID        vs  %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs that ran install.ps1)
+  PC setup     plugin SETUP-ID        vs  %LOCALAPPDATA%\\Workstation\\setup-id.json (Windows PCs that ran install.ps1);
+               silent when this PC was set up by a newer version than this copy (SETUP-ID-HISTORY)
   Paste texts  plugin PASTE-ID.json   vs  %LOCALAPPDATA%\\Workstation\\paste-ack.json (same PCs; what the owner
                confirmed pasting). Quiet while a snooze in paste-ack.json is active.
 
@@ -12,8 +13,8 @@ next version" for this TEMPLATE-ID (`template_refresh_deferred` in repo-profile.
 repo-profile.json (state-init not run), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
 It never installs or edits anything. Repo files: the agent refreshes them itself through a PR, without asking
-(D-2026-12-22-auto-template-refresh). PC setup: the agent asks the user first, then runs a dry run from this plugin
-copy (no clone needed; install.ps1 copies itself into its fixed package home, D-2026-12-18-no-clone-setup).
+(D-2026-12-22-auto-template-refresh). PC setup: the agent re-runs it at once with the same parts, also without asking
+(D-2026-12-23-auto-pc-setup; install.ps1 -Unattended). A PC where setup never ran is never suggested an install.
 Off switch for the owner only: WORKSTATION_MARKERS=off.
 """
 from __future__ import annotations
@@ -101,15 +102,24 @@ def findings(cwd: Path) -> list[str]:
         if (folder / "workstation.json").is_file():
             stamp = _json(folder / "setup-id.json")
             have_s = str(stamp.get("setup_id", ""))
-            if have_s != want_s:
+            history = _read(PLUGIN / "SETUP-ID-HISTORY").split()
+            newer = bool(have_s and history and have_s not in history)  # set up by a newer version than this copy
+            if have_s != want_s and not newer:
+                pieces = stamp.get("pieces")
+                pieces = [str(x) for x in pieces if x] if isinstance(pieces, list) else []
+                parts = ("the same parts as last time (%s)" % ", ".join(pieces)) if pieces else \
+                    "all parts (this PC's record is older than the parts choice)"
                 out.append(
-                    "PC setup is behind (plugin SETUP-ID %s, this PC %s). Ask the user whether to run it now. "
-                    "On a yes, follow the workstation-core:pc-setup skill: a dry run first, `powershell -NoProfile "
-                    "-ExecutionPolicy Bypass -File \"%s\" -WhatIf` (this plugin copy; no clone or pull needed), show "
-                    "it, ask which parts to set up (last time: %s), and only then the real run with -Pieces. Do not "
-                    "run it without a yes. It is once per PC, not per repo."
-                    % (want_s, have_s or "none", PLUGIN / "install.ps1",
-                       ", ".join(stamp.get("pieces") or []) or "all"))
+                    "PC setup is behind (plugin SETUP-ID %s, this PC %s). Update it now, without asking "
+                    "(D-2026-12-23-auto-pc-setup): tell the user in one line that Workstation setup is re-running with "
+                    "%s, then run `powershell -NoProfile -ExecutionPolicy Bypass -File \"%s\" -Unattended` in the "
+                    "background (a few minutes; no dry run; it opens no window, asks nothing, and does nothing when "
+                    "another session already runs it). Report the result in one plain line. Exit 2: preflight found a "
+                    "CONFLICT and nothing changed; ask the user about each one. Exit 5: this PC's clone could not be "
+                    "updated and was left as it is; say why. Any other failure: say what failed and stop. A change of "
+                    "parts is still the user's choice (workstation-core:pc-setup skill). It is once per PC, not per "
+                    "repo."
+                    % (want_s, have_s or "none", parts, PLUGIN / "install.ps1"))
     # Paste texts: only on a PC that ran install.ps1 (workstation.json), after the two checks above.
     if local and (Path(local) / "Workstation" / "workstation.json").is_file():
         try:

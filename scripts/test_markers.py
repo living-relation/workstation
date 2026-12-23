@@ -38,6 +38,15 @@ class CommittedIds(unittest.TestCase):
         self.assertEqual(markers.committed(ROOT, "SETUP-ID"), markers.setup_id(),
                          "a setup file changed: run python scripts/markers.py write")
 
+    def test_setup_history_ends_with_the_current_id(self):
+        history = markers.setup_history()
+        self.assertEqual(history[-1], markers.setup_id(), "run python scripts/markers.py write")
+        self.assertEqual(len(history), len(set(history)), "each id once")
+        self.assertEqual(markers.setup_status(history[-1]), "SAME")
+        self.assertEqual(markers.setup_status(history[0]), "BEHIND")
+        self.assertEqual(markers.setup_status(""), "BEHIND")
+        self.assertEqual(markers.setup_status("feedfeedfeed"), "NEWER")
+
     def test_line_endings_ignored(self):
         with tempfile.TemporaryDirectory() as t:
             a, b = Path(t, "a"), Path(t, "b")
@@ -241,12 +250,18 @@ class PcCheck(unittest.TestCase):
             self.assertIn(str(ROOT / "install.ps1"), out["systemMessage"], "runs from this plugin copy, no clone")
             self.assertNotIn("pull --ff-only", out["systemMessage"])
             self.assertIn("once per PC", out["systemMessage"])
+            self.assertIn("without asking", out["systemMessage"])
+            self.assertIn("-Unattended", out["systemMessage"])
+            self.assertIn("all parts", out["systemMessage"], "no saved parts")
+            self.assertNotIn("-WhatIf", out["systemMessage"])
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID"), "clone": "C:\\c"}))
             ack_all(folder)
             self.assertIsNone(hook(repo, local))
-            (folder / "setup-id.json").write_text(json.dumps({"setup_id": "old", "clone": "C:\\c",
-                                                              "pieces": ["memory", "paste"]}))
-            self.assertIn("last time: memory, paste", hook(repo, local)["systemMessage"])
+            (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.setup_history()[0],
+                                                              "clone": "C:\\c", "pieces": ["memory", "paste"]}))
+            self.assertIn("last time (memory, paste)", hook(repo, local)["systemMessage"])
+            (folder / "setup-id.json").write_text(json.dumps({"setup_id": "feedfeedfeed", "pieces": ["memory"]}))
+            self.assertIsNone(hook(repo, local), "a newer version set this PC up: an older copy never rolls it back")
 
     def test_plugin_repo_itself_skips_repo_files(self):
         self.assertIsNone(hook(ROOT))

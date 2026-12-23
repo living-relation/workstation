@@ -3,7 +3,8 @@ name: pc-setup
 description: >-
   Use when the user asks to set up this PC or a new PC for workstation-core, or to install or repair its
   shortcuts, memory folders or Cursor copy, or to remove leftover old plugin copies, or a "PC setup is behind" notice says to re-run it. Covers this
-  plugin's rules and hooks, not app or CAD setup. Dry run, ask which parts, then install. No clone needed.
+  plugin's rules and hooks, not app or CAD setup. Dry run, ask which parts, then install (a behind notice
+  re-runs the same parts at once, no questions). No clone needed.
 ---
 # PC setup
 
@@ -25,6 +26,7 @@ No clone is needed. `install.ps1` copies the package into its own fixed folder, 
 Preflight (read-only), the small config file, the PC setup stamp, the Workstation setup shortcut and the Health check always run.
 
 ## Steps
+0. **Behind notice: re-run at once, no questions** (D-2026-12-23-auto-pc-setup). Tell the user in one line that Workstation setup is re-running with the same parts as last time, then run `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/install.ps1" -Unattended` in the background (a few minutes) and go to step 7. No dry run. It takes the parts saved on this PC (all parts when none are saved), updates the clone first on a clone PC, opens no window, waits for nothing, and does nothing when the PC is current, was set up by a newer version, or another session is already running it. Exit 2 = a CONFLICT and nothing changed: ask the user about each one. Exit 5 = the clone is not a clean main: leave it and say why. Steps 1-6 are for a first setup, a repair the user asks for, or a change of parts.
 1. **Where:** a Windows PC only. In a cloud session, say "run this on your PC" and stop. Never on a PC the user said must not get it.
 2. **Find the script:** `${CLAUDE_PLUGIN_ROOT}/install.ps1`.
 3. **Dry run first:** `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/install.ps1" -WhatIf`. Show the result as a short list: what would change, every WARN and CONFLICT in plain words.
@@ -34,10 +36,10 @@ Preflight (read-only), the small config file, the PC setup stamp, the Workstatio
 7. **Report:** the summary counts, every WARN and ERROR in plain words, and the Health check counts. Exit code 1 or 2 means it stopped: show why.
 
 ## Gotchas
-- Part `cursor` runs `install-plugins.ps1`, which opens the claude.ai Plugins page when the plugin is missing there and waits at a "Press Enter" prompt when the Cursor User Rules text changed. With no one at the PC, leave out part `cursor` and refresh the Cursor copy with the copy one-liner in `INSTALL.md` (Cursor section).
+- Part `cursor` runs `install-plugins.ps1`, which opens the claude.ai Plugins page when the plugin is missing there and waits at a "Press Enter" prompt when the Cursor User Rules text changed. With no one at the PC, add `-Unattended`: it makes the Cursor copy and skips every page, editor and prompt (the session-start paste notice names a changed text).
 - Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` turns a native command's stderr (from `2>&1`) into a stopping error. A stop right after a git or claude call is usually that, not a real failure: read the message.
 
 ## Hard rules
-- Nothing without the user's yes after the dry run. No backups, no `--no-verify`, no admin window.
+- Nothing without the user's yes after the dry run, except the automatic re-run of the same parts after a behind notice (step 0). No backups, no `--no-verify`, no admin window.
 - Never install, uninstall or change anything the user did not choose.
 - A person at the PC can do the same with no agent: double-click **Workstation setup** (or `workstation\pc-setup.ps1`). It finds the newest copy on the PC, else downloads it, and shows a menu of the parts.
