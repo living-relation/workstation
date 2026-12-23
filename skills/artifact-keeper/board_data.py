@@ -4,7 +4,7 @@
 Usage: python board_data.py <folder with curated.json>   -> <folder>/data/<name>.json, each {"rows", "meta"}
 
 curated.json: {"asof": "...Z", "repos": [{"repo": "owner/name", "short": "XX"}], "open_items": [...],
-"decisions": [...], "artifacts": [...]}. Field lists and the stale meter's formula: references/board-data.md.
+"artifacts": [...]}; decisions are read from each repo's log. Field lists and the stale meter's formula: references/board-data.md.
 """
 import datetime
 import json
@@ -40,6 +40,25 @@ def backlog_points(ages):
 
 def level(score):
     return "Tidy" if score < 5 else ("Drifting" if score < 15 else "Needs a clean run")
+
+
+def latest_decisions(log_lines, short, link_base, keep=6):
+    """Newest decisions of one decision log, read from the log itself so the list never goes stale.
+
+    Reads both layouts: a heading `## D-YYYY-MM-DD-slug: title` and a bullet `- YYYY-MM-DD: title (...)`.
+    """
+    import re
+    rows = []
+    for i, line in enumerate(log_lines):
+        m = re.match(r"^## D-(\d{4}-\d{2}-\d{2})-[^:]+:\s*(.+)$", line) or re.match(r"^- (\d{4}-\d{2}-\d{2}):\s*(.+)$", line)
+        if not m:
+            continue
+        title = re.split(r" \(|\. ", m.group(2), maxsplit=1)[0].strip().rstrip(".")
+        if len(title) > 120:
+            title = title[:117].rstrip() + "..."
+        rows.append({"date": m.group(1), "repo": short, "decision": title[:1].upper() + title[1:],
+                     "link": f"{link_base}#L{i + 1}"})
+    return rows[-keep:][::-1]
 
 
 def backlog_rows(text, short, url_base, now):
@@ -90,7 +109,7 @@ def build(folder):
     folder = pathlib.Path(folder)
     src = json.loads((folder / "curated.json").read_text(encoding="utf-8"))
     now = datetime.datetime.now(datetime.timezone.utc)
-    prs, finish, drift = [], [], []
+    prs, finish, drift, decisions = [], [], [], []
     for entry in src.get("repos", []):
         repo, short = entry["repo"], entry.get("short") or entry["repo"].split("/")[-1]
         owner, base = repo.split("/")[0], f"https://github.com/{repo}"
@@ -131,12 +150,8 @@ def build(folder):
                           "item": f"{len(old)} backlog lines older than 14 days (oldest {int(max(old))} days)",
                           "link": f"{base}/blob/{default}/BACKLOG.md", "link_label": "Backlog"})
         log = gh_file(repo, "DECISIONS.md").splitlines()
-        for d in src.get("decisions", []):
-            if d.get("repo") == short and "find" in d:
-                n = next((i + 1 for i, l in enumerate(log) if d["find"] in l), None)
-                d["link"] = f"{base}/blob/{default}/DECISIONS.md?plain=1" + (f"#L{n}" if n else "")
-    for d in src.get("decisions", []):
-        d.pop("find", None)
+        decisions += latest_decisions(log, short, f"{base}/blob/{default}/DECISIONS.md?plain=1")
+    decisions.sort(key=lambda d: d["date"], reverse=True)
     arts = src.get("artifacts", [])
     for a in arts:
         if a.get("status") != "Current" and a.get("made"):
@@ -149,7 +164,7 @@ def build(folder):
     drift.sort(key=lambda r: -r["points"])
     items = src.get("open_items", [])
     sets = {"summary": [summarize(items, arts, prs, finish, drift)], "open_items": items, "finish": finish,
-            "drift": drift, "artifacts": arts, "decisions": src.get("decisions", []), "prs": prs}
+            "drift": drift, "artifacts": arts, "decisions": decisions, "prs": prs}
     meta = [{"label": "Built by", "value": "artifact-keeper board_data.py"}, {"label": "As of", "value": src.get("asof", "")}]
     (folder / "data").mkdir(exist_ok=True)
     for name, rows in sets.items():
