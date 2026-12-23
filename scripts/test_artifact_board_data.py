@@ -87,6 +87,7 @@ def test_backlog_dated_lines_signature_dates_and_closed_lines():
     ])
     rows = bd.backlog_rows(text, "P", "https://github.com/o/r", NOW, "docs/BACKLOG.md", "trunk")
     assert [r["item"][:7] for r in rows] == ["fwkilis"]            # two closed, the note and the stray closing line skipped
+    assert rows[0]["maybe_closed"] is False
     assert rows[0]["date"] == "2026-11-20" and rows[0]["link"].endswith("/blob/trunk/docs/BACKLOG.md?plain=1#L3")
     still = bd.backlog_rows("\n".join(text.splitlines()[:5]), "P", "u", NOW)
     assert [r["date"] for r in still] == ["2026-11-19", "2026-11-20", "2026-11-24"]   # the last from its signature
@@ -120,3 +121,15 @@ def test_unread_files_are_reported_and_the_decision_path_is_found():
     assert bd.decisions_path({}, "| Decisions | `docs/harness/redesign/DECISIONS.md` (append only) |") == "docs/harness/redesign/DECISIONS.md"
     assert bd.decisions_path({}, "no table here") == "DECISIONS.md"
     assert bd.summarize([], [], [], [], [], ["X: unread"])["read_problems"] == ["X: unread"]
+
+
+def test_a_weak_closing_match_keeps_the_line_and_marks_it():
+    text = "\n".join([
+        "- 2026-11-23 [BKLG] ADR to log: Dan wants a fusion electronics check of each board (PR 138)",
+        "- [closed 2026-11-23] 2026-11-23 Dan 05:54 fusion check line (per board, then assembly): graduated",
+        "- 2026-11-24 [BKLG] Parts data has no Mouser part numbers",
+        "- [closed 2026-11-24] Parts data has no Mouser part numbers: added",
+    ])
+    rows = bd.backlog_rows(text, "P", "u", NOW)
+    assert len(rows) == 1 and rows[0]["maybe_closed"] and rows[0]["item"].startswith("Maybe closed: ADR to log")
+    assert bd.summarize([], [], [], rows, [])["maybe_closed"] == 1

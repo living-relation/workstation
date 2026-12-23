@@ -41,11 +41,11 @@ run, so it cannot fall behind.
 | File | Layouts read |
 |---|---|
 | Backlog, open lines | `- [BKLG] ...` · `- <date> [BKLG] ...` · numbered table rows under a header with a `Status` column, unless the status starts with done, closed, parked, built, dropped, fixed or merged, or the section heading says Parked |
-| Backlog, closed lines | `- [closed <date>] <item>` (also `[DONE ...]`): the open line whose words best match the start of `<item>` leaves the list; when `<item>` starts with a date, only open lines of that date are tried. A closing line that fits no open line closes nothing. The match is a best effort, so spot-check a long list |
+| Backlog, closed lines | `- [closed <date>] <item>` (also `[DONE ...]`): the open line whose words best match the start of `<item>` is the one it closes; when `<item>` starts with a date, only open lines of that date are tried. A sure match (three quarters of the words or more) takes the line off the list. A weak match (half or more) keeps the line, marked `maybe_closed` and shown as "Maybe closed: ...", because hiding a line that is still open is the worse mistake. A closing line that fits no open line closes nothing |
 | Backlog, date | the date at the line start, else the first date in the line, else the date in its `-- name, <date>` signature |
 | Decisions | `## D-<date>-slug: title` · `- <date>: title (...)` · `- <date> ADR-<date>-slug (...). ... Decision: ...` · `- **Title (who, <date>)**` |
 
-`summary.read_problems` lists every file that plainly has entries the helper could not read, or a decision log it
+`summary.maybe_closed` counts the weak matches; check those lines by eye. `summary.read_problems` lists every file that plainly has entries the helper could not read, or a decision log it
 could not find. Show them on the board and fix the cause (name the path, or report the layout); a zero beside a
 read problem is not a real zero.
 

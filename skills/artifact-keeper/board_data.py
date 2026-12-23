@@ -20,6 +20,7 @@ CLOSED_LINE = re.compile(r"^- (?:\d{4}-\d{2}-\d{2}\s+)?\[(?:closed|done)[^\]]*\]
 SIGNED = re.compile(r"--[^-]*?(\d{4}-\d{2}-\d{2})\s*$")
 TABLE_ROW = re.compile(r"^\|\s*\d+\s*\|")
 NOT_OPEN = re.compile(r"^\W*(done|closed|parked|built|dropped|fixed|merged|won't|wontfix|cancelled|canceled)\b", re.I)
+SURE = 0.75  # share of a closing line's first words an open line must hold to be taken off the list
 CLOSE_FILLER = {"line", "lines", "the", "and", "for", "graduated", "done", "closed", "from"}
 WORD = re.compile(r"[a-z0-9#][a-z0-9#_.-]{2,}")
 DECISION_FORMS = (
@@ -106,7 +107,7 @@ def words(text):
 
 
 def closes(closed_text, open_rows):
-    """The open row a "[closed <date>] <item>" line most likely closes, or None when nothing fits well.
+    """(open row, score 0..1) for the open row a "[closed <date>] <item>" line most likely closes, else (None, 0).
 
     The closing line starts by naming the item, so its first words are compared with each open line; when it
     starts with the open line's date, only lines of that date are tried.
@@ -114,8 +115,11 @@ def closes(closed_text, open_rows):
     item = closed_text.replace("[BKLG]", "").strip()
     start = DATE.match(item)
     pool = [r for r in open_rows if start and r["date"] == start.group(1)] or open_rows
-    want = [w for w in WORD.findall(DATE.sub("", item[:110]).lower()) if w not in CLOSE_FILLER]
-    want = set(want[:10])
+    def name_words(text):
+        return [w for w in WORD.findall(DATE.sub("", text).lower()) if w not in CLOSE_FILLER]
+
+    named = name_words(re.split(r":\s", item, maxsplit=1)[0])  # "<item>: <how it was closed>"
+    want = set(named[:12] if len(named) >= 3 else name_words(item[:110])[:10])
     need = min(3, len(want))
     best, best_score = None, 0.0
     for row in pool:
@@ -123,14 +127,15 @@ def closes(closed_text, open_rows):
         score = hit / len(want) if want else 0
         if hit >= need and score > best_score:
             best, best_score = row, score
-    return best if best_score >= 0.5 else None
+    return (best, best_score) if best_score >= 0.5 else (None, 0.0)
 
 
 def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
     """One row per open backlog line: where it is, how old, and a short version of what it says.
 
     Open lines: "- [BKLG] ...", "- <date> [BKLG] ..." and numbered table rows with a Status column, outside a
-    "Parked" section. A later "- [closed <date>] <item>" line takes the open line it names off the list.
+    "Parked" section. A later "- [closed <date>] <item>" line takes the open line it names off the list when the
+    match is sure; a weak match keeps the line and marks it "Maybe closed".
     """
     rows, status_col, parked = [], None, False
     for n, line in enumerate(text.splitlines(), 1):
@@ -139,9 +144,11 @@ def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
             continue
         closed = CLOSED_LINE.match(line)
         if closed:
-            gone = closes(closed.group(1), rows)
-            if gone:
+            gone, score = closes(closed.group(1), rows)
+            if gone and score >= SURE:
                 rows.remove(gone)
+            elif gone:  # a weak guess: hiding a line that is still open is the worse mistake
+                gone["maybe_closed"] = True
             continue
         row = None
         m = OPEN_LINE.match(line)
@@ -160,12 +167,14 @@ def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
                     found = DATE.search(line)
                     row = {"date": found.group(1) if found else "", "item": f"Row {cells[0]}: {cells[2] if len(cells) > 2 else ''}"}
         if row:
-            row.update(repo=short, item=clip(row["item"].replace("`", ""), 170), _words=words(line),
+            row.update(repo=short, item=clip(row["item"].replace("`", ""), 170), _words=words(line), maybe_closed=False,
                        age_days=round(age_days(row["date"], now)) if row["date"] else None,
                        link=f"{url_base}/blob/{branch}/{path}?plain=1#L{n}", link_label="Open line")
             rows.append(row)
     for row in rows:
         del row["_words"]
+        if row["maybe_closed"]:
+            row["item"] = "Maybe closed: " + row["item"]
     return rows
 
 
@@ -193,7 +202,7 @@ def summarize(items, arts, prs, finish, drift, problems=()):
             "blockers": sum(1 for i in items if i.get("kind") == "Blocker"),
             "threads_working": sum(1 for i in items if i.get("kind") == "In progress"),
             "artifacts_need_action": sum(1 for a in arts if a.get("status") != "Current"),
-            "left_to_finish": len(finish), "stale_score": score, "stale_level": level(score),
+            "left_to_finish": len(finish), "maybe_closed": sum(1 for r in finish if isinstance(r, dict) and r.get("maybe_closed")), "stale_score": score, "stale_level": level(score),
             "stale_items": len(drift), "read_problems": list(problems)}
 
 

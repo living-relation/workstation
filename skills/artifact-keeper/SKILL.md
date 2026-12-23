@@ -45,6 +45,8 @@ Never copy a status from an earlier reading, a note or another chat's summary. R
   checked from here, say so in the row ("not confirmed") and do not count it as waiting on the user.
 - A pull request's state, checks and conflicts are read from the host right before the board is written.
 - A question counts as open only while its card or message is unanswered. Answered: remove it the same pass.
+- A question or waiting row that this pass did not check live is never listed as open, in the board or in a
+  reply: check it, or leave it out and say it was not checked. Passing on someone else's list is not a check.
 - Count open questions from a live look at every thread of the project, not only your own cards: list the
   threads, and for each one that is blocked or waiting, read its open card. Each gets a row with a link to its card.
 - A row that waited on the user stays until this pass reads the thread's newest message or card and sees the ask
