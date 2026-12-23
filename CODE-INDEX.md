@@ -45,7 +45,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/agents-md-only-warn.ps1` | SessionStart hook. Warns when CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md |
 | `hooks/ask-guard.py` | ask-guard: look in the repo's own docs before asking the owner anything (D-2026-12-18-read-before-asking). |
 | `hooks/branch-sweep.py` | branch-sweep: SessionStart. Deletes merged branches and old, clean worktrees by itself, and tells the agent |
-| `hooks/cloud-git-hooks.py` | cloud-git-hooks: SessionStart, cloud sessions only. Switches the workstation git hook pack on in each cloud clone |
+| `hooks/cloud-git-hooks.py` | cloud-git-hooks: SessionStart. Switches the workstation git hook pack on in each clone and puts it back when |
 | `hooks/coordinator-guard.py` | coordinator-guard: the coordinator follows its duties in every project (D-2026-12-22-coordinator-duties). |
 | `hooks/cursor-copy-refresh.py` | cursor-copy-refresh: Cursor sessionStart. Keeps this plugin's Cursor copy (~/.cursor/plugins/local/workstation-core) |
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |

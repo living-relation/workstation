@@ -421,7 +421,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the two guards' rules drift; the parity test compares their deny reasons.
 
 ## D-2026-12-08-keep-hooks-path: setup keeps an existing core.hooksPath
-- **Status:** accepted, 2026-12-08 (plugin boundary cleanup, hook table)
+- **Status:** accepted, 2026-12-08 (plugin boundary cleanup, hook table); "setup sets `.githooks` when the path is empty" part superseded by D-2026-12-23-git-checks-on-pcs
 - **Context:** this repo's `setup.sh` (and handbuilt-cad's setup) always set `core.hooksPath .githooks`, which switched off the state hook pack (`hooks/git/`) wherever it was installed, so `state_lint` never ran on commit.
 - **Decision:** setup sets `core.hooksPath .githooks` only when it is empty or already `.githooks`. Otherwise it keeps the pack and sets `workstation.chainHooksPath .githooks` (when unset), so the repo's own guard and gitleaks still run through the pack.
 - **Reopen if:** the pack stops chaining.
@@ -1042,9 +1042,9 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** session-start's body nears the 5,000-token limit.
 
 ## D-2026-12-22-cloud-git-hooks: a SessionStart hook switches the git hook pack on in cloud clones
-- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from sr-tools, cloud environment Default)
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from sr-tools, cloud environment Default); cloud-only limit and "any other value is left alone" part superseded by D-2026-12-23-git-checks-on-pcs
 - **Source:** the owner, 2026-12-22: "The plugin's git hooks (state lint, source-of-truth check, secret scan at commit) never run in cloud sessions. Nothing switches them on in a cloud clone."
-- **Context:** on a PC, setup points `core.hooksPath` at `hooks/git`. A cloud clone is fresh every session and nothing set it, so commits there skipped the state lint, the source-of-truth check and the secret scan. Checked 2026-12-22 in a fresh cloud session: `git config core.hooksPath` was empty in both clones. A cloud environment setup script may run before the synced plugin folder exists, and a plugin update can rename that folder (`handbuilt-cad` became `handbuilt-cad~g2`).
+- **Context:** (Corrected 2026-12-23: this entry first said that setup points `core.hooksPath` at `hooks/git` on a PC. It never did; there it was set by hand per repo, and only after a yes to state-init's hook question.) A cloud clone is fresh every session and nothing set it, so commits there skipped the state lint, the source-of-truth check and the secret scan. Checked 2026-12-22 in a fresh cloud session: `git config core.hooksPath` was empty in both clones. A cloud environment setup script may run before the synced plugin folder exists, and a plugin update can rename that folder (`handbuilt-cad` became `handbuilt-cad~g2`).
 - **Decision:**
   - New SessionStart hook `hooks/cloud-git-hooks.py` (Claude Code, through `run-py.sh`), run every session, only when `CLAUDE_CODE_REMOTE=true`.
   - It sets each clone's local `core.hooksPath` to the running copy's `hooks/git` when the value git uses is empty or an older copy of this plugin's pack (its plugin folder is `workstation-core`, or a gone path under `.claude/plugins`). Any other value is left alone.
@@ -1595,3 +1595,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `state-fresh.yml` has no label condition any more, and the script, the gate docs and the workflow say the same. A code PR always needs the trunk `STATE.md` rewritten.
 - **Supersedes:** part of D-2026-12-12-state-fresh-gate and D-2026-12-22-closeout-label-limits (both kept the skip).
 - **Reopen if:** a repo needs code PRs that record nothing (then give it a narrower code rule in `.state-check-paths`).
+
+## D-2026-12-23-git-checks-on-pcs: commit checks switch on by themselves on PCs too, and come back after Cursor takes them over
+- **Status:** accepted, 2026-12-23 (two backlog lines, 2026-12-12 and 2026-12-23; the owner asked for the backlog to be finished)
+- **Context:** nothing on a PC pointed a clone's git at the hook pack. On 2026-12-23 the workstation and handbuilt-cad clones on both PCs still used only `.githooks`, so the state lint never ran at a commit there. Separately, a Cursor worker session puts its own folder in `core.hooksPath` and leaves it there. That folder has only the two commit message hooks, so every other check stops. Cursor staff say it cannot be turned off yet and comes back with the next worker session (forum.cursor.com topic 178986, 2026-11-23). The health check only reported it.
+- **Decision:**
+  - The session-start hook that did this in the cloud also runs on a PC set up with this plugin, in Claude Code and the Cursor desktop app. There it looks at every clone in the Projects root and its `active` folder, so any session repairs all of them. Only repos that use the state template are touched.
+  - On a PC the clones point at the pack in the folder setup runs from, not at a plugin copy, whose folder name changes with updates.
+  - In those repos it also replaces the repo's own `.githooks` setting, a pack folder that is not there, and Cursor's folder. What ran before still runs through the pack: `.githooks` as before, and Cursor's hook through its own new setting (`workstation.toolHooksPath`), so neither pushes the other out (the owner's O3a: both working). Another tool's folder, such as husky, is left alone.
+  - This repo's own `setup.ps1` and `setup.sh` set the pack instead of `.githooks`. `setup.ps1` used to put `.githooks` back on every run.
+- **Known limits:** commits made after a Cursor worker's take-over and before the next session start on that PC are not checked by the pack; CI still checks them. Clones inside WSL's own disk are not covered.
+- **Rejected:** doing it in `install.ps1` (runs once; a new clone or a take-over the next day would stay unchecked); a lock on the setting or a timed job that watches it (more moving parts than a check at each session start); dropping Cursor's hook (the owner wants both).
+- **Supersedes:** part of D-2026-12-22-cloud-git-hooks and D-2026-12-08-keep-hooks-path.
+- **Reopen if:** Cursor adds a setting for its hook folder, or its folder starts to hold more than the commit message hooks.

@@ -161,8 +161,26 @@ chain_dir() {
   printf '%s\n' "$chain"
 }
 
+# Runs the hook named $2 from folder $1 with the rest as its arguments; 0 when that folder has none or is
+# this pack. An executable hook runs directly (its own shebang); otherwise with sh.
+run_hook_in() {
+  hook_dir=$1
+  hook_file=$1/$2
+  shift 2
+  [ -f "$hook_file" ] || return 0
+  if [ "$(cd "$hook_dir" 2>/dev/null && pwd -P)" = "$(cd "$HOOK_DIR" && pwd -P)" ]; then
+    return 0
+  fi
+  if [ -x "$hook_file" ]; then
+    "$hook_file" "$@"
+  else
+    sh "$hook_file" "$@"
+  fi
+}
+
 # Runs the repo's own hook of the same name from chain_dir, so this pack adds to a repo's hooks
-# instead of replacing them. An executable hook runs directly (its own shebang); otherwise with sh.
+# instead of replacing them; then the one from git config workstation.toolHooksPath, the hook folder of
+# another tool that had taken core.hooksPath over (Cursor's dispatcher, D-2026-12-23-git-checks-on-pcs).
 # Loop guard: a chained hook that calls this pack again (for example a dispatcher that records the pack
 # as its "original" hooks path) does not chain a second time for the same hook name.
 chain_hook() {
@@ -173,16 +191,15 @@ chain_hook() {
   esac
   WORKSTATION_HOOK_CHAINING="${WORKSTATION_HOOK_CHAINING:-} $hook_name"
   export WORKSTATION_HOOK_CHAINING
-  chain=$(chain_dir) || return 0
-  [ -f "$chain/$hook_name" ] || return 0
-  if [ "$(cd "$chain" 2>/dev/null && pwd -P)" = "$(cd "$HOOK_DIR" && pwd -P)" ]; then
-    return 0
+  chain=$(chain_dir) || chain=
+  if [ -n "$chain" ]; then
+    run_hook_in "$chain" "$hook_name" "$@" || return $?
   fi
-  if [ -x "$chain/$hook_name" ]; then
-    "$chain/$hook_name" "$@"
-  else
-    sh "$chain/$hook_name" "$@"
+  tool_hooks=$(git config --get workstation.toolHooksPath 2>/dev/null)
+  if [ -n "$tool_hooks" ] && [ "$tool_hooks" != "$chain" ]; then
+    run_hook_in "$tool_hooks" "$hook_name" "$@" || return $?
   fi
+  return 0
 }
 
 # The gitleaks binary for the secret scan, in this order: $WORKSTATION_GITLEAKS (a path; used by the
