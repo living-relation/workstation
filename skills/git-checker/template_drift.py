@@ -36,6 +36,8 @@ TEMPLATES = [
     (HOOKS / "state-files-gate.yml", [".github/workflows/state-files-gate.yml"]),
     (HOOKS / "state-fresh.sh", [".github/state-fresh.sh"]),
     (HOOKS / "state-fresh.yml", [".github/workflows/state-fresh.yml"]),
+    (HOOKS / "pr-closeout-check.py", [".github/pr-closeout-check.py"]),
+    (HOOKS / "pr-closeout.yml", [".github/workflows/pr-closeout.yml"]),
     (HOOKS / "secret-scan.yml", [".github/workflows/secret-scan.yml"]),
     (HOOKS / "registry-check.py", [".github/registry-check.py", "scripts/registry-check.py"]),
     (WS / "scripts" / "check_no_claude_md.py", ["scripts/check_no_claude_md.py"]),

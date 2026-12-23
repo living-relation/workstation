@@ -57,6 +57,7 @@ ROLES = [
     (".gitignore with TASK.md", [".gitignore"]),
     ("State files gate", [".github/state-files-gate.sh", ".github/workflows/state-files-gate.yml"]),
     ("State fresh gate", [".github/state-fresh.sh", ".github/workflows/state-fresh.yml"]),
+    ("PR close-out gate", [".github/pr-closeout-check.py", ".github/workflows/pr-closeout.yml"]),
     ("No-CLAUDE.md check", [".github/workflows/no-claude-md.yml", "scripts/check_no_claude_md.py",
                             "scripts/test_check_no_claude_md.py", ".python-version"]),
     ("Secret scan", [".github/workflows/secret-scan.yml", "scripts/fetch-gitleaks.sh", "scripts/run-gitleaks.sh",
@@ -64,6 +65,7 @@ ROLES = [
 ]
 GATE_FILES = [("state-files-gate.sh", ".github"), ("state-files-gate.yml", ".github/workflows"),
               ("state-fresh.sh", ".github"), ("state-fresh.yml", ".github/workflows"),
+              ("pr-closeout-check.py", ".github"), ("pr-closeout.yml", ".github/workflows"),
               ("secret-scan.yml", ".github/workflows")]
 # Copied as is from the plugin (source, path in the new repo): the no-CLAUDE.md check and the secret scan.
 PLAIN_COPIES = [

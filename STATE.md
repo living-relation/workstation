@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: fbe615b
-Updated: 2026-12-22 -- Claude (live branch mode, copy-ready handoffs, reply shape checks, PR 234; after coordinator duties, PR 230)
+Last_Verified_SHA: 5c65379
+Updated: 2026-12-22 -- Claude (live branch mode, copy-ready handoffs, reply shape checks, PR 234; after the PR close-out check, PR 232)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-reply-shape-checks, D-2026-12-22-coordinator-duties)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-reply-shape-checks, D-2026-12-22-closeout-check)
 
 ## Active Blocker
 - Status: NONE
