@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""keeper-guard: the artifact keeper keeps its two reply habits and keeps teaching its own skill
-(D-2026-12-23-keeper-guard).
+"""keeper-guard: the artifact keeper keeps its replies short and keeps teaching its own skill
+(D-2026-12-23-keeper-guard, D-2026-12-23-keeper-changed-only).
 
 Claude Code runs it through hooks/run-py.sh (hooks/hooks.json):
 
     python hooks/keeper-guard.py pre      < PreToolUse payload   (Skill; mcp__hearthbot__ post_message, reply)
     python hooks/keeper-guard.py prompt   < UserPromptSubmit payload (a short reminder on each keeper wake)
 
-Why: the artifact-keeper skill (D-2026-12-22-artifact-keeper) says every reply ends with the project's artifact
-list and every correction from the user goes back into the skill's lesson log in the same pass. Both were only
-words, and both slipped in the thread the skill was written from.
+Why: the artifact-keeper skill (D-2026-12-22-artifact-keeper) says a reply names only the artifacts that changed
+(the full list lives on the status board) and every correction from the user goes back into the skill's lesson
+log in the same pass. Both were only words. The first rule was once the opposite (the full list at the end of
+every reply); the owner found those replies too long and could not see what he had to do.
 
 Only a keeper session is touched. A session becomes one when the Skill tool is called for artifact-keeper or its
 slash command is typed; every other session exits at once with no output.
-  - list: a reply to the user with no artifact list at its end (a line naming artifacts, then at least one linked
-    line, or a plain "no artifacts") is held once; sent again unchanged, it goes through.
+  - list: a reply to the user that ends with a full artifact list (a line naming artifacts with more than
+    MAX_LISTED linked lines under it) is held once; sent again unchanged, it goes through (a pass can really
+    change that many, and the owner can ask for the full list).
   - lesson: each wake adds one line: if the user's message corrects the keeper or sets a rule about artifacts, add
     the lesson to the skill (or, outside the project that owns the plugin, write the plugin-problem block) in this
     pass; and read the skill again if a compaction dropped it.
@@ -38,9 +40,9 @@ SKILL = "artifact-keeper"
 DECISION = "D-2026-12-23-keeper-guard"
 KEEP_DAYS = 14
 TAIL_LINES = 40
+MAX_LISTED = 3
 REPLY = re.compile(r"^mcp__hearthbot__(post_message|reply)$")
 LIST_HEAD = re.compile(r"\bartifacts?\b", re.I)
-NONE_YET = re.compile(r"\bno artifacts\b|\bartifacts?\b.*\bnone\b", re.I)
 LINK = re.compile(r"\]\(\s*\S+\)|https?://")
 SLASH = re.compile(rf"<command-name>/?[\w:-]*{SKILL}</command-name>|^\s*/[\w:-]*{SKILL}\b")
 
@@ -81,17 +83,20 @@ def strings(value) -> list[str]:
     return []
 
 
-def has_artifact_list(text: str) -> bool:
-    """True when the end of the reply holds an artifact list: a line naming artifacts with a linked line under it."""
+def listed_artifacts(text: str) -> int:
+    """How many linked lines sit under the last line naming artifacts at the end of the reply (0 = no list)."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()][-TAIL_LINES:]
+    most = 0
     for i, line in enumerate(lines):
-        if not LIST_HEAD.search(line):
+        if not LIST_HEAD.search(line) or LINK.search(line):
             continue
-        if NONE_YET.search(line):
-            return True
-        if any(LINK.search(nxt) for nxt in lines[i + 1:i + 4]):
-            return True
-    return False
+        count = 0
+        for nxt in lines[i + 1:]:
+            if not (nxt.startswith(("-", "*", "•")) and LINK.search(nxt)):
+                break
+            count += 1
+        most = max(most, count)
+    return most
 
 
 def run_pre(payload: dict) -> int:
@@ -109,16 +114,17 @@ def run_pre(payload: dict) -> int:
     state = load_state(session)
     if not state.get("keeper"):
         return 0
-    missing = not has_artifact_list(str(data.get("text") or ""))
-    hold = missing and not state.get("held")
+    listed = listed_artifacts(str(data.get("text") or ""))
+    hold = listed > MAX_LISTED and not state.get("held")
     state["held"] = bool(hold)  # held once; the same reply sent again goes through, a good reply resets it
     save_state(session, state)
     if hold:
-        reason = (f"keeper-guard ({DECISION}): message held (not shown yet). An artifact keeper's reply ends with the "
-                  "project's artifact list: a line naming it, then one short bullet per artifact with its title as "
-                  "a link, a few words, the date made, and a flag only if it is ageing. Build it from a live lookup "
-                  "of the project's artifacts, or write \"no artifacts yet\". If this message is right without it, "
-                  "send it again unchanged: it goes through.")
+        reason = (f"keeper-guard (D-2026-12-23-keeper-changed-only): message held (not shown yet). It ends with a "
+                  f"list of {listed} artifacts. A keeper's reply names only the artifacts that changed in this "
+                  "pass (made, updated, replaced, deleted, or newly ageing), after the result and what the owner "
+                  "must do; the full list lives on the status board. Cut the list to what changed, or drop it when "
+                  "nothing did. If the owner asked for the full list, or this many really changed, send it again "
+                  "unchanged: it goes through.")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": reason}}))
     return 0

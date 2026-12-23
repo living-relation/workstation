@@ -359,12 +359,12 @@ owner only, cloud and PC: `WORKSTATION_CLOUD_HOOKS=off`, or `git config workstat
 
 ## Keeper guard (`keeper-guard.py`, `run-py.sh`)
 
-D-2026-12-23-keeper-guard. Holds an artifact keeper (the manual-only `artifact-keeper` skill) to two habits a hook
+D-2026-12-23-keeper-guard, D-2026-12-23-keeper-changed-only. Holds an artifact keeper (the manual-only `artifact-keeper` skill) to two habits a hook
 can see. A session is marked as a keeper by a Skill call for artifact-keeper or its slash command; every other
 session exits at once.
-- **pre** (PreToolUse `Skill` and `mcp__hearthbot__post_message|reply`): a reply with no artifact list at its end
-  (a line naming artifacts with a linked line under it, or "no artifacts") is held once; sent again unchanged it
-  goes through.
+- **pre** (PreToolUse `Skill` and `mcp__hearthbot__post_message|reply`): a reply that ends with a full artifact list
+  (a line naming artifacts with more than 3 linked lines under it) is held once; sent again unchanged it goes
+  through. A keeper's reply names only the artifacts that changed (D-2026-12-23-keeper-changed-only).
 - **prompt** (UserPromptSubmit): one line on each wake: log a lesson from this message into the skill in the same
   pass, and load the skill again if a compaction dropped it.
 
@@ -396,11 +396,12 @@ Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real on
 
 D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page
 template in the artifact-keeper skill and remade when the template changes.
-- **start** (SessionStart): in a folder with a `repo-profile.json` (or with repos right under it), reads the
+- **start** (SessionStart): in a folder with a `repo-profile.json` (or, where the project has shared files, with repos right under it; a plain PC folder that only holds repos is left alone), reads the
   project's board record. No board on record, or one made from an older template: tells the session the exact
   steps (render the page, publish it over an older status page's link, as the plain version when that page is a plain page (`render --plain --live <folder>`: the page reads the project's files when opened; or `--plain --data <folder>`: data built in), record the link). Where
   the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats
   do not each make a board.
+  "Behind" means the recorded template version is a listed older one (`skills/artifact-keeper/assets/board-page-history.txt`); a version this copy does not know was made by a newer copy and is left alone.
 - **stop** (Stop): holds the end of the turn once while the board this session was asked for is still owed.
 - **render / record / check**: run by the session. The template's version is the hash of the page file, so any
   change to the template marks every recorded board as behind.

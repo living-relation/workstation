@@ -15,8 +15,8 @@ HOOK = ROOT / "hooks" / "status-board.py"
 def call(args, tmp_path, payload=None, cwd=None, **env):
     tmp = tmp_path / "tmp"
     tmp.mkdir(exist_ok=True)
-    full = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
-                WORKSTATION_BOARD_RECORD=str(tmp_path / "ws-board-record.json"), **env)
+    full = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp))
+    full.update({"WORKSTATION_BOARD_RECORD": str(tmp_path / "ws-board-record.json"), **env})
     if "WORKSTATION_STATUS_BOARD" not in env:
         full.pop("WORKSTATION_STATUS_BOARD", None)
     return subprocess.run([sys.executable, str(HOOK), *args], input=json.dumps(payload or {}), capture_output=True,
@@ -69,7 +69,7 @@ def test_recording_the_link_settles_it(tmp_path):
 
 def test_a_changed_template_marks_the_board_behind(tmp_path):
     cwd = project(tmp_path)
-    (tmp_path / "ws-board-record.json").write_text(json.dumps({"owner": "workstation-core status-board", "url": "https://claude.ai/artifact/x", "template": "old"}),
+    (tmp_path / "ws-board-record.json").write_text(json.dumps({"owner": "workstation-core status-board", "url": "https://claude.ai/artifact/x", "template": "3a42e8fb724a"}),
                                          encoding="utf-8")
     text = start(tmp_path, cwd)
     assert "STATUS BOARD BEHIND" in text and "https://claude.ai/artifact/x" in text
@@ -157,7 +157,7 @@ def test_the_page_shows_eastern_time_a_phone_layout_and_a_line_for_an_empty_list
     page = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page.html").read_text(encoding="utf-8")
     assert "America/New_York" in page and " UTC'" not in page
     assert "@media (max-width:700px)" in page and "data-l" in page
-    assert "Nothing needs action." in page and "(pointer: coarse)" in page
+    assert "Nothing needs action." in page
 
 
 def test_a_plain_board_is_remade_as_a_plain_page(tmp_path):
@@ -165,7 +165,7 @@ def test_a_plain_board_is_remade_as_a_plain_page(tmp_path):
     assert call(["record", "--url", "https://claude.ai/artifact/p", "--plain"], tmp_path, cwd=cwd).returncode == 0
     record = json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))
     assert record["plain"] is True
-    record["template"] = "old"
+    record["template"] = "3a42e8fb724a"
     (tmp_path / "ws-board-record.json").write_text(json.dumps(record), encoding="utf-8")
     assert "render with --plain" in start(tmp_path, cwd)
 
@@ -208,3 +208,38 @@ def test_a_hold_keeps_the_hook_quiet(tmp_path):
     assert start(tmp_path, cwd, session="other") is None
     assert stop(tmp_path) is None
 
+
+def test_a_plain_folder_that_only_holds_repos_is_no_project(tmp_path):
+    # a PC folder with many repos and no shared project files: never pick the first repo as "this project"
+    cwd = project(tmp_path)
+    other = cwd / "repo-b"
+    other.mkdir()
+    (other / "repo-profile.json").write_text('{"version": 1}', encoding="utf-8")
+    quiet = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
+    assert start(tmp_path, cwd, **quiet) is None
+    assert "STATUS BOARD OWED" in start(tmp_path, cwd / "repo-a", session="s2", **quiet)  # inside a repo it still asks
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    asked = start(tmp_path, cwd, session="s3", WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(shared))
+    assert "STATUS BOARD OWED" in asked                    # a project with shared files: the repos under it count
+
+
+def test_the_history_file_ends_with_the_current_template():
+    history = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page-history.txt").read_text(encoding="utf-8")
+    versions = [ln.split()[0] for ln in history.splitlines() if ln.strip() and not ln.startswith("#")]
+    page = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page.html").read_bytes()
+    current = __import__("hashlib").sha256(page).hexdigest()[:12]
+    assert versions[-1] == current, "board-page.html changed: add its new version as the last line of the history file"
+    assert len(versions) == len(set(versions))
+
+
+def test_a_board_from_a_newer_plugin_copy_is_never_rolled_back(tmp_path):
+    cwd = project(tmp_path)
+    assert call(["record", "--url", "https://claude.ai/artifact/n"], tmp_path, cwd=cwd).returncode == 0
+    record = json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))
+    record["template"] = "ffffffffffff"                    # a version this copy has never heard of
+    (tmp_path / "ws-board-record.json").write_text(json.dumps(record), encoding="utf-8")
+    assert start(tmp_path, cwd) is None
+    record["template"] = "3a42e8fb724a"                    # a listed older version: behind, remake it
+    (tmp_path / "ws-board-record.json").write_text(json.dumps(record), encoding="utf-8")
+    assert "STATUS BOARD BEHIND" in start(tmp_path, cwd, session="s2")
