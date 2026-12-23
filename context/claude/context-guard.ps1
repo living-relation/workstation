@@ -17,45 +17,24 @@ $Threshold = 80      # % of the compaction point
 $Headroom  = 40000   # tokens always left for the handoff to run
 # 'Continue' so a stray error can't crash the hook.
 $ErrorActionPreference = 'Continue'
-# No cmdlets below, only .NET calls: the first ConvertFrom-Json, Get-Content or Join-Path on a PC loads System.Web and
-# two modules from disk, which took most of this hook's time there and could run past its 15 s timeout.
-# JSON text as an XML node (<root><message><usage>...), or $null when it is not JSON.
-function Read-Json([string]$Text) {
-    if (-not $Text) { return $null }
-    try {
-        $null = [Reflection.Assembly]::Load('System.Runtime.Serialization, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
-        $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
-        $reader = [Runtime.Serialization.Json.JsonReaderWriterFactory]::CreateJsonReader($bytes, [Xml.XmlDictionaryReaderQuotas]::Max)
-        $doc = [Xml.XmlDocument]::new()
-        $doc.Load($reader)
-        return , $doc.DocumentElement
-    } catch { return $null }
-}
-# The text at a path such as 'message/usage'; '' when it is missing, null or false.
-function Get-Text($Node, [string]$Path) {
-    $hit = if ($Node) { $Node.SelectSingleNode($Path) } else { $null }
-    if ($hit -and $hit.InnerText -ne 'false') { return $hit.InnerText }
-    return ''
-}
-$in = Read-Json ([Console]::In.ReadToEnd())
-if (Get-Text $in 'conversation_id') { exit 0 }
-$sid = Get-Text $in 'session_id'
-if (-not $sid) { $sid = 'unknown' }
+$raw = [Console]::In.ReadToEnd()
+$in = if ($raw) { $raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+if ($in.conversation_id) { exit 0 }
+$sid = if ($in.session_id) { $in.session_id } else { 'unknown' }
 $userSettings = $null
 # Claude Code's config folder: CLAUDE_CONFIG_DIR when set (a second account), else ~\.claude.
-$claudeDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { [IO.Path]::Combine("$env:USERPROFILE", '.claude') }
-try { $userSettings = Read-Json ([IO.File]::ReadAllText([IO.Path]::Combine($claudeDir, 'settings.json'))) } catch {}
-$compactWindow = Get-Text $userSettings 'autoCompactWindow'
-if ($FromPlugin -and $userSettings) {
+$claudeDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $env:USERPROFILE '.claude' }
+try { $userSettings = Get-Content (Join-Path $claudeDir 'settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
+if ($FromPlugin -and $userSettings -and $userSettings.hooks) {
     $ev = if ($Mode -eq 'precompact') { 'PreCompact' } else { 'Stop' }
-    foreach ($hook in $userSettings.SelectNodes('hooks/*')) {
-        if ($hook.LocalName -ieq $ev -and $hook.InnerText -match 'context-guard\.ps1') { exit 0 }
+    foreach ($pp in $userSettings.hooks.PSObject.Properties) {
+        if ($pp.Name -ieq $ev -and (($pp.Value | ConvertTo-Json -Depth 20 -Compress) -match 'context-guard\.ps1')) { exit 0 }
     }
 }
 # Compaction point for a window: CLAUDE_CODE_AUTO_COMPACT_WINDOW, else autoCompactWindow, else ~96.7% of the window.
 function Get-CompactAt([double]$Window) {
     $acw = $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW
-    if (-not $acw) { $acw = $compactWindow }
+    if (-not $acw -and $userSettings) { $acw = $userSettings.autoCompactWindow }
     if ($acw) { return [Math]::Min([double]$acw, $Window) }
     return $Window * 0.967
 }
@@ -70,22 +49,23 @@ function Get-Trigger([double]$Window) {
 # the trigger at 773K, so nothing fired between 200K and the compaction.
 function Get-Window([double]$Used) {
     if ($Used -le 200000) { return 200000 }
-    if ($Used -gt 400000 -or $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -or $compactWindow) { return 1000000 }
+    if ($Used -gt 400000 -or $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -or ($userSettings -and $userSettings.autoCompactWindow)) { return 1000000 }
     return 400000
 }
 # Context in use from the transcript: input + cache tokens of the newest assistant turn that reports usage.
 # Reads backwards from the end of the file. Get-Content -Tail takes 45 s or more on transcripts with
 # multi-megabyte lines, which is past this hook's 15 s timeout, so the handoff never fired.
 function Get-TranscriptUsage([string]$Path) {
-    if (-not $Path -or -not [IO.File]::Exists($Path)) { return $null }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $null }
     try {
-        $fs = [IO.FileStream]::new($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+        $full = (Resolve-Path -LiteralPath $Path).ProviderPath
+        $fs = New-Object IO.FileStream($full, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
     } catch { return $null }
     try {
         $size = [long]262144
         while ($true) {
             $take = [int][Math]::Min($size, $fs.Length)
-            $buf = [byte[]]::new($take)
+            $buf = New-Object byte[] $take
             $null = $fs.Seek(-$take, [IO.SeekOrigin]::End)
             $read = 0
             while ($read -lt $take) { $n = $fs.Read($buf, $read, $take - $read); if ($n -le 0) { break }; $read += $n }
@@ -93,11 +73,10 @@ function Get-TranscriptUsage([string]$Path) {
             $first = if ($take -lt $fs.Length) { 1 } else { 0 }   # line 0 is cut off unless this is the whole file
             for ($i = $lines.Length - 1; $i -ge $first; $i--) {
                 if (-not $lines[$i].Contains('"usage"')) { continue }
-                $o = Read-Json $lines[$i]
-                if (-not $o) { continue }
-                $u = $o.SelectSingleNode('message/usage[*]'); if (-not $u) { $u = $o.SelectSingleNode('usage[*]') }
+                try { $o = $lines[$i] | ConvertFrom-Json } catch { continue }
+                $u = $null; if ($o.message -and $o.message.usage) { $u = $o.message.usage } elseif ($o.usage) { $u = $o.usage }
                 if (-not $u) { continue }
-                $used = [double](Get-Text $u 'input_tokens') + [double](Get-Text $u 'cache_creation_input_tokens') + [double](Get-Text $u 'cache_read_input_tokens')
+                $used = [double]$u.input_tokens + [double]$u.cache_creation_input_tokens + [double]$u.cache_read_input_tokens
                 if ($used -le 0) { continue }
                 return @{ Used = $used; Trigger = (Get-Trigger (Get-Window $used)) }
             }
@@ -109,54 +88,56 @@ function Get-TranscriptUsage([string]$Path) {
 
 # False only when the folder is known and neither it nor a parent has .git or STATE.md (a "No folder" chat).
 function Test-HasRepo([string]$Dir) {
-    if (-not $Dir -or -not [IO.Directory]::Exists($Dir)) { return $true }
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) { return $true }
     while ($Dir) {
-        $git = [IO.Path]::Combine($Dir, '.git')   # a folder, or a file in a worktree
-        if ([IO.Directory]::Exists($git) -or [IO.File]::Exists($git) -or [IO.File]::Exists([IO.Path]::Combine($Dir, 'STATE.md'))) { return $true }
-        $Dir = [IO.Path]::GetDirectoryName($Dir)
+        if ((Test-Path -LiteralPath (Join-Path $Dir '.git')) -or (Test-Path -LiteralPath (Join-Path $Dir 'STATE.md'))) { return $true }
+        $Dir = Split-Path $Dir -Parent
     }
     return $false
 }
 
-$state = [IO.Path]::Combine($claudeDir, 'compaction-backups', '.state')
-$null = [IO.Directory]::CreateDirectory($state)
-$pctFile = [IO.Path]::Combine($state, "$sid.pct")
-$fired   = [IO.Path]::Combine($state, "$sid.fired")
+$root  = Join-Path $claudeDir 'compaction-backups'
+$state = Join-Path $root '.state'
+New-Item -ItemType Directory -Force -Path $state | Out-Null
+$pctFile = Join-Path $state "$sid.pct"
+$fired   = Join-Path $state "$sid.fired"
 
 switch ($Mode) {
     'statusline' {
         # Trigger relative to where compaction actually happens, not the raw window, so the
         # handoff lands at the same point on any model / window size / autocompact setting.
-        $window = [double](Get-Text $in 'context_window/context_window_size')
+        $window = [double]$in.context_window.context_window_size
         if (-not $window) { $window = 200000 }
-        $used = [double](Get-Text $in 'context_window/used_percentage') / 100 * $window
+        $used = [double]$in.context_window.used_percentage / 100 * $window
         # Default compaction point is ~96.7% of the window (967K on 1M models).
         $trigger = Get-Trigger $window
         $pct = [int]($used / $window * 100)
         $trigPct = [int]($trigger / $window * 100)
-        [IO.File]::WriteAllText($pctFile, "$([int]$used),$([int]$trigger)")
-        "[$(Get-Text $in 'model/display_name')] $pct% context | handoff at $trigPct%"
+        Set-Content -Path $pctFile -Value "$([int]$used),$([int]$trigger)" -NoNewline
+        Write-Output "[$($in.model.display_name)] $pct% context | handoff at $trigPct%"
         exit 0
     }
     'stop' {
-        if ((Get-Text $in 'stop_hook_active') -or [IO.File]::Exists($fired)) { exit 0 }
-        if ([IO.File]::Exists($pctFile)) { $used, $trigger = [IO.File]::ReadAllText($pctFile) -split ',' }
+        if ($in.stop_hook_active -or (Test-Path $fired)) { exit 0 }
+        if (Test-Path $pctFile) { $used, $trigger = (Get-Content $pctFile -Raw) -split ',' }
         else {
-            $tu = Get-TranscriptUsage (Get-Text $in 'transcript_path')
+            $tu = Get-TranscriptUsage ([string]$in.transcript_path)
             if (-not $tu) { exit 0 }
             $used = [int]$tu.Used; $trigger = [int]$tu.Trigger
         }
         if ([int]$used -lt [int]$trigger) { exit 0 }
         $pct = "$([int]([int]$used / 1000))K tokens"
-        [IO.File]::WriteAllText($fired, '')
+        New-Item -ItemType File -Force -Path $fired | Out-Null
         $noRepo = "CONTEXT PRESSURE: context is at $pct, near the compaction point. This chat's folder is not a git repo. If the work was in a repo, run the state-closeout skill there. If there is no repo, do not create STATE or BACKLOG files and do not commit: put lasting notes in the memory store and end with a paste-ready resume block (state-closeout handoff mode). Do not start new project work."
-        $reason = if (-not (Test-HasRepo (Get-Text $in 'cwd'))) { $noRepo } else { "CONTEXT PRESSURE: context is at $pct, near the compaction point. Invoke the state-closeout skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit finished repo work on the task branch first. Do not push to main. Do not start new project work." }
-        '{"decision":"block","reason":"' + $reason.Replace('\', '\\').Replace('"', '\"') + '"}'
+        @{
+            decision = 'block'
+            reason   = if (-not (Test-HasRepo ([string]$in.cwd))) { $noRepo } else { "CONTEXT PRESSURE: context is at $pct, near the compaction point. Invoke the state-closeout skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit finished repo work on the task branch first. Do not push to main. Do not start new project work." }
+        } | ConvertTo-Json -Compress
         exit 0
     }
 }
 
 # --- precompact: never blocks, keeps no copy of the transcript (D-2026-12-08-no-backups) ---
 # Compaction frees context, so let the 80% handoff fire again later in this session.
-[IO.File]::Delete($fired); [IO.File]::Delete($pctFile)
+Remove-Item $fired, $pctFile -Force -ErrorAction SilentlyContinue
 exit 0

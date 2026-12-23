@@ -1,6 +1,8 @@
-"""No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL).
+"""Python versions of the Stop, PreCompact and PostToolUse hooks.
 
-hooks/run-ps.sh calls this with python3 (else python) only when powershell and pwsh are both missing:
+hooks/run-ps.sh calls this with python3 (else python) when powershell and pwsh are both missing (Linux cloud
+sessions, containers, WSL), and for context-guard on every machine with a usable Python, because PowerShell's
+cold start alone can use up most of the hook's 15 s (D-2026-12-23-context-guard-python-first):
 
     python3 hooks/hook_fallback.py <state-lint-stop|context-guard|pr-closeout-nudge>  < hook payload JSON
 
@@ -10,7 +12,7 @@ PowerShell hook of that name does, for Claude Code only (Cursor hooks call power
 - state-lint-stop (Stop): lints this session's STATE file with scripts/state/state_lint.py; a problem
   prints to stderr and exits 2 (blocks the stop once; stop_hook_active exits 0, so it never loops).
 - context-guard (Stop, PreCompact): at 80% of the compaction point (40K tokens always left), read from
-  the transcript's newest usage, blocks the stop once so the agent runs state-closeout. PreCompact re-arms.
+  the statusline file (<session>.pct) when there is one, else the transcript's newest usage, blocks the stop once so the agent runs state-closeout. PreCompact re-arms.
   Marker files: <claude config>/compaction-backups/.state/<session>.fired, as the PowerShell hook.
 - pr-closeout-nudge (PostToolUse): after a shell call that opened a pull request (`gh pr create`, or
   `gh api` POST to repos/<owner>/<repo>/pulls) and printed its URL, tells the agent to run pr-closeout; after a
@@ -218,6 +220,15 @@ def tail_lines(path):
             size *= 4
 
 
+def statusline_usage(path):
+    """(used tokens, trigger) saved by the statusline mode of context-guard.ps1, or None."""
+    try:
+        used, trigger = path.read_text(encoding="utf-8-sig").split(",")
+        return float(used), float(trigger)
+    except (OSError, ValueError):
+        return None
+
+
 def transcript_usage(path):
     """(used tokens, trigger) from the newest assistant turn with usage, or None."""
     if not path or not Path(path).is_file():
@@ -259,7 +270,7 @@ def context_guard(payload, out):
         return 0
     if payload.get("stop_hook_active") or fired.exists():
         return 0
-    found = transcript_usage(str(payload.get("transcript_path") or ""))
+    found = statusline_usage(state / ("%s.pct" % session)) or transcript_usage(str(payload.get("transcript_path") or ""))
     if not found or found[0] < found[1]:
         return 0
     state.mkdir(parents=True, exist_ok=True)
@@ -360,4 +371,5 @@ def main(argv, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr):
 
 
 if __name__ == "__main__":
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # Windows would read the payload as cp1252
     sys.exit(main(sys.argv))

@@ -26,8 +26,10 @@ def go(cmd,cold):
     if cold: purge()
     t=time.monotonic(); r=subprocess.run(cmd,input=pl,capture_output=True,text=True,env=env); t=time.monotonic()-t
     return t,("CONTEXT PRESSURE" in r.stdout),r.stderr[:300]
-ps=lambda f:[SH,"-NoProfile","-ExecutionPolicy","Bypass","-File",str(f),"-Mode","stop"]
-V={"bare":[SH,"-NoProfile","-Command","exit"],"old":ps(R/".probe/old.ps1"),"new":ps(R/"context/claude/context-guard.ps1"),"py":[sys.executable,str(R/"hooks/hook_fallback.py"),"context-guard"]}
+SHX=shutil.which("sh"); print("sh",SHX)
+shutil.copy(R/".probe/run-ps-old.sh",R/"hooks/run-ps-old.sh")
+G=str(R/"context/claude/context-guard.ps1")
+V={"bare":[SHX,"-c","exit 0"],"old":[SHX,str(R/"hooks/run-ps-old.sh"),G,"-Mode","stop","-FromPlugin"],"new":[SHX,str(R/"hooks/run-ps.sh"),G,"-Mode","stop","-FromPlugin"]}
 res={v:[] for v in V}
 for i in range(8):
     for v in V:
