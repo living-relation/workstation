@@ -5,23 +5,23 @@ Every script and its test is listed in `automation.yml`.
 
 ## Rules at session start (`rules-inject.ps1`)
 
-Owner decision 2026-11-22: the memory-store rules (`memory/templates/claude-global-memory-section.md`; Cursor:
-`claude-shared-memory.mdc` without its front matter), the question rule (`questions.md`) and the plugin-problems rule
-(`plugin-problems.md`, report don't fix, D-2026-12-15-plugin-problems-report) and the PR-watch rule
-(`pr-watch.md`, watch every PR you open, D-2026-12-16-pr-watch) and the plain-reporting rule
-(`plain-reporting.md`, no code jargon to the owner, D-2026-12-17-plain-reporting) and the merge-list rule
-(`pr-merges.md`, PRs waiting for the owner's merge listed under the open questions, D-2026-12-20-merge-list) and the
-question-card rule (`question-cards.md`, every ID'd question on a tappable card where a card tool exists,
-D-2026-12-21-question-cards) and the coordinator duties (`coordinator.md`, D-2026-12-22-coordinator-duties)
-load from this hook in Claude Code (SessionStart and SubagentStart) and the Cursor desktop app (sessionStart,
-`additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
+Owner decision 2026-11-22 and D-2026-12-23-one-page-rules: the workstation-core rules are one short page, most
+important first (`memory/templates/rules-page.md`, marker `rules-page:v1`: replies to the owner, questions, pull
+requests and git, state and notes, coordinator). Each rule's full text lives in a skill's `references/` folder,
+read when the topic comes up: concise (questions, question cards, plain reporting), pr-closeout (PR watching, the
+merge-now list), doctor (plugin problems), state-closeout (memory store), coordinator-kit (coordinator duties);
+the page names each one, with `{{PLUGIN_ROOT}}` filled with this plugin's folder. The page stays under Claude Code's
+10,000-character hook cap (tests: under 9,500), so `hooks.json` runs this hook once; `-Part 2` and `-Part 3` from
+an older three-part `hooks.json` print nothing. The page loads from this hook in Claude Code (SessionStart, including
+after each compaction) and the Cursor desktop app (sessionStart, `additional_context`). Cloud sessions run them (checked 2026-12-18); the cloud setup script
 (`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there
 (D-2026-12-18-cloud-full-capability). A sandbox still without PowerShell cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
 per session (see Launcher). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
 and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
 `install.ps1` no longer creates or appends them in `~\.claude\CLAUDE.md` or `~\.cursor\rules`. If an older install
-already appended a marked block there, the hook skips that part so nothing loads twice. Placeholders come from
+already appended a marked block there, it stays; the hook skips the page only when that file has the `rules-page`
+block. Placeholders come from
 `WORKSTATION_PROJECTS_ROOT` or `%LOCALAPPDATA%\Workstation\workstation.json`. No projects root: silent exit 0.
 An unexpected error is a loud fail (still exit 0, so the session is not blocked). Claude Code gets `systemMessage`
 (the visible warning) and `additionalContext` inside `hookSpecificOutput` (`hookEventName` `SessionStart`).
@@ -108,7 +108,7 @@ Tests: `powershell -NoProfile -File hooks/tests/test-state-protected-files-guard
 ## Read before asking (`ask-guard.py`, `run-py.sh`)
 
 Decision D-2026-12-18-read-before-asking: agents kept asking the owner questions the repo docs or his earlier
-messages already answered. The rule is in the question rule (`questions.md`); this hook enforces it. Python, so it
+messages already answered. The rule is on the one-page rules (full text `skills/concise/references/questions.md`); this hook enforces it. Python, so it
 runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 - **What counts as a question:** an AskUserQuestion call; a Duet `mcp__hearthbot__reply` or `post_message` text with
   an ID'd question (`A1 ...: a) ...`) or a line ending in `?`; a Duet `this_task` call with `needs_you` and a question;
@@ -144,6 +144,11 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   reply with no `Open questions` line are each held once per session. A reply saying a PR waits on the owner's merge
   needs a `Merge now` section, and a merge section that calls a PR not ready (checks failing or running, conflicts,
   draft, keep open) is held.
+- **Direct handoffs (D-2026-12-23-direct-project-handoffs):** in a claude.ai project session, a message that asks the
+  owner to pass something to another chat, thread or project, or hands him a `Plugin problem:` block, is held once
+  per message text: the session sends it itself (a thread with `message_coordinator`, a main chat with
+  `resolve_project_session`, then `send_message`). The same text sent again (the send failed or the tool is missing)
+  goes on to the copy-ready check, which wants the whole handoff in a code block.
 - **Open questions in the repo (D-2026-12-23-repo-not-artifacts):** a card whose ID is in none of the `BACKLOG.md`
   files of the set-up repos at the session's folder (the repo holding it, or clones one level below) is held once
   per ID, so the question is written into the repo before it goes out.
@@ -152,7 +157,7 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 ## Coordinator guard (`coordinator-guard.py`, `run-py.sh`)
 
 D-2026-12-22-coordinator-duties. A claude.ai project's main chat is the coordinator; the duties load with the rules
-(`coordinator.md`, part 3), and this hook holds the main chat to the parts a hook can see. The main chat and its
+(section 5 of the one-page rules; full text in `skills/coordinator-kit/references/coordinator.md`), and this hook holds the main chat to the parts a hook can see. The main chat and its
 threads have the same environment, so the session is marked as the coordinator by its first
 `mcp__hearthbot__start_thread` or `ask_decision` call (only the main chat has them) or by a Skill call for
 coordinator-kit (or its slash command). A hold must never leave the owner with silence, so every hold is short:

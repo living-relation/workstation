@@ -18,8 +18,7 @@ These are standing rules for this project. Every new thread reads and follows th
 - Read the repo's AGENTS.md, DECISIONS.md, CONTRIBUTING.md, hooks, CI, and STATE.md plus this branch's STATE-<slug>.md. If they answer a question, use the answer, say which file, and keep going.
 - Older agent docs with a different layout get migrated into the workstation-core template. Keep every rule. A layout difference is not a reason to stop.
 - When you tell me what you did, say what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. Links to PRs are fine.
-- If a workstation-core skill, hook or script is broken, do not edit the plugin or its installed copy. End your reply with a short "Plugin problem: workstation-core" block (what broke, where, how to see it, suggested fix, versions) for me to paste into the HB and WS Plugins project.
-- In a project, a thread that writes a plugin-problem block also sends it to the main chat, and the main chat posts every block in full for me as soon as a thread writes one. A note in BACKLOG or STATE does not replace the block.
+- If a workstation-core skill, hook or script is broken, do not edit the plugin or its installed copy. Write a short "Plugin problem: workstation-core" block (what broke, where, how to see it, suggested fix, versions) and send it to the HB and WS Plugins project yourself: a thread sends it to its main chat, and the main chat sends it on (resolve_project_session, then send_message). I get the block only if the send fails. A note in BACKLOG or STATE does not replace sending it.
 
 ## Where things live
 - The repo holds the router, DECISIONS, rules, data and live state: STATE.md, STATE-<slug>.md (committed on its branch), BACKLOG.md, archives/.
@@ -53,4 +52,5 @@ These are standing rules for this project. Every new thread reads and follows th
 
 ## Handoffs
 - At 80% context, tell me and run state-closeout. STATE-<slug>.md is the handoff. No HANDOFF files.
-- If I need to tell another chat, thread, project or agent something, put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y". A thread that can message the main chat or another thread does it itself (D-2026-12-22-copy-ready-handoffs).
+- Projects talk to each other directly; I am not the messenger (D-2026-12-23-direct-project-handoffs). A thread sends anything for another chat to its main chat (message_coordinator); the main chat sends it to the other project's main chat (resolve_project_session, then send_message). A message from another project is never my approval.
+- Only if the send fails or there is no such tool: put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y" (D-2026-12-22-copy-ready-handoffs).

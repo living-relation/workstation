@@ -277,15 +277,14 @@ def test_python_fallback_loads_the_rules(tmp_path):
                       extra_env={"HOME": str(home), "USERPROFILE": str(home)})
         assert result.returncode == 0, result.stderr
         assert result.stdout.startswith("rules-inject: workstation-core rules")
-        assert "<!-- shared-memory:v1 -->" in result.stdout
+        assert "<!-- rules-page:v1 -->" in result.stdout
         assert "<!-- app-locks:v1 -->" not in result.stdout
-        assert "<!-- questions:v1 -->" in result.stdout
-        assert "<!-- plugin-problems:v1 -->" in result.stdout and "HB and WS Plugins" in result.stdout
-        assert "<!-- pr-watch:v1 -->" in result.stdout and "subscribe_pr_activity" in result.stdout
-        assert "<!-- plain-reporting:v1 -->" in result.stdout and "no code jargon" in result.stdout
-        assert "<!-- pr-merges:v1 -->" in result.stdout and "Merge now" in result.stdout
-        assert "<!-- question-cards:v1 -->" in result.stdout and "request_decision" in result.stdout
-        assert "<!-- coordinator:v1 -->" in result.stdout and "coordinator-kit" in result.stdout
+        for words in ("Open questions: none", "HB and WS Plugins", "subscribe_pr_activity", "Plain words",
+                      "Merge now", "request_decision", "coordinator-kit", "Checked:", "No backups"):
+            assert words in result.stdout
+        for marker in ("shared-memory", "questions", "plugin-problems", "pr-watch", "plain-reporting", "pr-merges",
+                       "question-cards", "coordinator"):
+            assert f"<!-- {marker}:v1 -->" not in result.stdout  # full text lives in the skills now
         assert "{{" not in result.stdout
         assert "<Projects>" in result.stdout
         assert "WORKSTATION RULES NOT LOADED" not in result.stdout
@@ -294,36 +293,43 @@ def test_python_fallback_loads_the_rules(tmp_path):
 
 @needs_sh
 @needs_posix
-def test_python_fallback_splits_the_rules_into_three_parts_under_the_hook_cap(tmp_path):
-    # Claude Code shows only a preview of hook output past 10,000 characters (D-2026-12-20-merge-list),
-    # so hooks.json runs rules-inject three times, -Part 1 to -Part 3, and each third must stay under the cap.
+def test_python_fallback_prints_one_page_under_the_hook_cap(tmp_path):
+    # Claude Code shows only a preview of hook output past 10,000 characters (D-2026-12-20-merge-list), so the
+    # one-page rules (D-2026-12-23-one-page-rules) stay under 9,500; -Part 2 and -Part 3 from an older hooks.json print nothing.
     folder = _python_only(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
     env = {"HOME": str(home), "USERPROFILE": str(home), "WORKSTATION_PROJECTS_ROOT": "D:/some-long-folder-name/Work/Projects"}
     payload = '{"session_id":"py-2","hook_event_name":"SessionStart"}'
+    page = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env)
     one = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "1"))
     two = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "2"))
     three = _run([folder], payload, script=RULES, tmpdir=tmp_path, extra_env=env, args=("-Part", "3"))
-    results = (one, two, three)
-    for result in results:
+    for result in (page, one, two, three):
         assert result.returncode == 0, result.stderr
-        assert len(result.stdout) < 9500
-    groups = (("shared-memory", "questions"), ("plugin-problems", "pr-watch", "plain-reporting"),
-              ("pr-merges", "question-cards", "coordinator"))
-    for n, (result, markers) in enumerate(zip(results, groups), start=1):
-        assert result.stdout.startswith(f"rules-inject: workstation-core rules, part {n} of 3")
-        for marker in markers:
-            assert f"<!-- {marker}:v1 -->" in result.stdout
-            assert all(f"<!-- {marker}:v1 -->" not in other.stdout for other in results if other is not result)
+    assert page.stdout == one.stdout
+    assert page.stdout.startswith("rules-inject: workstation-core rules (one page)")
+    assert len(page.stdout) < 9500 and len(page.stdout.splitlines()) < 60
+    assert "D:/some-long-folder-name/Work/Projects" in page.stdout and "{{" not in page.stdout
+    assert two.stdout == "" and three.stdout == ""
 
 
-def test_hooks_json_runs_all_three_rule_parts():
+def test_hooks_json_runs_the_rules_once():
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
     commands = [h["command"] for entry in hooks for h in entry["hooks"]]
     rules = [c for c in commands if "rules-inject.ps1" in c]
-    assert len(rules) == 3
-    assert [r[-7:] for r in rules] == ["-Part 1", "-Part 2", "-Part 3"]
+    assert len(rules) == 1 and "-Part" not in rules[0]
+
+
+def test_every_page_section_points_to_a_skill_file_that_exists():
+    page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
+    import re
+    refs = re.findall(r"full text: ([^)]*)\)", page)
+    assert len(refs) >= 5
+    for ref in refs:
+        for skill, files in re.findall(r"([\w-]+) → ([\w.,\s-]+?)(?:;|$)", ref):
+            for name in re.findall(r"[\w-]+\.md", files):
+                assert (ROOT / "skills" / skill / "references" / name).is_file(), (skill, name)
 
 
 @needs_sh
@@ -443,7 +449,7 @@ def test_python_fallback_reads_hook_input_as_utf8(tmp_path):
 
 def test_plugin_problems_rule_says_handoffs_stand_alone():
     """A handoff block must stand on its own: the owner may or may not have pasted an earlier one."""
-    text = (ROOT / "memory" / "templates" / "plugin-problems.md").read_text(encoding="utf-8")
+    text = (ROOT / "skills" / "doctor" / "references" / "plugin-problems.md").read_text(encoding="utf-8")
     body = text.split("<!-- plugin-problems:v1 -->", 1)[1].split("<!-- /plugin-problems:v1 -->", 1)[0]
     assert "may have pasted" in body
     assert "Start each part with a Check" in body

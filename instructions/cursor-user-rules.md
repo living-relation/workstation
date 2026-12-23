@@ -71,7 +71,7 @@ Keep track of these, and flag changes. Record project status in the repo's STATE
 - Cloud sessions can do anything a local one can. Never assume a step can't run there: try it first. If the cloud network refuses it (a branch delete, for example), do it on my PC through Remote Desktop Commander.
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
 - In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (the trunk's repo-profile.json; an older copy on your branch doesn't count), or `Mode: not set`. One mode per repo. Only I change it.
-- If I need to tell another chat, project or agent something, put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y" (D-2026-12-22-copy-ready-handoffs).
+- If I need to tell another chat, project or agent something and you can't send it there yourself, put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y" (D-2026-12-22-copy-ready-handoffs, D-2026-12-23-direct-project-handoffs).
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
 
 ## Handoffs

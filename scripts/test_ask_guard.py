@@ -287,13 +287,12 @@ def test_card_check_runs_outside_a_repo(tmp_path):
                                 tmp_path))
 
 
-def test_card_rule_ships_in_part_three():
-    text = (ROOT / "memory" / "templates" / "question-cards.md").read_text(encoding="utf-8")
-    assert text.startswith("<!-- question-cards:v1 -->") and "request_decision" in text and "AskUserQuestion" in text
+def test_card_rule_ships_on_the_page_and_in_the_concise_skill():
+    text = (ROOT / "skills" / "concise" / "references" / "question-cards.md").read_text(encoding="utf-8")
+    assert "<!-- question-cards:v1 -->" in text and "request_decision" in text and "AskUserQuestion" in text
     assert "`ask_decision`" in text
-    sys.path.insert(0, str(ROOT / "hooks"))
-    import rules_fallback
-    assert ("question-cards.md", "question-cards") in rules_fallback.PART3
+    page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
+    assert "`request_decision`" in page and "`ask_decision`" in page and "question-cards.md" in page
 
 
 def _card_tool_pattern():
@@ -372,7 +371,7 @@ def test_stop_skips_turns_that_talked_through_hearthbot(repo, tmp_path):
 
 
 def test_mode_rule_ships_in_plain_reporting():
-    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    text = (ROOT / "skills" / "concise" / "references" / "plain-reporting.md").read_text(encoding="utf-8")
     assert "`Mode: <branch mode>`" in text and "exempt from the no-jargon rule" in text
 
 
@@ -458,13 +457,38 @@ RELAY = "Fixed on my side.\n\n**Things you must do**\n1. Tell the HB drawing cha
 
 
 def test_relay_ask_without_a_code_block_is_held(tmp_path):
-    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": RELAY}, tmp_path, session="r1"), tmp_path))
+    msg = pre("mcp__hearthbot__post_message", {"text": RELAY}, tmp_path, session="r1")
+    out = reason(run("pre", msg, tmp_path))
+    assert "direct handoffs" in out and "send_message" in out and "message_coordinator" in out
+    assert "Tell the HB drawing chat" in out
+    out = reason(run("pre", msg, tmp_path))  # sent again after a failed send: it still needs the copy-ready block
     assert "copy-ready handoff" in out and "Tell the HB drawing chat" in out
 
 
-def test_relay_ask_with_a_code_block_passes(tmp_path):
+def test_relay_ask_with_a_code_block_passes_once_the_send_failed(tmp_path):
     text = RELAY + "\n\n```\nFor the HB drawing chat\nCheck: ...\nRerun the drawing check.\n```"
-    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r2"), tmp_path) is None
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r2")
+    assert "direct handoffs" in reason(run("pre", msg, tmp_path))
+    assert run("pre", msg, tmp_path) is None
+
+
+def test_project_message_handing_the_owner_a_plugin_block_is_held_once(tmp_path):
+    text = ("Found a broken hook on the way.\n\n```\nPlugin problem: workstation-core\nWhat broke: x\n```")
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r7")
+    out = reason(run("pre", msg, tmp_path))
+    assert "a plugin-problem block" in out and "HB and WS Plugins" in out
+    assert run("pre", msg, tmp_path) is None
+    changed = pre("mcp__hearthbot__post_message", {"text": text + "\nSent it on."}, tmp_path, session="r7")
+    assert reason(run("pre", changed, tmp_path))  # a new text is a new message
+
+
+def test_direct_handoff_rule_ships_on_the_page_and_in_the_skills():
+    page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
+    assert "resolve_project_session" in page and "never the owner's approval" in page
+    text = (ROOT / "skills" / "concise" / "references" / "plain-reporting.md").read_text(encoding="utf-8")
+    assert "D-2026-12-23-direct-project-handoffs" in text
+    probs = (ROOT / "skills" / "doctor" / "references" / "plugin-problems.md").read_text(encoding="utf-8")
+    assert "D-2026-12-23-direct-project-handoffs" in probs and "main chat posts every block in full" not in probs
 
 
 @pytest.mark.parametrize("text", [
@@ -498,6 +522,7 @@ def test_relay_asks_are_found(tmp_path, text):
 
 def test_relay_hold_stops_after_two(tmp_path):
     msg = pre("mcp__hearthbot__post_message", {"text": RELAY}, tmp_path, session="r5")
+    assert "direct handoffs" in reason(run("pre", msg, tmp_path))
     assert run("pre", msg, tmp_path) and run("pre", msg, tmp_path)
     assert run("pre", msg, tmp_path) is None
 
@@ -510,7 +535,7 @@ def test_stop_asks_for_the_handoff_once(tmp_path):
 
 
 def test_handoff_rule_ships_in_plain_reporting():
-    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    text = (ROOT / "skills" / "concise" / "references" / "plain-reporting.md").read_text(encoding="utf-8")
     assert "D-2026-12-22-copy-ready-handoffs" in text and "code block" in text
 
 
@@ -607,7 +632,7 @@ def test_several_questions_in_one_card_call_is_a_shape_problem(tmp_path):
 
 
 def test_reply_shape_rule_ships_in_plain_reporting():
-    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    text = (ROOT / "skills" / "concise" / "references" / "plain-reporting.md").read_text(encoding="utf-8")
     assert "D-2026-12-22-reply-shape-checks" in text
 
 
@@ -806,12 +831,13 @@ def test_backlog_check_skips_folders_with_no_set_up_repo(repo, tmp_path):
 
 
 def test_new_rules_ship_in_the_rule_blocks():
-    tpl = ROOT / "memory" / "templates"
+    tpl = ROOT / "skills" / "concise" / "references"
     cards = (tpl / "question-cards.md").read_text(encoding="utf-8")
     assert "D-2026-12-23-questions-in-full" in cards and ":** on the card`, with no choices" not in cards
-    assert "D-2026-12-23-merge-now-list" in (tpl / "pr-merges.md").read_text(encoding="utf-8")
+    merges = ROOT / "skills" / "pr-closeout" / "references" / "pr-merges.md"
+    assert "D-2026-12-23-merge-now-list" in merges.read_text(encoding="utf-8")
     assert "D-2026-12-23-owner-action-replies" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")
     assert "context" in (tpl / "questions.md").read_text(encoding="utf-8")
-    shared = (tpl / "claude-global-memory-section.md").read_text(encoding="utf-8")
+    shared = (ROOT / "skills" / "state-closeout" / "references" / "memory-store.md").read_text(encoding="utf-8")
     assert "D-2026-12-23-agent-cleanup" in shared
     assert "D-2026-12-23-repo-not-artifacts" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")

@@ -6,13 +6,12 @@ and only on SessionStart or SubagentStart:
     python3 hooks/rules_fallback.py <rules-inject|state-inject|subagent-rules>  < hook payload JSON
 
 It prints the same text as the PowerShell hook of that name, built from the same sources:
-- rules-inject: the marked blocks in memory/templates (claude-global-memory-section.md,
-  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md, question-cards.md,
-  coordinator.md); with
-  `-Part 1`, `-Part 2` or `-Part 3` (passed on by run-ps.sh) only that third, as rules-inject.ps1 -Part does.
-  A block is skipped when ~/.claude/CLAUDE.md already has it. Placeholders come from
-  WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither (a cloud
-  session), they stay as labels such as <Projects>, so the rules still load.
+- rules-inject: the one-page rules (memory/templates/rules-page.md, marker rules-page:v1,
+  D-2026-12-23-one-page-rules), as rules-inject.ps1 prints them. `-Part 1` (or none) prints the page; `-Part 2` and
+  `-Part 3`, from the older three-part hooks.json, print nothing. The page is skipped when ~/.claude/CLAUDE.md already
+  has it. Placeholders come from WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither
+  (a cloud session), they stay as labels such as <Projects>, so the rules still load. {{PLUGIN_ROOT}} is this plugin's
+  folder.
 - state-inject: STATE.md or this branch's STATE-<slug>.md, found with scripts/state/state_paths.py.
 - subagent-rules: the short rules text, read from hooks/subagent-rules.ps1 so it is never copied.
 Output goes to stdout only when the whole text is built. Exit 0 is success (no output is a normal
@@ -89,26 +88,17 @@ def _file_has_marker(path, name):
         return False
 
 
-PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"))
-PART2 = (("plugin-problems.md", "plugin-problems"), ("pr-watch.md", "pr-watch"),
-         ("plain-reporting.md", "plain-reporting"))
-PART3 = (("pr-merges.md", "pr-merges"), ("question-cards.md", "question-cards"), ("coordinator.md", "coordinator"))
-HEADS = {
-    0: "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, "
-       "plain reporting, PRs waiting for the owner's merge, question cards, coordinator duties). "
-       "They apply to this session.",
-    1: "rules-inject: workstation-core rules, part 1 of 3 (memory store, question format). They apply to this session.",
-    2: "rules-inject: workstation-core rules, part 2 of 3 (plugin problems, PR watching, plain reporting). "
-       "They apply to this session.",
-    3: "rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner's merge, question cards, "
-       "coordinator duties). "
-       "They apply to this session.",
-}
+PAGE = ("rules-page.md", "rules-page")
+HEAD = "rules-inject: workstation-core rules (one page). They apply to this session."
 
 
-def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0):
+def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0, plugin_root=None):
+    if part >= 2:
+        return None
     if user_home is None:
         user_home = _user_home()
+    if plugin_root is None:
+        plugin_root = str(Path(templates).resolve().parent.parent)
     if projects_root:
         mapping = {
             "{{USERPROFILE_FWD}}": user_home.replace("\\", "/"),
@@ -116,6 +106,7 @@ def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0):
             "{{PROJECTS_ROOT_FWD}}": projects_root.replace("\\", "/"),
             "{{PROJECTS_ROOT}}": projects_root,
             "{{CLAUDE_PROJECT_KEY}}": re.sub(r"[^A-Za-z0-9]", "-", projects_root),
+            "{{PLUGIN_ROOT}}": plugin_root,
         }
     else:
         mapping = {
@@ -124,28 +115,23 @@ def rules_text(templates=TEMPLATES, projects_root=None, user_home=None, part=0):
             "{{PROJECTS_ROOT_FWD}}": "<Projects>",
             "{{PROJECTS_ROOT}}": "<Projects>",
             "{{CLAUDE_PROJECT_KEY}}": "<project-key>",
+            "{{PLUGIN_ROOT}}": plugin_root,
         }
-    own = Path(user_home) / ".claude" / "CLAUDE.md"
-    parts = []
-    pairs = {1: PART1, 2: PART2, 3: PART3}.get(part, PART1 + PART2 + PART3)
-    for file_name, marker in pairs:
-        if _file_has_marker(own, marker):
-            continue
-        path = Path(templates) / file_name
-        if not path.is_file():
-            continue
-        block = marked_block(path.read_text(encoding="utf-8"), marker)
-        if not block:
-            continue
-        for key, value in mapping.items():
-            block = block.replace(key, value)
-        parts.append(block.replace("\r\n", "\n"))
-    if not parts:
+    file_name, marker = PAGE
+    if _file_has_marker(Path(user_home) / ".claude" / "CLAUDE.md", marker):
         return None
-    head = HEADS.get(part, HEADS[0])
+    path = Path(templates) / file_name
+    if not path.is_file():
+        return None
+    block = marked_block(path.read_text(encoding="utf-8"), marker)
+    if not block:
+        return None
+    for key, value in mapping.items():
+        block = block.replace(key, value)
+    head = HEAD
     if not projects_root:
         head += " No projects root on this machine (cloud session): <Projects> stands for the owner's projects folder."
-    return head + "\n" + "\n\n".join(parts)
+    return head + "\n" + block.replace("\r\n", "\n")
 
 
 def subagent_text(script=HOOKS / "subagent-rules.ps1"):
