@@ -36,6 +36,8 @@ Live state lives in the repo (decision 2026-11-22). `python ${CLAUDE_PLUGIN_ROOT
 
 Write only your own STATE file. The root STATE's `Branch_States` line is generated from every branch's `STATE-<slug>.md` (`state_manager.py branches` reads pushed branches through `git fetch --prune` + `git show origin/<branch>:STATE-<slug>.md` and unpushed ones from each worktree): it reads `generated`, or the coordinator pastes that output; never type the list by hand. A worker never edits the root STATE, the router, SPEC or DECISIONS unless its brief says so; the one exception is pr-closeout's last commit on a PR, which rewrites the trunk `STATE.md` (D-2026-12-12-state-fresh-gate; ask first if a guard or rule says so). It appends findings to BACKLOG and reports.
 
+The memory store's full rules (folder layout, junction, signing, loop rules, no backups, clean-up, named deletes) are in [references/memory-store.md](references/memory-store.md); the one-page rules printed each session start carry their short form.
+
 ## The seven tags
 | Tag | Means | Goes to |
 |---|---|---|

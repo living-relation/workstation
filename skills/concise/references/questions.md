@@ -1,3 +1,5 @@
+Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder and `<workstation-core>` for this plugin's folder.
+
 <!-- questions:v1 -->
 ## Questions to the user (decisions D-2026-11-25-question-ids, D-2026-11-28-rec-marker, D-2026-12-02-clear-winner-picks)
 - Every question has an ID of exactly two characters: one capital letter and one digit 1-9 (A1 to A9, then B1 to B9, ...). Never longer, never a bare number, and never a number added to the ID (no "1. A1", no "A10").

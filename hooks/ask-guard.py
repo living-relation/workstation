@@ -84,6 +84,12 @@ forward something to another chat, thread, project, agent or session, and that h
 handoff, is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; stop: once). Lines in the agent's own
 sections (Done, Next, Found ...), lines inside code blocks and asks aimed at the owner themselves ("tell me") do not
 count. Checked in any folder, not only in a repo.
+
+Direct handoffs (D-2026-12-23-direct-project-handoffs): projects send handoffs to each other themselves, so in a claude.ai
+project session (a hearthbot tool, or CLAUDE_CODE_PROJECTS_SESSION=1) a message that asks the owner to pass something
+to another chat, thread or project, or that hands him a `Plugin problem:` block, is held once per message text: send it
+with message_coordinator (a thread) or resolve_project_session + send_message (a main chat). The same text sent again
+(the send failed or the tool is missing) goes on to the copy-ready check above.
 """
 from __future__ import annotations
 
@@ -1164,6 +1170,39 @@ def relay_check(text: str, session: str, limit: int | None = None) -> str | None
             "instead and say so. Then send again.")
 
 
+PROBLEM_BLOCK = re.compile(r"^\W*plugin problem:\s*(?:workstation-core|handbuilt-cad)\b", re.I | re.M)
+
+
+def is_project_session(tool: str) -> bool:
+    return tool.startswith("mcp__hearthbot__") or os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1"
+
+
+def direct_send_check(text: str, session: str, project: bool) -> str | None:
+    """In a claude.ai project session, the hold reason when a message asks the owner to pass something to another
+    chat, thread or project, or hands him a plugin-problem block (D-2026-12-23-direct-project-handoffs): the session
+    can send it itself. Held once per message text; the same text sent again goes on to the copy-ready check."""
+    if not project:
+        return None
+    lines = relay_lines(text)
+    if not lines and not PROBLEM_BLOCK.search(text or ""):
+        return None
+    state = load_state(session)
+    digest = hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:16]
+    if state.get("direct_held") == digest:
+        return None
+    state["direct_held"] = digest
+    save_state(session, state)
+    shown = "; ".join('"%s"' % (ln if len(ln) <= 160 else ln[:157] + "...") for ln in lines[:2]) or "a plugin-problem block"
+    return ("ask-guard (direct handoffs, D-2026-12-23-direct-project-handoffs): message held (not sent). It hands the "
+            f"owner something to pass to another chat, thread or project ({shown}), but projects now send to each other "
+            "directly and the owner is not the messenger. Send it yourself: a project thread with message_coordinator "
+            "(its main chat passes it on; message_thread for a thread whose work depends on yours); a project main chat "
+            "with resolve_project_session, then send_message to that project's main chat (workstation-core and "
+            "handbuilt-cad problems go to \"HB and WS Plugins\"). Then tell the owner in one line that it was sent, or "
+            "leave it out. Only if the send failed or there is no such tool, send this message again unchanged, with "
+            "the whole handoff in one code block.")
+
+
 # ---------- merge list ----------
 
 MERGE_ASK = re.compile(
@@ -1498,7 +1537,7 @@ def run_pre(payload: dict) -> int:
         between = cards_between(text, payload, session)
     reason = decide(units, has_id, is_text, text, payload, "pre", between)
     if not reason and is_text:
-        reason = relay_check(text, session)
+        reason = direct_send_check(text, session, is_project_session(tool)) or relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
         reason = (full_questions_check(text, session) or merge_list_check(text, session)
                   or turn_block_check(text, payload, session) or mode_check(text, payload, session))

@@ -1,3 +1,5 @@
+Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder and `<workstation-core>` for this plugin's folder.
+
 <!-- pr-merges:v1 -->
 ## PRs for the owner to merge now (D-2026-12-20-merge-list, D-2026-12-23-merge-now-list)
 Agents merge their own PRs when they may (pr-watch rule). The owner clicks every PR link he sees, so the list holds only PRs he should merge right now.

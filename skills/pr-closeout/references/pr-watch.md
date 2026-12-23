@@ -1,3 +1,5 @@
+Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder and `<workstation-core>` for this plugin's folder.
+
 <!-- pr-watch:v1 -->
 ## Watch every PR you open (D-2026-12-16-pr-watch)
 A check can fail after your reply ends. Nobody sees it unless your session is woken, so start watching each PR the moment you open it, in the same turn, without asking.

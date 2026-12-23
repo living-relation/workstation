@@ -213,8 +213,10 @@ class Wiring(unittest.TestCase):
         self.assertTrue(any("plugin-update-announce.py" in h["command"] for h in hooks["sessionStart"]))
 
     def test_rules_inject_text_has_line_format(self):
-        text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+        text = (ROOT / "skills" / "concise" / "references" / "plain-reporting.md").read_text(encoding="utf-8")
         self.assertIn("WS updated from <old> to <new>: <one-line summary>", text)
+        page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
+        self.assertIn("WS updated from <old> to <new>: <summary>", page)
 
 
 if __name__ == "__main__":
