@@ -21,13 +21,17 @@
   Make no Cursor copy (install.ps1 passes it when the "cursor" part is not chosen).
 .PARAMETER NoBrowser
   Do not open the Plugins page (install.ps1 passes it when the plugin is already on claude.ai).
+.PARAMETER NoPrompt
+  Nobody at the window (install.ps1 -Unattended): make the Cursor copy, but open no page or editor, leave the
+  clipboard alone and wait for nothing. The Cursor User Rules marker stays as it is, so the next run by a person asks.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
   [string]$Catalog = 'living-relation/workstation',
   [string]$UserHome,
   [switch]$NoCursor,
-  [switch]$NoBrowser
+  [switch]$NoBrowser,
+  [switch]$NoPrompt
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,7 +82,7 @@ if ($dry) {
 }
 if ($NoCursor) {
   Write-Output 'Cursor copy skipped (not chosen). Cursor User Rules paste skipped.'
-  if (-not $NoBrowser -and -not $UserHome -and $env:OS -eq 'Windows_NT') { try { Start-Process $Page; Write-Output "Opened $Page" } catch { Write-Output "Open this page yourself: $Page" } }
+  if (-not $NoBrowser -and -not $NoPrompt -and -not $UserHome -and $env:OS -eq 'Windows_NT') { try { Start-Process $Page; Write-Output "Opened $Page" } catch { Write-Output "Open this page yourself: $Page" } }
   exit 0
 }
 
@@ -113,6 +117,12 @@ if (Test-Path -LiteralPath $markerPath) {
 
 if ($UserHome) {
   Write-Output 'browser was not opened (test home). Cursor User Rules paste skipped (test home). Nothing was scheduled.'
+  exit 0
+}
+
+if ($NoPrompt) {
+  if ($wantHash -and $wantHash -ne $haveHash) { Write-Output 'Cursor User Rules text changed: not opened now (nobody at the window). The session-start paste notice names it.' }
+  Write-Output 'Unattended: no page, editor or prompt opened. Nothing was scheduled.'
   exit 0
 }
 

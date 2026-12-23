@@ -23,10 +23,10 @@ A broken plugin piece found while using it elsewhere is reported, not fixed: the
 ## Steps
 1. Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py --repo .`. Show the table as it is.
 2. If it says "Up to date", stop.
-3. If not, offer each fix in plain words and ask once. Never apply without the user's yes, except the repo-files refresh:
+3. If not, offer each fix in plain words and ask once. Never apply without the user's yes, except the repo-files refresh and the PC setup re-run:
    - **Repo files behind:** no question (D-2026-12-22-auto-template-refresh): branch, run the state-init refresh (its plan goes in the PR, then `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py . --apply` copies only the BEHIND files and keeps EDITED ones, which were changed in the repo; D-2026-12-22-refresh-keeps-hand-edits), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
    - **Autopilot missing:** on a branch, `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
-   - **PC setup behind:** follow the workstation-core:pc-setup skill (dry run from this plugin copy, ask which parts, then the real run). Windows PC only; in a cloud session say "run this on your PC".
+   - **PC setup behind:** no question (D-2026-12-23-auto-pc-setup): step 0 of the workstation-core:pc-setup skill (the same parts as last time, no dry run). Windows PC only; in a cloud session say "run this on your PC".
    - **Paste texts behind:** offer a) ⭐ open them now (`${CLAUDE_PLUGIN_ROOT}/scripts/paste-instructions.ps1 -Only <names>` in a window the user answers; only their Enter records a paste), b) already pasted on another PC or account (`-Ack <names>`), c) later (`-Snooze`, 24 hours). Every Claude Code project and every cloud environment needs the same text.
    - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; the Cursor copy refreshes itself through its own Cursor hook, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.
@@ -35,5 +35,5 @@ A broken plugin piece found while using it elsewhere is reported, not fixed: the
 - Updating a command-line plugin copy by hand: `claude plugin update` trusts the local catalog copy and can say "already at the latest version" when it is not. Run `claude plugin marketplace update <catalog>` first, then the update (this plugin's plugin-autoupdate hook does the same).
 
 ## Hard rules
-- Read-only until the user says yes. No backups, no force-push, no `--no-verify`.
+- Read-only until the user says yes, except the two automatic refreshes in step 3. No backups, no force-push, no `--no-verify`.
 - Do not mention any other plugin. This table covers workstation-core only.

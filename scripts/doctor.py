@@ -107,9 +107,11 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         want_s, have_s = markers.committed(WS, markers.SETUP_FILE), str(stamp.get("setup_id", ""))
         if want_s and want_s == have_s:
             rows.append(("OK", "PC setup", "setup_id %s matches the plugin" % have_s))
+        elif want_s and markers.setup_status(have_s) == "NEWER":
+            rows.append(("OK", "PC setup", "setup_id %s is newer than this plugin copy (%s)" % (have_s, want_s)))
         else:
             rows.append(("BEHIND", "PC setup", "plugin %s, this PC %s" % (want_s, have_s or "none")))
-            fixes.append("PC setup: ask Claude to run the workstation-core:pc-setup skill, or double-click the Workstation setup shortcut (dry run first with -WhatIf). No clone needed. Once per PC.")
+            fixes.append("PC setup: Claude re-runs it by itself with the same parts (install.ps1 -Unattended, workstation-core:pc-setup skill step 0), or double-click the Workstation setup shortcut. No clone needed. Once per PC.")
     else:
         rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
     if local and (Path(local) / "Workstation" / "workstation.json").is_file():

@@ -107,6 +107,12 @@
 .PARAMETER NoPopup
   Quiet run: skips the instruction paste helper at the end. Alias: Quiet.
 
+.PARAMETER Unattended
+  Nobody at the window: the automatic re-run after a "PC setup is behind" notice (D-2026-12-23-auto-pc-setup).
+  Runs the parts of the last run (or -Pieces), with no menu, page, editor, prompt or admin window, one run at a time.
+  Does nothing when this PC is already up to date or was set up by a newer version. On a PC that runs from a clone it
+  updates that clone (only a clean main, git pull --ff-only) and runs its install.ps1. A preflight CONFLICT still stops it.
+
 .PARAMETER ReportDir
   Folder for the preflight report. Default: %TEMP% (never the package/repo folder).
 
@@ -126,7 +132,8 @@
 
 
 .NOTES
-  Exit codes: 0 = done, 1 = error, 2 = stopped on preflight CONFLICT, 5 = this PC runs from a clone (see -UsePackageHome).
+  Exit codes: 0 = done, 1 = error, 2 = stopped on preflight CONFLICT, 5 = this PC runs from a clone (see -UsePackageHome; with
+  -Unattended: that clone is not a clean main or could not be updated). Nothing is changed on 2 and 5.
 
 #>
 [CmdletBinding()]
@@ -142,7 +149,8 @@ param(
   [string[]]$Pieces,
   [string[]]$Skip,
   [switch]$NoRelocate,
-  [switch]$UsePackageHome
+  [switch]$UsePackageHome,
+  [switch]$Unattended
 )
 
 $ErrorActionPreference = 'Stop'
@@ -392,6 +400,47 @@ function Invoke-StatusCheck {
   Write-Host ("  Health check: {0} FAIL, {1} WARN" -f $fails, $warns) -ForegroundColor White
   if ($fails -or $warns) { Write-Host '  Setup is finished only at 0 FAIL and 0 WARN. The remaining setup_guide.py phases usually clear these.' -ForegroundColor Yellow }
   else { Write-Host '  Health check: 0 FAIL, 0 WARN.' -ForegroundColor Green }
+}
+
+# ---------------------------------------------------------------- unattended (D-2026-12-23-auto-pc-setup)
+# Only the order in SETUP-ID-HISTORY says which setup is newer: a PC whose id is not in this copy's list was set up by a
+# newer version (another Claude profile or the clone updated first), so an older plugin copy never rolls it back.
+if ($Unattended) {
+  $NoPopup = $true
+  try {
+    $global:WsSetupLock = New-Object System.Threading.Mutex($false, 'Global\workstation-core-setup')
+    try { $gotLock = $global:WsSetupLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $gotLock = $true }
+  } catch { $gotLock = $true }   # no named lock on this PC: go on without it
+  if (-not $gotLock) { Write-Host 'Another session is already running PC setup. Nothing to do.'; exit 0 }
+  $stNow = $null
+  try { $stNow = [IO.File]::ReadAllText((Join-Path $StateDir 'setup-id.json')) | ConvertFrom-Json } catch { $stNow = $null }
+  $haveId = [string]$stNow.setup_id
+  $ownId = ''; try { $ownId = [IO.File]::ReadAllText((Join-Path $PkgRoot 'SETUP-ID')).Trim() } catch { }
+  $history = @(Get-Content -LiteralPath (Join-Path $PkgRoot 'SETUP-ID-HISTORY') -ErrorAction SilentlyContinue | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  if ($haveId -and $haveId -eq $ownId) { Write-Host "PC setup is already up to date ($haveId). Nothing to do."; exit 0 }
+  if ($haveId -and $history.Count -and $history -notcontains $haveId) { Write-Host "This PC was set up by a newer version ($haveId) than this copy ($ownId). Nothing to do."; exit 0 }
+  $theClone = [string]$stNow.clone
+  if ($theClone -and -not $UsePackageHome -and (Test-Path -LiteralPath (Join-Path $theClone '.git')) -and
+      ([IO.Path]::GetFullPath($theClone).TrimEnd('\', '/') -ine [IO.Path]::GetFullPath($PkgRoot).TrimEnd('\', '/'))) {
+    $why = ''
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $why = 'git was not found' }
+    else {
+      $branch = [string](& git -C $theClone rev-parse --abbrev-ref HEAD)
+      $changes = @(& git -C $theClone status --porcelain)
+      if ($branch -ne 'main') { $why = "it is on branch $branch, not main" }
+      elseif ($changes.Count) { $why = "it has $($changes.Count) uncommitted change(s)" }
+      elseif ($WhatIf) { Write-Host "WOULD update the clone $theClone and run its install.ps1 -Unattended. Nothing changed."; exit 0 }
+      else {
+        & git -C $theClone pull --ff-only --quiet
+        if ($LASTEXITCODE -ne 0) { $why = 'git pull --ff-only failed' }
+      }
+    }
+    if ($why) { Write-Host "This PC runs the toolkit from the clone $theClone, and that clone was left as it is: $why. PC setup did not run." -ForegroundColor Yellow; exit 5 }
+    Write-Host "Running setup from this PC's clone: $theClone"
+    $fwd = @{}; foreach ($k in $PSBoundParameters.Keys) { $fwd[$k] = $PSBoundParameters[$k] }
+    & (Join-Path $theClone 'install.ps1') @fwd
+    exit $LASTEXITCODE
+  }
 }
 
 # ---------------------------------------------------------------- package home (D-2026-12-18-no-clone-setup)
@@ -875,7 +924,7 @@ else { Note 'OK' 'Cursor does not start at sign-in (install adds no autostart)' 
 $onClaudeAi = Test-WorkstationCoreOnClaudeAi -UserRoot $UserHome
 if ($onClaudeAi) { Note 'OK' $WsPluginPresentText }
 else { Note 'WARN' $WsPluginMissingText }
-$pluginArgs = @{ WhatIf = [bool]$WhatIf; NoCursor = (-not $PieceOn.cursor); NoBrowser = [bool]$onClaudeAi }
+$pluginArgs = @{ WhatIf = [bool]$WhatIf; NoCursor = (-not $PieceOn.cursor); NoBrowser = [bool]$onClaudeAi; NoPrompt = [bool]$Unattended }
 if ($testMode) { $pluginArgs.UserHome = $UserHome }
 try {
   & (Join-Path $PSScriptRoot 'install-plugins.ps1') @pluginArgs
@@ -929,6 +978,10 @@ if ($PieceOn.cleanup) {
   }
   if ($null -ne $prunePresent) {
     if (-not $prunePresent) { Note 'OK' "scheduled task $PruneTask is not registered (cache pruning is manual)" }
+    elseif ($Unattended -and -not $WhatIf) {
+      try { Unregister-ScheduledTask -TaskName $PruneTask -Confirm:$false -ErrorAction Stop; Note 'DONE' "remove scheduled task $PruneTask" }
+      catch { Note 'WARN' "$PruneTask not removed: $($_.Exception.Message) Run Workstation setup from its Desktop shortcut once (it may ask for admin rights)." }
+    }
     else {
       Invoke-Change "remove scheduled task $PruneTask" {
         # Some PCs refuse to delete a scheduled task from a normal window; then ask once as admin (UAC).
@@ -1024,7 +1077,8 @@ if ($WhatIf) { Write-Host 'Dry run only. Nothing was changed. Run again without 
 else { Write-Host 'Desktop Commander and the Cursor worker run only from their manual shortcuts. On a PC that still has the old local setup, run cleanup-legacy.ps1 -WhatIf first.' -ForegroundColor White }
 Invoke-StatusCheck
 
-if ($PieceOn.paste) {
+if ($PieceOn.paste -and $Unattended) { Note 'SKIP' 'part paste: texts not opened (nobody at the window); the session-start paste notice names the changed ones' }
+elseif ($PieceOn.paste) {
   # Paste helper: one instruction file at a time. -Quiet skips it. A dry run and -UserHome only print the plan.
   $paste = Join-Path $PSScriptRoot 'scripts\paste-instructions.ps1'
   if (Test-Path -LiteralPath $paste) {
