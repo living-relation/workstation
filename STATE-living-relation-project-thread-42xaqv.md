@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: living-relation/project-thread-42xaqv
 Last_Verified_SHA: 3b54b18
-Updated: 2026-12-23 -- Claude (WS repo cleanup: decision back-links + check, short start guide, stale docs, backlog upkeep)
+Updated: 2026-12-23 -- Claude (PR 237 opened; close-out)
 
 ## Current Goal
 - Objective: Run the cleanup skills on WS (git-checker, repo-cleanup, iterative-cleaning); lose no rule.
@@ -13,7 +13,7 @@ Updated: 2026-12-23 -- Claude (WS repo cleanup: decision back-links + check, sho
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Open the PR once WS PRs 232, 234, 235, 236 have merged (merge main in then; regenerate CODE-INDEX.md, re-run the back-link check on their new entries); card R1 decides the two deletes.
+- [NEXT] PR 237 open: merge after WS PRs 232, 234, 235, 236 land (merge main in again, re-run the back-link check), once every check passes; card R1 decides the deletes.
 
 ## Pointers
 - Branch_States: none
