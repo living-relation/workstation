@@ -5,8 +5,8 @@
 #   4 git repos inside OneDrive                  5 terminal vs Claude Desktop Claude Code version
 #   6 plain skills that share a name with a workstation-core plugin skill, and skillOverrides keys that name one
 # Writes the latest result to %LOCALAPPDATA%\Workstation\drift.json (timestamp, recheck command, findings) and appends
-# one summary line to %LOCALAPPDATA%\Workstation\logs\drift.log (last 200 lines kept). The workstation-core SessionStart
-# hook (hooks\drift-banner.ps1) only reads drift.json. -NoWrite prints the findings and writes nothing. Always exits 0.
+# one summary line to %LOCALAPPDATA%\Workstation\logs\drift.log (last 200 lines kept). The health check runs the same
+# checks live and shows this file's age; no session banner reads it any more (D-2026-12-22-dead-pieces-out). -NoWrite prints the findings and writes nothing. Always exits 0.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File drift-check.ps1 [-NoWrite] [-ProjectsRoot <folder>]
 [CmdletBinding()]
 param(

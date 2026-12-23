@@ -33,15 +33,6 @@ without hooks. The paste texts carry no header check (D-2026-12-03-no-paste-head
 (cloud, claude.ai chat) have no header to look for. Each paste text opens with a `## workstation-core` block that tells Claude to use the plugin, so a session
 with no hook still uses its skills (D-2026-12-18-paste-texts-name-plugin).
 
-## Drift banner (`drift-banner.ps1`)
-
-Decision D-2026-12-03-drift-checks. Claude Code `SessionStart` only (Cursor does not show it yet; BACKLOG). It reads one file,
-`%LOCALAPPDATA%\Workstation\drift.json`, which a manual run of `workstation\maintenance\prune-caches.ps1` writes (`workstation\health\drift-check.ps1`).
-When that file has WARN findings and is under 8 days old it prints a `systemMessage` banner (one line per finding, at most 8,
-plus the re-check command) and the same text as `additionalContext`. It is silent when the file is missing, unreadable, older, or
-clean. It scans nothing, writes nothing and always exits 0, so it cannot fail or slow a session. `run-ps.sh` prints nothing for it
-where PowerShell is missing.
-
 ## Subagent rules (`subagent-rules.ps1`)
 
 Claude Code `SessionStart` context does not reach a Task-tool subagent. `hooks/hooks.json` runs this script on
@@ -200,6 +191,13 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   that has merged but still has its branch on GitHub with nothing new since the merge blocks the same way (delete it,
   through Remote Desktop Commander when a cloud session gets 403; kept and integration branches never count;
   D-2026-12-22-closeout-check). A failing `closeout` check (the `pr-closeout` workflow) blocks like any failing check.
+  Two softer holds, each asked once and only for a PR this session opened (D-2026-12-22-merge-when-green): the PR is
+  green on the current base, GitHub shows the merge as clean and the repo's saved trust rung is 3, yet it is still open
+  (merge it; a draft, the shared integration PR and a repo with no clone under the cwd never count); or the PR is open
+  and the transcript shows no call that watches it (`subscribe_pr_activity` or a scheduled check-in naming the PR, or
+  `set_monitor`). Either one lets the agent say why instead, and is not asked again.
+  A workflow run on the PR head that has not finished counts as a pending check in both modes, even before its jobs
+  appear as checks (a queued workflow shows none, so the PR can read as all green while its tests have not started).
 - **Merge** (Claude `PreToolUse` on `Bash`, `PowerShell` and any server's `merge_pull_request` tool): exit 2 blocks
   `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
   checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).
