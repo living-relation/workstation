@@ -285,6 +285,7 @@ def test_python_fallback_loads_the_rules(tmp_path):
         assert "<!-- plain-reporting:v1 -->" in result.stdout and "no code jargon" in result.stdout
         assert "<!-- pr-merges:v1 -->" in result.stdout and "Waiting for your merge" in result.stdout
         assert "<!-- question-cards:v1 -->" in result.stdout and "request_decision" in result.stdout
+        assert "<!-- coordinator:v1 -->" in result.stdout and "coordinator-kit" in result.stdout
         assert "{{" not in result.stdout
         assert "<Projects>" in result.stdout
         assert "WORKSTATION RULES NOT LOADED" not in result.stdout
@@ -309,7 +310,7 @@ def test_python_fallback_splits_the_rules_into_three_parts_under_the_hook_cap(tm
         assert result.returncode == 0, result.stderr
         assert len(result.stdout) < 9500
     groups = (("shared-memory", "questions"), ("plugin-problems", "pr-watch", "plain-reporting"),
-              ("pr-merges", "question-cards"))
+              ("pr-merges", "question-cards", "coordinator"))
     for n, (result, markers) in enumerate(zip(results, groups), start=1):
         assert result.stdout.startswith(f"rules-inject: workstation-core rules, part {n} of 3")
         for marker in markers:

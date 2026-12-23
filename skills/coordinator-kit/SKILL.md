@@ -2,8 +2,8 @@
 name: "coordinator-kit"
 description: >-
   Use when one chat should coordinate all agent work on a repo or project folder ("you're the coordinator",
-  "launch workers for these fixes"): the coordinator owns the repo's main state file, each worker its own branch
-  state file, so any new session can resume without re-asking.
+  "launch workers for these fixes"), and always in a claude.ai project's main chat: the coordinator owns the main
+  state file, briefs and checks every worker, and fixes rule slips, so any new session can resume without re-asking.
 ---
 
 # Coordinator kit
@@ -53,6 +53,20 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 6. **After merge.** The worker's state file is already in `archives/` (it was the PR's last commit). The merged PR already rewrote the root STATE; where more is needed (its `Branch_States` line comes from `state_manager.py branches`), update it through a PR, and delete what the job replaced.
 7. **Report.** One short reply: what changed, links to every changed artefact, what is next, blockers, open questions.
 
+## In a claude.ai project (main chat and threads)
+
+The main chat is the coordinator, every session, without being asked; threads are its workers. Its job is that the rules get followed, and when they aren't, it fixes that (duties: the `coordinator` rules block, loaded each session start; `${CLAUDE_PLUGIN_ROOT}/hooks/coordinator-guard.py` asks for this kit before start_thread, ask_decision and post_message go out, holds a written brief with no branch mode or question letter once, and holds a reply once when it says something waits on the owner with no link or lists an open question with no card link). The platform's thread list stands in for worktrees. The main chat often has no repo checkout: it reads repos through GitHub (`gh api`) and the threads, and each thread's pr-closeout writes the trunk STATE.
+
+- **Brief (start_thread, or the first message_thread when the thread starts straight on the owner's message):** goal, repo(s) and each repo's branch mode (`repo-profile.json` on main: `gh api repos/<owner>/<repo>/contents/repo-profile.json`; `Mode: not set` or `no repo` when there is none), the thread's question letter, the stop rules, and "open a PR, run pr-closeout, merge your own PR once every check has passed (repo rules), report with the PR link". A mode change goes to every running thread in that repo the same turn (message_thread).
+- **Report check**, on each thread result, before telling the owner:
+  1. Mode line matches the live mode.
+  2. Each PR it opened or merged shows close-out: a `State:` line in the PR body, its `STATE-<slug>.md` moved to `archives/` and the trunk `STATE.md` changed in the PR's files (`gh api repos/<owner>/<repo>/pulls/<n>` and `.../pulls/<n>/files`).
+  3. "Waiting on you" is true: the card is still open, or the PR is one only the owner can merge, read live. If not, the thread does it.
+  4. Anything the owner must tell another chat is a copy-ready block in the same post.
+  5. Open questions link their cards; plugin-problem blocks are posted to the owner in full.
+- **A miss goes back** (message_thread) with the exact miss. The same miss twice: start a WS fix (a hook or check, not more text) and say so.
+- **Each wake:** check thread states (list_threads). Working but quiet with nothing running: ask for status. Blocked on something the owner doesn't owe: answer it from the docs, or tell it to go on with its ⭐ pick. Done with nothing left: resolve it.
+
 ## Rules that keep a new session from asking again
 
 - Record every user answer in its home in the same turn it is given, with the date: a decision in DECISIONS, a how-to in rules, a value in data or SPEC (after the yes).
@@ -64,4 +78,4 @@ If a tool is missing, say which one and carry on with the rest. Do not write new
 
 ## Keeping this kit current
 
-When a rule here fails in practice, or the user corrects the way work is run, propose an edit to this skill in the same session: what happened, the one-line rule that would have prevented it. Keep it short; project-specific rules go in that project's own files, not here.
+When a rule here fails in practice, or the user corrects the way work is run, propose an edit to this skill in the same session: what happened, the one-line rule that would have prevented it. A rule that keeps failing needs enforcement (a hook or check), not more words. Keep it short; project-specific rules go in that project's own files, not here.
