@@ -1615,7 +1615,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** agents miss a rule because its title did not show that it applied, or the list grows past what one read can hold.
 
 ## D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board
-- **Status:** accepted, 2026-12-23 (follows the owner's rule that every project has one status board, D-2026-12-23-status-board-everywhere, and D-2026-12-23-repo-not-artifacts: nothing a project relies on lives only outside the repo)
+- **Status:** accepted, 2026-12-23 (follows the owner's rule that every project has one status board, D-2026-12-23-status-board-everywhere, and D-2026-12-23-repo-not-artifacts: nothing a project relies on lives only outside the repo); part superseded by D-2026-12-23-board-mark-not-link
 - **Context:** A claude.ai project keeps its board record in the project's shared files. A session on a PC (Remote Control, a desktop chat in a clone) cannot see those files. Started inside a repo, the hook read "no board on record" and asked that session to make one: a second board for a project that already had one.
 - **Decision:**
   - When a record is kept in shared files, the hook also writes the board's link into each repo's `repo-profile.json` under `status_boards`, when a board is recorded and, for boards recorded earlier, at the next session start. It is committed with that repo's next commit.
@@ -1623,3 +1623,14 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - A session with no record of its own that finds a copy treats the board as in place: it never asks to make or remake it. Only a session that can read the real record decides whether the board is behind.
   - The copy is a copy. The record in the shared files stays the one that counts.
 - **Consequences:** The first session of each project after this update leaves a one-line change in each repo's profile to commit. Until that is merged, a PC session in that repo can still be asked once. Tests: `scripts/test_status_board.py`.
+
+## D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link
+- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator's brief: the link is never written into a public repo)
+- **Context:** D-2026-12-23-board-link-copy-in-repo wrote the board's link into each repo's `repo-profile.json`. Repos can be public (this one is), and the board is the owner's private page. Within the hour the link was on the main branch of two public repos and a session in a third was asked to commit it. The page is set to owner only, so the link opens for nobody else, but a private page's address does not belong in a public file.
+- **Decision:**
+  - The hook writes a mark, not the link: `{"board": <first 12 characters of the SHA-256 of the link>, "made": <date>}`. The key tells one project's board from another's and cannot be turned back into the link.
+  - This holds for every repo, public or private. The hook does not look up a repo's visibility: that needs the network, can fail, and a private repo can be made public later.
+  - A link the first version wrote under `status_boards` is turned into its key the next time a session that can see the project's record starts or records. Git history is left as it is.
+  - A session with no record of its own that finds a mark (or a link not yet turned into one) treats the board as in place, as before.
+- **Supersedes:** the "writes the board's link" part of D-2026-12-23-board-link-copy-in-repo. The list with one entry per project and the quiet PC session stay.
+- **Not covered:** a project with no shared files keeps its whole record, link included, in `repo-profile.json` (`status_board`, D-2026-12-23-status-board-everywhere). That is the only record such a project has; moving it is a separate change.
