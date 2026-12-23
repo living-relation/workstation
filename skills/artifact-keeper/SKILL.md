@@ -33,12 +33,32 @@ every item earns its place.
 
 1. **Inventory.** List every artifact and shared file: name, kind, when made, who made it, what it is for.
    Oldest first: the older an item, the more attention it gets.
+   Then run the scope test (next section) on each item, before anything else. An item that fails is dropped
+   from the inventory here.
 2. **Verdict per item**, in the user's terms: what it helps them do, or that it does nothing for them now.
    One of: Current (keep), Stale (update), Scattered (merge), Waiting (keep until a named event), Done (remove).
 3. **Fix what needs no yes**: update stale content from the live source, correct wrong statuses, fix links.
 4. **Ask for what does**: deleting, overwriting or merging away. See "Removing things".
 5. **Keep one status board** for the project (see "The status board"). Refresh it at the end of every pass.
 6. **Report**: short, bullets, what changed and what is left. See "Talking to the user".
+
+## The scope test (the owner's rule, 2026-12-23: "never ask about projects that are not in this repo")
+
+An artifact or file belongs to this project only if it is about the work in the project's attached repo or
+repos: it describes, tracks, tests or was built from something in them (their code, rules, parts, decisions,
+pull requests, backlog), or the project's own chats made it for that work.
+
+- Not enough, alone or together: a shared topic, a similar name, the same owner, the same customer, showing up
+  in the artifact listing, or a saved link file sitting in the project's shared files. A link in the shared
+  folder does not prove the page is the project's: open the page and test what it is about.
+- Run the test on every item from every source (the listing tool, saved link files, shared files) before any
+  verdict or suggestion.
+- An item that fails stays off the inventory, the board, the verdicts, the suggestions, the reply and the
+  questions, and is not touched: no refresh, no flag, no ask to delete it, no question about it to the owner.
+  Say nothing about it unless the owner asks what was left out.
+- Not sure after opening it: treat it as failing. Never ask the owner whether another project's item belongs.
+- No repo attached to the project: the test is the project's own stated goal (its instructions, or the first
+  message of its main chat). An item belongs only if it serves that goal or the project's own chats made it.
 
 ## Check before you show (most "waiting" rows are wrong)
 
@@ -83,7 +103,7 @@ artifact and file list with a verdict each; latest decisions; recent pull reques
   a page you are sure is one. Over a plain page's link, publish the plain version of the template (the data
   built into one page); a page you are not sure about is left as it is and the board gets a new link.
 - Start from the page template, `assets/board-page.html` (how to use it is in that reference); do not design a
-  new page. A link to a project thread offers the desktop app first, with a web link beside it.
+  new page. A link to a project thread is its normal web address: the desktop app opens it in place; a `claude://` address does not open a thread.
 - **Live data**: a page that shows project state should load its data when opened, from saved data files this
   skill rewrites, when the user has approved that for the page. Ask once per page. A page usually cannot read
   a code host by itself, so say plainly that "live" means "as of the last refresh" and show that time.
@@ -118,31 +138,29 @@ for again and again, a decision made from scattered notes. Say what it replaces.
 - Artifacts are copies the owner may delete at any time (D-2026-12-23-repo-not-artifacts): every open question, decision and checklist shown on a board also lives in its repo (`BACKLOG.md`, DECISIONS, STATE), and the board is built from there, never the other way round.
 - State as fact only what this pass checked. Mark anything else "not confirmed".
 
-## The artifact list at the end of every reply (the owner's rule, 2026-12-22)
+## Artifacts in a reply: only what changed (the owner's rule, 2026-12-23)
 
-Every reply ends with a running list of the project's artifacts, as very short bullets:
+A reply holds the result and what the owner must do, in that order. After those, name only the artifacts that
+changed in this pass: made, updated, replaced, deleted, or newly ageing. One very short bullet each: the title
+as a link, a few words on what changed, and a flag only when it is ageing. Nothing changed: no list at all.
 
-- the title, as a link that opens the artifact;
-- a few words on what it is for;
-- the date it was made;
-- a flag, shown **only** when the item is ageing or stale: its content is behind its source, or nothing has
-  refreshed it for 7 days. No flag means current. Say in three or four words why it is flagged.
+The full list lives on the status board (its artifact section: title, what it is for, date made, a flag only
+when ageing or stale). Show the full list in a reply only when the owner asks for it.
 
-Build the list from a live lookup in every reply, never from memory or from the last reply: other threads make
-pages too, and theirs belong in the list the moment they exist. Use two sources and compare them:
+Keep the board's list right from a live lookup on every pass, never from memory: other threads make pages too.
+Use two sources and compare them:
 
 - the project's artifact listing tool. It can miss pages, name a page that was deleted, or (an account-wide
   list) show other projects' pages;
 - the saved page links in the project's shared files (one small link file per page, where the surface keeps them).
 
 Open any entry that is in only one of the two, or that you did not expect, before you show or drop it. Add each
-new page to the board's artifact rows in the same pass. An item leaves the list in the reply that reports its
-removal.
+new page to the board's artifact rows in the same pass.
 
 ## Keep this skill learning (the owner's rule, 2026-12-22)
 
 A hook backs this up in Claude Code and claude.ai threads (keeper guard): once this skill is called it holds a
-reply that has no artifact list, once, and reminds you on every wake to log the lesson.
+reply that ends with a full artifact list (more than 3), once, and reminds you on every wake to log the lesson.
 
 This skill is its own template: what a run learns goes back into it.
 

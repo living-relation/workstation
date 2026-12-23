@@ -49,7 +49,15 @@ from pathlib import Path
 DECISION = "D-2026-12-23-status-board-everywhere"
 PLUGIN = Path(__file__).resolve().parents[1]
 TEMPLATE = PLUGIN / "skills" / "artifact-keeper" / "assets" / "board-page.html"
+HISTORY = TEMPLATE.with_name("board-page-history.txt")
 SHARED = Path("/mnt/project-files")
+
+
+def shared_root() -> Path:
+    """The project's shared files; WORKSTATION_SHARED_FILES points tests at a folder of their own."""
+    forced = os.environ.get("WORKSTATION_SHARED_FILES")
+    return Path(forced) if forced else SHARED
+
 RECORD_NAME = "ws-board-record.json"   # a name only this hook uses; never write into any other file there
 OLD_RECORD_NAME = "board.json"         # the first version's name; a project may keep a file of its own under it
 OWNER = "workstation-core status-board"
@@ -64,9 +72,25 @@ def template_version() -> str:
     return hashlib.sha256(TEMPLATE.read_bytes()).hexdigest()[:12]
 
 
+def known_versions() -> list[str]:
+    """Every template version this copy of the plugin knows, oldest first (the history file beside the template)."""
+    try:
+        lines = HISTORY.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [ln.split()[0] for ln in lines if ln.strip() and not ln.startswith("#")]
+
+
 def repos_here(cwd: Path) -> list[Path]:
-    """The repos set up with this plugin: the working folder itself, or the folders right under it."""
+    """The repos set up with this plugin: the working folder itself, or the folders right under it.
+
+    The folders under it count only where the project has shared files to hold the board record (a claude.ai
+    project). On a PC, a plain folder that merely holds many repos is no project: picking its first repo made a
+    session of one project record its board in another project's repo. There the hook stays quiet.
+    """
     found = [cwd] if (cwd / "repo-profile.json").is_file() else []
+    if not found and not (os.environ.get("WORKSTATION_BOARD_RECORD") or shared_root().is_dir()):
+        return []
     try:
         found += sorted(p for p in cwd.iterdir() if p.is_dir() and (p / "repo-profile.json").is_file())
     except OSError:
@@ -81,8 +105,8 @@ def record_place(repos: list[Path]) -> tuple[Path, bool]:
         place = Path(forced)
         carry_over(place.with_name(OLD_RECORD_NAME), place)
         return place, True
-    if SHARED.is_dir():
-        place = SHARED / "status-board" / RECORD_NAME
+    if shared_root().is_dir():
+        place = shared_root() / "status-board" / RECORD_NAME
         carry_over(place.with_name(OLD_RECORD_NAME), place)
         return place, True
     return repos[0] / "repo-profile.json", False
@@ -164,7 +188,12 @@ def owed(entry: dict, version: str) -> str:
         return ""  # the project said why its board waits; asked again when the hold runs out
     if not entry.get("url"):
         return "missing"
-    return "" if entry.get("template") == version else "behind"
+    recorded = entry.get("template")
+    if recorded == version:
+        return ""
+    # A version this copy has never heard of was made by a newer copy of the plugin: the board is ahead of this
+    # session, not behind it. Remaking it from here would roll the page back, so stay quiet.
+    return "behind" if recorded in known_versions() else ""
 
 
 def session_file(session: str) -> Path:

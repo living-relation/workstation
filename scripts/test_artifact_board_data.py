@@ -143,9 +143,24 @@ def test_board_page_template_ships_and_is_project_neutral():
     # every data file the helper writes has a place on the page
     for name in ("summary", "open_items", "finish", "drift", "artifacts", "decisions", "prs"):
         assert f'data-source="{name}"' in page, name
-    # thread links offer the desktop app first, the web link stays
-    assert "claude://" in page and "Open in desktop app" in page and "web" in page
+    # one normal link per thread: the claude:// kind failed on the owner's PC ("can't be opened here")
+    assert "claude://" not in page and "Open in desktop app" not in page
     # optional parts: shown only when their data exists
     assert 'id="phases" data-embeddable hidden' in page and 'data-source="phases"' in page
     assert "{{BOARD_CLASS}}" in page and "r.context" in page and "r.choices" in page and "byPhase" in page
 
+
+def test_untagged_dated_backlog_lines_and_adr_headings_are_read():
+    now = datetime.datetime(2026, 12, 23, tzinfo=datetime.timezone.utc)
+    text = ("# BACKLOG\n- 2026-11-19 (Daniel): Rev is blank until PDM approval. Open: who stamps the rev.\n"
+            "- [closed 2026-12-18, ADR-152: engine skips I, L, O] 2026-11-19 (session): rules doc lists letters to skip\n"
+            "- 2026-11-20 (session): Fusion MCP showed Connection closed from the claude.ai session.\n")
+    rows = bd.backlog_rows(text, "SR", "https://github.com/o/r", now)
+    assert [r["date"] for r in rows] == ["2026-11-19", "2026-11-20"] and rows[0]["item"].startswith("Rev is blank")
+    assert bd.looks_unread("* 2026-11-19 a\n* 2026-11-20 b\n* 2026-11-21 c\n", "backlog")
+    log = ["- 2026-12-12: An older entry (who)", "## ADR-257: A bore that a face cuts far open gets its center too "
+           "(2026-12-23, Claude Code; changes ADR-253)"]
+    found = bd.latest_decisions(log, "SR", "https://x")
+    assert found[0]["date"] == "2026-12-23" and found[0]["decision"].startswith("A bore that a face cuts")
+    assert bd.unread_newer_decisions(log, found) == ""
+    assert bd.unread_newer_decisions(log + ["## Entry 300 in a new layout, 2026-12-30"], found) == "2026-12-30"
