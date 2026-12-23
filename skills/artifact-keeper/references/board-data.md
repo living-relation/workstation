@@ -18,6 +18,12 @@ came from and when they were read.
 | `artifacts` | artifact or shared file group | `name`, `kind`, `made`, `status`, `action`, `why`, `link`, `link_label` |
 | `decisions` | recent decision | `date`, `repo`, `decision`, `link` |
 | `prs` | recent pull request | `repo`, `pr`, `state`, `merged`, `title`, `url` |
+| `phases` (optional) | app and phase, so an app can have several rows | `app`, `phase` (starts with its number: `3 Connected`), `done`, `left` (text or a list of short lines), `threads` (a list of `title`, `url`, optional `note`; may be empty), optional `idle` (shown when there are no threads) |
+
+Optional fields, shown only when present: an `open_items` question row may carry `context` (one line) and
+`choices` (a list of lettered choices), shown under the question; a `finish` row may carry `phase` and `when`
+(`now`, `next`, `later`), and the finish line is then grouped by phase. The apps-by-phase table shows only when
+the `phases` file has rows; its `meta` holds `updatedAt`, shown above the table and turned amber after 3 hours.
 
 Every row carries a `link` that opens the place to act on it. `waiting` is `yes` only when this pass checked
 that the user's action is still needed.
@@ -32,11 +38,17 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   --repos "<short names>" --out <working folder>/index.html`. It fills in the names and stamps the template's
   version. Publish it as the page of a data-board artifact (on claude.ai: the Data artifact
   type, one dataset per data file, same names). Never edit the copy inside the plugin.
+- `--phases top` puts the apps-by-phase table at the very top; the default is below the count tiles.
+- A plain page's link (a page that is not a data board): add `--plain --data <folder with the data files>`. The
+  result is one self-contained page with the data built in, published over that link as a new version, and
+  recorded with `record --url <link> --plain`. It shows the data as of that render, so render and publish it
+  again at each refresh.
 - Thread links: a row whose `link` is a claude.ai project-thread address shows "Open in desktop app" (the same
-  address starting `claude://`, which the desktop app opens) and a small "web" link beside it. Any other link
+  address starting `claude://`, which the desktop app opens) under the row's own label, and a small "web" link
+  beside it. Any other link
   opens in a new tab.
 - After publishing, `status-board.py record --url <link>` writes the project's board record (the shared files'
-  `status-board/board.json`, else the repo's `repo-profile.json`). The status-board hook reads it at each session
+  `status-board/ws-board-record.json`, a name only the hook uses, else the repo's `repo-profile.json`). The status-board hook reads it at each session
   start: no board, or one made from an older template, and the session is told to make or remake it. `check`
   prints the state.
 - A change the user asks for on a project's board goes back into this template in the same pass, in the
@@ -45,7 +57,8 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
 ## Hand-kept input
 
 `curated.json` holds what no code host can tell: `asof` (clock time of this pass), `repos`, `active_branches`,
-`open_items` and `artifacts`. Rewrite it at the start of each pass from live checks.
+`open_items` and `artifacts`, and optionally `phases` (the apps-by-phase rows) and `finish` (hand-kept finish
+rows, for example by phase, added to the backlog lines). Rewrite it at the start of each pass from live checks.
 
 - `repos`: a list of `{"repo": "owner/name", "short": "XX"}`. Optional per repo: `"decisions"` and `"backlog"`,
   the file's path when it is not `DECISIONS.md` / `BACKLOG.md` at the root. With no `decisions` path the helper

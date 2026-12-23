@@ -39,8 +39,13 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
 .kb a{color:inherit}
 .kb-muted{color:var(--color-fg-muted)}
 .kb-weblink{font-size:.85em;opacity:.75}
+.kb.phases-top>header{order:-2} .kb.phases-top>#phases{order:-1}
+.kb-ctx{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:4px 0 0}
+.kb ul.kb-lines{margin:4px 0 0;padding-left:1.1em}
+.kb-stamp.warn{color:var(--color-warn)}
+.kb [hidden]{display:none}
 </style>
-<div class="kb">
+<div class="kb {{BOARD_CLASS}}">
   <header id="top">
     <h1 class="kb-title">{{PROJECT}} status board</h1>
     <p class="kb-lede" data-read lang="en"><span data-draw="lede">—</span></p>
@@ -52,6 +57,15 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     <a class="kb-card kb-tile" id="t-stale" href="#drift" data-go="drift" data-f=""><div class="n dash-skeleton" data-draw="t_stale" data-source="summary" data-field="stale_score" data-row="0">—</div><div class="l">Stale meter (higher = more to prune) →</div></a>    <a class="kb-card kb-tile" id="t-blk" href="#open-items" data-go="open-items" data-f="blk"><div class="n dash-skeleton" data-draw="t_blk" data-source="summary" data-field="blockers" data-row="0">—</div><div class="l">Blockers →</div></a>
     <a class="kb-card kb-tile" id="t-work" href="#open-items" data-go="open-items" data-f="work"><div class="n dash-skeleton" data-draw="t_work" data-source="summary" data-field="threads_working" data-row="0">—</div><div class="l">Threads working now →</div></a>
     <a class="kb-card kb-tile" id="t-art" href="#artifacts" data-go="artifacts" data-f="act"><div class="n dash-skeleton" data-draw="t_art" data-source="summary" data-field="artifacts_need_action" data-row="0">—</div><div class="l">Artifacts needing action →</div></a>
+  </section>
+
+  <section class="kb-card" id="phases" data-embeddable hidden>
+    <h2>Apps by phase</h2>
+    <p class="kb-sub kb-stamp" data-draw="phstamp"></p>
+    <div class="kb-wrap"><table data-source="phases" data-row-key="app,phase">
+      <thead><tr><th data-field="app">App</th><th data-field="phase">Phase</th><th data-field="done">Done</th><th data-field="left">Left</th><th data-field="threads">Threads</th></tr></thead>
+      <tbody data-draw="phrows"></tbody>
+    </table></div>
   </section>
 
   <section class="kb-card" id="open-items" data-embeddable>
@@ -74,7 +88,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     <h2>Finish line</h2>
     <p class="kb-sub"><span class="kb-big" data-draw="fcount" data-source="summary" data-field="left_to_finish" data-row="0">—</span> backlog lines left in {{REPOS}}. The project is complete when this reaches 0. Oldest first. Each row opens its line.</p>
     <div class="kb-wrap"><table data-source="finish" data-row-key="link">
-      <thead><tr><th data-field="repo">Repo</th><th data-field="date">Since</th><th data-field="item">What is left</th><th data-field="link_label">Open</th></tr></thead>
+      <thead><tr><th data-field="phase" class="kb-ph" hidden>Phase</th><th data-field="when" class="kb-ph" hidden>When</th><th data-field="repo">Repo</th><th data-field="date">Since</th><th data-field="item">What is left</th><th data-field="link_label">Open</th></tr></thead>
       <tbody data-draw="frows"></tbody>
     </table></div>
   </section>
@@ -121,7 +135,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
   </div>
 </div>
 <script>
-  function appLink(td,url){ if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent='Open in desktop app'; a.title='Opens the Claude desktop app on this computer'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
+  function appLink(td,url){ if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; const label=(web.textContent||'Open').replace(/ ↗$/,''); web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent=label; a.title='Open in desktop app'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
 
 (function(){
   const fmtDay = d3.utcFormat('%Y-%m-%d');
@@ -161,6 +175,34 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     return '';
   }
   function cell(tr, text, cls){ const td = tr.insertCell(); if (cls){ const s=document.createElement('span'); s.className='kb-chip '+cls; s.textContent=text; td.appendChild(s);} else td.textContent = text ?? ''; return td; }
+  function lines(td, v){ const list = Array.isArray(v) ? v : (v ? [v] : []); if (!list.length) return; if (list.length === 1 && !Array.isArray(v)){ td.appendChild(document.createTextNode(String(v))); return; } const ul=document.createElement('ul'); ul.className='kb-lines'; list.forEach((x) => { const li=document.createElement('li'); li.textContent=String(x); ul.appendChild(li); }); td.appendChild(ul); }
+  function phaseData(){ let d; try { d = dash.data('phases'); } catch (e) { d = null; } return (d && d.status === 'ok' && d.data && d.data.length) ? d.data : null; }
+  dash.draw('phrows', (tb) => {
+    const rows = phaseData(); const sec = document.getElementById('phases'); tb.replaceChildren();
+    if (sec) sec.hidden = !rows;
+    if (!rows) return;
+    let last = null;
+    rows.forEach((r) => {
+      const tr = tb.insertRow(); tr.setAttribute('data-key', encodeURIComponent(r.app)+','+encodeURIComponent(r.phase));
+      cell(tr, r.app === last ? '' : r.app); last = r.app; cell(tr, r.phase);
+      lines(tr.insertCell(), r.done); lines(tr.insertCell(), r.left);
+      const td = tr.insertCell(); const th = Array.isArray(r.threads) ? r.threads : [];
+      if (!th.length){ td.className='kb-muted'; td.textContent = r.idle || ''; return; }
+      th.forEach((t, i) => { const box=document.createElement('div'); if (i) box.style.marginTop='6px';
+        if (/^https:\/\//.test(t.url||'')){ const a=document.createElement('a'); a.href=t.url; a.target='_blank'; a.rel='noopener'; a.textContent=(t.title||'Open')+' ↗'; box.appendChild(a); appLink(box, t.url); } else box.textContent = t.title || '';
+        if (t.note){ const n=document.createElement('p'); n.className='kb-ctx'; n.textContent=t.note; box.appendChild(n); }
+        td.appendChild(box); });
+    });
+  });
+  dash.draw('phstamp', (el) => {
+    const rows = phaseData(); if (!rows){ el.textContent=''; return; }
+    let at = null; try { const m = dash.meta && dash.meta('phases'); at = m && m[0] && m[0].updatedAt; } catch (e) {}
+    if (!at) at = rows.map((r) => r.updated_at).filter(Boolean).sort().pop();
+    if (!at){ el.textContent=''; return; }
+    const hours = (Date.now() - Date.parse(at)) / 36e5;
+    el.textContent = 'Updated ' + at.replace('T',' ').replace(/:\d\d(\.\d+)?Z$/,' UTC') + (hours > 3 ? ' · more than 3 hours ago' : '');
+    el.classList.toggle('warn', hours > 3);
+  });
   function failRow(tb, n, msg){ const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = n; td.className='kb-muted'; td.textContent = msg; }
 
   dash.draw('items', (tb) => {
@@ -174,7 +216,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     const rows = d.data.filter(keep);
     if (!rows.length) return failRow(tb, 6, 'Nothing here right now.');
     rows.forEach((r) => {
-      const tr = tb.insertRow(); cell(tr, r.id); cell(tr, r.item); cell(tr, r.status, chipClass(r.status)||'warn');
+      const tr = tb.insertRow(); cell(tr, r.id); const what = cell(tr, r.item); if (r.context){ const c=document.createElement('p'); c.className='kb-ctx'; c.textContent=r.context; what.appendChild(c); } lines(what, r.choices); cell(tr, r.status, chipClass(r.status)||'warn');
       const td = tr.insertCell();
       if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
       cell(tr, r.since); cell(tr, r.where); });
@@ -197,8 +239,12 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     if (d.status === 'error') return failRow(tb, 4, 'Could not load the finish line.');
     if (d.status !== 'ok') return;
     if (!d.data.length) return failRow(tb, 4, 'Nothing left. The project is complete.');
-    d.data.forEach((r) => {
-      const tr = tb.insertRow(); cell(tr, r.repo); cell(tr, r.date); cell(tr, r.item);
+    const byPhase = d.data.some((r) => r.phase);
+    document.querySelectorAll('#finish th.kb-ph').forEach((th) => { th.hidden = !byPhase; });
+    const whenOrder = {now: 0, next: 1, later: 2};
+    const rows = byPhase ? d.data.slice().sort((a, b) => (!a.phase - !b.phase) || String(a.phase||'').localeCompare(String(b.phase||''), undefined, {numeric: true}) || ((whenOrder[a.when] ?? 3) - (whenOrder[b.when] ?? 3))) : d.data;
+    rows.forEach((r) => {
+      const tr = tb.insertRow(); if (byPhase){ cell(tr, r.phase); cell(tr, r.when, r.when === 'now' ? 'warn' : ''); } cell(tr, r.repo); cell(tr, r.date); cell(tr, r.item);
       const td = tr.insertCell();
       if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
     });
