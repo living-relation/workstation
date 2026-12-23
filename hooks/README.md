@@ -386,6 +386,7 @@ template in the artifact-keeper skill and remade when the template changes.
   steps (render the page, publish it over an older status page's link, as the plain version when that page is a plain page (`render --plain --live <folder>`: the page reads the project's files when opened; or `--plain --data <folder>`: data built in), record the link). Where
   the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats
   do not each make a board.
+  "Behind" means the recorded template version is a listed older one (`skills/artifact-keeper/assets/board-page-history.txt`); a version this copy does not know was made by a newer copy and is left alone.
 - **stop** (Stop): holds the end of the turn once while the board this session was asked for is still owed.
 - **render / record / check**: run by the session. The template's version is the hash of the page file, so any
   change to the template marks every recorded board as behind.

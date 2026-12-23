@@ -16,6 +16,7 @@ import sys
 
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 OPEN_LINE = re.compile(r"^- (?:(\d{4}-\d{2}-\d{2})\s+)?\[BKLG\]\s*(.*)$")
+DATED_LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2})(?![\d-])[\s:]+(?!\[)(.+)$")  # - <date> (who): item, no tag
 CLOSED_LINE = re.compile(r"^- (?:\d{4}-\d{2}-\d{2}\s+)?\[(?:closed|done)[^\]]*\]\s*(.*)$", re.I)
 SIGNED = re.compile(r"--[^-]*?(\d{4}-\d{2}-\d{2})\s*$")
 TABLE_ROW = re.compile(r"^\|\s*\d+\s*\|")
@@ -27,6 +28,7 @@ DECISION_FORMS = (
     re.compile(r"^## D-(?P<date>\d{4}-\d{2}-\d{2})-[^:]+:\s*(?P<title>.+)$"),          # ## D-<date>-slug: title
     re.compile(r"^- (?P<date>\d{4}-\d{2}-\d{2}):\s*(?P<title>.+)$"),                   # - <date>: title (...)
     re.compile(r"^- (?P<date>\d{4}-\d{2}-\d{2}) ADR-[\d-]*(?P<slug>[\w-]+)(?P<rest>.*)$"),  # - <date> ADR-<date>-slug (...). Decision: ...
+    re.compile(r"^## ADR-[\w.-]+:\s*(?P<title>.+)$"),                                  # ## ADR-n: title (<date>, who)
     re.compile(r"^- \*\*(?P<title>.+)\*\*\s*$"),                                       # - **Title (who, <date>)**
 )
 
@@ -133,7 +135,8 @@ def closes(closed_text, open_rows):
 def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
     """One row per open backlog line: where it is, how old, and a short version of what it says.
 
-    Open lines: "- [BKLG] ...", "- <date> [BKLG] ..." and numbered table rows with a Status column, outside a
+    Open lines: "- [BKLG] ...", "- <date> [BKLG] ...", "- <date> (who): ..." with no tag, and numbered table rows
+    with a Status column, outside a
     "Parked" section. A later "- [closed <date>] <item>" line takes the open line it names off the list when the
     match is sure; a weak match keeps the line and marks it "Maybe closed".
     """
@@ -151,7 +154,7 @@ def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
                 gone["maybe_closed"] = True
             continue
         row = None
-        m = OPEN_LINE.match(line)
+        m = OPEN_LINE.match(line) or DATED_LINE.match(line)
         if m:
             body = re.sub(r"^(\([^)]*\)|\d{4}-\d{2}-\d{2})?[:\s]*(\([^)]*\))?[:\s]*", "", m.group(2))
             signed = SIGNED.search(line)
@@ -181,8 +184,24 @@ def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
 def looks_unread(text, kind):
     """True when a file plainly holds backlog lines or decisions but none was read: say so, never show zero."""
     if kind == "backlog":
-        return len(re.findall(r"\[BKLG\]|^\|\s*\d+\s*\|", text, re.M)) >= 3
+        return len(re.findall(r"\[BKLG\]|^\|\s*\d+\s*\||^[-*] \d{4}-\d{2}-\d{2}", text, re.M)) >= 3
     return len(re.findall(r"^(## |- ).*\d{4}-\d{2}-\d{2}", text, re.M)) >= 3
+
+
+def unread_newer_decisions(log_lines, found):
+    """The newest date on a heading or bullet that was not read, when it is later than every decision that was.
+
+    A log can change layout part way: the old entries read fine and the new ones are skipped, so the list looks
+    full while it is weeks behind. Returns that date, or "" when nothing newer was missed.
+    """
+    read_dates = {row["date"] for row in found}
+    newest_read = max(read_dates, default="")
+    newest_missed = ""
+    for line in log_lines:
+        if line.startswith(("## ", "- ")) and not decision_row(line):
+            for date in DATE.findall(line[:200]):
+                newest_missed = max(newest_missed, date)
+    return newest_missed if newest_missed > newest_read else ""
 
 
 def decisions_path(entry, agents_text):
@@ -274,6 +293,9 @@ def build(folder):
         found = latest_decisions(log.splitlines(), short, f"{base}/blob/{default}/{log_file}?plain=1")
         if not found and looks_unread(log, "decisions"):
             problems.append(f"{short}: {log_file} has decisions but none could be read (unknown layout)")
+        elif found and unread_newer_decisions(log.splitlines(), found):
+            problems.append(f"{short}: {log_file} has entries dated {unread_newer_decisions(log.splitlines(), found)} "
+                            "in a layout that was not read, newer than every decision shown")
         elif not log:
             problems.append(f"{short}: no decision log found at {log_file} (name it in curated.json: repos[].decisions)")
         decisions += found

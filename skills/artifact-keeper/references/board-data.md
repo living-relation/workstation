@@ -56,6 +56,8 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   `status-board/ws-board-record.json`, a name only the hook uses, else the repo's `repo-profile.json`). The status-board hook reads it at each session
   start: no board, or one made from an older template, and the session is told to make or remake it. `check`
   prints the state.
+- Whenever `board-page.html` changes, add its new version as the last line of `assets/board-page-history.txt`
+  (a test fails until you do). The hook uses the list to tell an older board from a newer one.
 - A change the user asks for on a project's board goes back into this template in the same pass, in the
   plugin's own project; elsewhere, report it as a plugin problem.
 
@@ -78,13 +80,15 @@ run, so it cannot fall behind.
 
 | File | Layouts read |
 |---|---|
-| Backlog, open lines | `- [BKLG] ...` · `- <date> [BKLG] ...` · numbered table rows under a header with a `Status` column, unless the status starts with done, closed, parked, built, dropped, fixed or merged, or the section heading says Parked |
+| Backlog, open lines | `- [BKLG] ...` · `- <date> [BKLG] ...` · `- <date> (who): ...` with no tag · numbered table rows under a header with a `Status` column, unless the status starts with done, closed, parked, built, dropped, fixed or merged, or the section heading says Parked |
 | Backlog, closed lines | `- [closed <date>] <item>` (also `[DONE ...]`): the open line whose words best match the start of `<item>` is the one it closes; when `<item>` starts with a date, only open lines of that date are tried. A sure match (three quarters of the words or more) takes the line off the list. A weak match (half or more) keeps the line, marked `maybe_closed` and shown as "Maybe closed: ...", because hiding a line that is still open is the worse mistake. A closing line that fits no open line closes nothing |
 | Backlog, date | the date at the line start, else the first date in the line, else the date in its `-- name, <date>` signature |
-| Decisions | `## D-<date>-slug: title` · `- <date>: title (...)` · `- <date> ADR-<date>-slug (...). ... Decision: ...` · `- **Title (who, <date>)**` |
+| Decisions | `## D-<date>-slug: title` · `- <date>: title (...)` · `- <date> ADR-<date>-slug (...). ... Decision: ...` · `- **Title (who, <date>)**` · `## ADR-n: title (<date>, who)` |
 
 `summary.maybe_closed` counts the weak matches; check those lines by eye. `summary.read_problems` lists every file that plainly has entries the helper could not read, or a decision log it
-could not find. Show them on the board and fix the cause (name the path, or report the layout); a zero beside a
+could not find. It also names a decision log whose newest entries are in a layout that
+was not read (dated headings or bullets later than every decision shown), and a backlog of dated bullets none
+of which was read. Show them on the board and fix the cause (name the path, or report the layout); a zero beside a
 read problem is not a real zero.
 
 ## Stale meter

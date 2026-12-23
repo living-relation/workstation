@@ -552,7 +552,7 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_window_cleanup.py
   - id: status-board
     script: hooks/status-board.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, skills/artifact-keeper/assets/board-page.html, skills/artifact-keeper/references/board-data.md, scripts/test_status_board.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, skills/artifact-keeper/assets/board-page.html, skills/artifact-keeper/references/board-data.md, scripts/test_status_board.py, skills/artifact-keeper/assets/board-page-history.txt]
     trigger: agent-hook:SessionStart+Stop (Claude hooks/hooks.json via hooks/run-py.sh); render, record and check run by the session
     reads: [hook payload on stdin (session id, working folder), the board page template, the project's board record (shared files status-board/ws-board-record.json; a first-version record under status-board/board.json is carried over once, else the repo's repo-profile.json status_board entry)]
     writes: [the project's board record (link, template version, a two-hour claim), "a rendered page at the path given to render", a per-session owed mark in the temp folder (workstation-status-board/<session>.json)]

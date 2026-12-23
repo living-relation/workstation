@@ -49,6 +49,7 @@ from pathlib import Path
 DECISION = "D-2026-12-23-status-board-everywhere"
 PLUGIN = Path(__file__).resolve().parents[1]
 TEMPLATE = PLUGIN / "skills" / "artifact-keeper" / "assets" / "board-page.html"
+HISTORY = TEMPLATE.with_name("board-page-history.txt")
 SHARED = Path("/mnt/project-files")
 
 
@@ -69,6 +70,15 @@ STAMP = '<meta name="ws-board-template" content="{version}">\n'
 
 def template_version() -> str:
     return hashlib.sha256(TEMPLATE.read_bytes()).hexdigest()[:12]
+
+
+def known_versions() -> list[str]:
+    """Every template version this copy of the plugin knows, oldest first (the history file beside the template)."""
+    try:
+        lines = HISTORY.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [ln.split()[0] for ln in lines if ln.strip() and not ln.startswith("#")]
 
 
 def repos_here(cwd: Path) -> list[Path]:
@@ -178,7 +188,12 @@ def owed(entry: dict, version: str) -> str:
         return ""  # the project said why its board waits; asked again when the hold runs out
     if not entry.get("url"):
         return "missing"
-    return "" if entry.get("template") == version else "behind"
+    recorded = entry.get("template")
+    if recorded == version:
+        return ""
+    # A version this copy has never heard of was made by a newer copy of the plugin: the board is ahead of this
+    # session, not behind it. Remaking it from here would roll the page back, so stay quiet.
+    return "behind" if recorded in known_versions() else ""
 
 
 def session_file(session: str) -> Path:
