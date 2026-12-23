@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 344c972
-Updated: 2026-12-23 -- Claude (WS cleanup, owner yes on R1: old agent-handoff-pack skill name retired; setup-file mentions wait for the next setup change, see BACKLOG)
+Updated: 2026-12-23 -- Claude (artifact keeper board reads other repos' backlog and decision layouts; three reports fixed)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (WS cleanup, owner yes on R1: old agent-handoff-pa
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-retire-handoff-forwarder, D-2026-12-22-closeout-label-limits, D-2026-12-23-decision-back-links
+- Latest_ADR: D-2026-12-23-keeper-reads-every-layout, D-2026-12-23-retire-handoff-forwarder, D-2026-12-22-closeout-label-limits
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

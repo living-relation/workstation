@@ -3,8 +3,9 @@
 
 Usage: python board_data.py <folder with curated.json>   -> <folder>/data/<name>.json, each {"rows", "meta"}
 
-curated.json: {"asof": "...Z", "repos": [{"repo": "owner/name", "short": "XX"}], "open_items": [...],
-"artifacts": [...]}; decisions are read from each repo's log. Field lists and the stale meter's formula: references/board-data.md.
+curated.json: {"asof": "...Z", "repos": [{"repo": "owner/name", "short": "XX", "decisions": "path (optional)",
+"backlog": "path (optional)"}], "active_branches": ["branch a thread still works on"], "open_items": [...],
+"artifacts": [...]}; decisions are read from each repo's log. Build in the working folder, not the temp folder. Field lists and the stale meter's formula: references/board-data.md.
 """
 import datetime
 import json
@@ -13,8 +14,20 @@ import re
 import subprocess
 import sys
 
-BKLG = re.compile(r"^- \[BKLG\]")
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+OPEN_LINE = re.compile(r"^- (?:(\d{4}-\d{2}-\d{2})\s+)?\[BKLG\]\s*(.*)$")
+CLOSED_LINE = re.compile(r"^- (?:\d{4}-\d{2}-\d{2}\s+)?\[(?:closed|done)[^\]]*\]\s*(.*)$", re.I)
+SIGNED = re.compile(r"--[^-]*?(\d{4}-\d{2}-\d{2})\s*$")
+TABLE_ROW = re.compile(r"^\|\s*\d+\s*\|")
+NOT_OPEN = re.compile(r"^\W*(done|closed|parked|built|dropped|fixed|merged|won't|wontfix|cancelled|canceled)\b", re.I)
+CLOSE_FILLER = {"line", "lines", "the", "and", "for", "graduated", "done", "closed", "from"}
+WORD = re.compile(r"[a-z0-9#][a-z0-9#_.-]{2,}")
+DECISION_FORMS = (
+    re.compile(r"^## D-(?P<date>\d{4}-\d{2}-\d{2})-[^:]+:\s*(?P<title>.+)$"),          # ## D-<date>-slug: title
+    re.compile(r"^- (?P<date>\d{4}-\d{2}-\d{2}):\s*(?P<title>.+)$"),                   # - <date>: title (...)
+    re.compile(r"^- (?P<date>\d{4}-\d{2}-\d{2}) ADR-[\d-]*(?P<slug>[\w-]+)(?P<rest>.*)$"),  # - <date> ADR-<date>-slug (...). Decision: ...
+    re.compile(r"^- \*\*(?P<title>.+)\*\*\s*$"),                                       # - **Title (who, <date>)**
+)
 
 
 def age_days(iso, now):
@@ -42,43 +55,136 @@ def level(score):
     return "Tidy" if score < 5 else ("Drifting" if score < 15 else "Needs a clean run")
 
 
+def clip(text, limit):
+    text = text.strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " ..."
+
+
+def decision_row(line):
+    """(date, title) when the line starts a decision in one of the known layouts, else None."""
+    for form in DECISION_FORMS:
+        m = form.match(line)
+        if not m:
+            continue
+        got = m.groupdict()
+        if "slug" in got:  # the ADR layout keeps its title after "Decision:"
+            rest = got["rest"]
+            title = rest.split("Decision:", 1)[1] if "Decision:" in rest else got["slug"].replace("-", " ")
+            title = re.split(r"; |\. ", re.sub(r"^\s*\(\w\)\s*", "", title), maxsplit=1)[0]
+        else:
+            title = got["title"]
+        date = got.get("date")
+        if not date:  # the bold layout keeps its date in the closing brackets
+            tail = re.search(r"\(([^()]*)\)\s*$", title)
+            found = DATE.findall(tail.group(1)) if tail else DATE.findall(title)
+            if not found:
+                return None
+            date = found[-1]
+            title = title[:tail.start()] if tail else title
+        else:
+            title = re.split(r" \(|\. ", title, maxsplit=1)[0]
+        title = clip(title.strip().rstrip(".:"), 120)
+        return date, title[:1].upper() + title[1:]
+    return None
+
+
 def latest_decisions(log_lines, short, link_base, keep=6):
     """Newest decisions of one decision log, read from the log itself so the list never goes stale.
 
-    Reads both layouts: a heading `## D-YYYY-MM-DD-slug: title` and a bullet `- YYYY-MM-DD: title (...)`.
+    The log is append-only, so the newest are the last ones in the file. Layouts read: DECISION_FORMS.
     """
-    import re
     rows = []
     for i, line in enumerate(log_lines):
-        m = re.match(r"^## D-(\d{4}-\d{2}-\d{2})-[^:]+:\s*(.+)$", line) or re.match(r"^- (\d{4}-\d{2}-\d{2}):\s*(.+)$", line)
-        if not m:
-            continue
-        title = re.split(r" \(|\. ", m.group(2), maxsplit=1)[0].strip().rstrip(".")
-        if len(title) > 120:
-            title = title[:117].rstrip() + "..."
-        rows.append({"date": m.group(1), "repo": short, "decision": title[:1].upper() + title[1:],
-                     "link": f"{link_base}#L{i + 1}"})
+        got = decision_row(line)
+        if got:
+            rows.append({"date": got[0], "repo": short, "decision": got[1], "link": f"{link_base}#L{i + 1}"})
     return rows[-keep:][::-1]
 
 
-def backlog_rows(text, short, url_base, now):
-    """One row per open backlog line: where it is, how old, and a short version of what it says."""
-    rows = []
+def words(text):
+    return set(WORD.findall(text.lower()))
+
+
+def closes(closed_text, open_rows):
+    """The open row a "[closed <date>] <item>" line most likely closes, or None when nothing fits well.
+
+    The closing line starts by naming the item, so its first words are compared with each open line; when it
+    starts with the open line's date, only lines of that date are tried.
+    """
+    item = closed_text.replace("[BKLG]", "").strip()
+    start = DATE.match(item)
+    pool = [r for r in open_rows if start and r["date"] == start.group(1)] or open_rows
+    want = [w for w in WORD.findall(DATE.sub("", item[:110]).lower()) if w not in CLOSE_FILLER]
+    want = set(want[:10])
+    need = min(3, len(want))
+    best, best_score = None, 0.0
+    for row in pool:
+        hit = len(want & row["_words"])
+        score = hit / len(want) if want else 0
+        if hit >= need and score > best_score:
+            best, best_score = row, score
+    return best if best_score >= 0.5 else None
+
+
+def backlog_rows(text, short, url_base, now, path="BACKLOG.md", branch="main"):
+    """One row per open backlog line: where it is, how old, and a short version of what it says.
+
+    Open lines: "- [BKLG] ...", "- <date> [BKLG] ..." and numbered table rows with a Status column, outside a
+    "Parked" section. A later "- [closed <date>] <item>" line takes the open line it names off the list.
+    """
+    rows, status_col, parked = [], None, False
     for n, line in enumerate(text.splitlines(), 1):
-        if not BKLG.match(line):
+        if line.startswith("#"):
+            parked, status_col = "parked" in line.lower(), None
             continue
-        m = DATE.search(line[:90])
-        date = m.group(1) if m else ""
-        body = re.sub(r"^- \[BKLG\]\s*(\([^)]*\)|\d{4}-\d{2}-\d{2})?[:\s]*(\([^)]*\))?[:\s]*", "", line).replace("`", "")
-        if len(body) > 170:
-            body = body[:170].rsplit(" ", 1)[0] + " ..."
-        rows.append({"repo": short, "date": date, "item": body,
-                     "age_days": round(age_days(date, now)) if date else None,
-                     "link": f"{url_base}/blob/main/BACKLOG.md?plain=1#L{n}", "link_label": "Open line"})
+        closed = CLOSED_LINE.match(line)
+        if closed:
+            gone = closes(closed.group(1), rows)
+            if gone:
+                rows.remove(gone)
+            continue
+        row = None
+        m = OPEN_LINE.match(line)
+        if m:
+            body = re.sub(r"^(\([^)]*\)|\d{4}-\d{2}-\d{2})?[:\s]*(\([^)]*\))?[:\s]*", "", m.group(2))
+            signed = SIGNED.search(line)
+            inline = DATE.search(m.group(2)[:90])
+            date = m.group(1) or (inline.group(1) if inline else "") or (signed.group(1) if signed else "")
+            row = {"date": date, "item": body}
+        elif line.startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if any(c.lower() == "status" for c in cells):
+                status_col = [c.lower() for c in cells].index("status")
+            elif TABLE_ROW.match(line) and status_col is not None and not parked and len(cells) > status_col:
+                if not NOT_OPEN.match(cells[status_col]):
+                    found = DATE.search(line)
+                    row = {"date": found.group(1) if found else "", "item": f"Row {cells[0]}: {cells[2] if len(cells) > 2 else ''}"}
+        if row:
+            row.update(repo=short, item=clip(row["item"].replace("`", ""), 170), _words=words(line),
+                       age_days=round(age_days(row["date"], now)) if row["date"] else None,
+                       link=f"{url_base}/blob/{branch}/{path}?plain=1#L{n}", link_label="Open line")
+            rows.append(row)
+    for row in rows:
+        del row["_words"]
     return rows
 
 
-def summarize(items, arts, prs, finish, drift):
+def looks_unread(text, kind):
+    """True when a file plainly holds backlog lines or decisions but none was read: say so, never show zero."""
+    if kind == "backlog":
+        return len(re.findall(r"\[BKLG\]|^\|\s*\d+\s*\|", text, re.M)) >= 3
+    return len(re.findall(r"^(## |- ).*\d{4}-\d{2}-\d{2}", text, re.M)) >= 3
+
+
+def decisions_path(entry, agents_text):
+    """Where a repo keeps its decision log: curated.json says, else the repo's AGENTS.md names it, else the root."""
+    if entry.get("decisions"):
+        return entry["decisions"]
+    named = re.search(r"`([\w./-]*DECISIONS\.md)`", agents_text or "")
+    return named.group(1) if named else "DECISIONS.md"
+
+
+def summarize(items, arts, prs, finish, drift, problems=()):
     score = round(sum(r["points"] for r in drift), 1)
     return {"open_questions": sum(1 for i in items if i.get("kind") in ("Question", "Waiting prompt")),
             "waiting_on_you": sum(1 for i in items if i.get("waiting") == "yes"),
@@ -88,7 +194,7 @@ def summarize(items, arts, prs, finish, drift):
             "threads_working": sum(1 for i in items if i.get("kind") == "In progress"),
             "artifacts_need_action": sum(1 for a in arts if a.get("status") != "Current"),
             "left_to_finish": len(finish), "stale_score": score, "stale_level": level(score),
-            "stale_items": len(drift)}
+            "stale_items": len(drift), "read_problems": list(problems)}
 
 
 def gh(path, jq=None, raw=False):
@@ -109,7 +215,8 @@ def build(folder):
     folder = pathlib.Path(folder)
     src = json.loads((folder / "curated.json").read_text(encoding="utf-8"))
     now = datetime.datetime.now(datetime.timezone.utc)
-    prs, finish, drift, decisions = [], [], [], []
+    prs, finish, drift, decisions, problems = [], [], [], [], []
+    working = set(src.get("active_branches", []))
     for entry in src.get("repos", []):
         repo, short = entry["repo"], entry.get("short") or entry["repo"].split("/")[-1]
         owner, base = repo.split("/")[0], f"https://github.com/{repo}"
@@ -121,8 +228,8 @@ def build(folder):
                         "state": "Merged" if merged else ("Open" if st == "open" else "Closed")})
         default = gh(f"repos/{repo}", ".default_branch").strip()
         for b in gh(f"repos/{repo}/branches?per_page=100", ".[].name").split():
-            if b == default:
-                continue
+            if b == default or b in working or f"{repo}:{b}" in working:
+                continue  # a branch a thread is still working on is not stale
             states = gh(f"repos/{repo}/pulls?state=all&head={owner}:{b}&per_page=10",
                         '[.[]|(if .merged_at then "merged" else .state end)]|join(",")').strip()
             if "open" in states:
@@ -142,15 +249,25 @@ def build(folder):
                 drift.append({"area": f"{short} state", "item": f"State file last verified {behind} commits behind",
                               "age_days": None, "points": state_points(behind),
                               "link": f"{base}/blob/{default}/STATE.md", "link_label": "State file"})
-        rows = backlog_rows(gh_file(repo, "BACKLOG.md"), short, base, now)
+        backlog_file = entry.get("backlog", "BACKLOG.md")
+        backlog = gh_file(repo, backlog_file)
+        rows = backlog_rows(backlog, short, base, now, backlog_file, default)
+        if not rows and looks_unread(backlog, "backlog"):
+            problems.append(f"{short}: {backlog_file} has backlog lines but none could be read (unknown layout)")
         finish += rows
         old = [r["age_days"] for r in rows if r["age_days"] is not None and r["age_days"] > 14]
         if old:
             drift.append({"area": f"{short} backlog", "age_days": max(old), "points": backlog_points(old),
                           "item": f"{len(old)} backlog lines older than 14 days (oldest {int(max(old))} days)",
-                          "link": f"{base}/blob/{default}/BACKLOG.md", "link_label": "Backlog"})
-        log = gh_file(repo, "DECISIONS.md").splitlines()
-        decisions += latest_decisions(log, short, f"{base}/blob/{default}/DECISIONS.md?plain=1")
+                          "link": f"{base}/blob/{default}/{backlog_file}", "link_label": "Backlog"})
+        log_file = decisions_path(entry, "" if entry.get("decisions") else gh_file(repo, "AGENTS.md"))
+        log = gh_file(repo, log_file)
+        found = latest_decisions(log.splitlines(), short, f"{base}/blob/{default}/{log_file}?plain=1")
+        if not found and looks_unread(log, "decisions"):
+            problems.append(f"{short}: {log_file} has decisions but none could be read (unknown layout)")
+        elif not log:
+            problems.append(f"{short}: no decision log found at {log_file} (name it in curated.json: repos[].decisions)")
+        decisions += found
     decisions.sort(key=lambda d: d["date"], reverse=True)
     arts = src.get("artifacts", [])
     for a in arts:
@@ -163,12 +280,14 @@ def build(folder):
     finish.sort(key=lambda r: r["date"] or "0")
     drift.sort(key=lambda r: -r["points"])
     items = src.get("open_items", [])
-    sets = {"summary": [summarize(items, arts, prs, finish, drift)], "open_items": items, "finish": finish,
+    sets = {"summary": [summarize(items, arts, prs, finish, drift, problems)], "open_items": items, "finish": finish,
             "drift": drift, "artifacts": arts, "decisions": decisions, "prs": prs}
     meta = [{"label": "Built by", "value": "artifact-keeper board_data.py"}, {"label": "As of", "value": src.get("asof", "")}]
     (folder / "data").mkdir(exist_ok=True)
     for name, rows in sets.items():
         (folder / "data" / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, indent=1), encoding="utf-8")
+    for problem in problems:
+        print(f"WARNING: {problem}", file=sys.stderr)
     return sets["summary"][0]
 
 

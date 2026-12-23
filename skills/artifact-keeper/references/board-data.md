@@ -24,9 +24,30 @@ that the user's action is still needed.
 
 ## Hand-kept input
 
-`curated.json` holds what no code host can tell: `asof` (clock time of this pass), `repos` (a list of
-`{"repo": "owner/name", "short": "XX"}`), `open_items` and `artifacts`. The decisions list is not hand-kept: the helper reads the newest 6 entries
-of each repo's decision log on every run, so it cannot fall behind. Rewrite it at the start of each pass from live checks.
+`curated.json` holds what no code host can tell: `asof` (clock time of this pass), `repos`, `active_branches`,
+`open_items` and `artifacts`. Rewrite it at the start of each pass from live checks.
+
+- `repos`: a list of `{"repo": "owner/name", "short": "XX"}`. Optional per repo: `"decisions"` and `"backlog"`,
+  the file's path when it is not `DECISIONS.md` / `BACKLOG.md` at the root. With no `decisions` path the helper
+  takes the one the repo's `AGENTS.md` names.
+- `active_branches`: branch names a thread is still working on (or `owner/name:branch`). They are not scored as
+  stale.
+
+The decisions list is not hand-kept: the helper reads the newest 6 entries of each repo's decision log on every
+run, so it cannot fall behind.
+
+## What the helper reads
+
+| File | Layouts read |
+|---|---|
+| Backlog, open lines | `- [BKLG] ...` · `- <date> [BKLG] ...` · numbered table rows under a header with a `Status` column, unless the status starts with done, closed, parked, built, dropped, fixed or merged, or the section heading says Parked |
+| Backlog, closed lines | `- [closed <date>] <item>` (also `[DONE ...]`): the open line whose words best match the start of `<item>` leaves the list; when `<item>` starts with a date, only open lines of that date are tried. A closing line that fits no open line closes nothing. The match is a best effort, so spot-check a long list |
+| Backlog, date | the date at the line start, else the first date in the line, else the date in its `-- name, <date>` signature |
+| Decisions | `## D-<date>-slug: title` · `- <date>: title (...)` · `- <date> ADR-<date>-slug (...). ... Decision: ...` · `- **Title (who, <date>)**` |
+
+`summary.read_problems` lists every file that plainly has entries the helper could not read, or a decision log it
+could not find. Show them on the board and fix the cause (name the path, or report the layout); a zero beside a
+read problem is not a real zero.
 
 ## Stale meter
 
@@ -51,4 +72,5 @@ python "${CLAUDE_PLUGIN_ROOT}/skills/artifact-keeper/board_data.py" <folder with
 It needs the `gh` command signed in. It reads `curated.json`, the repos' pull requests, branches, `STATE.md`
 and `BACKLOG.md`, and writes the data files into `<folder>/data/`. Without GitHub, write the same files by
 hand from whatever the project uses. Publishing the files to the page is done with the artifact tools of the
-surface in use; the script only builds them.
+surface in use; the script only builds them. Keep the folder in the working folder or the
+project's shared files, not the temp folder: the artifact tools refuse to publish files from a temp folder.
