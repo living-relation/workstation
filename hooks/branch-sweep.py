@@ -97,10 +97,15 @@ def _json(p: Path) -> dict:
         return {}
 
 
+def _no_window() -> int:
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+
 def git(cwd: Path, *args: str, timeout: int = 60) -> tuple[int, str]:
     try:
         proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
+                              errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                              creationflags=_no_window())
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)
     return proc.returncode, (proc.stdout if proc.returncode == 0 else (proc.stderr or proc.stdout)).strip()
@@ -130,7 +135,7 @@ def gh_api(path: str, method: str = "GET"):
     try:
         # UTF-8 always: on Windows the default code page cannot read pull request titles with emoji.
         proc = subprocess.run(args + [path], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL)
+                              timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL, creationflags=_no_window())
     except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
@@ -653,7 +658,9 @@ def spawn_background(repo: Path, session_cwd: Path) -> None:
     kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
                 "close_fds": True, "cwd": str(repo)}
     if os.name == "nt":
-        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # One hidden console for the pass and everything it starts. Never DETACHED_PROCESS: with no console at all,
+        # Windows opens a visible terminal window for each console program the pass runs (D-2026-12-23-no-window-jobs).
+        flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
         try:
             subprocess.Popen(cmd, creationflags=flags | 0x01000000, **kw)  # + CREATE_BREAKAWAY_FROM_JOB
             return
