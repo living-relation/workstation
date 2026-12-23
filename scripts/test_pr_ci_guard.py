@@ -740,6 +740,18 @@ class MergedBranchLeftBehind(GuardBase):
         self.assertIn(f"its branch {BR} is still on GitHub", reason)
         self.assertIn("Remote Desktop Commander", reason)
 
+    def test_renamed_repo_branch_is_still_held_and_a_fork_is_not(self):
+        data = self.merged_fixture()  # the clone's remote still says O/R; GitHub answers under the new name
+        now = {"full_name": f"{O}/renamed", "id": 5}
+        data[f"repos/{O}/{R}/pulls/{N}"]["head"]["repo"] = now
+        data[f"repos/{O}/{R}/pulls/{N}"]["base"] = dict(data[f"repos/{O}/{R}/pulls/{N}"].get("base") or {}, repo=now)
+        self.set_fixture(data)
+        out = self.stop(transcript_path=self.transcript())[1]
+        self.assertIn(f"its branch {BR} is still on GitHub", json.loads(out)["reason"])
+        data[f"repos/{O}/{R}/pulls/{N}"]["head"]["repo"] = {"full_name": f"mallory/{R}", "id": 9}  # a real fork
+        self.set_fixture(data)
+        self.assertEqual(self.stop(session="fork", transcript_path=self.transcript())[1], "")
+
     def test_deleted_or_reused_branch_is_quiet(self):
         self.set_fixture(self.merged_fixture(branch_sha=None))
         self.assertEqual(self.stop(transcript_path=self.transcript())[1], "")

@@ -277,6 +277,107 @@ class EventMode(Base):
         self.assertIn("close-out: not checked", out)
 
 
+class BatchPr(EventMode):
+    """The batch PR of an integration-mode repo: its head is the integration branch, and the branches merged into it
+    archived their own state files (D-2026-12-23-closeout-batch-pr)."""
+    INT = "feat/int"
+    SAME = {"head": {"full_name": "acme/widget", "id": 5}, "base": {"full_name": "acme/widget", "id": 5}}
+
+    def setUp(self):
+        super().setUp()
+        self.profile("main")
+        git(self.repo, "checkout", "-q", "-b", self.INT)
+
+    def profile(self, on, data=None):
+        git(self.repo, "checkout", "-q", on)
+        self.commit("repo-profile.json", json.dumps(
+            {"branch_mode": "integration", "integration_branch": self.INT} if data is None else data))
+
+    def batch_event(self, ref=None, repos=None):
+        repos = repos or self.SAME
+        ev = self.tmp / "event.json"
+        ev.write_text(json.dumps({"pull_request": {
+            "number": 6, "body": "State: STATE.md updated in the batch.", "labels": [], "user": {"type": "User"},
+            "head": {"ref": ref or self.INT, "repo": repos["head"]},
+            "base": {"ref": "main", "repo": repos["base"]}}}), encoding="utf-8")
+        return ev
+
+    def batch(self, **kw):
+        return self.run_check("--event", str(self.batch_event(**kw)), "--base", "main", cwd=self.repo)
+
+    def work(self, *archives):
+        self.commit("app.py", "a = 2\n")
+        self.commit("STATE.md", good_state("two"))
+        for name in archives:
+            self.commit(f"archives/{name}", "branch state\n")
+
+    def test_feeder_archives_close_out_the_batch(self):
+        self.work("STATE-living-relation-project-thread-one-20261223.md", "STATE-claude-two-20261223.md")
+        code, out = self.batch()
+        self.assertEqual(code, 0, out)
+        self.assertIn("close-out: complete", out)
+        self.assertIn(f"batch from the integration branch {self.INT}: 2 branch state file(s)", out)
+
+    def test_the_integration_branch_own_archive_still_counts(self):
+        self.work("STATE-feat-int-20261223.md")
+        code, out = self.batch()
+        self.assertEqual(code, 0, out)
+        self.assertIn("branch state file archived: archives/STATE-feat-int-20261223.md", out)
+
+    def test_batch_with_nothing_archived_fails(self):
+        self.work()
+        code, out = self.batch()
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing branch-state-archived", out)
+        self.assertIn(f"in this batch from the integration branch {self.INT}", out)
+
+    def test_batch_with_a_state_file_left_at_the_top_fails(self):
+        self.work("STATE-claude-two-20261223.md")
+        self.commit("STATE-claude-three.md", "branch state\n")
+        code, out = self.batch()
+        self.assertEqual(code, 1, out)
+        self.assertIn("still at the top, not archived: STATE-claude-three.md", out)
+
+    def test_another_branch_into_the_trunk_still_needs_its_own(self):
+        git(self.repo, "checkout", "-q", "-b", "feat/other")
+        self.work("STATE-claude-two-20261223.md")
+        code, out = self.batch(ref="feat/other")
+        self.assertEqual(code, 1, out)
+        self.assertIn("but not this branch's (STATE-feat-other.md)", out)
+
+    def test_a_fork_branch_with_the_same_name_is_not_the_batch(self):
+        self.work("STATE-claude-two-20261223.md")
+        fork = {"head": {"full_name": "mallory/widget", "id": 9}, "base": self.SAME["base"]}
+        code, out = self.batch(repos=fork)
+        self.assertEqual(code, 1, out)
+        self.assertIn("but not this branch's", out)
+
+    def test_short_lived_repo_gets_no_batch_rule(self):
+        self.profile("main", {"branch_mode": "short-lived", "integration_branch": self.INT})
+        git(self.repo, "checkout", "-q", self.INT)
+        git(self.repo, "merge", "-q", "main")
+        self.work("STATE-claude-two-20261223.md")
+        code, out = self.batch()
+        self.assertEqual(code, 1, out)
+        self.assertIn("but not this branch's", out)
+
+    def test_the_trunk_mode_wins_over_the_branch_copy(self):
+        self.commit("repo-profile.json", json.dumps({"branch_mode": "short-lived"}))  # an older copy on the branch
+        self.work("STATE-claude-two-20261223.md")
+        self.assertEqual(self.batch()[0], 0)
+
+    def test_first_batch_of_a_repo_that_just_chose_the_mode(self):
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "rm", "-q", "repo-profile.json")
+        git(self.repo, "commit", "-q", "-m", "no profile on the trunk yet")
+        git(self.repo, "checkout", "-q", "-B", self.INT, "main")
+        self.commit("repo-profile.json", json.dumps({"branch_mode": "integration", "integration_branch": self.INT}))
+        self.work("STATE-claude-two-20261223.md")
+        code, out = self.batch()
+        self.assertEqual(code, 0, out)
+        self.assertIn("batch from the integration branch", out)
+
+
 class RepoMode(Base):
     def setUp(self):
         super().setUp()
@@ -286,15 +387,18 @@ class RepoMode(Base):
         self.env.update({"WORKSTATION_CLOSEOUT_GH": str(fake), "FAKE_GH_FIXTURE": str(self.fixture)})
 
     def set_fixture(self, *, merged=True, branch_sha=None, profile=None, body="State: archived.", files=None,
-                    ref=BR, fail=False, state=good_state(), labels=(), label_events=None):
-        pre = "repos/acme/widget"
+                    ref=BR, fail=False, state=good_state(), labels=(), label_events=None, asked="acme/widget",
+                    head_repo=None, base_repo=None, own_profile=None):
+        pre = f"repos/{asked}"
         data = {
             f"{pre}/pulls/7": {
                 "number": 7, "state": "closed", "merged_at": "2026-12-22T10:00:00Z" if merged else None,
                 "merge_commit_sha": "c" * 40 if merged else "d" * 40,
                 "body": body, "labels": [{"name": n} for n in labels], "user": {"type": "User"},
                 "html_url": "https://github.com/acme/widget/pull/7",
-                "head": {"ref": ref, "sha": "a" * 40, "repo": {"full_name": "acme/widget"}}, "base": {"ref": "main"}},
+                "head": {"ref": ref, "sha": "a" * 40,
+                         "repo": {"full_name": "acme/widget"} if head_repo is None else (head_repo or None)},
+                "base": dict({"ref": "main"}, **({"repo": base_repo} if base_repo else {}))},
             f"{pre}/pulls/7/files?per_page=100&page=1": files if files is not None else [
                 {"filename": "app.py", "status": "modified"}, {"filename": "STATE.md", "status": "modified"},
                 {"filename": f"archives/STATE-{SLUG}-20261222.md", "status": "renamed"}],
@@ -310,12 +414,15 @@ class RepoMode(Base):
         if profile is not None:
             data[f"{pre}/contents/repo-profile.json?ref=main"] = {
                 "content": base64.b64encode(json.dumps(profile).encode()).decode()}
+        if own_profile is not None:  # the PR's own copy, read at its merge commit (or head) when the base has no mode
+            data[f"{pre}/contents/repo-profile.json?ref={('c' if merged else 'a') * 40}"] = {
+                "content": base64.b64encode(json.dumps(own_profile).encode()).decode()}
         if fail:
             data["__fail__"] = True
         self.fixture.write_text(json.dumps(data), encoding="utf-8")
 
-    def check(self):
-        return self.run_check("--repo", "acme/widget", "--pr", "7")
+    def check(self, asked="acme/widget"):
+        return self.run_check("--repo", asked, "--pr", "7")
 
     def test_merged_and_branch_deleted_is_complete(self):
         self.set_fixture()
@@ -346,6 +453,61 @@ class RepoMode(Base):
             {"filename": "STATE.md", "status": "modified"},
             {"filename": "archives/STATE-release-2-0-20261222.md", "status": "added"}])
         self.assertEqual(self.check()[0], 0)
+
+    BATCH_FILES = [{"filename": "app.py", "status": "modified"}, {"filename": "STATE.md", "status": "modified"},
+                   {"filename": "archives/STATE-living-relation-project-thread-one-20261223.md", "status": "added"},
+                   {"filename": "archives/STATE-claude-two-20261223.md", "status": "added"}]
+    INTEGRATION = {"branch_mode": "integration", "integration_branch": BR}
+
+    def test_merged_batch_pr_passes_with_its_feeders_archives(self):
+        self.set_fixture(branch_sha="a" * 40, profile=self.INTEGRATION, files=self.BATCH_FILES)
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"batch from the integration branch {BR}: 2 branch state file(s)", out)
+        self.assertIn(f"branch {BR}: kept (long-lived)", out)
+        self.assertIn("close-out: complete", out)
+
+    def test_feeder_archives_do_not_count_outside_integration_mode(self):
+        for profile in (None, {"branch_mode": "short-lived"}, {"branch_mode": "integration", "integration_branch": "dev"}):
+            self.set_fixture(profile=profile, files=self.BATCH_FILES)
+            code, out = self.check()
+            self.assertEqual(code, 1, out)
+            self.assertIn("close-out: missing branch-state-archived", out)
+
+    def test_batch_pr_reads_its_own_profile_when_the_base_has_no_mode(self):
+        self.set_fixture(branch_sha="a" * 40, profile={"repo": "widget"}, own_profile=self.INTEGRATION,
+                         files=self.BATCH_FILES)
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("batch from the integration branch", out)
+
+    def test_renamed_repo_is_not_taken_for_a_fork(self):
+        now = {"full_name": "acme/widget", "id": 5}
+        self.set_fixture(asked="acme/old-name", branch_sha="a" * 40, head_repo=now, base_repo=now)
+        code, out = self.check(asked="acme/old-name")
+        self.assertEqual(code, 1, out)  # its own branch, still on GitHub: asked to delete it
+        self.assertNotIn("from a fork", out)
+        self.assertIn("close-out: missing branch-deleted", out)
+        self.assertIn("GitHub now calls this repo acme/widget (asked as acme/old-name)", out)
+        self.set_fixture(asked="acme/old-name", branch_sha="a" * 40, head_repo=now, base_repo=now,
+                         profile=self.INTEGRATION, files=self.BATCH_FILES)
+        code, out = self.check(asked="acme/old-name")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"branch {BR}: kept (long-lived)", out)
+
+    def test_fork_is_told_by_repo_id(self):
+        base = {"full_name": "acme/widget", "id": 5}
+        self.set_fixture(branch_sha="a" * 40, head_repo={"full_name": "mallory/widget", "id": 9}, base_repo=base)
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("from a fork", out)
+        self.set_fixture(branch_sha="a" * 40, head_repo={}, base_repo=base)  # the fork was deleted
+        self.assertIn("from a fork", self.check()[1])
+        self.set_fixture(branch_sha="a" * 40, head_repo={"full_name": "mallory/widget", "id": 9}, base_repo=base,
+                         profile=self.INTEGRATION, files=self.BATCH_FILES)  # a fork's branch named like the batch
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("but not this branch's", out)
 
     def test_open_pr_has_no_branch_mark(self):
         self.set_fixture(merged=False, branch_sha="a" * 40)

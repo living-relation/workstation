@@ -290,6 +290,19 @@ def refs(repo: Path, prefix: str) -> dict[str, str]:
     return found
 
 
+def same_repo(pr: dict, full: str) -> bool:
+    """The pull request's head branch lives in the base repo, not in a fork. Told by repo id, so a renamed repo (GitHub
+    answers under the new name, the clone's remote may still carry the old one) still counts as itself."""
+    head = (pr.get("head") or {}).get("repo") or {}
+    base = (pr.get("base") or {}).get("repo") or {}
+    if not head:
+        return False
+    if head.get("id") is not None and base.get("id") is not None:
+        return head["id"] == base["id"]
+    name = str(base.get("full_name") or full or "").lower()
+    return bool(name) and str(head.get("full_name") or "").lower() == name
+
+
 def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
     """head branch -> [{state, merged, sha, number, author}] for pull requests from this repo (not forks)."""
     out: dict[str, list[dict]] = {}
@@ -301,7 +314,7 @@ def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
                 return None  # a partial list could hide an open pull request
             for pr in data:
                 head = pr.get("head") or {}
-                if ((head.get("repo") or {}).get("full_name") or "").lower() != full.lower():
+                if not same_repo(pr, full):
                     continue
                 out.setdefault(head.get("ref") or "", []).append({
                     "state": pr.get("state"), "merged": bool(pr.get("merged_at")), "sha": head.get("sha"),

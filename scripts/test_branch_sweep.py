@@ -91,11 +91,12 @@ class Base(unittest.TestCase):
         run(self.repo, "checkout", "-q", "main")
         return sha
 
-    def pr(self, branch, sha, state="closed", merged=True, user="me"):
+    def pr(self, branch, sha, state="closed", merged=True, user="me", head_repo=None, base_repo=None):
         self.prs.append({"state": state, "merged_at": "2026-12-01T00:00:00Z" if merged else None,
                          "user": {"login": user},
                          "number": len(self.prs) + 1, "head": {"ref": branch, "sha": sha,
-                                                               "repo": {"full_name": "o/r"}}})
+                                                               "repo": head_repo or {"full_name": "o/r"}},
+                         **({"base": {"repo": base_repo}} if base_repo else {})})
 
     def sweep(self, dry=False, cwd=None):
         self.data.write_text(json.dumps({"prs": self.prs, "bare": str(self.bare)}), encoding="utf-8")
@@ -116,6 +117,16 @@ class Branches(Base):
         self.sweep()
         self.assertNotIn("feat/a", self.remote_branches())
         self.assertNotIn("feat/a", self.local_branches())
+
+    def test_renamed_repo_counts_as_itself_and_a_fork_does_not(self):
+        now = {"full_name": "o/renamed", "id": 5}  # the clone's remote still says o/r
+        sha = self.branch("feat/renamed")
+        self.pr("feat/renamed", sha, head_repo=now, base_repo=now)
+        kept = self.branch("feat/forked")
+        self.pr("feat/forked", kept, head_repo={"full_name": "mallory/r", "id": 9}, base_repo=now)
+        self.sweep()
+        self.assertNotIn("feat/renamed", self.remote_branches())
+        self.assertIn("feat/forked", self.remote_branches())
 
     def test_commits_after_merge_are_kept_and_asked(self):
         sha = self.branch("feat/b")
