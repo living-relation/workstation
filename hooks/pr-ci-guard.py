@@ -9,7 +9,19 @@ Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly
 stop: for each git repo at the session's cwd (or, when the cwd is not a repo, every repo one folder below it, with
   no cap) and every worktree of those repos, finds the open PR whose head branch is checked out there, adds the PRs
   this session opened itself (read from its transcript and subagent transcripts, so PRs in other repos count), and
-  blocks the turn from ending when:
+  blocks the turn from ending when one of them has a problem. A checked-out branch alone does not make a PR the
+  session's (D-2026-12-23-guard-own-prs-only): a projects root holds the clones and worktrees of every other
+  session too. The PR of a checked-out branch counts only when
+  - this session pushed to that branch: its transcript shows a `git push` whose output or command names the branch
+    (and, below a folder of many repos, the repo: the push output's "To <url>" line, the folder the command ran in
+    or names), a push that names no branch while the session sits in that one repo on that branch, or a GitHub
+    push tool call (push_files, create_or_update_file) for it; or
+  - the session runs in a cloud container (CLAUDE_CODE_REMOTE=true or a claude.ai project session), whose clones
+    are fresh and its own; or
+  - nothing can be read (no transcript, an unreadable one, Cursor) and the session sits in that one repo on that
+    branch. Other worktrees and the repos below a folder of many repos never count on a guess.
+  The shared PR of an integration-mode repo follows the same test: it counts for a session that pushed to that repo.
+  Problems that block:
   - a check run or commit status on the PR head failed (failure, timed_out, cancelled, startup_failure,
     action_required, error),
   - the PR has a merge conflict with its base,
@@ -18,6 +30,9 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
   - a PR this session opened has merged, but its branch is still on GitHub with nothing pushed since the merge
     (short-lived cleanup, pr-closeout step 7; kept and integration branches never count; D-2026-12-22-closeout-check).
   Pending checks never block (the PR subscription or a check-in wakes the agent when they finish).
+  A draft, or a PR marked do not merge (title or label: do not merge, DNM, WIP), cannot merge as it stands, so a
+  moved base is not yet a problem for it and never blocks the stop (its failed checks and conflicts still do, and
+  a merge call is still judged in full).
   Two softer holds, each asked once per PR and only for PRs this session opened (D-2026-12-22-merge-when-green):
   - every check has passed on the current base, GitHub shows the merge as clean and the repo's saved profile lets
     the agent merge (autopilot trust rung 3), yet the PR is still open: merge it, never wait for the owner's yes.
@@ -209,6 +224,127 @@ def session_prs(transcript: str | None) -> list[tuple[str, str, int]]:
         except OSError:
             continue
     return out
+
+
+PUSH_CALL = re.compile(_AT_COMMAND + r"git(?:\s+-[cC]\s+(?:\"[^\"]*\"|'[^']*'|\S+)|\s+--[\w-]+(?:=\S+)?)*\s+push\b")
+PUSH_TOOL = re.compile(r"(?:push_files|create_or_update_file)$")
+PUSHED_REF = re.compile(r"(?:\[new branch\]|[0-9a-f]{6,40}\.{2,3}[0-9a-f]{6,40})\s+\S+\s+->\s+(\S+)")
+PUSHED_TO = re.compile(r"\bTo\s+(\S+)")
+
+
+def result_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text") or "") if isinstance(part, dict) else str(part) for part in content)
+    return ""
+
+
+def session_pushes(payload: dict) -> list[dict] | None:
+    """The pushes this session made, read from its transcript and subagent transcripts: one entry per `git push`
+    call (its command, the folder it ran in when the transcript records one, and the (owner/repo, branch) pairs
+    its output shows as pushed) or GitHub push tool call. None when that cannot be told (no transcript, Cursor,
+    an unreadable file): the caller then falls back and never asks on a guess."""
+    transcript = payload.get("transcript_path")
+    if not transcript or is_cursor(payload):
+        return None
+    main_file = Path(transcript)
+    out: list[dict] = []
+    for path in [main_file, *sorted(main_file.with_suffix("").glob("subagents/**/*.jsonl"))]:
+        calls: dict = {}
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    if '"tool_use"' not in line and not (calls and '"tool_result"' in line):
+                        continue
+                    try:
+                        entry = json.loads(line)
+                        content = entry["message"]["content"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    for block in content if isinstance(content, list) else []:
+                        if not isinstance(block, dict):
+                            continue
+                        if block.get("type") == "tool_use":
+                            data = block.get("input") if isinstance(block.get("input"), dict) else {}
+                            command = str(data.get("command") or "")
+                            if PUSH_TOOL.search(str(block.get("name") or "")) and data.get("branch"):
+                                slug = f"{data.get('owner') or ''}/{data.get('repo') or ''}".lower()
+                                out.append({"command": "", "cwd": "", "refs": [(slug, str(data["branch"]))]})
+                            elif command and PUSH_CALL.search(command):
+                                calls[block.get("id")] = {"command": command, "cwd": str(entry.get("cwd") or ""),
+                                                          "refs": []}
+                                out.append(calls[block.get("id")])
+                        elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
+                            text = result_text(block.get("content"))
+                            for m in PUSHED_REF.finditer(text):
+                                to = None
+                                for t in PUSHED_TO.finditer(text, 0, m.start()):
+                                    to = t
+                                slug = parse_slug(to.group(1)) if to else None
+                                calls[block["tool_use_id"]]["refs"].append(
+                                    ("/".join(slug).lower() if slug else "", m.group(1)))
+        except OSError:
+            if path == main_file:
+                return None
+    return out
+
+
+def same_dir_key(path: str) -> str:
+    """A folder path in one comparable form: links and Windows short names (RUNNER~1) resolved, forward slashes,
+    lower case. git prints the long real path while a session can record the short or linked one."""
+    if not path:
+        return ""
+    try:
+        path = os.path.realpath(path)
+    except (OSError, ValueError):
+        pass
+    return path.replace("\\", "/").rstrip("/").lower()
+
+
+def worktree_dirs(repo_dir: Path) -> list[str]:
+    """The repo's folder and the folder of each of its worktrees, each as a same_dir_key."""
+    out = [str(repo_dir)]
+    for line in (git(repo_dir, "worktree", "list", "--porcelain") or "").splitlines():
+        if line.startswith("worktree "):
+            out.append(line[len("worktree "):])
+    return list(dict.fromkeys(same_dir_key(x) for x in out if x))
+
+
+def push_in_repo(push: dict, slug: str, dirs: list[str], single: bool) -> bool:
+    """Did this push go to this repo? A push whose output names its repo ("To <url>") is judged by that. One that
+    does not is judged by where it ran: in a session that sits in this one repo (single) it is this repo's; below
+    a folder of many repos the command must have run in, or name, one of the repo's folders."""
+    slugs = {s for s, _ in push["refs"] if s}
+    if slugs:
+        return slug in slugs
+    if single:
+        return True
+    cwd = same_dir_key(push["cwd"])
+    text = push["command"].replace("\\", "/").lower()
+    return any(cwd == d or cwd.startswith(d + "/") for d in dirs) or any(
+        re.search(rf"(?<![\w.-]){re.escape(d.rsplit('/', 1)[-1])}(?![\w.-])", text) for d in dirs)
+
+
+def pushed_to(pushes: list[dict], owner: str, repo: str, head: str | None, dirs: list[str], single: bool,
+              here: bool = False) -> bool:
+    """True when one of the session's pushes went to this branch of this repo (head None: to any branch of it):
+    the push output or the command names the branch, or the push names no branch and the session sits on it (here)."""
+    slug = f"{owner}/{repo}".lower()
+    named = re.compile(rf"(?<![\w./-]){re.escape(head)}(?![\w./-])") if head else None
+    for push in pushes:
+        if not push_in_repo(push, slug, dirs, single):
+            continue
+        if head is None or any(branch == head for _, branch in push["refs"]) or named.search(push["command"]):
+            return True
+        if here and not push["refs"]:
+            return True  # a bare `git push` from the branch the session sits on
+    return False
+
+
+def cloud_session() -> bool:
+    """A Claude Code cloud container (the web app, or a claude.ai project session): its clones are fresh and its own."""
+    return project_session() or os.environ.get("CLAUDE_CODE_REMOTE", "").strip().lower() == "true"
 
 
 WATCH_TOOL = re.compile(r"(?:subscribe_pr_activity|set_monitor|send_later|create_trigger|ScheduleWakeup|CronCreate)$")
@@ -468,7 +604,21 @@ def inspect_pr(owner: str, repo: str, number: int) -> dict | None:
         "failing": failing, "pending": pending, "stuck": stuck, "total": total, "no_checks": False,
         "conflict": conflict, "behind": behind,
         "merge_state": pr.get("mergeable_state") or "", "draft": bool(pr.get("draft")),
+        "parked": bool(pr.get("draft")) or bool(DO_NOT_MERGE.search(" | ".join(
+            [str(pr.get("title") or ""), *(str((label or {}).get("name") or "") for label in pr.get("labels") or []
+                                            if isinstance(label, dict))]))),
     }
+
+
+DO_NOT_MERGE = re.compile(r"(?i)\bdo[\s_-]*n[o']t[\s_-]*merge\b|\bdon'?t[\s_-]*merge\b|\bdnm\b|\bwip\b")
+
+
+def for_stop(info: dict | None) -> dict | None:
+    """Stop scan only: a draft or a PR marked do not merge cannot merge as it stands, so a base that moved is not
+    yet a problem to fix. The merge guard still judges such a PR in full."""
+    if info and info.get("parked"):
+        info["behind"] = 0
+    return info
 
 
 def open_pr_for_branch(owner: str, repo: str, branch: str) -> int | None:
@@ -580,7 +730,7 @@ def ready_to_merge(info: dict) -> bool:
     review or check outstanding). A repo with no checks at all never counts: that is for the merge guard to judge."""
     return bool(info["total"] > 0 and not info["failing"] and not info["pending"] and not info["stuck"]
                 and not info["conflict"] and info["behind"] == 0 and not info.get("draft")
-                and info.get("merge_state") == "clean")
+                and not info.get("parked") and info.get("merge_state") == "clean")
 
 
 def soft(info: dict) -> bool:
@@ -636,7 +786,7 @@ def run_stop(payload: dict) -> int:
         if time.monotonic() > deadline:
             break
         seen.add((owner.lower(), repo.lower(), number))
-        info = inspect_pr(owner, repo, number)
+        info = for_stop(inspect_pr(owner, repo, number))
         prof = branch_profile(cwd)
         if info is None and time.monotonic() <= deadline:  # not open: merged with its branch left behind?
             info = merged_leftover(owner, repo, number, {prof.get("integration_branch") or ""} | keep_branches(cwd))
@@ -647,7 +797,11 @@ def run_stop(payload: dict) -> int:
             soft_holds(info, repo_dir_for(cwd, owner, repo), payload)
             if soft(info):
                 found.append(info)
-    for repo_dir in find_repos(cwd):
+    repos = find_repos(cwd)
+    single = bool(git(cwd, "rev-parse", "--show-toplevel"))  # the session sits in one repo, not above many
+    sits_on = (git(cwd, "rev-parse", "--abbrev-ref", "HEAD") or "") if single else ""
+    pushes = None if cloud_session() else session_pushes(payload)
+    for repo_dir in repos:
         if time.monotonic() > deadline:
             break
         slug = parse_slug(git(repo_dir, "remote", "get-url", "origin"))
@@ -658,8 +812,20 @@ def run_stop(payload: dict) -> int:
             if branch not in TRUNKS and branch not in heads:
                 heads.append(branch)
         prof = branch_profile(repo_dir)
-        if prof.get("mode") == "integration" and prof.get("integration_branch") not in ("", None, *heads):
-            heads.append(prof["integration_branch"])  # the shared batched PR is every session's to keep green
+        shared = prof.get("integration_branch") if prof.get("mode") == "integration" else None
+        if shared and shared not in heads:
+            heads.append(shared)  # the shared batched PR is for every session that works in this repo to keep green
+        # A checked-out branch does not make its PR this session's: other sessions' clones and worktrees sit in the
+        # same folders. Keep the branches this session pushed to (D-2026-12-23-guard-own-prs-only).
+        if cloud_session():
+            pass  # a cloud container's clones are fresh and its own
+        elif pushes is None:  # cannot tell (no transcript, Cursor): only where the session itself sits
+            heads = [h for h in heads if single and h in (sits_on, shared)]
+        else:
+            dirs = worktree_dirs(repo_dir)
+            heads = [h for h in heads
+                     if pushed_to(pushes, slug[0], slug[1], h, dirs, single, here=h == sits_on)
+                     or (h == shared and pushed_to(pushes, slug[0], slug[1], None, dirs, single))]
         for head in heads:
             if time.monotonic() > deadline:
                 break
@@ -676,7 +842,7 @@ def run_stop(payload: dict) -> int:
             if number is None or (slug[0].lower(), slug[1].lower(), number) in seen:
                 continue
             seen.add((slug[0].lower(), slug[1].lower(), number))
-            info = inspect_pr(slug[0], slug[1], number)
+            info = for_stop(inspect_pr(slug[0], slug[1], number))
             if info and blocking(info):
                 info["integration"] = head == prof.get("integration_branch")
                 found.append(info)

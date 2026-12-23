@@ -98,7 +98,8 @@ class GuardBase(unittest.TestCase):
         self._git("remote", "add", "origin", f"https://github.com/{O}/{R}.git")
         self._git("checkout", "-q", "-b", BR)
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("WORKSTATION_PR_GUARD", "CURSOR_", "CLAUDE_CODE_PROJECTS_SESSION"))}
+                    if not k.startswith(("WORKSTATION_PR_GUARD", "CURSOR_", "CLAUDE_CODE_PROJECTS_SESSION",
+                                         "CLAUDE_CODE_REMOTE"))}
         self.env.update({
             "WORKSTATION_PR_GUARD_GH": str(self.fake), "FAKE_GH_LOG": str(self.log),
             "FAKE_GH_FIXTURE": str(self.fixture), "WORKSTATION_PR_GUARD_STATE_DIR": str(self.tmp / "state"),
@@ -125,6 +126,18 @@ class GuardBase(unittest.TestCase):
     def stop(self, session="s1", **extra):
         payload = {"session_id": session, "cwd": str(self.repo), "hook_event_name": "Stop", **extra}
         return self.run_hook("stop", payload)
+
+    PUSHED = f"To https://github.com/{O}/{R}.git\n * [new branch]      {BR} -> {BR}\n"
+
+    def session_log(self, command="git push -u origin feat/x", output=None, cwd="", name="Bash", data=None):
+        """A transcript with one tool call and its result; by default a push of the PR branch to the test repo."""
+        path = self.tmp / f"log{len(list(self.tmp.glob('log*.jsonl')))}.jsonl"
+        use = {"cwd": cwd, "message": {"content": [{"type": "tool_use", "id": "p1", "name": name,
+                                                    "input": data if data is not None else {"command": command}}]}}
+        result = {"message": {"content": [{"type": "tool_result", "tool_use_id": "p1",
+                                           "content": self.PUSHED if output is None else output}]}}
+        path.write_text(json.dumps(use) + "\n" + json.dumps(result) + "\n", encoding="utf-8")
+        return str(path)
 
 
 class StopMode(GuardBase):
@@ -193,9 +206,10 @@ class StopMode(GuardBase):
         self.assertEqual(self.stop(), (0, "", ""))
         self.assertEqual(self.calls(), [])
 
-    def test_cwd_above_repos_scans_child_repos(self):
+    def test_cwd_above_repos_scans_the_child_repo_it_pushed_to(self):
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
-        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop",
+                   "transcript_path": self.session_log()}
         self.assertEqual(json.loads(self.run_hook("stop", payload)[1])["decision"], "block")
 
     def test_cwd_above_repos_has_no_repo_cap(self):
@@ -206,17 +220,38 @@ class StopMode(GuardBase):
             subprocess.run(["git", "-C", str(d), "init", "-q", "-b", "main"], check=True, capture_output=True)
         self.repo.rename(self.tmp / "zz-repo")
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
-        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        payload = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop",
+                   "transcript_path": self.session_log()}
         self.assertEqual(json.loads(self.run_hook("stop", payload)[1])["decision"], "block")
 
     def test_pr_branch_in_a_worktree_is_checked(self):
-        # The main checkout sits on main; the PR branch is checked out in a worktree outside the projects root.
+        # The main checkout sits on main; the PR branch is checked out in a worktree outside the projects root,
+        # and this session pushed it from there.
         self._git("checkout", "-q", "main")
         wt = self.tmp / "elsewhere" / "wt"
         self._git("worktree", "add", "-q", str(wt), BR)
         self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
-        self.assertEqual(json.loads(self.stop()[1])["decision"], "block")
-        root = {"session_id": "s2", "cwd": str(self.tmp), "hook_event_name": "Stop"}
+        log = self.session_log(command="git push origin feat/x 2>&1 | tail -1",
+                               output=f"   1234567..89abcde  {BR} -> {BR}\n", cwd=str(wt))
+        self.assertEqual(json.loads(self.stop(transcript_path=log)[1])["decision"], "block")
+        root = {"session_id": "s2", "cwd": str(self.tmp), "hook_event_name": "Stop", "transcript_path": log}
+        self.assertEqual(json.loads(self.run_hook("stop", root)[1])["decision"], "block")
+
+    def test_push_from_a_folder_recorded_under_another_spelling_still_counts(self):
+        # A session can record its folder through a link or a Windows short name (RUNNER~1) while git prints the
+        # long real path: the same folder must still match.
+        self._git("checkout", "-q", "main")
+        wt = self.tmp / "elsewhere" / "wt"
+        self._git("worktree", "add", "-q", str(wt), BR)
+        link = self.tmp / "elsewhere" / "link"
+        try:
+            os.symlink(wt, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("no folder links on this machine")
+        self.set_fixture(pr_fixture(checks=(("unit", "completed", "failure"),)))
+        log = self.session_log(command="git push 2>&1 | tail -1", output=f"   1234567..89abcde  {BR} -> {BR}\n",
+                               cwd=str(link))
+        root = {"session_id": "s1", "cwd": str(self.tmp), "hook_event_name": "Stop", "transcript_path": log}
         self.assertEqual(json.loads(self.run_hook("stop", root)[1])["decision"], "block")
 
     def test_spent_time_budget_makes_no_github_calls(self):
@@ -708,6 +743,190 @@ class ProjectSession(GuardBase):
         self.note("mcp__claude-code-remote__send_later", {"message": "check PR 7 later"})
         state = json.loads(next((self.tmp / "state").glob("*.json")).read_text(encoding="utf-8"))
         self.assertIn("7", state["watched"])
+
+
+class OwnPrsOnly(GuardBase):
+    """Stop scan: a checked-out branch alone does not make its PR the session's (D-2026-12-23-guard-own-prs-only).
+    The report: a session started in the projects root was told it owned PRs of repos it never touched."""
+
+    RED = (("unit", "completed", "failure"),)
+
+    def above(self, session="s1", env=None, **extra):
+        payload = {"session_id": session, "cwd": str(self.tmp), "hook_event_name": "Stop", **extra}
+        code, out, _ = self.run_hook("stop", payload, env=env)
+        self.assertEqual(code, 0)
+        return json.loads(out)["reason"] if out else ""
+
+    def inside(self, session="s1", **extra):
+        code, out, _ = self.stop(session=session, **extra)
+        self.assertEqual(code, 0)
+        return json.loads(out)["reason"] if out else ""
+
+    def test_folder_of_repos_the_session_never_touched_is_quiet(self):
+        for fixture in (pr_fixture(checks=self.RED), pr_fixture(behind=3), pr_fixture(mergeable=False)):
+            self.set_fixture(fixture)
+            log = self.session_log(command="ls", output="repo\n")
+            self.assertEqual(self.above(transcript_path=log), "")
+        self.assertEqual(self.calls(), [])  # nothing of its own there: no GitHub lookup at all
+
+    def test_folder_of_repos_with_no_transcript_is_quiet(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        self.assertEqual(self.above(), "")
+        self.assertEqual(self.above(session="s2", transcript_path=str(self.tmp / "gone.jsonl")), "")
+        self.assertEqual(self.calls(), [])
+
+    def test_push_shown_by_its_output_makes_the_pr_its_own(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        reason = self.above(transcript_path=self.session_log(command="cd repo && git push -u origin HEAD"))
+        self.assertIn("you own this PR", reason)
+        self.assertIn("unit (failure)", reason)
+
+    def test_push_of_the_same_branch_name_to_another_repo_does_not_count(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        other = f"To https://github.com/{O}/other.git\n   1234567..89abcde  {BR} -> {BR}\n"
+        self.assertEqual(self.above(transcript_path=self.session_log(output=other)), "")
+
+    def test_push_whose_output_names_no_repo_is_placed_by_its_folder(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        line = f"   1234567..89abcde  {BR} -> {BR}\n"
+        short = "git push origin feat/x 2>&1 | tail -1"
+        self.assertEqual(self.above(transcript_path=self.session_log(command=short, output=line)), "")
+        self.assertEqual(self.above(session="s2", transcript_path=self.session_log(
+            command=short, output=line, cwd=str(self.tmp / "elsewhere"))), "")
+        self.assertIn("you own", self.above(session="s3", transcript_path=self.session_log(
+            command=short, output=line, cwd=str(self.repo))))
+        self.assertIn("you own", self.above(session="s4", transcript_path=self.session_log(
+            command=f'git -C "{self.repo}" push origin feat/x -q', output="")))
+        self.assertIn("you own", self.above(session="s5", transcript_path=self.session_log(
+            command="cd repo; git push origin feat/x", output="Everything up-to-date\n", name="PowerShell")))
+
+    def test_fetch_output_and_a_stash_are_not_pushes(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        fetched = f"From https://github.com/{O}/{R}\n   1234567..89abcde  {BR} -> origin/{BR}\n"
+        self.assertEqual(self.above(transcript_path=self.session_log(command="cd repo && git fetch", output=fetched)), "")
+        self.assertEqual(self.above(session="s2", transcript_path=self.session_log(
+            command="cd repo && git stash push -m feat/x", output="Saved working directory\n")), "")
+
+    def test_github_push_tool_makes_the_pr_its_own(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        log = self.session_log(name="mcp__github__push_files", output="ok",
+                               data={"owner": O, "repo": R, "branch": BR, "files": [], "message": "m"})
+        self.assertIn("you own", self.above(transcript_path=log))
+        elsewhere = self.session_log(name="mcp__github__push_files", output="ok",
+                                     data={"owner": O, "repo": "other", "branch": BR, "files": [], "message": "m"})
+        self.assertEqual(self.above(session="s2", transcript_path=elsewhere), "")
+
+    def test_one_repo_session_that_pushed_nothing_is_quiet(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        self.assertEqual(self.inside(transcript_path=self.session_log(command="git status", output="clean\n")), "")
+        self.assertEqual(self.calls(), [])
+
+    def test_one_repo_session_bare_push_counts_for_the_branch_it_sits_on(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        log = self.session_log(command="git push", output="Everything up-to-date\n")
+        self.assertIn("you own", self.inside(transcript_path=log))
+
+    def test_one_repo_other_worktrees_are_not_its_own(self):
+        # The session sits in the main checkout on main; another session's worktree holds the PR branch.
+        self._git("checkout", "-q", "main")
+        wt = self.tmp / "elsewhere" / "wt"
+        self._git("worktree", "add", "-q", str(wt), BR)
+        self.set_fixture(pr_fixture(checks=self.RED))
+        self.assertEqual(self.inside(), "")  # no transcript: only the branch it sits on, and that is main
+        bare = self.session_log(command="git push", output="Everything up-to-date\n")  # from main, names nothing
+        self.assertEqual(self.inside(session="s2", transcript_path=bare), "")
+        sitting = {"session_id": "s3", "cwd": str(wt), "hook_event_name": "Stop"}
+        self.assertEqual(json.loads(self.run_hook("stop", sitting)[1])["decision"], "block")
+
+    def test_cloud_container_owns_its_clones(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        self.assertIn("you own", self.above(env={"CLAUDE_CODE_REMOTE": "true"}))
+
+    def test_a_pr_it_opened_still_counts_wherever_it_sits(self):
+        self.set_fixture(pr_fixture(checks=self.RED))
+        path = self.tmp / "opened.jsonl"
+        use = {"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                        "input": {"command": "gh pr create --fill"}}]}}
+        result = {"message": {"content": [{"type": "tool_result", "tool_use_id": "t1",
+                                           "content": f"https://github.com/{O}/{R}/pull/{N}\n"}]}}
+        path.write_text(json.dumps(use) + "\n" + json.dumps(result) + "\n", encoding="utf-8")
+        self.assertIn("unit (failure)", self.above(transcript_path=str(path)))
+
+    def test_shared_integration_pr_counts_for_a_session_that_pushed_to_the_repo(self):
+        (self.repo / "repo-profile.json").write_text(json.dumps({
+            "version": 1, "stores": ["code"], "branch_mode": "integration",
+            "integration_branch": BR, "base_branch": "main"}), encoding="utf-8")
+        self._git("checkout", "-q", "main")
+        self.set_fixture(pr_fixture(behind=2))
+        quiet = self.session_log(command="git status", output="clean\n")
+        self.assertEqual(self.inside(transcript_path=quiet), "")
+        self.assertEqual(self.above(session="s2", transcript_path=quiet), "")
+        side = f"To https://github.com/{O}/{R}.git\n * [new branch]      side -> side\n"
+        pushed = self.session_log(command="git push -u origin side", output=side)
+        self.assertIn("integration PR", self.inside(session="s3", transcript_path=pushed))
+        self.assertIn("integration PR", self.above(session="s4", transcript_path=pushed))
+
+
+class ParkedPr(GuardBase):
+    """A draft, or a PR marked do not merge, cannot merge as it stands: a moved base does not block the stop."""
+
+    def parked(self, draft=False, title="Add the thing", labels=(), **kw):
+        data = pr_fixture(**kw)
+        data[f"repos/{O}/{R}/pulls/{N}"].update({"draft": draft, "title": title,
+                                                 "labels": [{"name": name} for name in labels]})
+        return data
+
+    def reason(self, **kw):
+        code, out, _ = self.stop(**kw)
+        self.assertEqual(code, 0)
+        return json.loads(out)["reason"] if out else ""
+
+    def test_base_moved_does_not_block_a_draft(self):
+        self.set_fixture(self.parked(draft=True, behind=4))
+        self.assertEqual(self.reason(), "")
+        self.set_fixture(self.parked(behind=4))  # marked ready: the moved base counts again
+        self.assertIn("main moved 4 commit(s)", self.reason(session="s2"))
+
+    def test_base_moved_does_not_block_a_pr_marked_do_not_merge(self):
+        for i, kw in enumerate(({"title": "DO NOT MERGE: trial of the new board"}, {"labels": ("do-not-merge",)},
+                                {"title": "[WIP] sketch"}, {"labels": ("DNM",)}, {"title": "Don't merge yet"})):
+            self.set_fixture(self.parked(behind=4, **kw))
+            self.assertEqual(self.reason(session=f"p{i}"), "", kw)
+        self.set_fixture(self.parked(behind=4, title="Merge the two notes lists", labels=("docs",)))
+        self.assertIn("main moved", self.reason(session="plain"))
+
+    def test_failed_check_and_conflict_still_block_a_draft(self):
+        self.set_fixture(self.parked(draft=True, behind=4, checks=(("unit", "completed", "failure"),)))
+        reason = self.reason()
+        self.assertIn("unit (failure)", reason)
+        self.assertNotIn("moved", reason)
+        self.set_fixture(self.parked(draft=True, behind=4, mergeable=False))
+        self.assertIn("Merge conflict with main", self.reason(session="s2"))
+
+    def test_merge_call_is_still_judged_in_full(self):
+        self.set_fixture(self.parked(behind=4, labels=("do-not-merge",)))
+        payload = {"cwd": str(self.repo), "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                   "tool_input": {"command": f"gh api -X PUT repos/{O}/{R}/pulls/{N}/merge"}}
+        code, _, err = self.run_hook("merge", payload)
+        self.assertEqual(code, 2)
+        self.assertIn("main moved 4 commit(s)", err)
+
+    def test_green_pr_marked_do_not_merge_is_never_asked_to_merge(self):
+        (self.repo / "repo-profile.json").write_text(json.dumps(
+            {"branch_mode": "short-lived", "autopilot": {"trust_rung": 3}}), encoding="utf-8")
+        path = self.tmp / "opened.jsonl"
+        lines = [{"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                           "input": {"command": "gh pr create --fill"}}]}},
+                 {"message": {"content": [{"type": "tool_result", "tool_use_id": "t1",
+                                           "content": f"https://github.com/{O}/{R}/pull/{N}\n"}]}},
+                 {"message": {"content": [{"type": "tool_use", "id": "w1",
+                                           "name": "mcp__claude-code-remote__subscribe_pr_activity",
+                                           "input": {"owner": O, "repo": R, "pullNumber": N}}]}}]
+        path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+        self.set_fixture(self.parked(labels=("do not merge",)))
+        self.assertEqual(self.reason(transcript_path=str(path)), "")
+        self.set_fixture(self.parked())
+        self.assertIn("Merge it now", self.reason(session="s2", transcript_path=str(path)))
 
 
 class MergedBranchLeftBehind(GuardBase):

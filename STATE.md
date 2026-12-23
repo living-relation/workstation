@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: e87cd6b
-Updated: 2026-12-23 -- Claude (close-out check: an integration batch PR passes with its feeder branches' archived state files; a renamed repo is not a fork)
+Last_Verified_SHA: 9cbdb1d
+Updated: 2026-12-23 -- Claude (the pull request guard stops a session only for pull requests it opened or pushed to; a draft is not stopped for a moved base)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-guard-own-prs-only, D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (close-out check: an integration batch PR passes w
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs
+- Latest_ADR: D-2026-12-23-guard-own-prs-only, D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

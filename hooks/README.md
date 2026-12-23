@@ -188,7 +188,8 @@ runs in Linux cloud sessions too; `run-py.sh` picks python, else `py -3`, else p
 so a Store placeholder that hangs is skipped; `find_python` in `git/state-hook-lib.sh`), and exits 0 quietly when none
 works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sessions). Read-only.
 - **Stop** (Claude `Stop`, Cursor `stop` with `loop_limit` 1, one follow-up per stop): for the repo at the session's cwd (or every repo one
-  folder below it, no cap) and each of its worktrees (`git worktree list`), the open PR of each checked-out branch blocks the turn from ending while a check or status on its
+  folder below it, no cap) and each of its worktrees (`git worktree list`), the open PR of a checked-out branch **that this session pushed to**, and every PR
+  the session opened, blocks the turn from ending while a check or status on its
   head failed, it has a merge conflict, or its base moved since it was tested (`behind_by` > 0: green checks on an
   older base can hide a failure that another PR's merge caused). Pending checks never block. Each problem blocks at
   most `WORKSTATION_PR_GUARD_MAX_BLOCKS` (default 3) times per session; then one `systemMessage` tells the user and
@@ -201,6 +202,17 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   (merge it; a draft, the shared integration PR and a repo with no clone under the cwd never count); or the PR is open
   and the transcript shows no call that watches it (`subscribe_pr_activity` or a scheduled check-in naming the PR, or
   `set_monitor`). Either one lets the agent say why instead, and is not asked again.
+  Whose PR it is (D-2026-12-23-guard-own-prs-only): a checked-out branch alone proves nothing, because a projects root
+  holds every other session's clones and worktrees too. The transcript must show this session's push to the branch:
+  a `git push` whose output or command names the branch (below a folder of many repos also the repo: the output's
+  `To <url>` line, or the folder the command ran in or names), a push that names no branch while the session sits in
+  that one repo on that branch, or a GitHub push tool call. A cloud container (`CLAUDE_CODE_REMOTE=true`, a claude.ai
+  project session) owns its fresh clones, so every checked-out branch counts there. Where nothing can be read (no
+  transcript, Cursor), only the branch the session itself sits on counts, and nothing below a folder of many repos.
+  The shared PR of an integration-mode repo counts for a session that pushed to that repo. A repo the session never
+  pushed to costs no GitHub lookup.
+  A draft, or a PR marked do not merge (title or label: do not merge, DNM, WIP), is not blocked for a moved base: it
+  cannot merge as it stands. Its failed checks and conflicts still block, and a merge call is still judged in full.
   A workflow run on the PR head that has not finished counts as a pending check in both modes, even before its jobs
   appear as checks (a queued workflow shows none, so the PR can read as all green while its tests have not started).
   A claude.ai project session (`CLAUDE_CODE_PROJECTS_SESSION=1`) keeps no transcript on disk, so there the guard
