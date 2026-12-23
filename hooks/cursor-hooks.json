@@ -36,6 +36,11 @@
       {
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CURSOR_PLUGIN_ROOT}/memory/hooks/memory-link-guard.ps1\" -FromPlugin",
         "matcher": "Write|Edit"
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/pr-ci-guard.py\" merge",
+        "matcher": "Shell|merge_pull_request",
+        "timeout": 60
       }
     ],
     "postToolUse": [

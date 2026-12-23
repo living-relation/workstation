@@ -1153,6 +1153,18 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `markers.profile_file` (doctor Repo files row, `repo-status`, `stamp-repo`, `defer-repo`) uses `state_paths.state_subdir`: env `WORKSTATION_STATE_DIR`, then git config `workstation.stateDir`. The doctor's Autopilot row reads the same profile and its fix command names that folder. The `markers-check` session-start hook reads the env value before git config. A profile at the repo root still wins. The doctor skill gives the full path of `template_drift.py` (`skills/git-checker/`).
 - **Reopen if:** a repo keeps one profile at the root and another in its state folder on purpose.
 
+## D-2026-12-22-cloud-rules-pwsh: cloud sessions get the start-of-session rules again
+- **Status:** accepted, 2026-12-22 (rule audit thread, HB and WS Plugins project; the owner asked for every rule to be enforced or dropped)
+- **Source:** the audit ran each start-of-session hook in a cloud project thread. The cloud setup script now installs pwsh, so `hooks/run-ps.sh` runs `rules-inject.ps1` there instead of the Python fallback. That script quit silently on a machine with no projects root, so every cloud session (project main chat and threads) got none of the plugin's rules (memory store, questions, plugin problems, PR watching, plain reporting, merge list, question cards). On DansPC the same hook printed in 30 sessions in 7 days.
+- **Decision:** with no projects root and `CLAUDE_CODE_REMOTE=true`, `rules-inject.ps1` prints the rules with `<Projects>` labels in place of the paths, the same as `hooks/rules_fallback.py`. A Windows PC with no projects root (not set up) stays silent, as before.
+- **Reopen if:** the cloud setup stops installing pwsh, or cloud sessions get these rules some other way.
+
+## D-2026-12-22-merge-guard-gaps: the merge guard also checks auto-merge, merges written with a variable, and Cursor merges
+- **Status:** accepted, 2026-12-22 (rule audit thread, HB and WS Plugins project)
+- **Source:** the audit read every merged PR of the last weeks against its check times: WS PRs 219 and 170 merged while tests were still running, WS 204 and HB 137 before one check finished. The merge guard did not see turning on auto-merge (`pulls/<n>/ccr/auto_merge`, which merges the moment GitHub's required checks pass, and HB requires none), a PR number held in a shell variable, or any merge in Cursor (its hook list had the guard on stop only).
+- **Decision:** the guard treats turning on auto-merge like a merge, blocks a merge call whose PR number is a shell variable (it asks for the number written out), and runs on Cursor's preToolUse for Shell and the GitHub merge tool (exit 2 blocks there too).
+- **Reopen if:** GitHub's own required checks cover every PR check in both repos, so the guard is only a second line.
+
 ## D-2026-12-22-artifact-keeper: a manual-only skill keeps one project's artifacts current and its library slim
 - **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat)
 - **Source:** the owner ran a trial thread whose only job was the project's artifacts, then asked for it in this plugin: "any project can use you basically as an agent running a thread specifically for artifacts in that project", "it must be manually called by the user", "it may spawn up to 2 subagents", and on its limits "lock yourself to just looking at artifacts updating them suggesting new ones suggesting compiling them together and asking to clean out old ones". The trial showed most "waiting on you" rows were wrong because they were copied from earlier readings, and that a page section the owner cannot act on is "no good".
