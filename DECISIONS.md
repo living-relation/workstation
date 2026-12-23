@@ -2,6 +2,16 @@
 
 Append only. A change is a new entry that names the one it supersedes. Newest at the bottom.
 
+An entry that is fully replaced, or that only records finished one-off work, moves word for word to
+`archives/DECISIONS-<date>.md` (D-2026-12-23-decision-archive). Look an id up in both places. Moved so far, all in
+`archives/DECISIONS-20261223.md`:
+- D-2026-11-23-retire-skill-zips: finished: the old skill zip files and their packer are gone
+- D-2026-11-24-fusion-desktop-lock: replaced by D-2026-12-09-app-locks-moved-out
+- D-2026-12-02-plugin-update-after-merge: replaced by D-2026-12-08-plugin-auto-update
+- D-2026-12-08-agent-cleanup-after-merge: replaced by D-2026-12-09-agent-cleanup-scope
+- D-2026-12-18-context-folder: finished: the `handoff/` hook folder is now `context/`
+- D-2026-12-23-retire-handoff-forwarder: finished: the old handoff skill name is gone
+
 ## D-2026-11-22-state-in-repo: live state lives in each repo
 - **Status:** accepted, 2026-11-22 (Dan)
 - **Source:** Claude Code cloud chat session_01LBrZysuHzUuaj22cwXLigG; confirmed in Dan's Grok Bot chat answers G, H, I, J, K, L, N (2026-11-22/23).
@@ -30,13 +40,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the 2026-11-19 "Claude install is claude.ai only" rule (BACKLOG.md, 2026-11-19 entry), for Claude Code only.
 - **Reopen if:** the claude.ai sync reliably refreshes Claude Code's copy, or the two copies stop resolving by precedence.
 
-## D-2026-11-23-retire-skill-zips: Skill zip tooling retired
-- **Status:** accepted, 2026-11-23 (Dan)
-- **Source:** Dan, Grok Bot chat (Cursor Project leftovers: retire zips yes; 2026-11-23 ET).
-- **Context:** skills reach Claude and Cursor through the workstation-core plugin. The committed `skills/<name>.zip` files, pack scripts, and pack-skill-zips CI bot were leftover install packaging.
-- **Decision:** remove `scripts/pack-skill-zips.*`, the pack-skill-zips workflow, committed `skills/*.zip`, and the git-hook exception that allowed those zips. Skills are not installed by zip upload.
-- **Rejected:** keeping the packer as an optional local tool.
-- **Reopen if:** a consumer still needs a committed skill zip and cannot use the plugin.
 ## D-2026-11-24-hook-loud-fail: a failed rules hook says so
 - **Status:** accepted, 2026-11-24 (Dan); run-ps.sh bullet superseded by D-2026-11-24-no-powershell-quiet; paste-text bullet superseded by D-2026-12-03-no-paste-header-check
 - **Source:** Dan approved the loud-fail and SubagentStart items in the Grok Bot chat that opened this change.
@@ -114,19 +117,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** applying the Windows CI job or the full-suite-before-PR rule to every repo that uses workstation.
 - **Supersedes:** none.
 - **Reopen if:** a consumer repo needs its own Windows suite (add it there, do not reuse this workflow as a template).
-
-## D-2026-11-24-fusion-desktop-lock: a separate per-PC lock for local Fusion Desktop
-- **Status:** accepted, 2026-11-24 (Dan); Fusion MCP parts superseded by D-2026-11-24-no-fusion-mcp
-- **Source:** Dan's Grok Bot message t1393u (2026-11-24 ET): "I need a fusion lock back. Fusion compute doesn't give same functionality so agents still want fusion desktop. It can be a separate lock file from harness design."
-- **Context:** #108 retired the Fusion lock when Fusion work moved to Autodesk's official MCP servers. Fusion Compute MCP (headless cloud) cannot do everything, so agents still drive local Fusion Desktop (its built-in MCP at `127.0.0.1:27182`, scripts in the app, or the UI), and two agents must not drive it at once.
-- **Decision:**
-  - `workstation/app-lock/app-lock.ps1 -Name fusion-desktop` is a second lock, with its own file `%LOCALAPPDATA%\Workstation\fusion-desktop.lock`, log `fusion-desktop-lock.log` and mutex. Holding it never blocks the harness.design lock, and the reverse.
-  - Same commands as harness.design: acquire before use, check in at least every 10 min, release when done, never delete the lock file by hand. Rule: `instructions/projects-AGENTS.md` section 5.
-  - `check` clears a stale (15+ min) lock only when `Fusion360.exe` is not running; otherwise it says ask the owner.
-  - Fusion Compute and Fusion Data MCP need no lock.
-- **Rejected:** reusing the harness.design lock file; restoring the old AutodeskFusionMCP fork and its port 8765 open-document probe, junctions, the hourly add-in pull, and any scheduled task, startup task or background keeper.
-- **Supersedes:** the "Agents may use Fusion in parallel" part of #108 (Retire the Fusion lock), for Fusion Desktop only.
-- **Reopen if:** Fusion Compute MCP covers what agents need from Fusion Desktop, or Fusion Desktop gets a safe multi-agent mode.
 
 ## D-2026-11-24-no-fusion-mcp: no Fusion MCP and no Fusion add-ins in this repo
 - **Status:** accepted, 2026-11-24 (Dan); "nothing is scheduled" wording superseded by D-2026-11-28-maintenance-auto-prune
@@ -267,18 +257,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** none.
 - **Reopen if:** the guard blocks a command the owner needs agents to run, or a git form slips past it.
 
-## D-2026-12-02-plugin-update-after-merge: whoever merges a plugin repo PR updates the installed plugins
-- **Status:** superseded 2026-12-08 by D-2026-12-08-plugin-auto-update (accepted 2026-12-02, the user)
-- **Source:** the user, Claude Code chat on DansPC, 2026-12-02 ET: after a merge to a Claude Code plugin repo, update the installed plugins on both computers.
-- **Context:** Claude Code installs workstation-core (and handbuilt-cad) from the repo catalogs (D-2026-11-23-claude-code-catalog). Those copies do not refresh by themselves, so a merged change did not reach Claude Code until someone ran the update by hand, and the second PC was easy to forget.
-- **Decision:**
-  - In any plugin repo (one with `.claude-plugin/marketplace.json`), whoever merges a PR, after the local `git pull --ff-only`, runs the update-plugins skill (or `claude plugin marketplace update <catalog>`, then `claude plugin update <plugin>@<catalog>` for each installed plugin from it) on the PC they are on, then restarts Claude Code.
-  - Every other PC with the plugins installed gets a `[BKLG]` "update plugins" line on the PR branch before the merge (or in the PR body when the PR is already merged), since an agent cannot reach that PC.
-  - Stated in `AGENTS.md`, pr-closeout step 2, and as a printed reminder in the state pack's `post-merge` hook (never blocks, never runs the update itself).
-- **Rejected:** a hook that runs `claude plugin update` by itself (a git hook may run in WSL or a cloud session with no Claude Code, and a restart is still needed); a separate after-merge skill (pr-closeout already owns after-merge steps).
-- **Supersedes:** none.
-- **Reopen if:** Claude Code refreshes catalog plugins by itself after a merge.
-
 ## D-2026-12-02-state-subfolder: the state folder can be a subfolder of a shared repo
 - **Status:** accepted, 2026-12-02 (Dan, through the clear-winner rule D-2026-12-02-clear-winner-picks; the coordinator picked it for the IAP install)
 - **Source:** Spark Robotic Projects, 2026-12-02: O2a puts the SparkCAD module's state files under `docs/spark_cad_design/` in the shared internal-apps-platform repo, with the shared root `AGENTS.md` untouched. A check that day found every state tool, hook and the `state-files-gate` looked only at the repo root, so they would see nothing there.
@@ -404,14 +382,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** keeping the manual step (it was not done reliably, and the skill it named did not exist); a hook that runs `claude plugin update` (rejected before, for the same reasons). *Reversed 2026-12-16 by D-2026-12-16-plugin-autoupdate-hook.*
 - **Supersedes:** D-2026-12-02-plugin-update-after-merge.
 - **Reopen if:** auto-update stops covering repo catalogs, or a plugin needs a restart that `/reload-plugins` cannot do.
-
-## D-2026-12-08-agent-cleanup-after-merge: agents delete their own leftovers after a merge without asking
-- **Status:** superseded by D-2026-12-09-agent-cleanup-scope; was accepted, 2026-12-08 (the user, answer A4 a in the plugin boundary cleanup)
-- **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-08 ET.
-- **Context:** handbuilt-cad had "agents delete their own leftovers without asking" (2026-11-06) while its toolkit-patch-handoff skill and this repo's repo-cleanup said wait for a yes, and this repo had no after-merge cleanup rule. The rule is universal, so it lives here.
-- **Decision:** after its PR merges, an agent deletes what it made for that PR without asking: the merged local branch, its worktree folder, scratch clones and temp files (pr-closeout step 7). Anything it did not make still goes through repo-cleanup's per-item question.
-- **Rejected:** always asking first.
-- **Reopen if:** an agent deletes something it did not make.
 
 ## D-2026-12-08-cloud-git-guard: a Python git-safety guard for sessions with no PowerShell
 - **Status:** accepted, 2026-12-08 (the user delegated the plugin boundary fixes to Claude's recommendation)
@@ -853,13 +823,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** running straight from the plugin cache (path changes each version, shortcuts would break); a hook that runs setup (D-2026-12-14-two-markers still stands); removing the clone route (needed to change this repo).
 - **Reopen if:** a synced copy on Windows turns out to be incomplete, or the package home and a clone fight over the shortcuts.
 
-## D-2026-12-18-context-folder: the 80% context hooks live in `context/`
-- **Status:** accepted, 2026-12-18 (the owner's W2 a from the 2026-12-09 deep clean, run as R2 a).
-- **Context:** the hooks that start state-closeout near the context limit lived in `handoff/`, a name the state rules retire ("no HANDOFF or handoffs files"). D-2026-12-09-deep-clean kept the name and queued the rename in BACKLOG.
-- **Decision:** the folder is now `context/` (`context/claude/`, `context/cursor/`, tests under `context/claude/tests/`). Plugin manifests (`hooks/hooks.json`, `hooks/cursor-hooks.json`), tests, `automation.yml`, `CODE-INDEX.md`, READMEs and the pr-closeout skill point there. File names stay (`handoff-at-80.py` and its `~\.cursor\hooks\state\handoff-at-80\` state folder on each PC), so no PC needs a migration step: installed copies pick up the new path with the next plugin update. Older decision entries keep the old path as history.
-- **Rejected:** renaming the files and the per-PC state folder too (each PC's `disarmed` flag would be lost for no gain).
-- **Reopen if:** the Cursor hook is retired or rebuilt.
-
 ## D-2026-12-18-merge-after-all-checks: merge only after every check has finished and passed
 - **Status:** accepted, 2026-12-18 (the owner)
 - **Source:** the owner, 2026-12-18: "I will not merge until CI completes and if it doesn't that means there's an issue".
@@ -1269,19 +1232,6 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** the sentence "The `no-state-change` label skips the rewrite and archive marks" in D-2026-12-22-closeout-check: the label now waives the archive mark only, and only on a PR that changes no code and no state file, put on before the merge.
 - **Reopen if:** a repo needs code PRs that record nothing (then give that repo a narrower code rule in `.state-check-paths`, not the label back), or agents start labelling docs-only PRs that do carry decisions.
 
-## D-2026-12-23-retire-handoff-forwarder: the old handoff skill name is gone; state-closeout's handoff mode does that job
-- **Status:** accepted, 2026-12-23 (the owner answered R1 "yes" in the HB and WS Plugins project: retire the old handoff skill and delete the named leftovers)
-- **Source:** WS repo cleanup thread, 2026-12-23; BACKLOG line of 2026-12-20 ("Retire the `agent-handoff-pack` forwarding skill once no outside prompt calls it").
-- **Context:** `agent-handoff-pack` only forwarded to `state-closeout` handoff mode. No hook, rule, template or script in this repo called it (checked 2026-12-20 and again 2026-12-23), and no paste text or saved prompt on either PC named it (checked 2026-12-23). It still showed up in every session's skill list.
-- **Decision:**
-  - The `skills/agent-handoff-pack/` folder (forwarding SKILL.md and its evals) is removed. A prompt that still says "agent-handoff-pack" gets `state-closeout handoff`, which the skill list already describes.
-  - `scripts/check_cursor_plugin.py` keeps its skip list, now empty, so every skill needs its Cursor command wrapper.
-  - `CONTRIBUTING.md` and `docs/index.html` no longer list it; the web page's row now names `state-closeout handoff`.
-  - `install.ps1` and `preflight.ps1` still name it in two comments and one report text. They are part of the setup fingerprint, so editing them makes every PC re-run setup: they change with the next real setup change (BACKLOG line).
-- **Supersedes:** D-2026-12-11-cursor-commands (only its "except agent-handoff-pack" exception).
-- **Rejected:** keeping the forwarder longer (nothing calls it, and the owner asked for leftovers to go without being asked); editing the setup files now for a comment.
-- **Reopen if:** an outside prompt turns up that still calls the old name and cannot be changed.
-
 ## D-2026-12-22-dead-pieces-out: three pieces that did nothing are taken out or quieted, and one old GitHub rule is left alone on purpose
 - **Status:** accepted, 2026-12-22 (the owner, on the rule audit's removal list: "There's no good reason to keep them, so you need to decide this kind of thing on your own ... things that hold it up and prevent efficiency or cleanliness have to be addressed")
 - **Source:** the 2026-12-22 rule audit (every hook, check and written rule in this repo and the CAD plugin, tested for whether anything enforces it). Four pieces were found doing nothing useful.
@@ -1606,3 +1556,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Known limits:** a program that asks for its own window by itself still gets one.
 - **Rejected:** marking only each command (one missed command, or one that git itself starts, brings the windows back); running the clean-up less often (fewer windows, same fault).
 - **Reopen if:** a background job needs a window.
+
+## D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
+- **Status:** accepted, 2026-12-23 (the owner, card P2 a: "Yes, move them")
+- **Source:** the BACKLOG line of 2026-12-23: every session is told to read this log, and it held 157 entries, about 304 KB, on the day of the move.
+- **Decision:**
+  - An entry moves, word for word, to `archives/DECISIONS-<date>.md` only when it is fully replaced by later entries or only records finished one-off work. The owner's yes covers those two kinds and nothing else. An entry with any part still in force, or where that is unclear, stays.
+  - The list at the top of this file names each moved entry in one line, so a search for its id here still finds it.
+  - First move: 6 entries (3 replaced, 3 finished), about 8 KB. The other 151 stay. Looked at and kept: D-2026-11-24-install-runs-catalog (its Status says superseded, but its setup guide, paste helper and "no npm, no local MCP" parts are still how things work), D-2026-11-23-claude-code-catalog (the Health check still uses that copy as its fallback) and D-2026-12-22-template-refresh-ask (the "quiet until the next version" switch still exists).
+  - The question guard already searches `archives/`, and gives an archived decision the same weight as one here. `scripts/test_decision_links.py` now reads both places: a replaced entry must name its replacement wherever it sits, no id may be in both, each moved id must be on the list, and every decision id written in this repo's files must lead to an entry.
+- **Rejected:** moving partly replaced entries, or cutting them down (they still hold rules, and the log is append-only); a shorter copy of each moved entry here (two texts drift).
+- **Supersedes:** none; does what D-2026-12-23-decision-back-links left for the owner's yes.
+- **Reopen if:** a moved entry turns out to hold a rule that is still needed (move it back, word for word).
