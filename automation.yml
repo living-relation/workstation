@@ -504,7 +504,7 @@ automations:
     script: hooks/pr-ci-guard.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, scripts/test_pr_ci_guard.py]
     trigger: agent-hook:Stop+PreToolUse (Claude hooks/hooks.json via hooks/run-py.sh, Stop and PreToolUse Bash|PowerShell|any merge_pull_request tool, plus the watch tools subscribe_pr_activity|set_monitor|send_later|create_trigger|ScheduleWakeup|CronCreate, which it only notes; Cursor hooks/cursor-hooks.json stop and preToolUse Shell|merge_pull_request)
-    reads: [hook payload on stdin, repo-profile.json branch mode (repo root or workstation.stateDir folder), the checked-out branch and origin remote of the repo at the payload cwd (or of each repo one folder below it), GitHub REST through gh api (PR, check runs, commit status, compare)]
+    reads: [hook payload on stdin, repo-profile.json branch mode (repo root or workstation.stateDir folder), the checked-out branch and origin remote of the repo at the payload cwd (or of each repo one folder below it), the session transcript named in the payload (the PRs it opened, its pushes and its watch calls), GitHub REST through gh api (PR, check runs, commit status, compare)]
     writes: [a per-session record in the temp folder (workstation-pr-guard/<session>.json) of how often each problem blocked and which watch calls were seen]
     committed: no
     auto_commit: false
