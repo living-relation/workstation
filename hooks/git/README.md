@@ -5,7 +5,7 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 
 | Hook | Does |
 |---|---|
-| `pre-commit` | Blocks the commit when this branch's STATE file breaks STATE schema v1 (`state_lint.py`), when `VERIFIED.lock` exists and a locked file changed (`deliverable_lock.py verify`), or when gitleaks finds a secret in the staged changes (see Secret scan below). |
+| `pre-commit` | Blocks the commit when this branch's STATE file breaks STATE schema v1 (`state_lint.py`), when `VERIFIED.lock` exists and a locked file changed (`deliverable_lock.py verify`), when gitleaks finds a secret in the staged changes (see Secret scan below), or when the commit adds a backup copy or a HANDOFF file (see Leftover files below). |
 | `post-checkout` | On a branch checkout, creates `STATE-<branch-slug>.md` if it is missing (`state_manager.py new-branch`). |
 | `post-merge` | After `git merge <branch>` into the trunk (`main`, `master`, `trunk`, or the default named by `origin/HEAD`), removes the branch's untracked `TASK.md`, and warns (never edits) when a top-level `STATE-*.md` is on the trunk. In a Claude Code plugin repo (`.claude-plugin/marketplace.json`) it also reminds that installed plugin copies update by themselves and `/reload-plugins` applies them now. A merge into a stacking or feature branch does nothing. |
 
@@ -41,6 +41,14 @@ put there by setup), then `gitleaks` on PATH. A version other than the repo's `.
 gitleaks missing: the scan is skipped and the hook says so; it never fails for that. The scan is skipped
 too when the repo's own chained `pre-commit` already runs gitleaks (for example `.githooks/pre-commit`
 calling `scripts/run-gitleaks.sh`), so nothing is scanned twice (D-2026-12-15-hook-pack-gitleaks).
+
+## Leftover files (backup copies and HANDOFF files)
+
+`pre-commit` blocks a commit that adds, copies or renames in a backup copy (`*.bak`, `*.bak.*`, `*.backup`,
+`*.orig`, `*~`, `name - Copy.ext`) or a HANDOFF file (`HANDOFF`, `HANDOFF*.md`, `HANDOFF*.txt`, anything under
+a `handoffs/` folder), in every repo, migrated or not. Git is the backup, and the branch's STATE file is the
+handoff. Files already in the repo are left alone. An exception is one path per line in `.guard-allow` at the
+repo root, on the owner's yes (D-2026-12-22-leftover-files-step).
 
 ## Install in one repo
 

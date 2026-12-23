@@ -6,7 +6,9 @@
 #   - .claude/sot.json exists and a changed source of truth fails its checks, or a generated (derived)
 #     file changed without its source (sot_guard.py check). This is the hard gate on SoT correctness;
 #   - gitleaks finds a secret in the staged changes (gitleaks_step). gitleaks missing: the scan is
-#     skipped with a note, never a failure. Runs even when the state checks are skipped.
+#     skipped with a note, never a failure. Runs even when the state checks are skipped;
+#   - the commit adds a backup copy (.bak, .orig, "- Copy") or a HANDOFF file (leftover_files_step).
+#     Runs even when the state checks are skipped; .guard-allow lists the exceptions.
 # Repo not migrated (no STATE.md at the worktree root), or no tools / Python: those checks are skipped.
 # Then runs the repo's own pre-commit (workstation.chainHooksPath). Never bypass with --no-verify.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -45,6 +47,7 @@ if state_ready; then
     fi
   fi
 fi
+leftover_files_step "$ROOT" || status=1
 gitleaks_step "$ROOT" || status=1
 chain_hook pre-commit "$@" || status=1
 exit $status

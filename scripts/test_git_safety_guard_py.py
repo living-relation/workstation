@@ -113,8 +113,84 @@ def test_same_deny_reasons_as_the_powershell_guard():
     py = (ROOT / "hooks" / "git_safety_guard.py").read_text(encoding="utf-8")
     for reason in ("it overrides core.hooksPath, which skips the repo hooks", "it uses --no-verify, which skips the repo hooks",
                    "git commit -n skips the repo hooks (same as --no-verify)", "it is a force push",
-                   "it pushes to main/master; open a pull request instead"):
+                   "it pushes to main/master; open a pull request instead",
+                   "it removes core.hooksPath, which turns the commit checks off",
+                   "it points core.hooksPath away from the hook pack, which turns the commit checks off",
+                   "git init would turn a plain folder into a repo",
+                   "A new repo is made with the new-repo skill", "a throwaway test repo belongs under the temp folder",
+                   "It runs only on the owner's yes."):
         assert reason in ps1 and reason in py
+
+
+PLAIN = "C:\\plain-folder-for-guard-test" if os.name == "nt" else "/srv/plain-folder-for-guard-test"
+
+
+@pytest.mark.parametrize("cmd", [
+    "git config core.hooksPath /dev/null",
+    "git config --global core.hooksPath /srv/none",
+    "git config --unset core.hooksPath",
+    "git config --unset-all core.hookspath",
+    "git config unset core.hooksPath",
+    "git config set core.hooksPath /srv/none",
+    'git config "core.hooksPath" "/dev/null"',
+    "git status && git config core.hooksPath none",
+])
+def test_config_that_turns_the_commit_checks_off_is_denied(cmd):
+    deny, _warn, ask = guard.find_git_safety_issues(cmd, "feat", cwd=PLAIN)
+    assert "core.hooksPath" in deny and ask == ""
+
+
+@pytest.mark.parametrize("cmd", [
+    "git config core.hooksPath /c/projects/active/workstation/hooks/git",
+    'git config core.hooksPath "$WS/hooks/git"',
+    "git config core.hooksPath .githooks",
+    "git config --get core.hooksPath",
+    "git config core.hooksPath",
+    "git config get core.hooksPath",
+    "git config --list",
+    "git config user.name x",
+])
+def test_config_that_keeps_the_commit_checks_is_allowed(cmd):
+    assert guard.find_git_safety_issues(cmd, "feat", cwd=PLAIN) == ("", "", "")
+
+
+def test_hooks_path_in_a_throwaway_place_is_left_alone(tmp_path):
+    assert guard.find_git_safety_issues("git config core.hooksPath none", "feat", cwd=str(tmp_path))[0] == ""
+    assert guard.find_git_safety_issues("git config --global core.hooksPath none", "feat", cwd=str(tmp_path))[0]
+
+
+@pytest.mark.parametrize("cmd,word", [
+    ("git init", "plain folder"),
+    ("git init .", "plain folder"),
+    ("git init -b main newthing", "newthing"),
+    ("git init -q --initial-branch main", "plain folder"),
+])
+def test_git_init_in_a_plain_folder_asks(cmd, word):
+    deny, warn, ask = guard.find_git_safety_issues(cmd, "feat", cwd=PLAIN)
+    assert deny == "" and warn == "" and word in ask
+
+
+def test_git_init_is_not_asked_in_a_throwaway_or_unknown_place(tmp_path):
+    def ask(cmd, cwd=PLAIN):
+        return guard.find_git_safety_issues(cmd, "feat", cwd=cwd)[2]
+    assert ask("git init", str(tmp_path)) == ""
+    assert ask('git init "%s"' % str(tmp_path / "x").replace("\\", "/")) == ""
+    assert ask("git init", os.path.join(PLAIN, "_scratch", "try")) == ""
+    assert ask('git init "$d"') == ""
+    assert ask('d=$(mktemp -d); cd "$d"; git init -q') == ""
+    assert ask("git -C $d init") == ""
+    assert ask("git init", "") == ""
+    assert ask("git status") == ""
+    assert "plain folder" in ask('cd "%s" && git init' % PLAIN.replace("\\", "/"), str(tmp_path))
+    if (ROOT / ".git").exists():
+        assert ask("git init", str(ROOT)) == ""
+
+
+def test_git_init_ask_has_both_shapes():
+    out = guard.decide({"tool_name": "Bash", "cwd": PLAIN, "tool_input": {"command": "git init"}})
+    assert out["permission"] == "ask"
+    assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
+    assert out["hookSpecificOutput"]["permissionDecisionReason"].endswith("It runs only on the owner's yes.")
 
 
 def test_branch_is_read_from_the_folder_git_runs_in(tmp_path):
