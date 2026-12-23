@@ -93,7 +93,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-19-default-integration: integration is the default branch mode
 - D-2026-12-19-agents-own-repo-files: agents write and keep every repo file; the owner never edits one by hand
 - D-2026-12-19-automode-entries: PC setup offers the owner's auto mode entries, written only on his yes
-- D-2026-12-19-announce-plugin-updates: every plugin update is announced in the chat
+- D-2026-12-19-announce-plugin-updates: every plugin update is announced in the chat [PARTLY REPLACED: line wording superseded by D-2026-12-23-short-update-line (no version or ID in the line)]
 - D-2026-12-20-ask-visibility: every new repo asks private or public; no default
 - D-2026-12-20-merge-list: PRs waiting for the owner's merge are listed under the open questions, every reply, read live [PARTLY REPLACED: part superseded by D-2026-12-23-merge-now-list (only PRs ready to merge now are listed, as links at the end of the reply); printing part superseded by D-2026-12-23-one-page-rules (full text now in the pr-closeout skill)]
 - D-2026-12-20-skills-spec: skills follow the Agent Skills spec, checked in CI
@@ -164,6 +164,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
 - D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board [PARTLY REPLACED: part superseded by D-2026-12-23-board-mark-not-link]
+- D-2026-12-23-short-update-line: the plugin update line is short, with no version or ID, and a new session gets none
 - D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
