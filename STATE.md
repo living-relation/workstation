@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: b69f0fc
-Updated: 2026-12-23 -- Claude (ST185 report: a repo may keep its open questions in its own file; the question-card check reads that file)
+Last_Verified_SHA: 982d7cd
+Updated: 2026-12-23 -- Claude (every re-pasted instruction text is current: three old ones replaced on the owner's yes, Cursor User Rules confirmed by the owner's Cursor chat)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
@@ -13,7 +13,7 @@ Updated: 2026-12-23 -- Claude (ST185 report: a repo may keep its open questions 
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Owner: re-paste the paste texts (account, project, Code personal, Cursor, cloud environment; changed again 2026-12-23: questions in full, owner-only replies, merge-now list, clean-up, direct handoffs, a repo's own open-questions file).
+- [NEXT] Find out why a new Cursor chat does not list the workstation-core skills (owner's report 2026-12-23), and fix it.
 
 ## Pointers
 - Branch_States: none
