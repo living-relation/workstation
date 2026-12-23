@@ -37,13 +37,14 @@ These are standing rules for this project. Every new thread reads and follows th
 - After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
 - Merge only after every check has finished and passed on the current base. A check that never starts or never finishes is a problem to investigate, never a reason to merge.
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
-- In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (from repo-profile.json), or `Mode: not set`. One mode per repo. Only I change it.
+- In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (the trunk's repo-profile.json; an older copy on your branch doesn't count), or `Mode: not set`. One mode per repo. Only I change it. When I change a repo's mode, the main chat tells every open thread at once.
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
 - When a PR needs me to merge it, list it in a `🔀 Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
 - No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes. Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone; an ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item I have not seen named (D-2026-12-22-name-deletes).
 
 ## Handoffs
 - At 80% context, tell me and run state-closeout. STATE-<slug>.md is the handoff. No HANDOFF files.
+- If I need to tell another chat, thread, project or agent something, put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y". A thread that can message the main chat or another thread does it itself (D-2026-12-22-copy-ready-handoffs).
 
 ## In a repo, add to each end-of-turn
 🌿 branch · 🔀 PRs · 📝 uncommitted changes · 📋 tasks added · 📊 context used

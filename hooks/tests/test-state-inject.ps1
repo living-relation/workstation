@@ -62,6 +62,19 @@ Check 'mode: no-git folder still gets its mode line' ($r.Out -match 'Mode: no-gi
 $r = Start-Session $other $envOk
 Check 'mode: unmigrated repo with no profile stays silent' ($r.Out.Trim() -eq '')
 
+# A folder that holds several set-up clones, the start folder of a cloud or project session (D-2026-12-22-live-branch-mode)
+$clones = Join-Path $t 'clones'
+New-Item -ItemType Directory -Force -Path $clones | Out-Null
+$c1 = New-TestRepo $clones 'alpha'
+$c2 = New-TestRepo $clones 'beta'
+Write-TestFile (Join-Path $c1 'repo-profile.json') '{"version": 1, "branch_mode": "short-lived"}'
+Write-TestFile (Join-Path $c2 'repo-profile.json') '{"version": 1, "branch_mode": "short-lived"}'
+$r = Start-Session $clones $envOk
+Check 'clones folder: the modes of the repos below it and one footer' ($r.Out -match 'alpha short-lived, beta short-lived' -and $r.Out -match 'last line `Mode: short-lived`' -and $r.Code -eq 0)
+Write-TestFile (Join-Path $c2 'repo-profile.json') '{"version": 1, "branch_mode": "integration", "integration_branch": "feat/x"}'
+$r = Start-Session $clones $envOk
+Check 'clones folder: repos that differ are named in the footer' ($r.Out -match 'Mode: alpha short-lived .{1,3} beta integration')
+
 $r = Invoke-StateHook $hook $null $envOk
 Check 'empty stdin: exit 0' ($r.Code -eq 0)
 

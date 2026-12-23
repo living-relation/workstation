@@ -192,7 +192,22 @@ def session_prs(transcript: str | None) -> list[tuple[str, str, int]]:
 
 
 def branch_profile(repo_dir: Path) -> dict:
-    """The saved branch mode: {"mode", "integration_branch", "base_branch"} or {}."""
+    """The saved branch mode: {"mode", "integration_branch", "base_branch"} or {}. The live one when state_paths.py
+    loads (a mode saved on the trunk after this branch started wins, D-2026-12-22-live-branch-mode)."""
+    tools = Path(__file__).resolve().parent.parent / "scripts" / "state"
+    if (tools / "state_paths.py").is_file():
+        sys.path.insert(0, str(tools))
+        try:
+            import state_paths  # noqa: E402
+            data = state_paths.live_profile(str(repo_dir))["profile"]
+            if isinstance(data, dict) and data.get("branch_mode") in ("integration", "short-lived"):
+                return {"mode": data["branch_mode"], "integration_branch": data.get("integration_branch") or "",
+                        "base_branch": data.get("base_branch") or ""}
+            return {}
+        except Exception:  # noqa: BLE001 - fall back to the working copy
+            pass
+        finally:
+            sys.path.pop(0)
     places = [repo_dir]
     sub = os.environ.get("WORKSTATION_STATE_DIR") or git(repo_dir, "config", "--get", "workstation.stateDir")
     if sub:

@@ -406,8 +406,8 @@ automations:
     script: scripts/state/state_paths.py
     helpers: [scripts/state/README.md, scripts/state/tests/test_state_paths.py]
     trigger: manual
-    reads: [git metadata of the repo or worktree (state folder = worktree root); WORKSTATION_MEMORY_STORE, user .claude memory-link-guard.config.json and settings.json (notes store only)]
-    writes: []
+    reads: [git metadata of the repo or worktree (state folder = worktree root); repo-profile.json in the working copy and on the remote trunk refs (live branch mode, --modes also for the clones one level below a folder); WORKSTATION_MEMORY_STORE, user .claude memory-link-guard.config.json and settings.json (notes store only)]
+    writes: [with --fetch: the remote trunk refs (git fetch origin, at most every 10 minutes) and its stamp <git common dir>/workstation/mode-fetch.json]
     committed: no
     auto_commit: false
     enabled: true
@@ -513,8 +513,8 @@ automations:
     script: hooks/ask-guard.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, memory/templates/questions.md, memory/templates/question-cards.md, scripts/test_ask_guard.py]
     trigger: agent-hook:PreToolUse+Stop (Claude hooks/hooks.json via hooks/run-py.sh, PreToolUse AskUserQuestion|mcp__hearthbot__reply|post_message|this_task|request_decision and Stop; Cursor hooks/cursor-hooks.json stop); also manual (ask-guard.py lookup)
-    reads: [hook payload on stdin, the session transcript (owner messages and tool calls), AGENTS.md, DECISIONS.md, STATE.md, STATE-*.md, BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/rules, decisions/, docs/, adr/ and archives/ of the repo at the cwd and of repos the session's tool calls touched, the store notes folder for that repo (WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA Workstation workstation.json), repo-profile.json branch_mode of the repo at the cwd (Mode line check)]
-    writes: [a per-session list of hits already shown, card question IDs, card-ask and Mode-line flags in the temp folder (workstation-ask-guard/<session>.json)]
+    reads: [hook payload on stdin, the session transcript (owner messages and tool calls), AGENTS.md, DECISIONS.md, STATE.md, STATE-*.md, BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/rules, decisions/, docs/, adr/ and archives/ of the repo at the cwd and of repos the session's tool calls touched, the store notes folder for that repo (WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA Workstation workstation.json), the live branch mode of the repo at the cwd or of the clones one level below it, through scripts/state/state_paths.py (Mode line check; fetches the remote trunk at most every 10 minutes)]
+    writes: [a per-session list of hits already shown, card question IDs, card-ask, relay-hold and Mode-line flags (the last Mode line shown) in the temp folder (workstation-ask-guard/<session>.json); the trunk fetch stamp through state_paths.py]
     committed: no
     auto_commit: false
     enabled: true

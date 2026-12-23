@@ -338,7 +338,7 @@ def test_reply_with_mode_line_passes(repo, tmp_path):
     _profiled(repo)
     text = "Done: the fix is merged.\n\nMode: short-lived"
     assert run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, session="m2"), tmp_path) is None
-    assert run("pre", pre("mcp__hearthbot__reply", {"text": "Done.\n_Mode: not set_"}, repo, session="m3"),
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": "Done.\n_Mode: **short-lived**_"}, repo, session="m3"),
                tmp_path) is None
 
 
@@ -369,3 +369,141 @@ def test_stop_skips_turns_that_talked_through_hearthbot(repo, tmp_path):
 def test_mode_rule_ships_in_plain_reporting():
     text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
     assert "`Mode: <branch mode>`" in text and "exempt from the no-jargon rule" in text
+
+
+
+# ---------- live mode (D-2026-12-22-live-branch-mode) ----------
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True)
+
+
+def test_wrong_mode_value_is_held_every_time(repo, tmp_path):
+    _profiled(repo)
+    msg = pre("mcp__hearthbot__post_message", {"text": "Done.\n\nMode: not set"}, repo, session="w1")
+    for _ in range(3):
+        out = reason(run("pre", msg, tmp_path))
+        assert "`Mode: short-lived`" in out and "Work in that mode" in out
+
+
+def test_missing_line_is_held_again_after_the_mode_changes(repo, tmp_path):
+    _profiled(repo, mode=None)
+    msg = pre("mcp__hearthbot__post_message", {"text": "Done."}, repo, session="w2")
+    assert "Mode: not set" in reason(run("pre", msg, tmp_path))
+    assert run("pre", msg, tmp_path) is None
+    _profiled(repo, mode="short-lived")
+    out = reason(run("pre", msg, tmp_path))
+    assert "`Mode: short-lived`" in out and "changed since this session last showed `Mode: not set`" in out
+
+
+def test_parent_folder_of_several_clones_is_checked(tmp_path):
+    parent = tmp_path / "home"
+    for name, mode in (("hb", "short-lived"), ("ws", "short-lived")):
+        r = parent / name
+        (r / ".git").mkdir(parents=True)
+        _profiled(r, mode)
+    assert "`Mode: short-lived`" in reason(run("pre", pre("mcp__hearthbot__post_message", {"text": "Done."}, parent,
+                                                          session="w3"), tmp_path))
+    ok = pre("mcp__hearthbot__post_message", {"text": "Done.\nMode: short-lived"}, parent, session="w4")
+    assert run("pre", ok, tmp_path) is None
+    _profiled(parent / "ws", "integration")
+    both = "Done.\nMode: hb short-lived · ws integration"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": both}, parent, session="w5"), tmp_path) is None
+    swapped = "Done.\nMode: hb integration · ws short-lived"
+    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": swapped}, parent, session="w6"), tmp_path))
+    assert "`Mode: hb short-lived · ws integration`" in out
+    one = "Done.\nMode: short-lived"
+    assert reason(run("pre", pre("mcp__hearthbot__post_message", {"text": one}, parent, session="w7"), tmp_path))
+
+
+def test_one_repo_accepts_a_line_naming_several(tmp_path):
+    r = tmp_path / "hb"
+    (r / ".git").mkdir(parents=True)
+    _profiled(r, "short-lived")
+    text = "Done.\nMode: ws integration · hb short-lived"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, r, session="w8"), tmp_path) is None
+
+
+def test_stale_branch_is_held_to_the_trunks_mode(tmp_path):
+    """The case behind this rule: a thread's branch started before the owner saved the mode on main."""
+    origin, up, work = tmp_path / "origin.git", tmp_path / "up", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(up)], check=True, capture_output=True)
+    for args in (("config", "user.name", "T"), ("config", "user.email", "t@example.invalid"),
+                 ("config", "core.hooksPath", str(tmp_path / "no-hooks")), ("remote", "add", "origin", str(origin))):
+        _git(up, *args)
+    (up / "repo-profile.json").write_text(json.dumps({"version": 1}), encoding="utf-8")
+    _git(up, "add", ".")
+    _git(up, "commit", "-qm", "profile")
+    _git(up, "push", "-q", "origin", "main")
+    _git(tmp_path, "clone", "-q", str(origin), str(work))
+    _git(work, "config", "core.hooksPath", str(tmp_path / "no-hooks"))
+    _git(work, "checkout", "-q", "-b", "feat/old")
+    _profiled(up, "short-lived")
+    _git(up, "commit", "-qam", "owner sets the mode")
+    _git(up, "push", "-q", "origin", "main")
+    msg = pre("mcp__hearthbot__post_message", {"text": "Done.\nMode: not set"}, work, session="w9")
+    out = reason(run("pre", msg, tmp_path))
+    assert "`Mode: short-lived`" in out and "origin/main" in out and "trunk's answer wins" in out
+
+
+# ---------- copy-ready handoffs (D-2026-12-22-copy-ready-handoffs) ----------
+
+RELAY = "Fixed on my side.\n\n**Things you must do**\n1. Tell the HB drawing chat to rerun its drawing check."
+
+
+def test_relay_ask_without_a_code_block_is_held(tmp_path):
+    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": RELAY}, tmp_path, session="r1"), tmp_path))
+    assert "copy-ready handoff" in out and "Tell the HB drawing chat" in out
+
+
+def test_relay_ask_with_a_code_block_passes(tmp_path):
+    text = RELAY + "\n\n```\nFor the HB drawing chat\nCheck: ...\nRerun the drawing check.\n```"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r2"), tmp_path) is None
+
+
+@pytest.mark.parametrize("text", [
+    "**Next**\n- Tell the main chat once the PR merges",
+    "Let me know which chat you mean.",
+    "Tell me if the other thread should wait.",
+    "I told the coordinator, and it will tell every thread.",
+    "The coordinator will tell each thread the mode.",
+    "Open [Project settings](#project-settings/resources) and add the repo.",
+    "1. ✅ Done\n- x\n2. ➡️ Next\n- Post the block in the main chat\n3. ⛔ Blockers\n- none",
+    "You can ask me in this thread any time.",
+    "Let's start a new thread for that.",
+])
+def test_lines_that_are_not_relay_asks_pass(tmp_path, text):
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r3"), tmp_path) is None
+
+
+@pytest.mark.parametrize("text", [
+    "- Paste this into the HB and WS Plugins project.",
+    "You need to ask the coordinator to restart that thread.",
+    "Please let the Fix Safari thread know the API changed.",
+    "- **Plugin fix:** take this to the other project",
+    "Start a new chat and ask it to rebuild the board.",
+    "Could you ask the other chat for its PR link?",
+    "**Next**\n- Open the PR\n\nPlease tell the HB chat to rerun the check.",
+    "6. Things I must do\n1. Paste the new project instructions into Project settings.",
+])
+def test_relay_asks_are_found(tmp_path, text):
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r4"), tmp_path)
+
+
+def test_relay_hold_stops_after_two(tmp_path):
+    msg = pre("mcp__hearthbot__post_message", {"text": RELAY}, tmp_path, session="r5")
+    assert run("pre", msg, tmp_path) and run("pre", msg, tmp_path)
+    assert run("pre", msg, tmp_path) is None
+
+
+def test_stop_asks_for_the_handoff_once(tmp_path):
+    payload = {"session_id": "r6", "cwd": str(tmp_path), "last_assistant_message": RELAY}
+    out = run("stop", payload, tmp_path)
+    assert out["decision"] == "block" and "already reached the owner" in out["reason"]
+    assert run("stop", payload, tmp_path) is None
+
+
+def test_handoff_rule_ships_in_plain_reporting():
+    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    assert "D-2026-12-22-copy-ready-handoffs" in text and "code block" in text

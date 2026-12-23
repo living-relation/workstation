@@ -41,10 +41,20 @@ that asks an ID'd question with choices that never had a card is held once, with
 text again means this surface has no card tool: the guard stops asking for cards for the rest of the session.
 A question already on a card (a reminder line in the open-question list) needs no Checked: line.
 
-Mode line (D-2026-12-18-mode-footer, D-2026-12-22-mode-line-guard): in a repo set up with workstation-core (a
-repo-profile.json at its root), the last line of every reply is `Mode: <branch mode>` or `Mode: not set`. A message
-(pre: reply, post_message) or finished reply (stop) without it is held once per session, then let through. The stop
-check skips a turn that talked to the owner through hearthbot tools (its final text is not shown to the owner).
+Mode line (D-2026-12-18-mode-footer, D-2026-12-22-mode-line-guard, D-2026-12-22-live-branch-mode): in a repo set up
+with workstation-core (a repo-profile.json at its root, or on its trunk), the last line of every reply is
+`Mode: <branch mode>` or `Mode: not set`. The mode is read live before each check (scripts/state/state_paths.py: the
+trunk's saved mode wins over an older copy on this branch; the trunk is fetched at most every 10 minutes). A session in
+a folder holding several set-up clones (a project session in /home/user) is checked against each clone's mode:
+`Mode: <mode>` when they agree, else `Mode: <repo> <mode> · <repo> <mode>`. A Mode line with the wrong value is held
+every time; a missing one once per session, and once more after the live mode changes. The stop check skips a turn
+that talked to the owner through hearthbot tools (its final text is not shown to the owner).
+
+Copy-ready handoffs (D-2026-12-22-copy-ready-handoffs): a message whose lines ask the owner to tell, pass, paste or
+forward something to another chat, thread, project, agent or session, and that has no fenced code block holding the
+handoff, is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; stop: once). Lines in the agent's own
+sections (Done, Next, Found ...), lines inside code blocks and asks aimed at the owner themselves ("tell me") do not
+count. Checked in any folder, not only in a repo.
 """
 from __future__ import annotations
 
@@ -665,10 +675,37 @@ def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
 # ---------- mode line ----------
 
 MODE_LINE = re.compile(r"^[\s>*_`~-]*mode\s*[:\-]\s*\S", re.I)
+MODE_VALUE = re.compile(r"^[\s>*_`~-]*mode\s*[:\-]\s*", re.I)
+MODE_WORDS = re.compile(r"\b(integration|short[\s-]?lived|no[\s-]?git|not\s+set)\b", re.I)
+_STATE_PATHS = []
+
+
+def state_paths_module():
+    """scripts/state/state_paths.py (the live branch mode lives there), imported once; None when missing."""
+    if _STATE_PATHS:
+        return _STATE_PATHS[0]
+    module = None
+    for folder in (os.environ.get("WORKSTATION_STATE_TOOLS") or "",
+                   str(Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or "") / "scripts" / "state")
+                   if os.environ.get("CLAUDE_PLUGIN_ROOT") else "",
+                   str(Path(__file__).resolve().parent.parent / "scripts" / "state")):
+        if folder and (Path(folder) / "state_paths.py").is_file():
+            sys.path.insert(0, folder)
+            try:
+                import state_paths as module  # noqa: E402
+            except Exception:  # noqa: BLE001 - fail open
+                module = None
+            finally:
+                sys.path.pop(0)
+            if module:
+                break
+    _STATE_PATHS.append(module)
+    return module
 
 
 def repo_mode(cwd: str) -> str | None:
-    """The branch mode of the set-up repo holding cwd ('not set' when its profile has none), else None."""
+    """The branch mode of the set-up repo holding cwd ('not set' when its profile has none), else None.
+    Only the working copy's file: the fallback when state_paths.py cannot be loaded."""
     try:
         p = Path(cwd)
         p = p if p.is_dir() else p.parent
@@ -691,26 +728,177 @@ def repo_mode(cwd: str) -> str | None:
     return None
 
 
+def live_modes(cwd: str) -> list:
+    """[(repo name, {"mode", "source", "note"})] for the session's folder, read live (D-2026-12-22-live-branch-mode):
+    the repo holding cwd, or the set-up clones one level below it (a project session that starts in /home/user).
+    The trunk is fetched at most every 10 minutes, so a mode the owner saved after the session started is seen."""
+    sp = state_paths_module()
+    if sp is not None:
+        try:
+            return sp.folder_modes(cwd, fetch=True)
+        except Exception:  # noqa: BLE001 - fall back to the working copy
+            pass
+    mode = repo_mode(cwd)
+    if mode is None:
+        return []
+    return [(Path(cwd).name, {"mode": None if mode == "not set" else mode, "source": "this checkout", "note": ""})]
+
+
+def expected_footer(entries: list) -> str:
+    pairs = [(name, info.get("mode") or "not set") for name, info in entries]
+    if len({mode for _, mode in pairs}) == 1:
+        return "Mode: " + pairs[0][1]
+    return "Mode: " + " · ".join("%s %s" % pair for pair in pairs)
+
+
 def has_mode_line(text: str) -> bool:
+    return mode_line_value(text) is not None
+
+
+def mode_line_value(text: str) -> str | None:
+    """What the reply's Mode line says (one of its last 3 non-empty lines), or None when it has none."""
     tail = [line for line in (text or "").splitlines() if line.strip()][-3:]
-    return any(MODE_LINE.match(line) for line in tail)
+    for line in reversed(tail):
+        if MODE_LINE.match(line):
+            return MODE_VALUE.sub("", line).strip()
+    return None
+
+
+def _mode_word(word: str) -> str:
+    word = re.sub(r"[\s-]+", "-", word.lower())
+    return {"shortlived": "short-lived", "nogit": "no-git", "not-set": "not set"}.get(word, word)
+
+
+def mode_value_ok(value: str, entries: list) -> bool:
+    """True when the Mode line names the live mode: the one mode when the repos agree, or each repo's own."""
+    expected = {name.lower(): (info.get("mode") or "not set") for name, info in entries}
+    found = {_mode_word(w) for w in MODE_WORDS.findall(value or "")}
+    if not found:
+        return False
+    if len(set(expected.values())) == 1 and found == set(expected.values()):
+        return True
+    segments = re.split(r"[·|;,]", value.lower())
+    for name, mode in expected.items():
+        segment = next((seg for seg in segments if name in seg), None)
+        if segment is None or {_mode_word(w) for w in MODE_WORDS.findall(segment)} != {mode}:
+            return False
+    return True
 
 
 def mode_check(text: str, payload: dict, session: str) -> str | None:
-    """The hold reason when a reply in a set-up repo lacks its Mode line (once per session), else None."""
+    """The hold reason when a reply in a set-up repo has no Mode line, or one that is not the live mode, else None.
+
+    A wrong mode is held every time; a missing line once per session, and once more after the live mode changes.
+    The mode is read live before each reply (D-2026-12-22-live-branch-mode)."""
     if not (text or "").strip():
         return None
-    mode = repo_mode(str(payload.get("cwd") or os.getcwd()))
-    if mode is None or has_mode_line(text):
+    entries = live_modes(str(payload.get("cwd") or os.getcwd()))
+    if not entries:
         return None
+    footer = expected_footer(entries)
+    value = mode_line_value(text)
     state = load_state(session)
-    if state.get("mode_held"):
+    told = state.get("mode_footer")
+    if value is not None and mode_value_ok(value, entries):
+        if told != footer:
+            state["mode_footer"] = footer
+            save_state(session, state)
         return None
-    state["mode_held"] = True
+    detail = "; ".join("%s: %s (read from %s)%s" % (name, info.get("mode") or "not set", info.get("source") or "?",
+                                                     (" - " + info["note"]) if info.get("note") else "")
+                       for name, info in entries)
+    changed = (" The branch mode changed since this session last showed `%s`." % told) if told and told != footer else ""
+    state["mode_footer"] = footer
+    if value is not None:
+        save_state(session, state)
+        return ("ask-guard (Mode line, D-2026-12-22-live-branch-mode): message held (not sent). It ends with "
+                f"`Mode: {value}`, but the live branch mode is: {detail}.{changed} Work in that mode from now on "
+                f"(only the owner changes it), make the last line `{footer}`, and send again.")
+    if state.get("mode_held") == footer:
+        save_state(session, state)
+        return None
+    state["mode_held"] = footer
     save_state(session, state)
     return ("ask-guard (Mode line, D-2026-12-18-mode-footer): this repo is set up with workstation-core, so the last "
-            f"line of every reply to the owner is `Mode: {mode}`. Add it as the last line and send again. The guard "
-            "holds a reply for this only once per session.")
+            f"line of every reply to the owner is `{footer}` (live mode: {detail}).{changed} Add it as the last line "
+            "and send again. A missing line is held once per session (and once more after the mode changes); a "
+            "wrong one every time.")
+
+
+# ---------- copy-ready handoffs ----------
+
+RELAY_VERB = r"(?:tell|ask|remind|let|pass|forward|send|paste|copy|give|relay|hand|bring|take|post|start)"
+RELAY_TARGET = r"(?:chat|thread|project|agent|session|claude\s+code|cursor|coordinator|window)s?"
+RELAY_ASK = re.compile(
+    r"(?:^\s*(?:[-*•]|\d+[.)])?\s*(?:\*\*[^*\n]{0,60}\*\*\s*:?\s*)?(?:[^\w\s*`]{1,3}\s*)?"
+    r"(?:please\s+|then\s+|now\s+|also\s+|and\s+)?"
+    r"|\byou(?:'ll|\s+will)?\s+(?:can\s+|could\s+|should\s+|must\s+|may\s+|need\s+to\s+|have\s+to\s+|want\s+to\s+)"
+    r"|\b(?:can|could|would|will)\s+you\s+(?:please\s+)?"
+    r"|\bplease\s+)"
+    + RELAY_VERB + r"\b(?!\s+(?:me|us)\b)(?!'s)[^.!?\n]{0,120}?\b" + RELAY_TARGET + r"\b",
+    re.I | re.M)
+SELF_SECTION = re.compile(r"\b(next|done|found|doing|did|progress|status|plan|working\s+on|i'?ll|i\s+will)\b", re.I)
+OWNER_WORDS = re.compile(r"\b(you|your|owner)\b", re.I)
+SECTION_LINE = re.compile(r"^\s*(?:#{1,6}\s+.+|(?:\d+[.)]\s*)?\*\*[^*\n]+\*\*\s*:?|[^\s\-*•].{0,50}:"
+                          r"|(?:\d+[.)]\s*)?[^\w\s]{0,4}\s*[A-Z][\w' ]{0,38})\s*$")
+LIST_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s")
+
+
+def relay_lines(text: str) -> list[str]:
+    """Lines that ask the owner to tell, pass or paste something to another chat, thread, project or agent.
+    Lines in the agent's own sections (Done, Next, Found ...) and inside code blocks do not count."""
+    out, section, in_code, blank = [], "", False, False
+    for line in (text or "").splitlines():
+        if FENCE.match(line):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        if not line.strip():
+            blank = True
+            continue
+        after_blank, blank = blank, False
+        if SECTION_LINE.match(line) and not RELAY_ASK.search(line):
+            section = line
+            continue
+        if after_blank and not LIST_ITEM.match(line):
+            section = ""  # a new paragraph after a list is no longer part of that section
+        if SELF_SECTION.search(section) and not OWNER_WORDS.search(section):
+            continue
+        if RELAY_ASK.search(line):
+            out.append(line.strip())
+    return out
+
+
+def has_code_block(text: str) -> bool:
+    return sum(1 for line in (text or "").splitlines() if FENCE.match(line)) >= 2
+
+
+def relay_check(text: str, session: str, limit: int | None = None) -> str | None:
+    """The hold reason when a message asks the owner to pass something to another chat but carries no copy-ready
+    handoff in a code block (D-2026-12-22-copy-ready-handoffs), else None. Held at most `limit` times in a row."""
+    lines = relay_lines(text)
+    state = load_state(session)
+    if not lines or has_code_block(text):
+        if state.get("relay_held"):
+            state["relay_held"] = 0
+            save_state(session, state)
+        return None
+    limit = max_blocks() if limit is None else limit
+    if int(state.get("relay_held") or 0) >= limit:
+        state["relay_held"] = 0
+        save_state(session, state)
+        return None
+    state["relay_held"] = int(state.get("relay_held") or 0) + 1
+    save_state(session, state)
+    shown = "; ".join('"%s"' % (ln if len(ln) <= 160 else ln[:157] + "...") for ln in lines[:2])
+    return ("ask-guard (copy-ready handoff, D-2026-12-22-copy-ready-handoffs): message held (not sent). It asks the "
+            f"owner to pass something to another chat, thread, project or agent ({shown}) but has no handoff they "
+            "can copy. Put the whole handoff in the same message, in one fenced code block the owner pastes as is: "
+            "who it is for, why, the full end state, and the exact steps or text, each part starting with a Check "
+            "(a file, string or PR that shows it is already done), the same self-contained shape as a plugin-problem "
+            "block. If you can reach that chat yourself (message_coordinator, message_thread, send_message), do it "
+            "instead and say so. Then send again.")
 
 
 # ---------- modes ----------
@@ -869,6 +1057,8 @@ def run_pre(payload: dict) -> int:
         units, has_id = drop_carded(units, has_id, carded)
         between = cards_between(text, payload, session)
     reason = decide(units, has_id, is_text, text, payload, "pre", between)
+    if not reason and is_text:
+        reason = relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
         reason = mode_check(text, payload, session)
     if reason:
@@ -890,7 +1080,12 @@ def run_stop(payload: dict) -> int:
     if not held:
         _, uses = split_turn(iter_entries(str(payload.get("transcript_path") or "")))
         if not any(str(u.get("name") or "").startswith("mcp__hearthbot__") for u in uses):
-            held = mode_check(text, payload, session)
+            held = relay_check(text, session, limit=1)
+            if held:
+                held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
+                    "Then send again.", "Send the handoff now in one short follow-up reply.")
+            if not held:
+                held = mode_check(text, payload, session)
     if held:
         print(json.dumps({"followup_message": held} if is_cursor(payload) else {"decision": "block", "reason": held}))
     return 0
