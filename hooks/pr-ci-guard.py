@@ -24,6 +24,11 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
     A draft, the shared integration PR and a repo with no clone under the session's cwd never count.
   - the PR is open and the session's transcript shows no call that watches it (subscribe_pr_activity or a
     scheduled check-in that names the PR, or set_monitor): start watching it (D-2026-12-16-pr-watch).
+  A claude.ai project session (CLAUDE_CODE_PROJECTS_SESSION=1) keeps no transcript on disk, so there the guard
+  cannot read which PRs the session opened. Its clones under the cwd are its own, so the PR of each checked-out
+  branch counts as the session's own for these two holds and for the merged-branch hold, and watch calls are
+  noted as they are made (the merge hook also runs on them) in the guard's own per-session record
+  (D-2026-12-22-guard-own-record).
   Loop limit: each problem (repo, PR, head sha, problem, behind count) blocks at most
   WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
   with one systemMessage, so a problem the agent cannot fix (needs the owner) never loops the session.
@@ -36,6 +41,9 @@ merge: blocks (exit 2) a PR merge call while that PR has failing or pending chec
   turning on auto-merge (`gh api -X PUT .../pulls/<n>/ccr/auto_merge`, which merges the moment GitHub's required checks
   pass, and a repo can require none), `gh pr merge`, and the
   GitHub MCP merge_pull_request tool.
+  The same hook also runs before a watch call (subscribe_pr_activity, set_monitor, send_later, create_trigger,
+  ScheduleWakeup, CronCreate). It never blocks one: it only notes the call in the session's record, so the
+  stop scan can tell a watched PR from an unwatched one where there is no transcript (D-2026-12-22-guard-own-record).
 
 Branch mode (repo-profile.json at the repo root, or in the state folder named by git config workstation.stateDir /
 env WORKSTATION_STATE_DIR; D-2026-12-08-branch-modes): in integration mode every session in that repo shares the
@@ -209,9 +217,10 @@ WATCH_TOOL = re.compile(r"(?:subscribe_pr_activity|set_monitor|send_later|create
 def session_watches(transcript: str | None, owner: str, repo: str, number: int) -> bool:
     """True when this session's transcript holds a call that watches the PR: set_monitor (the desktop app binds
     the PR first, so its input need not name it), or a subscription or scheduled check-in whose input names the
-    PR's number. No transcript, or one that cannot be read: True, so the guard never asks on a guess."""
+    PR's number. No transcript, or one that cannot be read: True, so the guard never asks on a guess. In a
+    claude.ai project session the transcript holds no tool calls, so the guard's own record decides."""
     if not transcript:
-        return True
+        return not project_session()
     names = re.compile(rf"(?<![\w.]){number}(?![\w.])")
     main_file = Path(transcript)
     for path in [main_file, *sorted(main_file.with_suffix("").glob("subagents/**/*.jsonl"))]:
@@ -234,8 +243,58 @@ def session_watches(transcript: str | None, owner: str, repo: str, number: int) 
                             return True
         except OSError:
             if path == main_file:
-                return True
+                return not project_session()
     return False
+
+
+def project_session() -> bool:
+    """A claude.ai project session (main chat or thread): a cloud container that keeps no transcript on disk."""
+    return os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1"
+
+
+def note_watch(payload: dict) -> bool:
+    """PreToolUse on a watch tool: note it in the session's record (set_monitor as '*', else the numbers its input
+    names), so a session with no transcript can still show that it watches its PR. True when the call was one."""
+    name = str(payload.get("tool_name") or "")
+    if not WATCH_TOOL.search(name):
+        return False
+    path = counts_path(str(payload.get("session_id") or payload.get("conversation_id") or ""))
+    data = load_counts(path)
+    marks = set(data.get("watched") or [])
+    if name.endswith("set_monitor"):
+        marks.add("*")
+    else:
+        marks.update(re.findall(r"(?<![\w.])\d{1,7}(?![\w.])", json.dumps(payload.get("tool_input")))[:40])
+    data["watched"] = sorted(marks)
+    save_counts(path, data)
+    return True
+
+
+def noted_watch(session: str, number: int) -> bool:
+    marks = load_counts(counts_path(session)).get("watched") or []
+    return "*" in marks or str(number) in marks
+
+
+def latest_merged_pr(owner: str, repo: str, branch: str) -> int | None:
+    """The newest closed PR from this branch, when it merged."""
+    prs = gh_api(f"repos/{owner}/{repo}/pulls?state=closed&head={owner}:{quote(branch, safe='')}"
+                 "&sort=updated&direction=desc&per_page=1")
+    if isinstance(prs, list) and prs and prs[0].get("merged_at"):
+        return int(prs[0].get("number"))
+    return None
+
+
+def soft_holds(info: dict, home: Path | None, payload: dict) -> None:
+    """Marks an open PR with nothing wrong as ready (green, clean, the repo lets the agent merge) or unwatched."""
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    owner, repo, number = info["owner"], info["repo"], info["number"]
+    if home is not None and ready_to_merge(info):
+        home_prof = branch_profile(home)
+        shared = home_prof.get("mode") == "integration" and home_prof.get("integration_branch") == info["head_ref"]
+        info["ready"] = not shared and trust_rung(home) >= 3
+    if not info.get("ready") and not noted_watch(session, number) \
+            and not session_watches(payload.get("transcript_path"), owner, repo, number):
+        info["unwatched"] = True
 
 
 def repo_dir_for(cwd: Path, owner: str, repo: str) -> Path | None:
@@ -572,13 +631,7 @@ def run_stop(payload: dict) -> int:
             info["integration"] = prof.get("mode") == "integration" and prof.get("integration_branch") == info["head_ref"]
             found.append(info)
         elif info and not info.get("leftover"):  # open and nothing wrong: is it done, and is anyone watching?
-            home = repo_dir_for(cwd, owner, repo)
-            if home is not None and ready_to_merge(info):
-                home_prof = branch_profile(home)
-                shared = home_prof.get("mode") == "integration" and home_prof.get("integration_branch") == info["head_ref"]
-                info["ready"] = not shared and trust_rung(home) >= 3
-            if not info.get("ready") and not session_watches(payload.get("transcript_path"), owner, repo, number):
-                info["unwatched"] = True
+            soft_holds(info, repo_dir_for(cwd, owner, repo), payload)
             if soft(info):
                 found.append(info)
     for repo_dir in find_repos(cwd):
@@ -598,6 +651,15 @@ def run_stop(payload: dict) -> int:
             if time.monotonic() > deadline:
                 break
             number = open_pr_for_branch(slug[0], slug[1], head)
+            own = project_session() and head != prof.get("integration_branch")
+            if number is None and own and time.monotonic() <= deadline:  # merged, branch left behind?
+                merged = latest_merged_pr(slug[0], slug[1], head)
+                if merged is not None and (slug[0].lower(), slug[1].lower(), merged) not in seen:
+                    seen.add((slug[0].lower(), slug[1].lower(), merged))
+                    info = merged_leftover(slug[0], slug[1], merged,
+                                           {prof.get("integration_branch") or ""} | keep_branches(repo_dir))
+                    if info:
+                        found.append(info)
             if number is None or (slug[0].lower(), slug[1].lower(), number) in seen:
                 continue
             seen.add((slug[0].lower(), slug[1].lower(), number))
@@ -605,6 +667,10 @@ def run_stop(payload: dict) -> int:
             if info and blocking(info):
                 info["integration"] = head == prof.get("integration_branch")
                 found.append(info)
+            elif info and own:
+                soft_holds(info, repo_dir, payload)
+                if soft(info):
+                    found.append(info)
     if not found:
         return 0
     max_blocks = int(os.environ.get("WORKSTATION_PR_GUARD_MAX_BLOCKS", "3") or 3)
@@ -777,6 +843,8 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         if mode == "merge":
+            if note_watch(payload):
+                return 0
             return run_merge(payload)
         return run_stop(payload)
     except Exception:  # fail open: a guard bug must never trap a session

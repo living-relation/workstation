@@ -35,7 +35,7 @@
         ]
       },
       {
-        "matcher": "^(Bash|PowerShell)$|^mcp__.*__merge_pull_request$",
+        "matcher": "^(Bash|PowerShell|ScheduleWakeup|CronCreate)$|^mcp__.*__(merge_pull_request|subscribe_pr_activity|set_monitor|send_later|create_trigger)$",
         "hooks": [
           {
             "type": "command",
