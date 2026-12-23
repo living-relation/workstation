@@ -183,12 +183,20 @@ works. GitHub is read with `gh api` (REST only; GraphQL is blocked in cloud sess
   `set_monitor`). Either one lets the agent say why instead, and is not asked again.
   A workflow run on the PR head that has not finished counts as a pending check in both modes, even before its jobs
   appear as checks (a queued workflow shows none, so the PR can read as all green while its tests have not started).
+  A claude.ai project session (`CLAUDE_CODE_PROJECTS_SESSION=1`) keeps no transcript on disk, so there the guard
+  cannot read which PRs the session opened. Its clones are its own, so the PR of each checked-out branch counts as
+  the session's own: the two softer holds apply to it, and a merged PR of that branch whose branch is still on
+  GitHub blocks like a leftover. Watch calls are read from the guard's own per-session record, which the merge
+  hook fills as each call is made (D-2026-12-22-guard-own-record).
 - **Merge** (Claude `PreToolUse` on `Bash`, `PowerShell` and any server's `merge_pull_request` tool): exit 2 blocks
   `gh api -X PUT .../pulls/<n>/merge`, `gh pr merge` and the MCP merge tool while that PR has failing or pending
   checks, a conflict, or a moved base. The message names the fix (`pulls/<n>/update-branch`, then let CI re-run).
   It also blocks when no check has started on the PR head while the base's newest commit has checks (CI never ran),
   and names checks unfinished after `WORKSTATION_PR_GUARD_STUCK_MINUTES` (default 60) as stuck: a check that never
   runs or finishes is a problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks).
+  The same hook also runs before a watch call (`subscribe_pr_activity`, `set_monitor`, `send_later`,
+  `create_trigger`, `ScheduleWakeup`, `CronCreate`). It never blocks one; it notes the call (the PR numbers its
+  input names, or `*` for `set_monitor`) in the session's record for the stop scan.
 - Fails open: no gh, no network, a repo the token cannot see, or any error is exit 0 with no output. A repo the session
   cannot reach (for example a company repo worked through another PC) is not guarded by the hook there; see the
   check-in rule in `instructions/projects-AGENTS.md` section 2.
