@@ -7,7 +7,8 @@ and only on SessionStart or SubagentStart:
 
 It prints the same text as the PowerShell hook of that name, built from the same sources:
 - rules-inject: the marked blocks in memory/templates (claude-global-memory-section.md,
-  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md, question-cards.md); with
+  questions.md, plugin-problems.md, pr-watch.md, plain-reporting.md, pr-merges.md, question-cards.md,
+  coordinator.md); with
   `-Part 1`, `-Part 2` or `-Part 3` (passed on by run-ps.sh) only that third, as rules-inject.ps1 -Part does.
   A block is skipped when ~/.claude/CLAUDE.md already has it. Placeholders come from
   WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA/Workstation/workstation.json; with neither (a cloud
@@ -91,14 +92,16 @@ def _file_has_marker(path, name):
 PART1 = (("claude-global-memory-section.md", "shared-memory"), ("questions.md", "questions"))
 PART2 = (("plugin-problems.md", "plugin-problems"), ("pr-watch.md", "pr-watch"),
          ("plain-reporting.md", "plain-reporting"))
-PART3 = (("pr-merges.md", "pr-merges"), ("question-cards.md", "question-cards"))
+PART3 = (("pr-merges.md", "pr-merges"), ("question-cards.md", "question-cards"), ("coordinator.md", "coordinator"))
 HEADS = {
     0: "rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, "
-       "plain reporting, PRs waiting for the owner's merge, question cards). They apply to this session.",
+       "plain reporting, PRs waiting for the owner's merge, question cards, coordinator duties). "
+       "They apply to this session.",
     1: "rules-inject: workstation-core rules, part 1 of 3 (memory store, question format). They apply to this session.",
     2: "rules-inject: workstation-core rules, part 2 of 3 (plugin problems, PR watching, plain reporting). "
        "They apply to this session.",
-    3: "rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner's merge, question cards). "
+    3: "rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner's merge, question cards, "
+       "coordinator duties). "
        "They apply to this session.",
 }
 
