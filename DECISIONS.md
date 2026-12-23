@@ -938,7 +938,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** auto mode starts reading rules from repos, or cloud environments gain a place for user auto mode rules.
 
 ## D-2026-12-19-announce-plugin-updates: every plugin update is announced in the chat
-- **Status:** accepted, 2026-12-19 (the owner)
+- **Status:** accepted, 2026-12-19 (the owner); line wording superseded by D-2026-12-23-short-update-line (no version or ID in the line)
 - **Source:** the owner's plugin handoff of 2026-12-19, part 5: plugins update mid-chat with no notice (the synced folder changed from `workstation-core` to `workstation-core~g2` and a new skill appeared); every update must be announced.
 - **Decision:** `hooks/plugin-update-announce.py` runs on SessionStart (startup, resume) and UserPromptSubmit (Claude Code) and on Cursor's sessionStart. It reads the running copy's version (claude.ai synced counter, Cursor `.source-commit`, command-line install commit or git HEAD, else TEMPLATE-ID) plus a fingerprint of plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md and CHANGELOG.md, and compares it with the last one this session saw (`<Claude config>/plugin-update-seen/<session id>.workstation-core.json`, never in a repo; own files older than 14 days removed). First run only records; an unchanged version says nothing; a change tells the agent to end its next reply with one plain line, once: `WS updated from <old> to <new>: <one-line summary>`, the summary taken from the decision entries new since the old version. The line format is in the injected plain-reporting rule.
 - **Not covered:** Cursor's prompt hook cannot add context, so Cursor announces at the next chat start (compared with the last Cursor chat on that PC). If an update deletes the old folder before Claude Code reloads its hooks, that prompt's check cannot run; the next prompt or resume catches it.
@@ -1623,3 +1623,15 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - A session with no record of its own that finds a copy treats the board as in place: it never asks to make or remake it. Only a session that can read the real record decides whether the board is behind.
   - The copy is a copy. The record in the shared files stays the one that counts.
 - **Consequences:** The first session of each project after this update leaves a one-line change in each repo's profile to commit. Until that is merged, a PC session in that repo can still be asked once. Tests: `scripts/test_status_board.py`.
+
+## D-2026-12-23-short-update-line: the plugin update line is short, with no version or ID, and a new session gets none
+- **Status:** accepted, 2026-12-23 (the owner's report; the wording is the agent's pick)
+- **Source:** the owner, 2026-12-23, with a screenshot: "New sessions have too long of a trailer". The line read "WS updated from TEMPLATE-ID 1dc4dd28c050 (9e33d57) to TEMPLATE-ID 1dc4dd28c050 (78ee50a): sessions in this repo start from a short decision list and open the full entry when the... (+2 more)".
+- **Cause:** the Claude desktop app keeps its own plugin copy in a folder named by the plugin's id, not its name. The announcer looks its version counter up by folder name, found none, and fell back to the TEMPLATE-ID plus a fingerprint. Copies synced from claude.ai showed "from 0160 to 0161". Read on the owner's PC from the session records of 2026-12-22 and 2026-12-23.
+- **Decision:**
+  - The line is `WS updated: <what changed>`, plus "(+N more)". It carries no version, ID or commit on any kind of install; the version label stays in the record only, to notice a change.
+  - The title is cut to 70 characters, at a comma, colon or bracket where one fits, else at a word. No new entry reads "small fixes".
+  - A session whose copy changes between its start and its first prompt gets no line: it is new, so nothing changed under it. A session already in use still gets one line per change. Cursor still tells it at the next chat start, because its prompt hook cannot add context.
+- **Rejected:** only fixing the counter lookup (the numbers mean nothing to the owner); dropping the line (the owner asked for every update to be announced).
+- **Supersedes:** the line wording in D-2026-12-19-announce-plugin-updates.
+- **Reopen if:** the owner needs the version number in the chat, or the line is still too long.
