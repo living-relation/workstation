@@ -97,7 +97,8 @@ class GuardBase(unittest.TestCase):
         self._git("commit", "-q", "--allow-empty", "-m", "init")
         self._git("remote", "add", "origin", f"https://github.com/{O}/{R}.git")
         self._git("checkout", "-q", "-b", BR)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("WORKSTATION_PR_GUARD", "CURSOR_"))}
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("WORKSTATION_PR_GUARD", "CURSOR_", "CLAUDE_CODE_PROJECTS_SESSION"))}
         self.env.update({
             "WORKSTATION_PR_GUARD_GH": str(self.fake), "FAKE_GH_LOG": str(self.log),
             "FAKE_GH_FIXTURE": str(self.fixture), "WORKSTATION_PR_GUARD_STATE_DIR": str(self.tmp / "state"),
@@ -387,6 +388,11 @@ class Wiring(unittest.TestCase):
         self.assertEqual(len(pre), 1)
         self.assertIn("Bash", pre[0][0])
         self.assertTrue(pre[0][1].endswith(" merge"))
+        import re as _re  # the same hook notes watch calls, so a session with no transcript can show them
+        for tool in ("mcp__claude-code-remote__subscribe_pr_activity", "mcp__ccd_pr__set_monitor",
+                     "mcp__claude-code-remote__send_later", "mcp__github__merge_pull_request", "Bash"):
+            self.assertTrue(_re.search(pre[0][0], tool), tool)
+        self.assertFalse(_re.search(pre[0][0], "Read"))
         cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
         cstop = [h for h in cursor["stop"] if "pr-ci-guard.py" in h["command"]]
         self.assertEqual(len(cstop), 1)
@@ -637,6 +643,71 @@ class MergeWhenGreen(GuardBase):
         self.profile()
         self.set_fixture(pr_fixture())
         self.assertEqual(self.stop(transcript_path=str(self.tmp / "gone.jsonl")), (0, "", ""))
+
+
+class ProjectSession(GuardBase):
+    """A claude.ai project session keeps no transcript: the checked-out branch's PR is its own, and watch calls are
+    noted by the merge hook (D-2026-12-22-guard-own-record)."""
+
+    PROJECT = {"CLAUDE_CODE_PROJECTS_SESSION": "1"}
+    SUBSCRIBE = "mcp__claude-code-remote__subscribe_pr_activity"
+
+    def profile(self, rung=3):
+        (self.repo / "repo-profile.json").write_text(json.dumps(
+            {"branch_mode": "short-lived", "autopilot": {"trust_rung": rung}}), encoding="utf-8")
+
+    def stop_reason(self, session="p1", env=None):
+        payload = {"session_id": session, "cwd": str(self.repo), "hook_event_name": "Stop"}
+        code, out, _ = self.run_hook("stop", payload, env=self.PROJECT if env is None else env)
+        self.assertEqual(code, 0)
+        return json.loads(out)["reason"] if out else ""
+
+    def note(self, tool, data, session="p1"):
+        payload = {"session_id": session, "cwd": str(self.repo), "hook_event_name": "PreToolUse",
+                   "tool_name": tool, "tool_input": data}
+        self.assertEqual(self.run_hook("merge", payload, env=self.PROJECT), (0, "", ""))
+
+    def test_green_pr_of_the_checked_out_branch_is_held_once(self):
+        self.profile()
+        self.set_fixture(pr_fixture())
+        self.assertIn("Merge it now", self.stop_reason())
+        self.assertEqual(self.stop_reason(), "")
+        self.assertEqual(self.stop_reason(session="other", env={}), "")  # not a project session: not its own PR
+
+    def test_unwatched_until_the_watch_call_is_noted(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "in_progress", None),)))
+        self.assertIn("nothing in this session watches it", self.stop_reason())
+        self.note(self.SUBSCRIBE, {"owner": O, "repo": R, "pullNumber": N}, session="p2")
+        self.assertEqual(self.stop_reason(session="p2"), "")
+        self.note("mcp__ccd_pr__set_monitor", {"auto_fix": True}, session="p3")
+        self.assertEqual(self.stop_reason(session="p3"), "")
+        self.note(self.SUBSCRIBE, {"owner": O, "repo": R, "pullNumber": N + 1}, session="p4")  # another PR
+        self.assertIn("nothing in this session watches it", self.stop_reason(session="p4"))
+
+    def test_merged_branch_left_behind_is_held(self):
+        data = pr_fixture(state="closed")
+        pr = data[f"repos/{O}/{R}/pulls/{N}"]
+        pr["merged_at"] = "2026-12-22T10:00:00Z"
+        pr["head"] = {"sha": SHA, "ref": BR, "repo": {"full_name": f"{O}/{R}"}}
+        closed = f"repos/{O}/{R}/pulls?state=closed&head={O}:feat%2Fx&sort=updated&direction=desc&per_page=1"
+        data[closed] = [{"number": N, "merged_at": "2026-12-22T10:00:00Z"}]
+        data[f"repos/{O}/{R}/git/ref/heads/{BR}"] = {"object": {"sha": SHA}}
+        self.set_fixture(data)
+        reason = self.stop_reason()
+        self.assertIn("close-out is not finished", reason)
+        self.assertIn(f"its branch {BR} is still on GitHub", reason)
+        self.assertEqual(self.stop_reason(session="other", env={}), "")  # elsewhere only the transcript's PRs count
+        del data[f"repos/{O}/{R}/git/ref/heads/{BR}"]  # branch deleted: quiet
+        self.set_fixture(data)
+        self.assertEqual(self.stop_reason(session="p5"), "")
+        data[closed] = [{"number": N, "merged_at": None}]  # closed without merging: not a leftover
+        self.set_fixture(data)
+        self.assertEqual(self.stop_reason(session="p6"), "")
+
+    def test_watch_note_never_blocks_a_call(self):
+        self.note("mcp__claude-code-remote__send_later", {"message": "check PR 7 later"})
+        state = json.loads(next((self.tmp / "state").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertIn("7", state["watched"])
 
 
 class MergedBranchLeftBehind(GuardBase):
