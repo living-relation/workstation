@@ -550,7 +550,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a product named Cowork returns.
 
 ## D-2026-12-11-cursor-commands: Cursor slash wrappers + clean local copy + User Rules prompt
-- **Status:** accepted, 2026-12-11 (Dan: Cursor gap only; Claude marketplace unchanged; squash-merge when green; smallest change)
+- **Status:** accepted, 2026-12-11 (Dan: Cursor gap only; Claude marketplace unchanged; squash-merge when green; smallest change) ; the agent-handoff-pack exception part superseded by D-2026-12-23-retire-handoff-forwarder (the skill is gone, so every skill has a wrapper)
 - **Context:** Cursor skills do not auto-become `/` menu entries. Merge-copy left renamed skill folders. Cursor User Rules are account cloud (not a disk file).
 - **Decision:**
   - Plugin-root `commands/<name>.md` thin wrappers for every skill except `agent-handoff-pack`. Default discovery; no `commands` field in `.cursor-plugin/plugin.json`. Claude `/plugin:skill` unchanged.
@@ -1259,6 +1259,19 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Tests: one per case in `scripts/test_pr_closeout_check.py` (counts on a docs-only PR; ignored with code, with the trunk state, with a branch state file; put on before the merge, after it, or with no record; an open PR).
 - **Supersedes:** the sentence "The `no-state-change` label skips the rewrite and archive marks" in D-2026-12-22-closeout-check: the label now waives the archive mark only, and only on a PR that changes no code and no state file, put on before the merge.
 - **Reopen if:** a repo needs code PRs that record nothing (then give that repo a narrower code rule in `.state-check-paths`, not the label back), or agents start labelling docs-only PRs that do carry decisions.
+
+## D-2026-12-23-retire-handoff-forwarder: the old handoff skill name is gone; state-closeout's handoff mode does that job
+- **Status:** accepted, 2026-12-23 (the owner answered R1 "yes" in the HB and WS Plugins project: retire the old handoff skill and delete the named leftovers)
+- **Source:** WS repo cleanup thread, 2026-12-23; BACKLOG line of 2026-12-20 ("Retire the `agent-handoff-pack` forwarding skill once no outside prompt calls it").
+- **Context:** `agent-handoff-pack` only forwarded to `state-closeout` handoff mode. No hook, rule, template or script in this repo called it (checked 2026-12-20 and again 2026-12-23), and no paste text or saved prompt on either PC named it (checked 2026-12-23). It still showed up in every session's skill list.
+- **Decision:**
+  - The `skills/agent-handoff-pack/` folder (forwarding SKILL.md and its evals) is removed. A prompt that still says "agent-handoff-pack" gets `state-closeout handoff`, which the skill list already describes.
+  - `scripts/check_cursor_plugin.py` keeps its skip list, now empty, so every skill needs its Cursor command wrapper.
+  - `CONTRIBUTING.md` and `docs/index.html` no longer list it; the web page's row now names `state-closeout handoff`.
+  - `install.ps1` and `preflight.ps1` still name it in two comments and one report text. They are part of the setup fingerprint, so editing them makes every PC re-run setup: they change with the next real setup change (BACKLOG line).
+- **Supersedes:** D-2026-12-11-cursor-commands (only its "except agent-handoff-pack" exception).
+- **Rejected:** keeping the forwarder longer (nothing calls it, and the owner asked for leftovers to go without being asked); editing the setup files now for a comment.
+- **Reopen if:** an outside prompt turns up that still calls the old name and cannot be changed.
 
 ## D-2026-12-22-dead-pieces-out: three pieces that did nothing are taken out or quieted, and one old GitHub rule is left alone on purpose
 - **Status:** accepted, 2026-12-22 (the owner, on the rule audit's removal list: "There's no good reason to keep them, so you need to decide this kind of thing on your own ... things that hold it up and prevent efficiency or cleanliness have to be addressed")
