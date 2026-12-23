@@ -116,6 +116,9 @@ in the reply that reports its removal.
 
 ## Keep this skill learning (the owner's rule, 2026-12-22)
 
+A hook backs this up in Claude Code and claude.ai threads (keeper guard): once this skill is called it holds a
+reply that has no artifact list, once, and reminds you on every wake to log the lesson.
+
 This skill is its own template: what a run learns goes back into it.
 
 - **A lesson** is a correction or a new standing rule from the user about how artifacts are kept, or a mistake
