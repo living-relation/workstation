@@ -140,6 +140,26 @@ def test_plain_render_is_one_page_with_the_data_built_in(tmp_path):
     assert call(["render", "--project", "D", "--repos", "A", "--out", str(out), "--plain"], tmp_path).returncode == 1
 
 
+def test_live_plain_render_builds_no_data_in_and_reads_the_projects_files(tmp_path):
+    out = tmp_path / "live" / "index.html"
+    proc = call(["render", "--project", "Demo", "--repos", "AA", "--out", str(out), "--plain",
+                 "--live", "/status-board/data/"], tmp_path)
+    assert proc.returncode == 0, proc.stderr
+    page = out.read_text(encoding="utf-8")
+    assert "window.BOARD_DATA = {};" in page and 'LIVE = "status-board/data"' in page
+    assert "claude.use('files')" in page and "files capability" in proc.stdout
+    both = call(["render", "--project", "D", "--repos", "A", "--out", str(out), "--plain", "--live", "x",
+                 "--data", str(tmp_path)], tmp_path)
+    assert both.returncode == 1
+
+
+def test_the_page_shows_eastern_time_a_phone_layout_and_a_line_for_an_empty_list():
+    page = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page.html").read_text(encoding="utf-8")
+    assert "America/New_York" in page and " UTC'" not in page
+    assert "@media (max-width:700px)" in page and "data-l" in page
+    assert "Nothing needs action." in page and "(pointer: coarse)" in page
+
+
 def test_a_plain_board_is_remade_as_a_plain_page(tmp_path):
     cwd = project(tmp_path)
     assert call(["record", "--url", "https://claude.ai/artifact/p", "--plain"], tmp_path, cwd=cwd).returncode == 0

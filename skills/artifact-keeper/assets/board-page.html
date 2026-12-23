@@ -44,11 +44,24 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
 .kb ul.kb-lines{margin:4px 0 0;padding-left:1.1em}
 .kb-stamp.warn{color:var(--color-warn)}
 .kb [hidden]{display:none}
+.kb>*{min-width:0} .kb td{overflow-wrap:break-word}
+.kb-live{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:6px 0 0}
+.kb-live .old{color:var(--color-warn)}
+@media (max-width:700px){
+  .kb-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} .kb-two{grid-template-columns:minmax(0,1fr)}
+  .kb-btn{min-height:40px;padding:6px 14px} .kb thead{display:none} .kb table,.kb tbody,.kb tr,.kb td{display:block}
+  .kb tr{border-bottom:1px solid var(--color-border-line);padding:10px 0} .kb tr:last-child{border:0}
+  .kb td{border:0;padding:2px 0} .kb td:empty{display:none}
+  .kb td[data-l]{display:grid;grid-template-columns:4.75rem minmax(0,1fr);gap:8px}
+  .kb td[data-l]::before{content:attr(data-l);color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);line-height:1.75}
+  .kb td .kb-chip{justify-self:start} .kb-gauge-scale span:nth-child(3){text-align:right}
+}
 </style>
 <div class="kb {{BOARD_CLASS}}">
   <header id="top">
     <h1 class="kb-title">{{PROJECT}} status board</h1>
     <p class="kb-lede" data-read lang="en"><span data-draw="lede">—</span></p>
+    <p class="kb-live" id="live" hidden><span data-draw="asof"></span><span id="live-problem" class="old"></span><button class="kb-btn" type="button" id="live-read" hidden>Read again</button></p>
   </header>
 
   <section class="kb-tiles" id="tiles" aria-label="Counts. Each opens its section.">
@@ -135,10 +148,33 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
   </div>
 </div>
 <script>
-  function appLink(td,url){ if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; const label=(web.textContent||'Open').replace(/ ↗$/,''); web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent=label; a.title='Open in desktop app'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
+  function appLink(td,url){ if(matchMedia('(pointer: coarse)').matches) return; if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; const label=(web.textContent||'Open').replace(/ ↗$/,''); web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent=label; a.title='Open in desktop app'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
 
 (function(){
-  const fmtDay = d3.utcFormat('%Y-%m-%d');
+  // every time on the board is shown in Eastern Time
+  const ET = {timeZone: 'America/New_York'};
+  function etDay(iso){ const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-CA', ET); }
+  function etWhen(iso){ const d = new Date(iso); return isNaN(d) ? '' : etDay(iso) + ' ' + d.toLocaleTimeString('en-US', Object.assign({hour: 'numeric', minute: '2-digit'}, ET)) + ' ET'; }
+  function metaOf(name){ try { return (dash.meta && dash.meta(name)) || []; } catch (e) { return []; } }
+  dash.draw('asof', (el) => {
+    const m = metaOf('summary'); let at = '';
+    m.forEach((x) => { if (x && (x.updatedAt || x.label === 'As of')) at = x.updatedAt || x.value || at; });
+    const bar = document.getElementById('live'); const when = at ? etWhen(at) : '';
+    if (!when){ el.textContent = ''; if (bar && !bar.dataset.live) bar.hidden = true; return; }
+    const hours = (Date.now() - Date.parse(at)) / 36e5;
+    el.textContent = 'Updated ' + when + (hours > 3 ? ' · more than 3 hours ago' : ''); el.classList.toggle('old', hours > 3);
+    if (bar) bar.hidden = false;
+  });
+  // phone layout: each cell carries its column name, shown beside it when the table is stacked
+  const SKIP = ['ID', 'What', 'What is left', 'Item', 'App', 'PR', 'Title'];
+  function label(tb){
+    const t = tb.closest('table'); if (!t || !t.tHead) return;
+    const heads = Array.from(t.tHead.rows[0].cells).filter((h) => !h.hidden).map((h) => h.textContent);
+    Array.from(tb.rows).forEach((tr) => Array.from(tr.cells).forEach((td, i) => {
+      if (td.colSpan !== 1 || td.dataset.l || !td.textContent || SKIP.includes(heads[i]) || !heads[i]) return;
+      td.dataset.l = heads[i]; const box = document.createElement('div'); box.append(...td.childNodes); td.append(box); }));
+  }
+  document.querySelectorAll('.kb tbody').forEach((tb) => new MutationObserver(() => label(tb)).observe(tb, {childList: true}));
   function tile(name, field, goodZero){
     dash.draw(name, (el) => {
       const s = dash.data('summary');
@@ -200,7 +236,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     if (!at) at = rows.map((r) => r.updated_at).filter(Boolean).sort().pop();
     if (!at){ el.textContent=''; return; }
     const hours = (Date.now() - Date.parse(at)) / 36e5;
-    el.textContent = 'Updated ' + at.replace('T',' ').replace(/:\d\d(\.\d+)?Z$/,' UTC') + (hours > 3 ? ' · more than 3 hours ago' : '');
+    el.textContent = 'Updated ' + (etWhen(at) || at) + (hours > 3 ? ' · more than 3 hours ago' : '');
     el.classList.toggle('warn', hours > 3);
   });
   function failRow(tb, n, msg){ const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = n; td.className='kb-muted'; td.textContent = msg; }
@@ -297,6 +333,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
     if (d.status !== 'ok') return;
     const rows = d.data.filter((r) => filt === 'all' || r.status !== 'Current')
       .slice().sort((a,b) => String(a.made).localeCompare(String(b.made)));
+    if (!rows.length) return failRow(tb, 6, d.data.length ? 'Nothing needs action.' : 'No artifacts or files listed yet.');
     rows.forEach((r) => { const tr = tb.insertRow(); cell(tr, r.name); cell(tr, r.status, chipClass(r.status)); cell(tr, r.action);
       const td = tr.insertCell();
       if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }

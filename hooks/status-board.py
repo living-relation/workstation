@@ -10,7 +10,7 @@ Claude Code runs it through hooks/run-py.sh (hooks/hooks.json):
 The session runs the other three itself:
 
     python hooks/status-board.py render --project "<name>" --repos "<short names>" --out <folder>/index.html
-                                        [--phases top|below] [--plain --data <folder with the data files>]
+                                        [--phases top|below] [--plain --live <folder in the project's files> | --plain --data <folder>]
     python hooks/status-board.py record --url <the board's link> [--plain] [--replaced "<what it replaced>"]
     python hooks/status-board.py record --cannot "<why this session cannot publish a page>"
     python hooks/status-board.py record --hold "<why the board waits>"    (quiet for a week, then asked again)
@@ -208,7 +208,10 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
                    "what kind of page it is. A data-board page (it loads its numbers from saved data files): publish "
                    "the new board over that same link (a new version, so the old one stays in its history and can be "
                    "brought back) and tell the owner in one plain line what was replaced. A plain page: render with "
-                   "--plain --data <folder with the data files> (one self-contained page with the data built in) "
+                   "--plain --live <folder inside the project's shared files that holds the data files> (the page reads "
+                   "them each time it opens, so a refresh is only new data files and a page shared by mistake shows "
+                   "no project data; declare the files capability with this project's id on the artifact), or, where "
+                   "there are no shared project files, --plain --data <folder> (the data built into the page), "
                    "and publish that over the same link the same way; record it with --plain. A page you are not "
                    "sure is a status board: leave it exactly as it is, publish the board at a new link, and tell "
                    "the owner both links; never delete anything. No such page: publish a new one.")
@@ -216,7 +219,7 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
         head = ("STATUS BOARD BEHIND: the board page template changed since this project's board was made "
                 f"({entry.get('url')}). Remake the page from the new template in this session, without asking.")
         publish = ("3. Publish the page over the same link, as a new version. The data files stay as they are."
-                   + (" This board is a plain page: render with --plain --data <folder with the data files>."
+                   + (" This board is a plain page: render with --plain and the same --live or --data choice as before."
                       if entry.get("plain") else ""))
     where = (f"{place} (the project's shared files)" if shared
              else f"the status_board entry of {place} (commit it with your next commit)")
@@ -289,23 +292,29 @@ PLAIN_HEAD = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-:root{{--color-fg:#1f1e1d;--color-fg-muted:#6b6a66;--color-bg:#faf9f5;--color-panel:#fff;--color-border-line:#dedcd3;
---color-ok:#2e7d4f;--color-warn:#b26a00;--color-bad:#b3261e;--cds-chart-grid:#e8e6dd;--cds-gap-sm:8px;--cds-gap-md:12px;
---cds-gap-lg:20px;--cds-pad-lg:16px;--cds-radius:10px;--cds-font-size-title:1.9rem;--cds-font-size-heading:1.15rem;
---cds-font-size-body:.95rem;--cds-font-size-caption:.8rem;--cds-font-weight-medium:600;--font-anthropic-serif:Georgia,serif}}
-@media (prefers-color-scheme: dark){{:root{{--color-fg:#ecebe6;--color-fg-muted:#a3a29b;--color-bg:#1c1b19;--color-panel:#262522;
---color-border-line:#3b3a36;--color-ok:#6cc391;--color-warn:#e0a44a;--color-bad:#f08a80;--cds-chart-grid:#33322e}}}}
-body{{margin:0;padding:20px;background:var(--color-bg);color:var(--color-fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}}
-.kb{{max-width:1200px;margin:0 auto}}
+:root{{--color-fg:#0b0b0b;--color-fg-muted:#5c5c5c;--color-bg:#f9f9f9;--color-panel:#fff;--color-border-line:#e3e3e3;
+--color-ok:#1f7a2e;--color-warn:#9a5b00;--color-bad:#b42626;--cds-chart-grid:#e6e6e6;--cds-gap-sm:.75rem;--cds-gap-md:1rem;
+--cds-gap-lg:1.75rem;--cds-pad-lg:1rem;--cds-radius:.5rem;--cds-font-size-title:1.5rem;--cds-font-size-heading:.9375rem;
+--cds-font-size-body:.875rem;--cds-font-size-caption:.75rem;--cds-font-weight-medium:500;
+--font-anthropic-serif:"Anthropic Serif","Source Serif 4",ui-serif,Georgia,serif}}
+@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{color-scheme:dark;--color-fg:#efefef;--color-fg-muted:#a8a8a8;
+--color-bg:#0b0b0b;--color-panel:#1f1f1f;--color-border-line:#2e2e2e;--color-ok:#53c556;--color-warn:#f0960f;--color-bad:#f7a7a7;
+--cds-chart-grid:#383838}}}}
+:root[data-theme="dark"]{{color-scheme:dark;--color-fg:#efefef;--color-fg-muted:#a8a8a8;--color-bg:#0b0b0b;--color-panel:#1f1f1f;
+--color-border-line:#2e2e2e;--color-ok:#53c556;--color-warn:#f0960f;--color-bad:#f7a7a7;--cds-chart-grid:#383838}}
+body{{margin:0;padding:20px;background:var(--color-bg);color:var(--color-fg);font:400 .875rem/1.5 "Anthropic Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}
+.kb{{max-width:1300px;margin:0 auto}}
+@media (max-width:700px){{body{{padding:14px 12px 40px}}}}
 </style>
 <script>
 window.BOARD_DATA = {data};
 (function(){{
-  var draws = {{}}, ready = false;
+  var draws = {{}}, ready = false, loaded = false, LIVE = {live}, lastRead = 0;
   function run(name){{ var el = document.querySelector('[data-draw="' + name + '"]'); if (el && draws[name]) draws[name](el); }}
   window.dash = {{
     draw: function(name, fn){{ if (fn){{ draws[name] = fn; if (ready) run(name); }} else run(name); }},
-    data: function(name){{ var d = window.BOARD_DATA[name]; return d ? {{status: 'ok', data: d.rows || []}} : {{status: 'error', data: []}}; }},
+    data: function(name){{ var d = window.BOARD_DATA[name]; if (d) return {{status: 'ok', data: d.rows || []}};
+      return {{status: (LIVE && !loaded) ? 'loading' : 'error', data: []}}; }},
     meta: function(name){{ var d = window.BOARD_DATA[name]; return d ? (d.meta || []) : []; }},
     setLink: function(id){{ try {{ history.replaceState(null, '', '#' + id); }} catch (e) {{}} }}
   }};
@@ -313,7 +322,41 @@ window.BOARD_DATA = {data};
     utcFormat: function(){{ return function(d){{ return new Date(d).toISOString().slice(0, 10); }}; }},
     format: function(spec){{ var n = parseInt(String(spec).replace(/[^0-9]/g, ''), 10) || 0; return function(v){{ return Number(v).toFixed(n); }}; }}
   }};
-  document.addEventListener('DOMContentLoaded', function(){{ ready = true; Object.keys(draws).forEach(run); }});
+  function drawAll(){{ Object.keys(draws).forEach(run); }}
+  // live page: nothing is built in; the page reads the project's data files as the person looking at it
+  var NAMES = ['summary', 'open_items', 'finish', 'drift', 'artifacts', 'decisions', 'prs', 'phases'];
+  function problem(msg){{ var el = document.getElementById('live-problem'); if (el) el.textContent = msg || ''; }}
+  async function readOne(files, name){{
+    var last = null, paths = [LIVE + '/' + name + '.json', '/' + LIVE + '/' + name + '.json'];
+    for (var i = 0; i < paths.length; i++){{
+      try {{ return JSON.parse(new TextDecoder().decode((await files.read(paths[i])).bytes)); }}
+      catch (e) {{ last = e; if (e && e.code === 'not_granted') break; }}
+    }}
+    throw last;
+  }}
+  async function loadFiles(){{
+    var bar = document.getElementById('live'), btn = document.getElementById('live-read');
+    if (bar){{ bar.dataset.live = '1'; bar.hidden = false; }} if (btn) btn.hidden = false;
+    var files = null; try {{ files = await window.claude.use('files'); }} catch (e) {{}}
+    lastRead = Date.now();
+    if (!files){{ loaded = true; problem("Open this page on claude.ai while signed in; it reads the project's files."); return drawAll(); }}
+    var next = {{}}, fail = null;
+    for (var i = 0; i < NAMES.length; i++){{
+      try {{ next[NAMES[i]] = await readOne(files, NAMES[i]); }}
+      catch (e) {{ if (NAMES[i] !== 'phases' && !fail) fail = e; if (e && e.code === 'not_granted') break; }}
+    }}
+    window.BOARD_DATA = next; loaded = true;
+    problem(!fail ? '' : fail.code === 'not_granted' ? 'You chose not to let this page read project files.'
+      : 'The project files could not be read (' + ((fail && fail.code) || 'error') + '). Press Read again.');
+    drawAll();
+  }}
+  document.addEventListener('DOMContentLoaded', function(){{
+    ready = true; drawAll();
+    if (!LIVE) return;
+    var btn = document.getElementById('live-read'); if (btn) btn.addEventListener('click', loadFiles);
+    document.addEventListener('visibilitychange', function(){{ if (!document.hidden && Date.now() - lastRead > 15 * 60000) loadFiles(); }});
+    loadFiles();
+  }});
 }})();
 </script>
 </head><body>
@@ -332,17 +375,21 @@ def cmd_render(args) -> int:
     page = page.replace("{{BOARD_CLASS}}", "phases-top" if args.phases == "top" else "")
     stamp = STAMP.format(version=template_version())
     if args.plain:
-        if not args.data:
-            print("--plain needs --data <folder with the data files>")
+        if bool(args.data) == bool(args.live):
+            print("--plain needs one of: --data <folder with the data files> (data built into the page) or "
+                  "--live <folder inside the project's shared files> (the page reads the files when it opens)")
             return 1
-        data = json.dumps(board_data(Path(args.data)), ensure_ascii=False).replace("</", "<\\/")
-        page = PLAIN_HEAD.format(title=f"{args.project} status board", data=data) + stamp + page + PLAIN_TAIL
+        data = json.dumps(board_data(Path(args.data)) if args.data else {}, ensure_ascii=False).replace("</", "<\\/")
+        live = json.dumps(args.live.strip("/")).replace("</", "<\\/") if args.live else "null"
+        page = PLAIN_HEAD.format(title=f"{args.project} status board", data=data, live=live) + stamp + page + PLAIN_TAIL
     else:
         page = stamp + page
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page, encoding="utf-8")
-    print(f"wrote {out} from template {template_version()}" + (" (plain page, data built in)" if args.plain else ""))
+    print(f"wrote {out} from template {template_version()}" + ((" (plain page, reads the project's files when opened: declare the files capability "
+                                                               "with this project's id on the artifact)" if args.live
+                                                              else " (plain page, data built in)") if args.plain else ""))
     return 0
 
 
@@ -414,7 +461,9 @@ def main(argv: list[str]) -> int:
                         help="where the optional apps-by-phase table sits: below the count tiles, or at the very top")
     render.add_argument("--plain", action="store_true",
                         help="one self-contained page with the data built in, for a plain page's link")
-    render.add_argument("--data", help="with --plain: the folder holding the data files")
+    render.add_argument("--data", help="with --plain: the folder holding the data files, built into the page")
+    render.add_argument("--live", help="with --plain, instead of --data: the folder inside the project's shared files "
+                                       "(for example status-board/data) that the page reads each time it opens")
     record = sub.add_parser("record")
     record.add_argument("--url")
     record.add_argument("--replaced")
