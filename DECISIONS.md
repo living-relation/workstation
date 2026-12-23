@@ -1534,7 +1534,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** pages can be published without a session, or projects need to opt out.
 
 ## D-2026-12-23-board-plain-and-optional-parts: the status board template also renders as a plain page, and has optional parts
-- **Status:** accepted, 2026-12-23 (asked for by another project's main chat through the coordinator; the owner's rule that an older status page is replaced by the template stands behind it)
+- **Status:** accepted, 2026-12-23 (asked for by another project's main chat through the coordinator; the owner's rule that an older status page is replaced by the template stands behind it); part superseded by D-2026-12-23-board-live-read-et-phone (a plain page can read the project's files when it opens)
 - **Context:** D-2026-12-23-status-board-everywhere left plain pages alone, because the template needed a data board's page features. One project keeps its status page as a plain page at a link its owner uses, and needs a table of apps by phase, questions with their choices, and a finish line by phase.
 - **Decision:**
   - `status-board.py render --plain --data <folder>` writes one self-contained page with the data built in and small stand-ins for the data board's page features, from the same template file. It is published over a plain page's link as a new version and recorded with `--plain`; when the template changes, the session is told to remake it the same way. Checked in a headless browser and by publishing over a throwaway plain page.
@@ -1545,3 +1545,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** part of D-2026-12-23-status-board-everywhere (a plain page is no longer left alone; the record's file name).
 - **Reopen if:** plain pages gain a way to load saved data files.
 
+## D-2026-12-23-board-live-read-et-phone: the plain status board reads the project's files when opened, shows Eastern Time and fits a phone
+- **Status:** accepted, 2026-12-23 (from another project's review of its own board, passed on by the coordinator; Eastern Time is the owner's standing rule)
+- **Context:** The plain page had its data built in, so every refresh needed a new publish and a page shared by mistake showed project data. Times showed in UTC, tables did not fit a phone, an empty artifact list showed only its headings, and the plain page's colors were a guess that differed from a picture the owner gave that project.
+- **Decision:**
+  - `status-board.py render --plain --live <folder inside the project's shared files>` writes a page with no data built in. It reads the data files each time it opens, as the person looking at it (the artifact declares the `files` capability with the project's id), shows when the data was last updated, and has a "Read again" button. This is the way to use wherever the project has shared files; `--plain --data` stays for places without them.
+  - Every time shown on the board is Eastern Time. The data files keep UTC stamps.
+  - Under 700 px wide each table row stacks with the column name beside each value, and thread links are the normal link.
+  - An empty list says so in one line.
+  - The plain page's light and dark colors are the values that project matched to the owner's picture. A data board takes its colors from its host and is not changed here.
+- **Known limits:** the live page shows nothing to someone who cannot open the project's files, by design. Checked in a headless browser with a stand-in for the file reader, not yet on a published page.
+- **Supersedes:** part of D-2026-12-23-board-plain-and-optional-parts (its known limit that a plain page must be published again at each refresh).
+- **Reopen if:** the owner picks a different look for the plain page.
