@@ -512,10 +512,10 @@ automations:
     run_cmd: python3 -m pytest -q scripts/test_pr_ci_guard.py
   - id: ask-guard
     script: hooks/ask-guard.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, memory/templates/questions.md, memory/templates/question-cards.md, scripts/test_ask_guard.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, memory/templates/questions.md, memory/templates/question-cards.md, memory/templates/pr-merges.md, memory/templates/plain-reporting.md, scripts/test_ask_guard.py]
     trigger: agent-hook:PreToolUse+Stop (Claude hooks/hooks.json via hooks/run-py.sh, PreToolUse AskUserQuestion|mcp__hearthbot__reply|post_message|this_task|request_decision|ask_decision|close_decision and Stop; Cursor hooks/cursor-hooks.json stop); also manual (ask-guard.py lookup)
-    reads: [hook payload on stdin, the session transcript (owner messages and tool calls), AGENTS.md, DECISIONS.md, STATE.md, STATE-*.md, BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/rules, decisions/, docs/, adr/ and archives/ of the repo at the cwd and of repos the session's tool calls touched, the store notes folder for that repo (WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA Workstation workstation.json), the live branch mode of the repo at the cwd or of the clones one level below it, through scripts/state/state_paths.py (Mode line check; fetches the remote trunk at most every 10 minutes)]
-    writes: [a per-session list of hits already shown, card question IDs, the open card's IDs, a seen-hearthbot flag, card-ask, card-wait, relay-hold, merge-list, end-of-turn and Mode-line flags (the last Mode line shown) in the temp folder (workstation-ask-guard/<session>.json); the trunk fetch stamp through state_paths.py]
+    reads: [hook payload on stdin, the session transcript (owner messages and tool calls), AGENTS.md, DECISIONS.md, STATE.md, STATE-*.md, BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/rules, decisions/, docs/, adr/ and archives/ of the repo at the cwd and of repos the session's tool calls touched, the store notes folder for that repo (WORKSTATION_PROJECTS_ROOT or LOCALAPPDATA Workstation workstation.json), the live branch mode of the repo at the cwd or of the clones one level below it, through scripts/state/state_paths.py (Mode line check; fetches the remote trunk at most every 10 minutes), BACKLOG.md of the set-up repos at the cwd or one level below it (open-question record check)]
+    writes: [a per-session list of hits already shown, card question IDs, question IDs already asked in a text, the open card's IDs, a seen-hearthbot flag, card-ask, card-wait, backlog-record, relay-hold, merge-list, open-questions-in-full, waiting-section, end-of-turn and Mode-line flags (the last Mode line shown) in the temp folder (workstation-ask-guard/<session>.json); the trunk fetch stamp through state_paths.py]
     committed: no
     auto_commit: false
     enabled: true
@@ -525,7 +525,7 @@ automations:
     helpers: [hooks/run-py.sh, hooks/hooks.json, memory/templates/coordinator.md, skills/coordinator-kit/SKILL.md, scripts/test_coordinator_guard.py]
     trigger: agent-hook:PreToolUse+SessionStart+UserPromptSubmit (Claude hooks/hooks.json via hooks/run-py.sh; PreToolUse Skill and mcp__hearthbot__start_thread|ask_decision|post_message|message_thread, SessionStart compact|clear, UserPromptSubmit)
     reads: [hook payload on stdin (tool name and input, session id, prompt), whether skills/coordinator-kit/SKILL.md is in this plugin copy]
-    writes: [a per-session coordinator mark, kit-loaded flag, hold flags, recent card IDs and a count of threads still owed a mode or letter in the temp folder (workstation-coordinator/<session>.json)]
+    writes: [a per-session coordinator mark, kit-loaded flag, hold flags and a count of threads still owed a mode or letter in the temp folder (workstation-coordinator/<session>.json)]
     committed: no
     auto_commit: false
     enabled: true

@@ -1,23 +1,24 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: c673e43
+Last_Verified_SHA: 4ef8699
 Updated: 2026-12-22 -- Claude (rule audit: the merge guard's end-of-turn holds for a session's own pull request also work in project threads)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-guard-own-record, D-2026-12-23-keeper-reads-every-layout, D-2026-12-22-merge-when-green)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full, D-2026-12-23-owner-action-replies)
 
 ## Active Blocker
 - Status: NONE
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Owner: re-paste the changed paste texts (account, other projects, Code personal, Cursor; changed 2026-12-22: thread letters, one card at a time, named deletes, live branch mode, copy-ready handoffs). Done: HB and WS Plugins project, Default cloud environment. Other open items: BACKLOG.md.
+- [NEXT] Shorten the start-of-session rules to one page (owner's report part 5), losing no rule: each on the page, held by a hook, or in a skill.
+- [NEXT] Owner: re-paste the paste texts (account, project, Code personal, Cursor, cloud environment; changed again 2026-12-23: questions in full, owner-only replies, merge-now list, clean-up) once the one-page rules are in.
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-guard-own-record, D-2026-12-23-keeper-reads-every-layout, D-2026-12-22-merge-when-green
+- Latest_ADR: D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full, D-2026-12-23-owner-action-replies
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

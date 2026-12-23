@@ -50,10 +50,25 @@ a folder holding several set-up clones (a project session in /home/user) is chec
 every time; a missing one once per session, and once more after the live mode changes. The stop check skips a turn
 that talked to the owner through hearthbot tools (its final text is not shown to the owner).
 
-Reply shape (D-2026-12-22-reply-shape-checks), on a hearthbot reply or post (pre) and a finished reply (stop):
-a reply that says a pull request waits on the owner's merge but has no `Waiting for your merge` section is held (at
-most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; D-2026-12-20-merge-list); a reply of 60 words or more in a
-set-up repo with none of the end-of-turn sections (Done, Found, Next, Blockers, Open) is held once per session.
+Reply shape (D-2026-12-22-reply-shape-checks, D-2026-12-23-owner-action-replies, D-2026-12-23-merge-now-list), on a
+hearthbot reply or post (pre) and a finished reply (stop): a reply that says a pull request waits on the owner's merge
+but has no `Merge now` section (the older `Waiting for your merge` heading still counts), or whose merge section lists
+a PR it calls not ready (checks failing or running, a conflict, a draft, keep open), is held (at most
+WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row); in a set-up repo, a reply with a section about work still running or
+waiting (Next, In progress, Still working, Waiting on ...) is held once per session, and so is a reply of 60 words or
+more with no `Open questions` line.
+
+Open questions in full (D-2026-12-23-questions-in-full), on a hearthbot reply or post (pre) and a finished reply
+(stop): a listed open question (an ID'd item in an Open questions section, or one with a star pick or a card pointer)
+that points to a card, a link or an earlier message instead of being written out, has no lettered choices, or has
+fewer than 9 words of title and context before its choices is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS
+times in a row; stop: once). Questions that went out once in a text need no new Checked: line when listed again. The
+card check waits while a card is open: questions waiting for their card turn are listed in full without a hold. A
+Checked: line must name what was read (a file or doc name, code, a screen); a question on how a running app works or
+on who can see or do what needs code files and the app itself named there.
+
+Open questions live in the repo (D-2026-12-23-repo-not-artifacts): a card whose ID is in none of the BACKLOG.md files
+of the set-up repos at the session's folder (the repo holding it, or the clones one level below) is held once per ID.
 One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call with more than one question counts as
 a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
 close_decision after it in the transcript is held once per new card ID.
@@ -680,6 +695,25 @@ def note_open_cards(tool: str, data: dict, session: str) -> None:
         save_state(session, state)
 
 
+def note_asked(text: str, session: str) -> None:
+    """Record the IDs of ID'd questions with choices that went out in a text, so listing them again in later
+    replies (the open-question list, D-2026-12-23-questions-in-full) needs no new Checked: line."""
+    ids = choice_ids(text)
+    if ids:
+        state = load_state(session)
+        state["asked"] = sorted(set(state.get("asked") or []) | set(ids))
+        save_state(session, state)
+
+
+def any_open_card(payload: dict, state: dict) -> bool:
+    """True when a request_decision / ask_decision card of this chat looks still open (transcript, else the guard's
+    own record of the last card it let through)."""
+    entries = iter_entries(str(payload.get("transcript_path") or ""))
+    if entries:
+        return bool(open_card_ids(entries, []))
+    return bool(state.get("open_cards"))
+
+
 def owner_reads_tools_only(session: str, uses: list[dict]) -> bool:
     """True where plain reply text never reaches the owner: a claude.ai project session (main chat or thread), where
     only hearthbot tool calls do. Such a session has no transcript on disk, so the environment and this guard's own
@@ -746,8 +780,8 @@ def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
     carded = set(state.get("carded") or [])
     carded |= carded_from_transcript(iter_entries(str(payload.get("transcript_path") or "")))
     open_ids = [i for i in ids if i not in carded]
-    if not open_ids:
-        return None
+    if not open_ids or any_open_card(payload, state):
+        return None  # a card is open: the others wait their turn in the reply's question list
     nagged = set(state.get("card_nagged") or [])
     if any(i in nagged for i in open_ids):
         state["no_card_tool"] = True  # held once already and sent again as text: no card tool here
@@ -763,6 +797,142 @@ def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
                     "will not ask again this session."))
     return (f"ask-guard (question cards, D-2026-12-21-question-cards): message held (not sent). {joined} "
             "asks the owner to choose in plain text. " + CARD_STEPS)
+
+
+# ---------- open questions in full (D-2026-12-23-questions-in-full) ----------
+
+OPEN_HEADING = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}open\s+questions?\b", re.I)
+SECTION_HEAD = re.compile(r"^(?:#{1,6}\s|[^\w\s\-*•>]|\*\*[^*]+\*\*\s*:?\s*$|(?:mode|checked)\s*:)", re.I)
+POINTER = re.compile(r"\b(?:on|in)\s+(?:the|its|a|their|his)\s+card\b|\bsee\s+(?:the\s+)?(?:card|above|below|earlier|previous)\b"
+                     r"|\bas\s+(?:asked\s+)?(?:above|before)\b|\bsame\s+as\s+(?:above|before)\b|#cmsg_|\(card\)", re.I)
+FIRST_CHOICE = re.compile(r"(?:^|[\s(·|:])a\)\s")
+CONTEXT_MIN_WORDS = 9  # words between the ID and the first choice: a short title plus one line of context
+
+
+def question_blocks(text: str) -> list[tuple[str, str, bool]]:
+    """(ID, the item's text with its continuation lines, inside an Open questions section) for each ID'd item."""
+    blocks: list[list] = []
+    inside = False
+    for line in visible_lines(text):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        found = ID_LINE.match(stripped)
+        if not found and OPEN_HEADING.match(stripped):
+            inside = not re.search(r"open\s+questions?\W*:?\W*none\b", stripped, re.I)
+            continue
+        if found:
+            blocks.append([found.group(1), stripped, inside])
+            continue
+        if blocks and line[:1] in (" ", "\t") and not SECTION_HEAD.match(stripped):
+            blocks[-1][1] += " " + stripped  # an indented continuation of the item above
+            continue
+        if SECTION_HEAD.match(stripped) or MERGE_HEADING.match(stripped):
+            inside = False
+            if blocks:
+                blocks.append(["", "", False])  # ends the item above
+    return [(i, b, ins) for i, b, ins in blocks if i]
+
+
+def incomplete_questions(text: str) -> list[tuple[str, str]]:
+    """(ID, what is missing) for each open question the reply lists that is not written out in full."""
+    out: list[tuple[str, str]] = []
+    for qid, block, inside in question_blocks(text):
+        pointer = bool(POINTER.search(block))
+        choices = FIRST_CHOICE.search(block)
+        if not (inside or pointer or "⭐" in block):
+            continue  # a passing mention (\"U1 answered: a\"), not an open-question item
+        if pointer and not choices:
+            out.append((qid, "points to a card or an earlier message instead of writing the question out"))
+        elif not choices:
+            out.append((qid, "has no lettered choices"))
+        else:
+            before = block[: choices.start()]
+            before = re.sub(r"^[\s>*_\-•·❓]*" + re.escape(qid), "", before)
+            if len(WORD.findall(before.lower())) < CONTEXT_MIN_WORDS:
+                out.append((qid, "has no line of context (what it is and why it matters) before its choices"))
+    return out
+
+
+def full_questions_check(text: str, session: str, limit: int | None = None) -> str | None:
+    """The hold reason when a reply lists an open question without its context line and choices, or points to a
+    card or an earlier message in its place; at most `limit` times in a row, else None."""
+    missing = incomplete_questions(text)
+    state = load_state(session)
+    if not missing:
+        if state.get("full_questions_held"):
+            state["full_questions_held"] = 0
+            save_state(session, state)
+        return None
+    limit = max_blocks() if limit is None else limit
+    if int(state.get("full_questions_held") or 0) >= limit:
+        state["full_questions_held"] = 0
+        save_state(session, state)
+        return None
+    state["full_questions_held"] = int(state.get("full_questions_held") or 0) + 1
+    save_state(session, state)
+    shown = "; ".join(f"{qid} {why}" for qid, why in missing[:4])
+    return ("ask-guard (open questions in full, D-2026-12-23-questions-in-full): message held (not sent). Every "
+            "reply ends with every open question written out in full, even when it is on a card: "
+            "`- **A1 <title>:** <one line: what it is and why it matters>. a) ⭐ <pick> · b) <other>`. Never \"on the "
+            f"card\", a link or \"see above\" in its place. Not in full: {shown}. Write them out and send again.")
+
+
+# ---------- open questions recorded in the repo (D-2026-12-23-repo-not-artifacts) ----------
+
+def setup_repos(cwd: str) -> list[Path]:
+    """Set-up repos (a repo-profile.json at the root) holding cwd, or one level below it (a project session)."""
+    try:
+        here = Path(cwd)
+        here = here if here.is_dir() else here.parent
+    except OSError:
+        return []
+    for d in [here, *here.parents]:
+        try:
+            if (d / "repo-profile.json").is_file():
+                return [d]
+            if (d / ".git").exists():
+                return []
+        except OSError:
+            return []
+    out = []
+    try:
+        for child in sorted(here.iterdir()):
+            if child.is_dir() and (child / "repo-profile.json").is_file() and (child / ".git").exists():
+                out.append(child)
+    except OSError:
+        pass
+    return out
+
+
+def backlog_record_check(tool: str, data: dict, payload: dict, session: str) -> str | None:
+    """Hold a card once per ID when the session works in set-up repos and none of their BACKLOG.md files holds the
+    question yet; else None."""
+    ids = card_ids(tool, data)
+    if not ids:
+        return None
+    repos = setup_repos(str(payload.get("cwd") or os.getcwd()))
+    if not repos:
+        return None
+    state = load_state(session)
+    held = set(state.get("backlog_held") or [])
+    texts = []
+    for r in repos:
+        try:
+            texts.append((r / "BACKLOG.md").read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            pass
+    missing = [i for i in ids if i not in held and not any(re.search(r"\b%s\b" % i, t) for t in texts)]
+    if not missing:
+        return None
+    state["backlog_held"] = sorted(held | set(missing))
+    save_state(session, state)
+    names = ", ".join(r.name for r in repos)
+    return ("ask-guard (open questions live in the repo, D-2026-12-23-repo-not-artifacts): card held (not shown). "
+            f"{', '.join(missing)} is not in BACKLOG.md ({names}). Write it there in full under `## Open questions` "
+            "(ID, one line of context, every choice, the ⭐ pick, the date) and commit it with your next commit, so any "
+            "agent can repeat it; delete the entry once it is answered. Then send the card again. If it is already "
+            "recorded in another branch's BACKLOG.md, send it again as it is: the guard holds each ID only once.")
 
 
 # ---------- mode line ----------
@@ -1002,15 +1172,55 @@ MERGE_ASK = re.compile(
     r"|\byou(?:'ll)?\s+(?:can|could|should|must|need\s+to|have\s+to|will\s+need\s+to)\s+merge\b"
     r"|\bonly\s+you\s+can\s+merge\b|\bfor\s+you\s+to\s+merge\b|\bplease\s+merge\b)", re.I)
 PR_REF = re.compile(r"(?:/pull/\d+|\bPRs?\s*#?\d+|#\d+\b|\bpull\s+requests?\b|\bPRs?\b)")
-MERGE_HEADING = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:PRs?\s+)?waiting\s+for\s+"
-                           r"(?:your|my|the\s+owner'?s)\s+merge\b", re.I | re.M)
+MERGE_HEADING = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:(?:PRs?\s+)?waiting\s+for\s+"
+                           r"(?:your|my|the\s+owner'?s)\s+merge\b|(?:PRs?\s+(?:to\s+)?)?merge\s+now\b)", re.I | re.M)
+# A line in the merge section that calls its PR not ready (D-2026-12-23-merge-now-list): such a PR is never listed.
+NOT_READY = re.compile(
+    r"\b(?:checks?|ci|tests?|builds?|status|live)\b[^.\n]{0,40}?\b(?:fail(?:s|ed|ing)?|running|pending|queued"
+    r"|in\s+progress|not\s+(?:yet\s+)?(?:started|run|finished|passed)|never\s+(?:started|ran|run|finished))\b"
+    r"|\b(?:merge\s+conflicts?|has\s+(?:a\s+)?conflicts?|conflicted|not\s+(?:yet\s+)?ready|keep\s+(?:it\s+)?open"
+    r"|stays?\s+open|on\s+hold|behind\s+(?:main|the\s+base|its\s+base))\b"
+    r"|(?:\bis\s+(?:still\s+)?a\s+|\(|·\s*)draft\b", re.I)
+
+
+def merge_section_lines(text: str) -> list[str]:
+    """The item lines under the reply's merge heading (`Merge now`, or the older `Waiting for your merge`)."""
+    out, inside = [], False
+    for line in visible_lines(text):
+        stripped = line.strip()
+        if MERGE_HEADING.match(stripped):
+            inside = True
+            continue
+        if not inside or not stripped:
+            continue
+        if stripped.startswith(("-", "*", "•")) or re.match(r"^\d+[.)]\s", stripped):
+            out.append(stripped)
+        else:
+            inside = False
+    return out
 
 
 def merge_list_check(text: str, session: str, limit: int | None = None) -> str | None:
-    """The hold reason when a reply says a pull request waits on the owner's merge but has no
-    `Waiting for your merge` section (D-2026-12-20-merge-list), else None. At most `limit` times in a row."""
+    """The hold reason when a reply says a pull request waits on the owner's merge but has no `Merge now` section
+    (D-2026-12-20-merge-list), or its merge section lists a PR it calls not ready (D-2026-12-23-merge-now-list),
+    else None. At most `limit` times in a row."""
     lines = [ln.strip() for ln in visible_lines(text) if MERGE_ASK.search(ln)]
     state = load_state(session)
+    unready = [ln for ln in merge_section_lines(text) if PR_REF.search(ln) and NOT_READY.search(ln)]
+    if unready:
+        limit = max_blocks() if limit is None else limit
+        if int(state.get("merge_list_held") or 0) >= limit:
+            state["merge_list_held"] = 0
+            save_state(session, state)
+            return None
+        state["merge_list_held"] = int(state.get("merge_list_held") or 0) + 1
+        save_state(session, state)
+        shown = unready[0] if len(unready[0]) <= 160 else unready[0][:157] + "..."
+        return ("ask-guard (merge-now list, D-2026-12-23-merge-now-list): message held (not sent). The merge list "
+                f"names a PR that is not ready (\"{shown}\"). The owner clicks every PR link he sees, so the list holds "
+                "only PRs he should merge right now: every check passed on the current base, no conflict, not a "
+                "draft. Take that line out (fix your own PR instead; a PR that must stay open or that you merge "
+                "yourself is never linked). Then send again.")
     if not lines or not PR_REF.search(text or "") or MERGE_HEADING.search(text or ""):
         if state.get("merge_list_held"):
             state["merge_list_held"] = 0
@@ -1025,35 +1235,66 @@ def merge_list_check(text: str, session: str, limit: int | None = None) -> str |
     save_state(session, state)
     shown = lines[0] if len(lines[0]) <= 160 else lines[0][:157] + "..."
     return ("ask-guard (merge list, D-2026-12-20-merge-list): message held (not sent). It says a pull request waits "
-            f"on the owner's merge (\"{shown}\") but has no `🔀 Waiting for your merge` section. Add that section "
-            "right under the open questions: every PR only the owner can merge, in merge order, one line each "
-            "(`- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`), each state read "
-            "live from GitHub first. If you may merge it yourself (every check passed on the current base), do that "
-            "instead. Then send again.")
+            f"on the owner's merge (\"{shown}\") but has no `🔀 Merge now` section. Add it at the very end, just "
+            "above the Mode line: only PRs the owner should merge right now (only he can merge it, every check passed "
+            "on the current base, no conflict), a bulleted list of links in merge order, one line each "
+            "(`- [<repo> #<n>](<url>) <what it does>`), each state read live from GitHub first. If you may merge it "
+            "yourself, do that instead; a PR that is not ready is never linked. Then send again.")
 
 
 # ---------- end-of-turn sections ----------
 
-TURN_MARK = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:done|found|next|blockers?|open(?:\s+questions?)?)\b",
-                       re.I | re.M)
+# D-2026-12-23-owner-action-replies: a reply ends with its open questions (or `Open questions: none`), and holds no
+# section about work that is still running or waiting.
+TURN_MARK = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}open\s+questions?\b", re.I | re.M)
 TURN_MIN_WORDS = 60
+WAIT_SECTION = re.compile(
+    r"^(?![-*•]\s)[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}"
+    r"(next(?:\s+steps?)?|in\s+progress|still\s+(?:working|running|going|open)|running(?:\s+now)?|working\s+on"
+    r"|waiting(?!\s+(?:on|for)\s+(?:you|your|me|dan|the\s+owner))(?:\s+(?:on|for)\s+[\w\s-]{1,30})?"
+    r"|threads?(?:\s+status)?)"
+    r"\s*(?:\*\*|__)?\s*(?::.*|\*\*|__)?\s*$", re.I)
+
+
+def wait_sections(text: str) -> list[str]:
+    """Section headings in a reply about work still running or waiting (Next, In progress, Still working ...)."""
+    out = []
+    for line in visible_lines(text):
+        stripped = line.strip()
+        if stripped and not ID_LINE.match(stripped) and WAIT_SECTION.match(stripped):
+            out.append(stripped)
+    return out
 
 
 def turn_block_check(text: str, payload: dict, session: str) -> str | None:
-    """The hold reason when a longer reply in a set-up repo has none of the end-of-turn sections (Done, Found, Next,
-    Blockers, Open), once per session, else None. A short direct answer is exempt."""
-    if len(WORD.findall((text or "").lower())) < TURN_MIN_WORDS or TURN_MARK.search(text or ""):
+    """The hold reason, once per session each, when a reply to the owner in a set-up repo has a section about work
+    still running or waiting, or is 60 words or more with no `Open questions` line; else None. A short direct
+    answer needs no sections."""
+    waits = wait_sections(text)
+    long_bare = len(WORD.findall((text or "").lower())) >= TURN_MIN_WORDS and not TURN_MARK.search(text or "")
+    if not waits and not long_bare:
         return None
     state = load_state(session)
-    if state.get("turn_block_held") or not live_modes(str(payload.get("cwd") or os.getcwd())):
+    if not live_modes(str(payload.get("cwd") or os.getcwd())):
         return None
-    state["turn_block_held"] = True
-    save_state(session, state)
-    return ("ask-guard (end-of-turn sections, D-2026-12-22-reply-shape-checks): this reply to the owner has none of "
-            "the end-of-turn sections. End a reply of more than a few lines with short bulleted sections, in this "
-            "order, leaving out any with nothing in it: Done, Found, Next, Blockers, Open questions; then the PRs "
-            "waiting for the owner's merge and the Mode line. Add them and send again. A short direct answer can "
-            "skip them; the guard holds a reply for this only once per session.")
+    if waits and not state.get("wait_section_held"):
+        state["wait_section_held"] = True
+        save_state(session, state)
+        return ("ask-guard (replies carry only what the owner must act on, D-2026-12-23-owner-action-replies): "
+                f"message held (not sent). It has a section about work still running or waiting (\"{waits[0][:80]}\"). "
+                "Leave that out: lead with the result (Done), then only what the owner must answer, do, merge or "
+                "delete (Open questions in full, For you, Merge now), then the Mode line. Add them and send again; "
+                "the guard holds a reply for this only once per session.")
+    if long_bare and not state.get("turn_block_held"):
+        state["turn_block_held"] = True
+        save_state(session, state)
+        return ("ask-guard (end-of-turn sections, D-2026-12-23-owner-action-replies): this reply to the owner has no "
+                "open questions line. End a reply of more than a few lines with: Done (the result), then Open "
+                "questions (every open one in full: ID, one line of context, every choice, the ⭐ pick; or `Open "
+                "questions: none`), For you (what the owner must do), Merge now (only PRs ready for him to merge), "
+                "then the Mode line. Add them and send again. A short direct answer can skip them; the guard holds a "
+                "reply for this only once per session.")
+    return None
 
 
 # ---------- modes ----------
@@ -1121,19 +1362,51 @@ def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: di
         if held:
             return held
         state = load_state(session) | {"seen": state["seen"]}
-    if mode == "pre" and is_text and has_id and not CHECKED.search(text or ""):
+    problem = checked_problem(text, units) if (mode == "pre" and is_text and has_id) else None
+    if problem:
         if state.get("checked_blocks", 0) >= max_blocks():
             state["checked_blocks"] = 0
             save_state(session, state)
             return None
         state["checked_blocks"] = state.get("checked_blocks", 0) + 1
         save_state(session, state)
+        if problem == "app":
+            return ("ask-guard (look before asking, D-2026-12-23-questions-in-full): this question is about how a "
+                    "running app works or who can see or do what. Look in its code and in the app itself first; "
+                    "if that does not answer it, name the code files and the screens you checked on the `Checked:` "
+                    "line and send it again.")
         return ("ask-guard (read before asking, D-2026-12-18-read-before-asking): a decision question to the owner "
                 "must show where you looked. Read AGENTS.md, DECISIONS.md, STATE and BACKLOG for it first (or run "
                 + LOOKUP_HINT.format(script=script) + f"; it searched {nfiles} docs in {where}), then "
-                "add one line `Checked: <docs you read> - no answer` and send it again.")
+                "add one line `Checked: <files you read> - no answer`, naming the files (not just \"docs\"), and "
+                "send it again.")
     state["checked_blocks"] = 0
     save_state(session, state)
+    return None
+
+
+CHECKED_LINE = re.compile(r"(?im)^[\s>*_-]*(?:\*\*)?\s*checked\s*(?:\*\*)?\s*[:\-](.*)$")
+NAMED = re.compile(r"[\w-]+\.(?:md|py|ps1|psm1|sh|json|ya?ml|toml|txt|ts|tsx|js|jsx|sql|cs|cpp|c|h|html|css|go|rs)\b"
+                   r"|\w[\\/]\w|\b(?:AGENTS|DECISIONS|STATE|BACKLOG|GLOSSARY|SPEC|README|CONTRIBUTING|TASK|CHANGELOG)\b"
+                   r"|\b(?:code|screens?|pages?|app|rules?|skills?|transcript|messages?|chat)\b", re.I)
+ACCESS_Q = re.compile(r"\b(?:access|permissions?|log\s*-?\s*in|sign\s*-?\s*in|roles?|who\s+can|can\s+(?:see|edit|open|view)"
+                      r"|visible\s+to|how\s+(?:does|do|did)\b[^?\n]{0,60}\bwork)", re.I)
+CODE_REF = re.compile(r"[\w-]+\.(?:py|ps1|sh|ts|tsx|js|jsx|sql|cs|cpp|c|h|go|rs|html|css|vue|svelte|rb|java|kt)\b"
+                      r"|\w/\w|\bcode\b", re.I)
+APP_REF = re.compile(r"\b(?:app|screens?|pages?|ran|opened|tried|test\s+server|live\s+server|ui|browser)\b", re.I)
+
+
+def checked_problem(text: str, units: list[str]) -> str | None:
+    """Why an ID'd text question's `Checked:` line falls short, else None: 'missing' (none), 'empty' (names nothing
+    read), 'app' (a question on a running app or on access whose line names no code and no screen)."""
+    lines = [m.group(1) for m in CHECKED_LINE.finditer(text or "")]
+    if not lines:
+        return "missing"
+    said = " ".join(lines)
+    if not NAMED.search(said):
+        return "empty"
+    if any(ACCESS_Q.search(u) for u in units) and not (CODE_REF.search(said) and APP_REF.search(said)):
+        return "app"
     return None
 
 
@@ -1216,9 +1489,10 @@ def run_pre(payload: dict) -> int:
     between = None
     if is_card:
         shape = card_shape_between(tool, data, session)
-        between = lambda: shape() or open_card_check(tool, data, payload, session)  # noqa: E731
+        between = lambda: (shape() or open_card_check(tool, data, payload, session)  # noqa: E731
+                           or backlog_record_check(tool, data, payload, session))
     if is_text:
-        carded = set(state.get("carded") or []) | carded_from_transcript(
+        carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
             iter_entries(str(payload.get("transcript_path") or "")))
         units, has_id = drop_carded(units, has_id, carded)
         between = cards_between(text, payload, session)
@@ -1226,12 +1500,14 @@ def run_pre(payload: dict) -> int:
     if not reason and is_text:
         reason = relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
-        reason = (merge_list_check(text, session) or turn_block_check(text, payload, session)
-                  or mode_check(text, payload, session))
+        reason = (full_questions_check(text, session) or merge_list_check(text, session)
+                  or turn_block_check(text, payload, session) or mode_check(text, payload, session))
     if reason:
         deny(reason)
     else:
         note_open_cards(tool, data, session)
+        if is_text:
+            note_asked(text, session)
     return 0
 
 
@@ -1242,7 +1518,7 @@ def run_stop(payload: dict) -> int:
     session = str(payload.get("session_id") or payload.get("conversation_id") or "")
     state = load_state(session)
     units, has_id = text_questions(text)
-    carded = set(state.get("carded") or []) | carded_from_transcript(
+    carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
         iter_entries(str(payload.get("transcript_path") or "")))
     units, has_id = drop_carded(units, has_id, carded)
     held = decide(units, has_id, True, text, payload, "stop", cards_between(text, payload, session, "stop"))
@@ -1253,6 +1529,11 @@ def run_stop(payload: dict) -> int:
             if held:
                 held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                     "Then send again.", "Send the handoff now in one short follow-up reply.")
+            if not held:
+                held = full_questions_check(text, session, limit=1)
+                if held:
+                    held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
+                        "Write them out and send again.", "Send them in full now in one short follow-up reply.")
             if not held:
                 held = merge_list_check(text, session, limit=1)
                 if held:
