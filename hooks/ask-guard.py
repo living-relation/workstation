@@ -50,6 +50,14 @@ a folder holding several set-up clones (a project session in /home/user) is chec
 every time; a missing one once per session, and once more after the live mode changes. The stop check skips a turn
 that talked to the owner through hearthbot tools (its final text is not shown to the owner).
 
+Reply shape (D-2026-12-22-reply-shape-checks), on a hearthbot reply or post (pre) and a finished reply (stop):
+a reply that says a pull request waits on the owner's merge but has no `Waiting for your merge` section is held (at
+most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; D-2026-12-20-merge-list); a reply of 60 words or more in a
+set-up repo with none of the end-of-turn sections (Done, Found, Next, Blockers, Open) is held once per session.
+One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call with more than one question counts as
+a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
+close_decision after it in the transcript is held once per new card ID.
+
 Copy-ready handoffs (D-2026-12-22-copy-ready-handoffs): a message whose lines ask the owner to tell, pass, paste or
 forward something to another chat, thread, project, agent or session, and that has no fenced code block holding the
 handoff, is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row; stop: once). Lines in the agent's own
@@ -595,7 +603,62 @@ def card_problems(tool: str, data: dict) -> list[str]:
             problems.append("mark the recommended choice `a) ⭐ <words>`, listed first")
         if labels and "questions" not in data and not re.search(r"\bother\b", labels[-1], re.I):
             problems.append("end with an `Other (type your answer)` choice, since this card has no typing box")
+    if len(qs) > 1:
+        problems.append("ask one question per card, one open card at a time: send only the question that blocks the "
+                        "most work now and keep the others in the reply's question list "
+                        "(D-2026-12-22-one-card-at-a-time)")
     return list(dict.fromkeys(problems))
+
+
+# ---------- one open card at a time ----------
+
+ASYNC_CARD = re.compile(r"(?:^|__)(?:request_decision|ask_decision)$")
+CLOSE_CARD = re.compile(r"(?:^|__)close_decision$")
+ANSWER_HINT = re.compile(r"\b(decision|chose|chosen|picked|selected|answered)\b", re.I)
+
+
+def open_card_ids(entries: list[dict], new_ids: list[str]) -> list[str]:
+    """IDs of earlier request_decision / ask_decision cards that look still open: no close_decision call after
+    them, and no later message that names the ID or reads as a card answer. Unsure means not open."""
+    opened: list[str] = []
+    for entry in entries:
+        text = user_text(entry)
+        if text is not None and opened:
+            if ANSWER_HINT.search(text):
+                opened = []
+            else:
+                opened = [i for i in opened if not re.search(r"\b%s\b" % re.escape(i), text)]
+        for use in tool_uses(entry):
+            name = str(use.get("name") or "")
+            if CLOSE_CARD.search(name):
+                opened = []
+            elif ASYNC_CARD.search(name) and isinstance(use.get("input"), dict):
+                for i in card_ids(name, use["input"]):
+                    if i not in new_ids and i not in opened:
+                        opened.append(i)
+    return opened
+
+
+def open_card_check(tool: str, data: dict, payload: dict, session: str) -> str | None:
+    """The hold reason when a new card goes out while an earlier one is still open (D-2026-12-22-one-card-at-a-time),
+    once per new card ID, else None."""
+    if not ASYNC_CARD.search(tool):
+        return None
+    new_ids = card_ids(tool, data)
+    if not new_ids:
+        return None
+    opened = open_card_ids(iter_entries(str(payload.get("transcript_path") or "")), new_ids)
+    state = load_state(session)
+    held = set(state.get("card_wait_held") or [])
+    if not opened or set(new_ids) <= held:
+        return None
+    state["card_wait_held"] = sorted(held | set(new_ids))
+    save_state(session, state)
+    return ("ask-guard (one card at a time, D-2026-12-22-one-card-at-a-time): card held (not shown). Card "
+            f"{', '.join(opened)} has no answer or close after it yet, and only one card is open at a time. Keep "
+            f"{', '.join(new_ids)} in the reply's question list and send its card once {opened[0]} is answered or "
+            "closed (close_decision when the owner answered in words). If that card was answered or never shown, "
+            "send this one again: the guard holds each card for this only once.")
 
 
 def carded_from_transcript(entries: list[dict]) -> set[str]:
@@ -901,6 +964,68 @@ def relay_check(text: str, session: str, limit: int | None = None) -> str | None
             "instead and say so. Then send again.")
 
 
+# ---------- merge list ----------
+
+MERGE_ASK = re.compile(
+    r"(?:wait(?:s|ing)?\s+(?:for|on)\s+(?:you|your)\b[^.\n]{0,40}\bmerge"
+    r"|(?:needs?|awaits?|awaiting|ready\s+for)\s+your\s+merge"
+    r"|\byou(?:'ll)?\s+(?:can|could|should|must|need\s+to|have\s+to|will\s+need\s+to)\s+merge\b"
+    r"|\bonly\s+you\s+can\s+merge\b|\bfor\s+you\s+to\s+merge\b|\bplease\s+merge\b)", re.I)
+PR_REF = re.compile(r"(?:/pull/\d+|\bPRs?\s*#?\d+|#\d+\b|\bpull\s+requests?\b|\bPRs?\b)")
+MERGE_HEADING = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:PRs?\s+)?waiting\s+for\s+"
+                           r"(?:your|my|the\s+owner'?s)\s+merge\b", re.I | re.M)
+
+
+def merge_list_check(text: str, session: str, limit: int | None = None) -> str | None:
+    """The hold reason when a reply says a pull request waits on the owner's merge but has no
+    `Waiting for your merge` section (D-2026-12-20-merge-list), else None. At most `limit` times in a row."""
+    lines = [ln.strip() for ln in visible_lines(text) if MERGE_ASK.search(ln)]
+    state = load_state(session)
+    if not lines or not PR_REF.search(text or "") or MERGE_HEADING.search(text or ""):
+        if state.get("merge_list_held"):
+            state["merge_list_held"] = 0
+            save_state(session, state)
+        return None
+    limit = max_blocks() if limit is None else limit
+    if int(state.get("merge_list_held") or 0) >= limit:
+        state["merge_list_held"] = 0
+        save_state(session, state)
+        return None
+    state["merge_list_held"] = int(state.get("merge_list_held") or 0) + 1
+    save_state(session, state)
+    shown = lines[0] if len(lines[0]) <= 160 else lines[0][:157] + "..."
+    return ("ask-guard (merge list, D-2026-12-20-merge-list): message held (not sent). It says a pull request waits "
+            f"on the owner's merge (\"{shown}\") but has no `🔀 Waiting for your merge` section. Add that section "
+            "right under the open questions: every PR only the owner can merge, in merge order, one line each "
+            "(`- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`), each state read "
+            "live from GitHub first. If you may merge it yourself (every check passed on the current base), do that "
+            "instead. Then send again.")
+
+
+# ---------- end-of-turn sections ----------
+
+TURN_MARK = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:done|found|next|blockers?|open(?:\s+questions?)?)\b",
+                       re.I | re.M)
+TURN_MIN_WORDS = 60
+
+
+def turn_block_check(text: str, payload: dict, session: str) -> str | None:
+    """The hold reason when a longer reply in a set-up repo has none of the end-of-turn sections (Done, Found, Next,
+    Blockers, Open), once per session, else None. A short direct answer is exempt."""
+    if len(WORD.findall((text or "").lower())) < TURN_MIN_WORDS or TURN_MARK.search(text or ""):
+        return None
+    state = load_state(session)
+    if state.get("turn_block_held") or not live_modes(str(payload.get("cwd") or os.getcwd())):
+        return None
+    state["turn_block_held"] = True
+    save_state(session, state)
+    return ("ask-guard (end-of-turn sections, D-2026-12-22-reply-shape-checks): this reply to the owner has none of "
+            "the end-of-turn sections. End a reply of more than a few lines with short bulleted sections, in this "
+            "order, leaving out any with nothing in it: Done, Found, Next, Blockers, Open questions; then the PRs "
+            "waiting for the owner's merge and the Mode line. Add them and send again. A short direct answer can "
+            "skip them; the guard holds a reply for this only once per session.")
+
+
 # ---------- modes ----------
 
 LOOKUP_HINT = 'python "{script}" lookup "<your question>"'
@@ -1050,7 +1175,10 @@ def run_pre(payload: dict) -> int:
             save_state(session, state)
     units, has_id, is_text = tool_questions(tool, data)
     text = str(data.get("text") or "")
-    between = card_shape_between(tool, data, session) if is_card else None
+    between = None
+    if is_card:
+        shape = card_shape_between(tool, data, session)
+        between = lambda: shape() or open_card_check(tool, data, payload, session)  # noqa: E731
     if is_text:
         carded = set(state.get("carded") or []) | carded_from_transcript(
             iter_entries(str(payload.get("transcript_path") or "")))
@@ -1060,7 +1188,8 @@ def run_pre(payload: dict) -> int:
     if not reason and is_text:
         reason = relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
-        reason = mode_check(text, payload, session)
+        reason = (merge_list_check(text, session) or turn_block_check(text, payload, session)
+                  or mode_check(text, payload, session))
     if reason:
         deny(reason)
     return 0
@@ -1084,6 +1213,15 @@ def run_stop(payload: dict) -> int:
             if held:
                 held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                     "Then send again.", "Send the handoff now in one short follow-up reply.")
+            if not held:
+                held = merge_list_check(text, session, limit=1)
+                if held:
+                    held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
+                        "Then send again.", "Send the section now in one short follow-up reply.")
+            if not held:
+                held = turn_block_check(text, payload, session)
+                if held:
+                    held = held.replace("Add them and send again.", "Send them now in one short follow-up reply.")
             if not held:
                 held = mode_check(text, payload, session)
     if held:

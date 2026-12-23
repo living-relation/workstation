@@ -507,3 +507,116 @@ def test_stop_asks_for_the_handoff_once(tmp_path):
 def test_handoff_rule_ships_in_plain_reporting():
     text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
     assert "D-2026-12-22-copy-ready-handoffs" in text and "code block" in text
+
+
+# ---------- reply shape: merge list, end-of-turn sections, one card at a time (D-2026-12-22-reply-shape-checks) ----------
+
+def test_merge_wait_without_the_section_is_held(tmp_path):
+    text = "The fix is ready. [app #12](https://github.com/o/app/pull/12) is waiting for your merge."
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="g1")
+    out = reason(run("pre", msg, tmp_path))
+    assert "Waiting for your merge" in out and "Merge 1" in out
+    assert run("pre", msg, tmp_path) and run("pre", msg, tmp_path) is None  # two holds in a row, then through
+
+
+def test_merge_wait_with_the_section_passes(tmp_path):
+    text = ("**Done**\n- Fix is ready\n\n🔀 **Waiting for your merge**\n"
+            "- **Merge 1:** [app #12](https://github.com/o/app/pull/12) fixes export · live: open, checks passed")
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="g2"), tmp_path) is None
+
+
+@pytest.mark.parametrize("text", [
+    "**Next**\n- Merge PR 234 when its checks pass",
+    "PR 12 merged; nothing waits on you.",
+    "I will merge [app #12](https://github.com/o/app/pull/12) once the Windows run passes.",
+    "The rule says a PR that waits for the owner's merge goes in a list.",
+    "```\nPR 12 is waiting for your merge\n```\nThat is the line the check looks for.",
+])
+def test_own_merges_are_not_merge_waits(tmp_path, text):
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="g3"), tmp_path) is None
+
+
+LONG = ("The export button now saves the file on every browser we support, the empty state shows a hint instead of a "
+        "blank page, and the settings screen remembers the last folder. I also checked the three older reports the "
+        "team sent and each of them opens. The slow start people saw on Monday came from a large picture on the "
+        "first screen, which is now loaded after the page appears, so the start is quick again.")
+
+
+def test_long_reply_without_sections_is_held_once(repo, tmp_path):
+    _profiled(repo)
+    msg = pre("mcp__hearthbot__post_message", {"text": LONG + "\n\nMode: short-lived"}, repo, session="g4")
+    out = reason(run("pre", msg, tmp_path))
+    assert "end-of-turn sections" in out and "Done, Found, Next" in out
+    assert run("pre", msg, tmp_path) is None
+
+
+def test_sections_or_a_short_answer_pass(repo, tmp_path):
+    _profiled(repo)
+    sectioned = "**Done**\n- " + LONG + "\n\n**Next**\n- Watch the checks\n\nMode: short-lived"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": sectioned}, repo, session="g5"), tmp_path) is None
+    short = "Yes, the export works in Safari now.\n\nMode: short-lived"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": short}, repo, session="g6"), tmp_path) is None
+
+
+def test_long_reply_outside_a_set_up_repo_is_not_checked(tmp_path):
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": LONG}, tmp_path, session="g7"), tmp_path) is None
+
+
+def _card(qid, session, tpath, cwd):
+    data = {"question": f"{qid}: Which folder holds the parts?",
+            "options": [{"label": "a) ⭐ the models folder", "consequence": "x"},
+                        {"label": "b) Other (type your answer)", "consequence": "y"}], "recommended": 0}
+    return pre("mcp__hearthbot__request_decision", data, cwd, session=session, tpath=tpath)
+
+
+def _card_use(qid):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__request_decision",
+         "input": {"question": f"{qid}: Which printer runs the job tonight?"}}]}}
+
+
+def test_second_card_while_one_is_open_is_held_once(tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
+    out = reason(run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path))
+    assert "one card at a time" in out and "K1" in out and "K2" in out
+    assert run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path) is None
+
+
+def test_card_after_an_answer_or_a_close_passes(tmp_path):
+    answered = transcript(tmp_path, [owner("go"), _card_use("K1"), owner("K1 a, the big printer")])
+    assert run("pre", _card("K2", "c2", answered, tmp_path), tmp_path) is None
+    closed = transcript(tmp_path, [owner("go"), _card_use("K1"), {"type": "assistant", "message": {
+        "role": "assistant", "content": [{"type": "tool_use", "name": "mcp__hearthbot__close_decision",
+                                          "input": {"message_id": "cmsg_1", "chose": 0}}]}}])
+    assert run("pre", _card("K2", "c3", closed, tmp_path), tmp_path) is None
+    same = transcript(tmp_path, [owner("go"), _card_use("K2")])  # the same card sent again
+    assert run("pre", _card("K2", "c4", same, tmp_path), tmp_path) is None
+
+
+def test_several_questions_in_one_card_call_is_a_shape_problem(tmp_path):
+    q = {"options": [{"label": "a) ⭐ yes"}, {"label": "b) no"}]}
+    data = {"questions": [dict(q, question="K1: Ship the red one?", header="K1 color"),
+                          dict(q, question="K2: Ship it today?", header="K2 date")]}
+    out = reason(run("pre", pre("AskUserQuestion", data, tmp_path, session="c5"), tmp_path))
+    assert "one question per card" in out
+
+
+def test_reply_shape_rule_ships_in_plain_reporting():
+    text = (ROOT / "memory" / "templates" / "plain-reporting.md").read_text(encoding="utf-8")
+    assert "D-2026-12-22-reply-shape-checks" in text
+
+
+def test_numbered_merge_heading_counts(tmp_path):
+    text = ("1. ✅ Done\n- Fix is ready\n\n5. 🔀 PRs waiting for your merge\n"
+            "- [app #12](https://github.com/o/app/pull/12) needs your merge · live: open, checks passed")
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="g8"), tmp_path) is None
+
+
+def test_finished_reply_without_the_merge_section_is_flagged_once(tmp_path):
+    text = "The fix is ready. [app #12](https://github.com/o/app/pull/12) is waiting for your merge."
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {
+        "role": "assistant", "content": [{"type": "text", "text": text}]}}])
+    payload = {"hook_event_name": "Stop", "session_id": "g9", "cwd": str(tmp_path), "transcript_path": tpath}
+    out = run("stop", payload, tmp_path)
+    assert out and "already reached the owner" in out["reason"] and "follow-up" in out["reason"]
+    assert run("stop", payload, tmp_path) is None

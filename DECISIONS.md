@@ -1105,6 +1105,16 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** when a reply asks the owner to tell, pass, paste or forward anything to another chat, thread, project, agent or session, the same reply carries the whole handoff in one fenced code block, ready to copy, written as self-contained as a plugin-problem block (who it is for, why, the full end state, exact steps or text, each part opening with a Check). An agent that can reach that chat itself (`message_coordinator`, `message_thread`) does it instead. In the plain-reporting rule and the account, project, cloud and Cursor paste texts. ask-guard holds a message (pre) whose lines ask for such a relay and that has no code block, at most twice in a row; a finished reply (Stop) once. Lines in the agent's own sections (Done, Next, Found) and lines asking the owner themselves ("tell me") do not count.
 - **Reopen if:** the guard holds messages that ask no relay, or the owner wants files to count as the handoff.
 
+## D-2026-12-22-reply-shape-checks: three reply rules that were text only are now checked
+- **Status:** accepted, 2026-12-22 (the owner's rule audit)
+- **Source:** the owner, 2026-12-22: "make sure they're all actually enforced otherwise they're a waste and it's just bloat." The audit of that day found the end-of-turn sections, the merge list and one-card-at-a-time written down but checked by nothing.
+- **Decision:** ask-guard also checks, on a hearthbot reply or post before it is sent and on a finished reply:
+  - End-of-turn sections: a reply of 60 words or more in a set-up repo with none of the section headings (Done, Found, Next, Blockers, Open) is held once per session. A short direct answer is exempt. The rule is now in the plain-reporting rule, where every session reads it.
+  - Merge list (D-2026-12-20-merge-list): a reply that says a pull request waits on the owner's merge, with no `Waiting for your merge` section, is held, at most twice in a row. The agent's own planned merges do not count.
+  - One card at a time (D-2026-12-22-one-card-at-a-time): one AskUserQuestion call with more than one question is a card-shape problem (held once per session); a request_decision or ask_decision card sent while an earlier card has no answer or close after it is held once per new card. Unsure whether the earlier card was answered means not held.
+- **Rejected:** holding every reply without sections (short answers are allowed to skip them); requiring both Done and Next (a section with nothing in it is left out).
+- **Reopen if:** these hold replies that follow the rules, or the rules are still broken often (then hold every time).
+
 ## D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first
 - **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-4)
 - **Source:** the owner's standing rule of 2026-12-18: "ask all questions using a mult choice card i can click, one at a time". The card rule allowed up to 4 per call and never said to wait.
