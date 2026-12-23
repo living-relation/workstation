@@ -130,6 +130,27 @@ Check 'still not a missing-worker warn' ($auto[0].Level) 'STOP'
 $env:WORKSTATION_FAKE_AUTOSTART = 'none'
 $env:WORKSTATION_FAKE_PROCS = 'none'
 
+# A worker loads plugins only from CLI 2026.11.19 on (D-2026-12-23-cursor-worker-plugins).
+$vers = Join-Path $root 'versions'
+Check 'no versions folder is unknown' ($null -eq (Get-AgentCliVersion (Join-Path $root 'agent.cmd'))) True
+Check 'unknown is not old' (Test-CliTooOldForPlugins $null) False
+foreach ($v in '2026.05.05-84a231c', '2026.10.22-27dcf5f', '2026.12.01-2cce722.previous') { New-Item -ItemType Directory -Path (Join-Path $vers $v) -Force | Out-Null }
+Check 'newest version, .previous ignored' (Get-AgentCliVersion (Join-Path $root 'agent.cmd')) '2026.10.22'
+Check 'october is too old' (Test-CliTooOldForPlugins '2026.10.22') True
+Check 'first good version' (Test-CliTooOldForPlugins '2026.11.19') False
+Check 'december is fine' (Test-CliTooOldForPlugins '2026.12.01') False
+$widget = Join-Path $active 'widget'
+$tail = "index.js worker --name pc-widget --worker-dir $widget --data-dir x --label workstation=manual start"
+$oldProc = @([pscustomobject]@{ ProcessId = 42; ParentProcessId = 1; Name = 'node.exe'; CommandLine = "C:\x\cursor-agent\versions\2026.10.22-27dcf5f\$tail" })
+$newProc = @([pscustomobject]@{ ProcessId = 42; ParentProcessId = 1; Name = 'node.exe'; CommandLine = "C:\x\cursor-agent\versions\2026.12.01-2cce722\$tail" })
+Check 'running version' (Get-RunningWorkerVersion $oldProc $widget) '2026.10.22'
+$env:WORKSTATION_FAKE_PROCS = ($oldProc | ConvertTo-Json -Compress)
+$oldLines = @(Get-CursorWorkerHealthLines | Where-Object { $_.Level -eq 'WARN' -and $_.Text -match 'too old to load plugins' })
+Check 'health warns on an old worker' $oldLines.Count 1
+$env:WORKSTATION_FAKE_PROCS = ($newProc | ConvertTo-Json -Compress)
+Check 'health is quiet on a new worker' @(Get-CursorWorkerHealthLines | Where-Object { $_.Text -match 'too old' }).Count 0
+$env:WORKSTATION_FAKE_PROCS = 'none'
+
 $orphans = Join-Path (Join-Path $repo 'workstation\health') 'orphans.ps1'
 . $orphans
 $one = @(
@@ -161,6 +182,16 @@ $env:WORKSTATION_FAKE_PROCS = 'none'
 $other = Run-Script $start @('-Folder', 'other', '-WhatIf', '-NoPause')
 Check 'other folder would start' ($other.out -match 'WOULD\|agent worker ') True
 Check 'other folder data dir differs' ($other.out -match [regex]::Escape($slugO)) True
+
+Check 'old cli would update first' ($other.out -match '(?s)WOULD\|agent update.+WOULD\|agent worker ') True
+$env:WORKSTATION_FAKE_PROCS = ($oldProc | ConvertTo-Json -Compress)
+$oldRun = Run-Script $start @('-Folder', 'widget', '-WhatIf', '-NoPause')
+Check 'start says the running worker is too old' ($oldRun.out -match 'too old to load plugins') True
+$env:WORKSTATION_FAKE_PROCS = 'none'
+Rename-Item -LiteralPath (Join-Path $vers '2026.12.01-2cce722.previous') '2026.12.01-2cce722'
+$fresh = Run-Script $start @('-Folder', 'other', '-WhatIf', '-NoPause')
+Check 'new cli does not update' ($fresh.out -match 'WOULD\|agent update') False
+Remove-Item -LiteralPath $vers -Recurse -Force
 
 $bad = Run-Script $start @('-Folder', 'missing', '-NoPause')
 Check 'unknown folder fails' $bad.code 1
@@ -195,6 +226,17 @@ if ($env:OS -eq 'Windows_NT') {
         Stop-Process -Id $livePid -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $recFile -Force
     }
+    # Real start with an old CLI: the fake "agent update" installs a newer version folder, then the worker starts.
+    New-Item -ItemType Directory -Path (Join-Path $vers '2026.10.22-27dcf5f') -Force | Out-Null
+    Set-Content $okAgent ('if ($args[0] -eq "update") { New-Item -ItemType Directory -Force -Path "' + (Join-Path $vers '2026.12.15-99da7c2') + '" | Out-Null; exit 0 }; Start-Sleep -Seconds 60')
+    $upd = Run-Script $start @('-Folder', 'other', '-NoPause')
+    Check 'old cli is updated, then starts' $upd.code 0
+    Check 'says the new version' ($upd.out -match 'updated to 2026\.12\.15') True
+    if (Test-Path -LiteralPath $recFile) {
+        Stop-Process -Id ([int]((Get-Content -LiteralPath $recFile -Raw | ConvertFrom-Json).pid)) -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $recFile -Force
+    }
+    Remove-Item -LiteralPath $vers -Recurse -Force
     Remove-Item -LiteralPath (Get-WorkerDataDir (Join-Path $active 'widget')) -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:WORKSTATION_WORKER_WAIT
     $env:WORKSTATION_FAKE_AGENT = Join-Path $root 'agent.cmd'

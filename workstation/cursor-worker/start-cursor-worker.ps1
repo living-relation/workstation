@@ -91,6 +91,11 @@ $existing = @(@(Get-CursorWorkerRows) | Where-Object { Test-SamePath $_.Folder $
 if ($existing.Count) {
     $hit = $existing[0]
     Write-Ok "Already running for this folder: $($hit.DisplayName) pid $($hit.Pid)"
+    $runVer = Get-RunningWorkerVersion (Get-CwProcesses) $picked
+    if (Test-CliTooOldForPlugins $runVer) {
+        Write-Bad "It runs Cursor CLI $runVer, too old to load plugins in its chats (needs $CwPluginCliMin)."
+        Write-Host 'Run Stop Cursor worker for it, then Start Cursor worker again: Start updates the CLI.'
+    }
     Write-Host 'Pick a different folder to start another worker.'
     Wait-Close
     exit 0
@@ -116,9 +121,29 @@ Write-Host "CLI: $($info.FilePath)"
 Write-Host "Command: agent $($info.Command)"
 
 if ($WhatIf) {
+    if (Test-CliTooOldForPlugins (Get-AgentCliVersion $cli)) { Write-Host 'WOULD|agent update' }
     Write-Host "WOULD|agent $($info.Command)"
     Wait-Close
     exit 0
+}
+
+# An old CLI starts fine but its chats get no plugins (seen 2026-12-23). Update it first; the worker cannot do it later.
+$cliVer = Get-AgentCliVersion $cli
+if (Test-CliTooOldForPlugins $cliVer) {
+    Write-Host "Cursor CLI $cliVer is too old to load plugins in a worker (needs $CwPluginCliMin). Updating it first..."
+    $upd = Get-AgentStartInfo $cli @('update')
+    try {
+        $up = Start-Process -FilePath $upd.FilePath -ArgumentList $upd.Arguments -NoNewWindow -PassThru -ErrorAction Stop
+        if (-not $up.WaitForExit(300000)) { try { $up.Kill() } catch { } }
+    } catch { Write-Off "agent update: $($_.Exception.Message)" }
+    $newVer = Get-AgentCliVersion $cli
+    if (Test-CliTooOldForPlugins $newVer) {
+        Write-CwLog "agent update did not help: still $newVer"
+        Write-Bad "Still on $newVer. The worker starts, but its chats get no plugins until you run: agent update"
+    } else {
+        Write-CwLog "agent updated $cliVer -> $newVer"
+        Write-Ok "Cursor CLI updated to $newVer"
+    }
 }
 
 try {

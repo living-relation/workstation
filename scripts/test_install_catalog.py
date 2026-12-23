@@ -314,6 +314,18 @@ class PasteTextsNamePlugin(unittest.TestCase):
             self.assertIn("workstation-core", text, path.name)
             self.assertIn("session-start", text, path.name)
 
+    def test_cursor_text_says_how_to_load_a_missing_plugin(self):
+        """D-2026-12-23-cursor-cloud-loads-from-github: every file and address the text names is real."""
+        text = INSTRUCTIONS_CURSOR.read_text(encoding="utf-8")
+        repo = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["repository"]
+        repo = (repo if isinstance(repo, str) else repo["url"]).removesuffix(".git")
+        self.assertIn("git clone --depth 1 %s`" % repo, text)
+        self.assertIn(repo.replace("github.com", "raw.githubusercontent.com") + "/main/", text)
+        self.assertIn("~/.cursor/plugins/local/workstation-core", text)
+        for named in ("memory/templates/rules-page.md", "skills/concise/SKILL.md"):
+            self.assertIn("`%s`" % named, text)
+            self.assertTrue((ROOT / named).is_file(), named)
+
     def test_hookless_surfaces_carry_the_pr_watch_rule(self):
         for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
             text = path.read_text(encoding="utf-8")
