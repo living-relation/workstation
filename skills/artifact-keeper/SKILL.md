@@ -45,6 +45,15 @@ Never copy a status from an earlier reading, a note or another chat's summary. R
   checked from here, say so in the row ("not confirmed") and do not count it as waiting on the user.
 - A pull request's state, checks and conflicts are read from the host right before the board is written.
 - A question counts as open only while its card or message is unanswered. Answered: remove it the same pass.
+- A question or waiting row that this pass did not check live is never listed as open, in the board or in a
+  reply: check it, or leave it out and say it was not checked. Passing on someone else's list is not a check.
+- Count open questions from a live look at every thread of the project, not only your own cards: list the
+  threads, and for each one that is blocked or waiting, read its open card. Each gets a row with a link to its card.
+- A row that waited on the user stays until this pass reads the thread's newest message or card and sees the ask
+  is cleared. A new question from the user in that thread does not clear it. Read each working thread's newest
+  message last, right before the board is written.
+- A zero is a claim too. When a backlog or decision file plainly has entries and none was read, say so on the
+  board (the helper lists these under "read problems"); never show an empty section as if nothing were open.
 - Stamp the board with the time read from the clock, never a guessed time.
 - When the user or the main chat says a row is wrong, fix the row first, then find out why it was wrong.
 
@@ -108,11 +117,16 @@ Every reply ends with a running list of the project's artifacts, as very short b
 - a flag, shown **only** when the item is ageing or stale: its content is behind its source, or nothing has
   refreshed it for 7 days. No flag means current. Say in three or four words why it is flagged.
 
-Build the list from a live lookup of the project's artifacts in every reply (the project's artifact listing
-tool), never from memory or from the last reply: other threads make pages too, and theirs belong in the list
-the moment they exist. A listing can still name a page that was deleted; open any entry you did not expect
-before you show it. Add each new page to the board's artifact rows in the same pass. An item leaves the list
-in the reply that reports its removal.
+Build the list from a live lookup in every reply, never from memory or from the last reply: other threads make
+pages too, and theirs belong in the list the moment they exist. Use two sources and compare them:
+
+- the project's artifact listing tool. It can miss pages, name a page that was deleted, or (an account-wide
+  list) show other projects' pages;
+- the saved page links in the project's shared files (one small link file per page, where the surface keeps them).
+
+Open any entry that is in only one of the two, or that you did not expect, before you show or drop it. Add each
+new page to the board's artifact rows in the same pass. An item leaves the list in the reply that reports its
+removal.
 
 ## Keep this skill learning (the owner's rule, 2026-12-22)
 
