@@ -20,3 +20,10 @@ and the rule it became. Add a line whenever a rule is added or changed.
 - 2026-12-22: Another thread made a page and the end-of-reply list missed it. Rule: build the list from a live lookup every reply, and check entries the listing still shows after a delete.
 - 2026-12-22: The board's hand-kept decisions list fell 4 hours behind. Rule: the helper reads decisions from each repo's log; nothing a source can give is hand-kept.
 - 2026-12-23: The list and the lesson log were only words. Rule: the keeper guard hook holds a reply with no list once and asks for the lesson on each wake.
+- 2026-12-23: The board said 0 open questions while 3 cards from other threads were open. Rule: count open questions from a live look at every thread's cards on each refresh.
+- 2026-12-22: A true "waiting on you" row was dropped because the user asked a question in that thread. Rule: a waiting row leaves only after the thread's newest message or card shows the ask is cleared; read it last, before the board is written.
+- 2026-12-23: The board helper read 55 of 168 backlog lines and 0 decisions in one repo, and 0 of both in another, because their files use other layouts. Rule: the helper reads dated lines, table rows, closing lines and four decision layouts, takes the decision file's place from the repo, and reports a file it could not read instead of showing zero.
+- 2026-12-23: The listing tool showed 3 pages where the project had 17. Rule: compare the listing with the saved page links and open what differs.
+- 2026-12-23: A branch a thread was still working on was scored as stale. Rule: name working branches in the data file; they are not counted.
+- 2026-12-23: Three cards were listed as open from another chat's note; the user had answered all three. Rule: a question not checked in this pass is never listed as open.
+- 2026-12-23: A weak match between a closing line and an open line hid lines that may still be open. Rule: a weak match keeps the line and marks it "Maybe closed".

@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 668f9fa
-Updated: 2026-12-22 -- Claude (rule audit: dead pieces out; the merge guard holds a green unmerged or unwatched pull request)
+Updated: 2026-12-23 -- Claude (artifact keeper board reads other repos' backlog and decision layouts; three reports fixed, PR 243)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (rule audit: dead pieces out; the merge guard hold
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-merge-when-green, D-2026-12-22-dead-pieces-out, D-2026-12-22-project-session-guard
+- Latest_ADR: D-2026-12-23-keeper-reads-every-layout, D-2026-12-22-merge-when-green, D-2026-12-22-dead-pieces-out
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
