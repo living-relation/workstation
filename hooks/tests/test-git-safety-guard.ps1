@@ -78,6 +78,47 @@ Check 'warn worktree remove --force' ((Warn 'git worktree remove --force ../wt')
 Check 'no warn branch -d' (-not (Warn 'git branch -d old'))
 Check 'branch -D is not a deny' (-not (Deny 'git branch -D old'))
 
+# --- the commit checks stay on; git init needs the owner's yes (D-2026-12-22-guard-init-hooks-path) ---
+function Ask([string]$Cmd, [string]$Cwd) { (Find-GitSafetyIssue -Command $Cmd -Branch 'feat/x' -Cwd $Cwd).Ask }
+Check 'deny config core.hooksPath elsewhere' ((Deny 'git config core.hooksPath /dev/null') -match 'away from the hook pack')
+Check 'deny config --global core.hooksPath elsewhere' (Deny 'git config --global core.hooksPath C:\none')
+Check 'deny config --unset core.hooksPath' ((Deny 'git config --unset core.hooksPath') -match 'removes core.hooksPath')
+Check 'deny config unset core.hooksPath (new form)' (Deny 'git config unset core.hooksPath')
+Check 'deny config set core.hooksPath elsewhere (new form)' (Deny 'git config set core.hooksPath /srv/none')
+Check 'deny config with a quoted key and value' (Deny 'git config "core.hooksPath" "/dev/null"')
+Check 'deny config in a chain' (Deny 'git status && git config core.hookspath none')
+Check 'allow config core.hooksPath to the hook pack' (-not (Deny 'git config core.hooksPath C:\projects\active\workstation\hooks\git'))
+Check 'allow config core.hooksPath to the hook pack (forward slashes)' (-not (Deny 'git config core.hooksPath "$WS/hooks/git"'))
+Check 'allow config core.hooksPath .githooks' (-not (Deny 'git config core.hooksPath .githooks'))
+Check 'allow reading core.hooksPath' (-not (Deny 'git config --get core.hooksPath'))
+Check 'allow reading core.hooksPath (bare key)' (-not (Deny 'git config core.hooksPath'))
+Check 'allow reading core.hooksPath (new form)' (-not (Deny 'git config get core.hooksPath'))
+Check 'allow another config key' (-not (Deny 'git config user.name x'))
+$tempRepo = Join-Path ([IO.Path]::GetTempPath()) 'guard-test-not-made'
+Check 'allow config core.hooksPath in a repo under the temp folder' (-not (Find-GitSafetyIssue -Command 'git config core.hooksPath none' -Branch 'feat/x' -Cwd $tempRepo).Deny)
+Check 'deny config --global even from the temp folder' ((Find-GitSafetyIssue -Command 'git config --global core.hooksPath none' -Branch 'feat/x' -Cwd $tempRepo).Deny)
+$plain = if ($env:OS -eq 'Windows_NT') { 'C:\plain-folder-for-guard-test' } else { '/srv/plain-folder-for-guard-test' }
+Check 'ask git init in a plain folder' ((Ask 'git init' $plain) -match 'plain folder')
+Check 'ask git init <new folder>' ((Ask 'git init -b main newthing' $plain) -match 'newthing')
+Check 'ask git init after cd to a plain folder' ((Ask "cd `"$plain`" && git init" $tempRepo) -match 'plain folder')
+Check 'ask is not a deny' (-not (Find-GitSafetyIssue -Command 'git init' -Branch 'feat/x' -Cwd $plain).Deny)
+Check 'no ask: git init under the temp folder' (-not (Ask 'git init' $tempRepo))
+Check 'no ask: git init <temp folder> from a plain folder' (-not (Ask ('git init "' + ($tempRepo -replace '\\', '/') + '"') $plain))
+Check 'no ask: a _scratch folder' (-not (Ask 'git init' (Join-Path (Join-Path $plain '_scratch') 'try')))
+Check 'no ask: the folder is a variable' (-not (Ask 'git init "$d"' $plain))
+Check 'no ask: cd into a variable first' (-not (Ask 'cd "$d"; git init' $plain))
+Check 'no ask: git -C into a variable' (-not (Ask 'git -C $d init' $plain))
+Check 'no ask: folder not known' (-not (Ask 'git init' ''))
+Check 'no ask: other git commands' (-not (Ask 'git status' $plain))
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if (Test-Path -LiteralPath (Join-Path $repoRoot '.git')) { Check 'no ask: the folder is already a repo' (-not (Ask 'git init' $repoRoot)) }
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $plain; tool_input = @{ command = 'git init' } }
+Check 'process: git init in a plain folder asks (Claude Code shape)' ($r.Code -eq 0 -and $r.Out -match '"permissionDecision":"ask"' -and $r.Out -match "owner's yes")
+$r = Invoke-Guard @{ tool_name = 'Shell'; cwd = $plain; tool_input = @{ command = 'git init' } } @{ CURSOR_VERSION = '1.0' }
+Check 'process: git init in a plain folder asks (Cursor shape)' ($r.Code -eq 0 -and $r.Out -match '"permission":"ask"')
+$r = Invoke-Guard @{ tool_name = 'Bash'; cwd = $plain; tool_input = @{ command = 'git config --unset core.hooksPath' } }
+Check 'process: removing core.hooksPath is denied' ($r.Code -eq 0 -and $r.Out -match '"permissionDecision":"deny"')
+
 # --- word reading: quoted options, wrappers, comments, heredocs, other folders ---
 Check 'deny quoted "--force"' (Deny 'git push "--force"')
 Check 'deny quoted "HEAD:main"' (Deny 'git push origin "HEAD:main"')

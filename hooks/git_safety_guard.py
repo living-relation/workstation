@@ -7,7 +7,10 @@ deny --no-verify (and `git commit -n`), `-c core.hooksPath=` overrides, force pu
 --force-with-lease, --force-if-includes, -f, +refspec), commits while on main/master and pushes to main/master
 (except in a throwaway test repo under the temp folder with no remote, D-2026-12-18-throwaway-repos, and the
 starter commit and first push of main in a brand-new repo whose remote has no branches yet, D-2026-12-19-new-repo-path);
-warn only on `git pull` without --ff-only, and on `git branch -D` / `git worktree remove --force`. The command is split
+deny `git config` that points core.hooksPath away from a hook folder or removes it, and ask before `git init`
+in a folder that is not a repo yet (both D-2026-12-22-guard-init-hooks-path; a repo under the temp folder or a
+_scratch folder is left alone); warn only on `git pull` without --ff-only, and on `git branch -D` /
+`git worktree remove --force`. The command is split
 into words by shell_words.py (quoted options count; messages, comments and heredoc bodies do not). Any error
 allows (exit 0, no output).
 Stdlib only. Usage (tests): pipe a hook payload JSON on stdin.
@@ -25,6 +28,7 @@ import shell_words  # noqa: E402
 SHELL_TOOLS = {'Bash', 'PowerShell', 'Shell'}
 DENY_TAIL = (". Only the owner can run this, outside the agent. Rules: CONTRIBUTING.md "
              "(branch -> PR -> owner's yes; no --no-verify; no force-push).")
+ASK_TAIL = ". It runs only on the owner's yes."
 
 
 def current_branch(cwd):
@@ -162,6 +166,80 @@ def new_repo_first_push(path, positional, current):
     return remote_is_empty(path, dest)
 
 
+HOOK_FOLDER = re.compile(r'(^|/)(hooks/git|\.githooks)$', re.IGNORECASE)
+CONFIG_VALUE_OPTS = {'-f', '--file', '--blob', '--type', '--default', '--comment', '--value'}
+CONFIG_READ = {'get', 'list', 'get-all', 'get-regexp', 'get-urlmatch', 'get-color', 'get-colorbool'}
+
+
+def scratch_place(path):
+    """A folder for throwaway work: under the temp folder, or inside a _scratch folder."""
+    if not path:
+        return False
+    return under_temp(path) or '/_scratch/' in _norm(path).lower()
+
+
+def hooks_path_change(words, git_dir):
+    """Why a `git config` call is refused: it points core.hooksPath away from a hook folder, or removes it.
+    Reading the value is fine, and so is a path that ends in hooks/git (the hook pack) or .githooks."""
+    mode, wide, positional, k = '', False, [], 0
+    while k < len(words):
+        w = words[k]
+        k += 1
+        if w.startswith('-') and len(w) > 1:
+            low = w.split('=')[0].lower()
+            if low in ('--unset', '--unset-all'):
+                mode = 'unset'
+            elif low in ('--get', '--get-all', '--get-regexp', '--get-urlmatch', '--list', '-l', '--show-origin',
+                         '--show-scope', '--name-only') and not mode:
+                mode = 'read'
+            elif low in ('--global', '--system'):
+                wide = True
+            if w in CONFIG_VALUE_OPTS:
+                k += 1
+            continue
+        positional.append(w)
+    if positional and not mode and positional[0].lower() in CONFIG_READ | {'set', 'unset'}:
+        verb = positional.pop(0).lower()
+        mode = 'read' if verb in CONFIG_READ else ('unset' if verb == 'unset' else '')
+    if not positional or positional[0].lower() != 'core.hookspath' or mode == 'read':
+        return ''
+    if not wide and scratch_place(git_dir):
+        return ''
+    if mode == 'unset':
+        return 'it removes core.hooksPath, which turns the commit checks off'
+    if len(positional) < 2:
+        return ''
+    if HOOK_FOLDER.search(positional[1].replace('\\', '/').rstrip('/')):
+        return ''
+    return 'it points core.hooksPath away from the hook pack, which turns the commit checks off'
+
+
+INIT_VALUE_OPTS = {'--template', '--separate-git-dir', '-b', '--initial-branch', '--object-format', '--ref-format'}
+
+
+def plain_folder_init(words, git_dir, known):
+    """Why a `git init` needs the owner's yes: the folder is not a repo yet and is not a throwaway place.
+    known is False when the folder cannot be told (a cd or -C into a variable): then nothing is asked."""
+    positional, k = [], 0
+    while k < len(words):
+        w = words[k]
+        k += 1
+        if w.startswith('-') and len(w) > 1:
+            if w in INIT_VALUE_OPTS:
+                k += 1
+            continue
+        positional.append(w)
+    target = git_dir
+    if positional:
+        target = resolve_dir(git_dir, positional[0])
+    if not known or not target:
+        return ''
+    if scratch_place(target) or os.path.exists(os.path.join(target, '.git')):
+        return ''
+    return ('git init would turn a plain folder into a repo (%s). A new repo is made with the new-repo skill; '
+            'a throwaway test repo belongs under the temp folder' % target)
+
+
 LONG_VALUE = {'--message', '--file', '--reuse-message', '--reedit-message', '--template', '--author', '--date',
               '--fixup', '--squash', '--trailer', '--pathspec-from-file', '--push-option', '--repo',
               '--receive-pack', '--exec'}
@@ -211,47 +289,62 @@ def read_options(sub, words):
 
 def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
     """(deny reason, warn reason). branch is the branch of cwd when the caller knows it."""
-    deny, warn = '', ''
+    return find_git_safety_issues(command, branch, cwd, shell)[:2]
+
+
+def find_git_safety_issues(command, branch=None, cwd='', shell='any'):
+    """(deny reason, warn reason, ask reason). branch is the branch of cwd when the caller knows it."""
+    deny, warn, ask = '', '', ''
     branches = {} if branch is None else {cwd: branch}
     here, switched, stack = cwd, None, []
+    known = bool(cwd)
     for c in shell_words.commands(command, shell):
         if c.mark == 'push':
-            stack.append((here, switched))
+            stack.append((here, switched, known))
             continue
         if c.mark == 'pop':
             if stack:
-                here, switched = stack.pop()
+                here, switched, known = stack.pop()
             continue
         words = c.args
         if c.name in ('cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location'):
             to = [w for w in words if not w.startswith('-') and w != '/d']
             new = resolve_dir(here, to[0]) if to else None
             if new and (c.sep == '&&' or os.path.isdir(new)):
-                here, switched = new, None
+                here, switched, known = new, None, True
+            elif to:
+                known = False
         if c.name != 'git':
             if switched and c.sep not in ('&&', '|') and not MAIN.match(switched[1]):
                 switched = None
             continue
-        git_dir, k = here, 0
+        git_dir, k, git_known = here, 0, known
         while k < len(words) and words[k].startswith('-'):
             opt = words[k]
             value = words[k + 1] if k + 1 < len(words) else ''
             if opt == '-C':
-                git_dir = resolve_dir(git_dir, value) or git_dir
+                moved = resolve_dir(git_dir, value)
+                git_dir, git_known = (moved, git_known) if moved else (git_dir, False)
                 k += 2
                 continue
             if (opt == '-c' and re.match(r'(?i)^core\.hooksPath(=|$)', value)) or re.match(
                     r'(?i)^--config-env=core\.hooksPath=', opt):
-                return 'it overrides core.hooksPath, which skips the repo hooks', warn
+                return 'it overrides core.hooksPath, which skips the repo hooks', warn, ask
             k += 2 if opt in ('-c', '--git-dir', '--work-tree', '--namespace', '--config-env') else 1
         if k >= len(words):
             continue
         sub, rest = words[k].lower(), words[k + 1:]
         o = read_options(sub, rest)
         if o['no_verify']:
-            return 'it uses --no-verify, which skips the repo hooks', warn
+            return 'it uses --no-verify, which skips the repo hooks', warn, ask
         if sub == 'commit' and 'n' in o['short']:
-            return 'git commit -n skips the repo hooks (same as --no-verify)', warn
+            return 'git commit -n skips the repo hooks (same as --no-verify)', warn, ask
+        if sub == 'config':
+            why = hooks_path_change(rest, git_dir)
+            if why:
+                return why, warn, ask
+        if sub == 'init' and not ask:
+            ask = plain_folder_init(rest, git_dir, git_known)
         current = ''
         if sub in ('commit', 'push'):
             if switched and switched[0] == git_dir:
@@ -265,23 +358,23 @@ def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
             throwaway = sub == 'commit' or local_temp_destination(git_dir, o['positional'])
         if sub == 'push':
             if o['force'] or o['plus'] or '--mirror' in o['long']:
-                return 'it is a force push', warn
+                return 'it is a force push', warn, ask
             if throwaway:
                 pass
             elif o['long'] & {'--all', '--branches'}:
-                return 'it pushes to main/master; open a pull request instead', warn
+                return 'it pushes to main/master; open a pull request instead', warn, ask
             elif (any(TO_MAIN.match(p) for p in o['positional']) or MAIN.match(current)) and \
                     new_repo_first_push(git_dir, o['positional'], current):
                 pass
             elif o['long'] & {'--all', '--branches'} or any(
                     TO_MAIN.match(p) for p in o['positional']):
-                return 'it pushes to main/master; open a pull request instead', warn
+                return 'it pushes to main/master; open a pull request instead', warn, ask
             elif MAIN.match(current) and not (o['long'] & {'--tags', '--delete'} or 'd' in o['short']):
                 specs = o['positional'][1:]
                 if not specs or any(re.search(r'^(HEAD|@)$|[$`]', p) for p in specs):
-                    return 'the current branch is %s; push a feature branch and open a pull request' % current, warn
+                    return 'the current branch is %s; push a feature branch and open a pull request' % current, warn, ask
         if sub == 'commit' and MAIN.match(current) and not throwaway and not new_repo_first_commit(git_dir):
-            return 'the current branch is %s; make a feature branch first (git switch -c <name>)' % current, warn
+            return 'the current branch is %s; make a feature branch first (git switch -c <name>)' % current, warn, ask
         forced = 'f' in o['short'] or '--force' in o['long']
         if (sub == 'branch' and ('D' in o['short'] or (('d' in o['short'] or '--delete' in o['long']) and forced))) or (
                 sub == 'worktree' and o['positional'][:1] == ['remove'] and forced):
@@ -298,7 +391,7 @@ def find_git_safety_issue(command, branch=None, cwd='', shell='any'):
                 switched = (git_dir, target)
         if switched and c.sep not in ('&&', '|') and not MAIN.match(switched[1]):
             switched = None
-    return deny, warn
+    return deny, warn, ask
 
 
 def decide(payload):
@@ -308,12 +401,17 @@ def decide(payload):
     cmd = str((payload.get('tool_input') or {}).get('command') or '')
     if not re.search(r'(?i)\bgit\b', cmd):
         return None
-    deny, warn = find_git_safety_issue(cmd, cwd=str(payload.get('cwd') or ''),
-                                       shell=shell_words.shell_kind(payload.get('tool_name')))
+    deny, warn, ask = find_git_safety_issues(cmd, cwd=str(payload.get('cwd') or ''),
+                                             shell=shell_words.shell_kind(payload.get('tool_name')))
     if deny:
         msg = 'Blocked by git-safety-guard: ' + deny + DENY_TAIL
         return {'permission': 'deny', 'agent_message': msg,
                 'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
+                                       'permissionDecisionReason': msg}}
+    if ask:
+        msg = 'git-safety-guard: ' + ask + ASK_TAIL
+        return {'permission': 'ask', 'user_message': msg, 'agent_message': msg,
+                'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'ask',
                                        'permissionDecisionReason': msg}}
     if warn:
         msg = 'git-safety-guard warning: ' + warn + '.'
