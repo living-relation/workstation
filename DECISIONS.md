@@ -1595,3 +1595,14 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** `state-fresh.yml` has no label condition any more, and the script, the gate docs and the workflow say the same. A code PR always needs the trunk `STATE.md` rewritten.
 - **Supersedes:** part of D-2026-12-12-state-fresh-gate and D-2026-12-22-closeout-label-limits (both kept the skip).
 - **Reopen if:** a repo needs code PRs that record nothing (then give it a narrower code rule in `.state-check-paths`).
+
+## D-2026-12-23-no-window-jobs: background jobs never open a terminal window on Windows
+- **Status:** accepted, 2026-12-23 (a problem report from another project's main chat: 231 terminal windows opened on the work PC in four minutes)
+- **Context:** the background branch clean-up was started with no console at all (Windows' "detached" start). Windows then gives every console program such a job runs its own new window, and there it stayed open: one for each git and gh command, in every repo. The plugin update and the Cursor copy refresh were started the same way. Their own commands were marked to open no window, but a program one of those starts was not.
+- **Decision:**
+  - A background job is started with one hidden console, which everything under it shares, and never detached.
+  - Every command the job runs is also marked to open no window, so a run by hand from a program without a console is quiet too.
+  - `scripts/test_no_console_windows.py` reads every background hook for both rules. On Windows it starts the real jobs and looks for a visible terminal window, and starts one the old way to prove that it can see the fault.
+- **Known limits:** a program that asks for its own window by itself still gets one.
+- **Rejected:** marking only each command (one missed command, or one that git itself starts, brings the windows back); running the clean-up less often (fewer windows, same fault).
+- **Reopen if:** a background job needs a window.
