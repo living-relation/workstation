@@ -1,4 +1,4 @@
-Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder and `<workstation-core>` for this plugin's folder.
+Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder. Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder; if it shows unfilled, use the plugin's install folder: two levels above this skill's folder.
 
 <!-- pr-merges:v1 -->
 ## PRs for the owner to merge now (D-2026-12-20-merge-list, D-2026-12-23-merge-now-list)
