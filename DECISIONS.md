@@ -1443,3 +1443,17 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** dropping the check for repos with their own question file (the owner wants every open question in the repo); requiring a `repo-profile.json` key only (ST185 already names the file in its role table, so it needs no change).
 - **Supersedes:** in D-2026-12-23-repo-not-artifacts, "open questions go in the repo's `BACKLOG.md` under `## Open questions`" for repos that name their own file.
 - **Reopen if:** a repo keeps open questions in a form the check cannot find by ID (an issue tracker, a table without IDs), or a role-table row names a file that is not where its questions live.
+
+## D-2026-12-23-shortcut-owner: a shortcut counts as a second Workstation toolkit only when its script sits in one
+- **Status:** accepted, 2026-12-23 (a problem report from the owner, 2026-12-23)
+- **Source:** `install.ps1 -WhatIf` on a PC with another plugin's setup shortcut on the Desktop reported it as a CONFLICT, and a CONFLICT stops a real install. Preflight picked shortcuts by script file name only, and `pc-setup.ps1` (in the list since D-2026-12-18-no-clone-setup) is a name other products use too.
+- **Decision:** `preflight.ps1`, shortcuts section. A shortcut that has none of our shortcut names, and does not run this toolkit or a legacy script, counts only when its script sits in a Workstation toolkit: the script's folder, or one of the two folders above it, holds `toolkit.psd1` or a toolkit marker file (`health\workstation-common.ps1`, or a legacy common script, so a toolkit folder copied without its package still counts).
+  - In a toolkit: CONFLICT, as before.
+  - Not in one: ignored, and not counted as one of our shortcuts.
+  - The script and its toolkit are both gone, so nobody can tell whose it was: WARN, which does not stop an install (it was a CONFLICT). A dead shortcut cannot run a second toolkit.
+  - Our own names, old names, legacy folders and legacy scripts are judged as before.
+- **Known limits:** the scheduled-task and sign-in checks still go by script name alone. No product is known to start a `pc-setup.ps1` that way.
+- **Tests:** `workstation/health/tests/test-preflight-shortcuts.ps1` (a temp user home with its own Desktop; runs preflight in Windows PowerShell 5.1 and pwsh when both are there; `.lnk` files need Windows, so Linux skips it).
+- **Rejected:** a list of other products' names (every new plugin would need a line here); always passing `-AcceptConflicts` (hides real conflicts); renaming the script or the other product's shortcut (installed shortcuts already point at the old name).
+- **Supersedes:** none.
+- **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.

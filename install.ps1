@@ -68,7 +68,7 @@
     ~\.claude\hooks, hook entries or a statusLine in ~\.claude\settings.json, or ~\.cursor\hooks.json. Copies and
     entries an older install added stay until the owner removes them (uninstall.ps1 removes only what it recorded);
     the plugin copy stays quiet for an event an older copy still handles. The skill the handoff triggers,
-    state-closeout (agent-handoff-pack forwards to it), also comes from the plugin. Skills get in from workstation-core: claude.ai sync for chat and every Claude Code session
+    state-closeout, also comes from the plugin. Skills get in from workstation-core: claude.ai sync for chat and every Claude Code session
     signed in to that account (D-2026-12-18-one-plugin-channel). This script adds no command-line plugin copy;
     part cleanup removes one an older install added (scripts\retire-cli-copy.ps1). This script does not
     copy skills into ~\.claude\skills. No zip upload. On a real run it opens the Plugins page and prints the clicks.
