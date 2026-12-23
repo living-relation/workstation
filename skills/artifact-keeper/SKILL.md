@@ -33,12 +33,32 @@ every item earns its place.
 
 1. **Inventory.** List every artifact and shared file: name, kind, when made, who made it, what it is for.
    Oldest first: the older an item, the more attention it gets.
+   Then run the scope test (next section) on each item, before anything else. An item that fails is dropped
+   from the inventory here.
 2. **Verdict per item**, in the user's terms: what it helps them do, or that it does nothing for them now.
    One of: Current (keep), Stale (update), Scattered (merge), Waiting (keep until a named event), Done (remove).
 3. **Fix what needs no yes**: update stale content from the live source, correct wrong statuses, fix links.
 4. **Ask for what does**: deleting, overwriting or merging away. See "Removing things".
 5. **Keep one status board** for the project (see "The status board"). Refresh it at the end of every pass.
 6. **Report**: short, bullets, what changed and what is left. See "Talking to the user".
+
+## The scope test (the owner's rule, 2026-12-23: "never ask about projects that are not in this repo")
+
+An artifact or file belongs to this project only if it is about the work in the project's attached repo or
+repos: it describes, tracks, tests or was built from something in them (their code, rules, parts, decisions,
+pull requests, backlog), or the project's own chats made it for that work.
+
+- Not enough, alone or together: a shared topic, a similar name, the same owner, the same customer, showing up
+  in the artifact listing, or a saved link file sitting in the project's shared files. A link in the shared
+  folder does not prove the page is the project's: open the page and test what it is about.
+- Run the test on every item from every source (the listing tool, saved link files, shared files) before any
+  verdict or suggestion.
+- An item that fails stays off the inventory, the board, the verdicts, the suggestions, the reply and the
+  questions, and is not touched: no refresh, no flag, no ask to delete it, no question about it to the owner.
+  Say nothing about it unless the owner asks what was left out.
+- Not sure after opening it: treat it as failing. Never ask the owner whether another project's item belongs.
+- No repo attached to the project: the test is the project's own stated goal (its instructions, or the first
+  message of its main chat). An item belongs only if it serves that goal or the project's own chats made it.
 
 ## Check before you show (most "waiting" rows are wrong)
 
@@ -83,7 +103,7 @@ artifact and file list with a verdict each; latest decisions; recent pull reques
   a page you are sure is one. Over a plain page's link, publish the plain version of the template (the data
   built into one page); a page you are not sure about is left as it is and the board gets a new link.
 - Start from the page template, `assets/board-page.html` (how to use it is in that reference); do not design a
-  new page. A link to a project thread offers the desktop app first, with a web link beside it.
+  new page. A link to a project thread is its normal web address: the desktop app opens it in place; a `claude://` address does not open a thread.
 - **Live data**: a page that shows project state should load its data when opened, from saved data files this
   skill rewrites, when the user has approved that for the page. Ask once per page. A page usually cannot read
   a code host by itself, so say plainly that "live" means "as of the last refresh" and show that time.

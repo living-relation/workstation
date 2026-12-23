@@ -1597,12 +1597,14 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** part of D-2026-12-12-state-fresh-gate and D-2026-12-22-closeout-label-limits (both kept the skip).
 - **Reopen if:** a repo needs code PRs that record nothing (then give it a narrower code rule in `.state-check-paths`).
 
-## D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed
-- **Status:** accepted, 2026-12-23 (the owner, card J2: "b) Only changes, everywhere")
+## D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed, thread links are plain, and every item passes a scope test
+- **Status:** accepted, 2026-12-23 (the owner: card J2 "b) Only changes, everywhere"; his link test on Windows; "never ask about projects that are not in this repo")
 - **Context:** On 2026-12-22 the owner asked the keeper thread of one project for the full artifact list at the end of every reply. The skill and its guard hook carried that to every project. In another project the owner found a keeper reply too long and could not see what he had to do. His rule of 2026-12-23 is that a reply holds only the result and what he must act on.
 - **Decision:**
   - A keeper's reply names only the artifacts that changed in that pass (made, updated, replaced, deleted, newly ageing), after the result and what the owner must do. Nothing changed: no list. This holds in every project, the first keeper thread too.
   - The full list lives on the status board's artifact section, kept right from a live lookup on every pass. It is shown in a reply only when the owner asks.
   - The keeper guard no longer holds a reply with no list. It holds once a reply that ends with more than 3 listed artifacts; sent again unchanged it goes through.
+  - Thread links on the board are the thread's normal web address, one link. The `claude://` links added in D-2026-12-23-status-board-everywhere's template failed on the owner's PC ("can't be opened here"); the normal link opens the thread in the desktop app.
+  - Scope test: an item belongs to a project only if it is about the work in the project's attached repos (with no repo: the project's stated goal). A similar name, a shared topic or a saved link file in the shared files is not proof. It runs before any verdict; an item that fails is left off the inventory, board, suggestions and questions and is not touched. Cause: in another project a page about a different project was listed as stale because its link file sat in the shared files, and the owner was asked about it.
 - **Supersedes:** the owner's 2026-12-22 request for the full list in every reply, and the list half of D-2026-12-23-keeper-guard.
 - **Reopen if:** the owner misses the full list in replies.

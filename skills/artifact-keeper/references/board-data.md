@@ -48,12 +48,10 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   at each refresh; use it only where there are no shared project files. Either way it is published over that
   link as a new version and recorded with `record --url <link> --plain`.
 - Times are shown in Eastern Time everywhere on the board; the data files keep UTC stamps (`...Z`).
-- Phone layout: under 700 px wide each table row stacks, with the column name beside each value, and a thread
-  link is the normal link (a phone has no desktop app). The plain page uses one set of light and dark colors.
-- Thread links: a row whose `link` is a claude.ai project-thread address shows "Open in desktop app" (the same
-  address starting `claude://`, which the desktop app opens) under the row's own label, and a small "web" link
-  beside it. Any other link
-  opens in a new tab.
+- Phone layout: under 700 px wide each table row stacks, with the column name beside each value. The plain page uses one set of light and dark colors.
+- Thread links: a row's `link` to a claude.ai project thread is shown as it is, one link. Opened from the
+  board in the desktop app it lands on the thread there. Do not turn it into a `claude://` address: the owner
+  tested that on Windows and the app said it "can't be opened here".
 - After publishing, `status-board.py record --url <link>` writes the project's board record (the shared files'
   `status-board/ws-board-record.json`, a name only the hook uses, else the repo's `repo-profile.json`). The status-board hook reads it at each session
   start: no board, or one made from an older template, and the session is told to make or remake it. `check`

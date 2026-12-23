@@ -157,7 +157,7 @@ def test_the_page_shows_eastern_time_a_phone_layout_and_a_line_for_an_empty_list
     page = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page.html").read_text(encoding="utf-8")
     assert "America/New_York" in page and " UTC'" not in page
     assert "@media (max-width:700px)" in page and "data-l" in page
-    assert "Nothing needs action." in page and "(pointer: coarse)" in page
+    assert "Nothing needs action." in page
 
 
 def test_a_plain_board_is_remade_as_a_plain_page(tmp_path):
