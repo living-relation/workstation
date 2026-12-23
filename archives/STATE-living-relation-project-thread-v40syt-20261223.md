@@ -5,7 +5,7 @@ Last_Verified_SHA: none
 Updated: 2026-12-23 -- state_manager
 
 ## Current Goal
-- Objective: Check the re-pasted instruction texts against what is live; record open question Y1 in BACKLOG.md
+- Objective: Check the re-pasted instruction texts against what is live; the owner answered Y1 (a): the three places with old text were replaced and read back
 - Spec_Ref: none
 
 ## Active Blocker
@@ -13,7 +13,7 @@ Updated: 2026-12-23 -- state_manager
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Merge this PR once every check passes, then act on the answer to Y1 and delete its BACKLOG.md entry
+- [NEXT] Merge this PR once every check passes
 
 ## Pointers
 - Branch_States: none

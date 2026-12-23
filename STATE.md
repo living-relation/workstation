@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 982d7cd
-Updated: 2026-12-23 -- Claude (checked the re-pasted instruction texts; what still has old text is question Y1 in BACKLOG.md)
+Updated: 2026-12-23 -- Claude (checked the re-pasted instruction texts; replaced the three that were still old, on the owner's yes)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
@@ -13,7 +13,7 @@ Updated: 2026-12-23 -- Claude (checked the re-pasted instruction texts; what sti
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Owner: confirm the Cursor User Rules hold the 2026-12-23 text (kept in the Cursor account, agents cannot read it). Seen live and current: account and HB/WS project instructions, Code personal in both PCs' main profile.
+- [NEXT] Owner: confirm the Cursor User Rules hold the 2026-12-23 text (kept in the Cursor account, agents cannot read it). Seen live and current: account and HB/WS project instructions, Default cloud script, Code personal in both profiles on both PCs.
 
 ## Pointers
 - Branch_States: none
