@@ -12,12 +12,15 @@
 # With -FromPlugin the script does nothing when ~\.claude\settings.json still wires an older copy for the
 # same event (that copy runs instead, so the handoff never fires twice).
 param([string]$Mode = 'stop', [switch]$FromPlugin)
+function Trace($n) { if ($env:GUARD_TRACE) { [IO.File]::AppendAllText($env:GUARD_TRACE, "$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) $PID $n`n") } }
+Trace "line1 born=$(([DateTimeOffset](Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds())"
 
 $Threshold = 80      # % of the compaction point
 $Headroom  = 40000   # tokens always left for the handoff to run
 # 'Continue' so a stray error can't crash the hook.
 $ErrorActionPreference = 'Continue'
 $raw = [Console]::In.ReadToEnd()
+Trace 'stdin'
 $in = if ($raw) { $raw | ConvertFrom-Json } else { [pscustomobject]@{} }
 if ($in.conversation_id) { exit 0 }
 $sid = if ($in.session_id) { $in.session_id } else { 'unknown' }
@@ -25,6 +28,7 @@ $userSettings = $null
 # Claude Code's config folder: CLAUDE_CONFIG_DIR when set (a second account), else ~\.claude.
 $claudeDir = if ("$env:CLAUDE_CONFIG_DIR".Trim()) { "$env:CLAUDE_CONFIG_DIR".Trim() } else { Join-Path $env:USERPROFILE '.claude' }
 try { $userSettings = Get-Content (Join-Path $claudeDir 'settings.json') -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
+Trace 'settings'
 if ($FromPlugin -and $userSettings -and $userSettings.hooks) {
     $ev = if ($Mode -eq 'precompact') { 'PreCompact' } else { 'Stop' }
     foreach ($pp in $userSettings.hooks.PSObject.Properties) {
@@ -101,6 +105,7 @@ $state = Join-Path $root '.state'
 New-Item -ItemType Directory -Force -Path $state | Out-Null
 $pctFile = Join-Path $state "$sid.pct"
 $fired   = Join-Path $state "$sid.fired"
+Trace 'state'
 
 switch ($Mode) {
     'statusline' {
@@ -122,6 +127,7 @@ switch ($Mode) {
         if (Test-Path $pctFile) { $used, $trigger = (Get-Content $pctFile -Raw) -split ',' }
         else {
             $tu = Get-TranscriptUsage ([string]$in.transcript_path)
+            Trace 'usage'
             if (-not $tu) { exit 0 }
             $used = [int]$tu.Used; $trigger = [int]$tu.Trigger
         }
@@ -133,6 +139,7 @@ switch ($Mode) {
             decision = 'block'
             reason   = if (-not (Test-HasRepo ([string]$in.cwd))) { $noRepo } else { "CONTEXT PRESSURE: context is at $pct, near the compaction point. Invoke the state-closeout skill in closeout mode now: tag what this session did, graduate each item to its home, queue the rest in BACKLOG.md, and rewrite this branch's STATE file in the repo (STATE.md on trunk, STATE-<branch-slug>.md on a branch, committed on that branch; 30 lines max, one [NEXT] step). Commit finished repo work on the task branch first. Do not push to main. Do not start new project work." }
         } | ConvertTo-Json -Compress
+        Trace 'end'
         exit 0
     }
 }

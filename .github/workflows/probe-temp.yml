@@ -6,11 +6,30 @@ permissions: {}
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: python .probe/probe.py
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet pytest==9.1.1 pyyaml==6.0.3 skills-ref==0.1.1 psutil
+      - shell: bash
+        env:
+          CI: "true"
+          WORKSTATION_PASTE_SIDE_EFFECT_LOG: ${{ runner.temp }}\paste-side-effects.log
+          GUARD_TRACE: ${{ runner.temp }}\guard-trace.log
+        run: |
+          python .probe/sample.py "$RUNNER_TEMP/sample.log" &
+          S=$!
+          python -m pytest -q --durations=25 scripts || true
+          kill $S
+          echo ==== TRACE
+          python .probe/show.py "$RUNNER_TEMP/guard-trace.log" "$RUNNER_TEMP/sample.log"
