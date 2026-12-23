@@ -35,18 +35,32 @@ if ($MyInvocation.InvocationName -ne '.') {
     if ($env:WORKSTATION_INJECT_FAIL) { throw $env:WORKSTATION_INJECT_FAIL }
     $cwd = Get-StateHookCwd $hookIn
     if (-not $cwd) { exit 0 }
+    # The live branch mode (D-2026-12-22-live-branch-mode): the trunk is fetched first (at most every 10 minutes),
+    # so a mode the owner saved on the trunk after this branch started wins over the branch's older copy. A folder
+    # that holds several set-up clones (a cloud or project session's start folder) gets one line per repo.
+    $modeText = $null
+    $rawModes = Invoke-StateTool 'state_paths.py' @('--modes', '--fetch', '--repo', $cwd, '--json')
+    if ($rawModes -and $rawModes.Out) {
+      try { $modeText = [string](($rawModes.Out | Out-String) | ConvertFrom-Json).text } catch { $modeText = $null }
+    }
     $info = Get-StatePathInfo $cwd
     if (-not $info) {
-      # A plain folder with no git (branch mode no-git) still gets its mode line: state_paths.py exits 1 there
-      # but still prints its JSON.
-      $raw = Invoke-StateTool 'state_paths.py' @('--repo', $cwd, '--json')
-      if (-not $raw -or -not $raw.Out) { exit 0 }
-      try { $info = $raw.Out | ConvertFrom-Json } catch { exit 0 }
-      if (-not $info.has_profile) { exit 0 }
+      # A plain folder with no git (branch mode no-git), or a folder holding set-up clones, still gets its mode text.
+      if ($modeText) {
+        $only = "state-inject: $modeText"
+        if (Test-CursorHook $hookIn) {
+          [Console]::Out.WriteLine((@{ additional_context = $only } | ConvertTo-Json -Compress))
+        } else {
+          [Console]::Out.WriteLine($only)
+        }
+      }
+      exit 0
     }
     # The repo's branch mode rides along with the state (D-2026-12-18-mode-footer).
     $modeLine = $null
-    if ($info.state_ready -or $info.has_profile) { $modeLine = [string]$info.mode_line }
+    if ($info.state_ready -or $info.has_profile) {
+      $modeLine = if ($modeText) { $modeText } else { [string]$info.mode_line }
+    }
     $emitOnly = {
       param($HookIn, $Line)
       if (-not $Line) { exit 0 }
