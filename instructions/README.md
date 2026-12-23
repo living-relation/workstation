@@ -64,7 +64,7 @@ Old local chat notes are stranded: copy the ones worth keeping into the Claude C
 app's **Import memory** button to bring them into online Memory.
 
 `cursor-user-rules.md` holds behavior only: no memory paths (Cursor gets the memory rule from the workstation-core
-plugin's sessionStart hook `hooks/rules-inject.ps1`, or an older `claude-shared-memory.mdc` written by install.ps1) and no repo rules beyond pointing at each repo's `AGENTS.md`. Cursor stores User Rules in the account, not on disk, so install.ps1
+plugin's sessionStart hook `hooks/rules-inject.ps1` as part of the one-page rules, or an older `claude-shared-memory.mdc` an earlier install wrote into `~/.cursor/rules`) and no repo rules beyond pointing at each repo's `AGENTS.md`. Cursor stores User Rules in the account, not on disk, so install.ps1
 cannot check them.
 
 `repo-rules.mdc` is the Cursor user-rule version of the repo-rules section (copy to `~/.cursor/rules/`).

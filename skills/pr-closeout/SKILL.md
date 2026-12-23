@@ -24,6 +24,8 @@ merge archives it. Shared memory (`INDEX.md`) gets only preferences,
 rules and cross-project facts (signed, each fact once). Then runs the repo's gates and doc
 hygiene, and reports in a few lines. Any repo.
 
+Full text of the two PR rules behind this skill (the one-page rules printed each session start carry their short form): watch every PR you open and merge it yourself once green, [references/pr-watch.md](references/pr-watch.md); the merge-now list for PRs only the owner can merge, [references/pr-merges.md](references/pr-merges.md).
+
 ## Gotchas
 - In a cloud session the GitHub network refuses branch deletes (403), from `gh api` and `git push origin --delete` alike. Do not retry: delete on the owner's PC through Remote Desktop Commander (step 7; D-2026-12-18-cloud-full-capability).
 

@@ -31,12 +31,12 @@ One reply per turn, sent only once the information is in hand: never several rep
 - **✅ Done**: the result, first. Group related items into one bullet with a bold lead label (e.g. `- **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84)`). PR numbers in parentheses after the item they belong to. A fact that matters to a choice goes into that question's context line, not into a separate list.
 - **❓ Open questions**: every unanswered question (earlier ones too), in full, every reply until it is answered (D-2026-12-23-questions-in-full). Each one in this exact shape:
   `- **<ID> <few-word title>:** <one line of context: what it is and why it matters>. a) ⭐ <option> · b) <option> · c) <option>`
-  - IDs, choices and the ⭐ follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start); this skill adds only the shape above.
-  - Where a card tool exists, each question also goes on its own tappable card, one open card at a time (`${CLAUDE_PLUGIN_ROOT}/memory/templates/question-cards.md`). The card is extra: the line above stays in full, never "on the card", a link or "see above".
+  - IDs, choices and the ⭐ follow the question rule (full text: [references/questions.md](references/questions.md); the one-page rules printed each session start carry its short form); this skill adds only the shape above.
+  - Where a card tool exists, each question also goes on its own tappable card, one open card at a time ([references/question-cards.md](references/question-cards.md)). The card is extra: the line above stays in full, never "on the card", a link or "see above".
   - None open: `Open questions: none`.
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <files you read> - no answer`.
 - **📋 For you**: what the owner must do, delete or paste that is not a question, as a short list. Nothing about work still running or waiting: no Next, In progress or thread-status lists.
-- **🔀 Merge now**: last, just above the Mode line: only PRs the owner should merge right now (every check passed, no conflicts), a bulleted list of links in merge order, repeated every reply until merged or closed (`${CLAUDE_PLUGIN_ROOT}/memory/templates/pr-merges.md`, D-2026-12-23-merge-now-list). Shape: `- [<repo> #<n>](<url>) <what it does>`. A PR that is not ready, must stay open or that Claude merges itself is never linked.
+- **🔀 Merge now**: last, just above the Mode line: only PRs the owner should merge right now (every check passed, no conflicts), a bulleted list of links in merge order, repeated every reply until merged or closed (full text: the pr-closeout skill's [pr-merges.md](../pr-closeout/references/pr-merges.md), D-2026-12-23-merge-now-list). Shape: `- [<repo> #<n>](<url>) <what it does>`. A PR that is not ready, must stay open or that Claude merges itself is never linked.
 
 A project summary only when the owner asks for one, as a short bulleted list at the end.
 
@@ -63,7 +63,7 @@ Example:
 - No filler, no wordiness, and no repeating what a recent reply already said.
 - One screen max: the user should never have to scroll.
 - Keep jargon to a minimum. Give long technical explanations only when the user asks for more detail.
-- **Plain reporting, no code jargon** (`${CLAUDE_PLUGIN_ROOT}/memory/templates/plain-reporting.md`, injected each session start, D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
+- **Plain reporting, no code jargon** (full text: [references/plain-reporting.md](references/plain-reporting.md), D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
 
 ## Work habits (on with concise mode)
 Read `principles/INDEX.md` (next to this file) once when the mode turns on, and read a principle's file in

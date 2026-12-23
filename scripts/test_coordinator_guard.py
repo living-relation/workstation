@@ -317,10 +317,10 @@ def test_hooks_json_wires_every_mode():
     assert any("coordinator-guard.py\" prompt" in c for _, c in commands("UserPromptSubmit"))
 
 
-def test_duties_load_with_the_rules_part_3():
-    text = (ROOT / "memory" / "templates" / "coordinator.md").read_text(encoding="utf-8")
-    assert text.startswith("<!-- coordinator:v1 -->") and "coordinator-kit" in text and "start_thread" in text
-    assert ("coordinator.md", "coordinator") in rules_fallback.PART3
-    out = rules_fallback.rules_text(projects_root=None, user_home=str(Path("/nonexistent-home")), part=3)
-    assert "<!-- coordinator:v1 -->" in out and "coordinator duties" in out
-    assert len(out) < 10000  # Claude Code shows only a preview past 10,000 characters per hook
+def test_duties_load_with_the_one_page_rules():
+    text = (ROOT / "skills" / "coordinator-kit" / "references" / "coordinator.md").read_text(encoding="utf-8")
+    assert "<!-- coordinator:v1 -->" in text and "coordinator-kit" in text and "start_thread" in text
+    out = rules_fallback.rules_text(projects_root=None, user_home=str(Path("/nonexistent-home")))
+    assert "Coordinator only" in out and "coordinator-kit" in out and "coordinator.md" in out
+    assert len(out) < 9500  # Claude Code shows only a preview past 10,000 characters per hook
+    assert rules_fallback.rules_text(projects_root=None, user_home=str(Path("/nonexistent-home")), part=3) is None

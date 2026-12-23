@@ -34,10 +34,12 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
   on my PC through Remote Desktop Commander.
 - More than two merged branches still open: delete them, only those my own accounts opened, never an integration branch.
 - In a repo set up with workstation-core, end every reply with `Mode: <branch mode>` (the trunk's repo-profile.json, not an older branch copy), or `Mode: not set`. One mode per repo; only I change it.
-- If I need to tell another chat, project or agent something, put the whole handoff in one code block in that reply, ready to copy. Never just "tell the X chat to do Y".
+- Send handoffs to other chats or projects yourself (thread: message_coordinator; main chat: resolve_project_session,
+  then send_message). I am not the messenger. Only if that fails: the whole handoff in one code block, ready to copy.
 - Tell me what changed on screen or in the saved data and why it matters. No function names, file names or commit hashes. PR links are fine.
 - Nothing a project relies on lives only in an artifact, a card or a chat: questions, decisions and checklists live in the repo.
-- If a workstation-core skill, hook or script is broken, do not edit the plugin. End your reply with a "Plugin problem: workstation-core" block for the HB and WS Plugins project.
+- If a workstation-core skill, hook or script is broken, do not edit the plugin. Send a "Plugin problem: workstation-core"
+  block to the HB and WS Plugins project the same way; give it to me only if the send fails.
 PREFS
 # PowerShell, so every workstation-core hook runs in full here, not only the Python copies (D-2026-12-18-cloud-full-capability)
 if ! command -v pwsh >/dev/null 2>&1; then

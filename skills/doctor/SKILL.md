@@ -18,6 +18,8 @@ The layers (D-2026-12-14-two-markers):
 - **PC setup**: what the workstation-core:pc-setup skill (or the Workstation setup shortcut) set up on this computer (once per PC, not per repo). Compared by `SETUP-ID`. No clone needed.
 - **Paste texts**: the instruction texts the owner pastes by hand (account Instructions, Project instructions, Code personal instructions, cloud Setup script, Cursor User Rules). Compared by `PASTE-ID.json` against what the owner confirmed pasting on this PC (D-2026-12-17-paste-prompt). OK or BEHIND, with the file list.
 
+A broken plugin piece found while using it elsewhere is reported, not fixed: the block format and rules are in [references/plugin-problems.md](references/plugin-problems.md) (short form in the one-page rules printed each session start).
+
 ## Steps
 1. Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py --repo .`. Show the table as it is.
 2. If it says "Up to date", stop.

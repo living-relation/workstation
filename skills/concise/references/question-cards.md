@@ -1,3 +1,5 @@
+Full text of one rule from the workstation-core one-page rules (D-2026-12-23-one-page-rules): the page, printed at every session start, carries a short line for it and points here. `{{PROJECTS_ROOT}}` stands for the owner's projects folder. Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder; if it shows unfilled, use the plugin's install folder: two levels above this skill's folder.
+
 <!-- question-cards:v1 -->
 ## Question cards: the owner taps to answer (D-2026-12-21-question-cards)
 Always on, every repo and chat. Every ID'd question to the owner goes on a tappable card when this surface has a card tool; plain text is the fallback. The card is extra: the reply still writes every open question out in full (below). The question rule (IDs, context line, letters, ⭐, clear-winner picks, read before asking) still applies in full.

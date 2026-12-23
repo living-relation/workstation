@@ -13,7 +13,8 @@ threads' work; the owner found rules slipping with no one fixing them. The main 
 environment, so a hook cannot tell them apart at session start. Only the main chat has the start_thread and
 ask_decision tools, so the first call of either marks the session as the coordinator; a Skill call for
 coordinator-kit marks it too (any surface, such as a Claude Code chat the owner made coordinator). The duties
-themselves load in every session through the rules (memory/templates/coordinator.md, rules-inject part 3).
+themselves load in every session as section 5 of the one-page rules (full text:
+skills/coordinator-kit/references/coordinator.md).
 
 A hold must never leave the owner with silence, so every hold is short-lived:
   - kit: in a coordinator session, start_thread, ask_decision and post_message are held until the coordinator-kit
@@ -260,10 +261,13 @@ def reminder(state: dict) -> str:
     last = f" {owed} thread(s) you started still lack a branch mode or question letter: send them." if owed else ""
     return (f"coordinator-guard ({DECISION}): you are this project's coordinator. {first}This wake: check any thread "
             "report against the kit's report check before you pass it on (Mode line, close-out marks on a PR it "
-            "opened or merged, \"waiting on you\" really true, copy-ready handoffs, open questions written out in full) "
+            "opened or merged, \"waiting on you\" really true, handoffs sent on directly, open questions written out "
+            "in full) "
             "and send each miss back to the thread; check thread states and nudge quiet or wrongly blocked threads, "
-            "resolve finished ones. Post to the owner only at a milestone or when something needs him, never a list "
-            "of running or waiting threads (D-2026-12-23-owner-action-replies)." + last)
+            "resolve finished ones. Send handoffs and plugin-problem blocks to the other project's main chat yourself "
+            "(resolve_project_session, then send_message), never through the owner "
+            "(D-2026-12-23-direct-project-handoffs). Post to the owner only at a milestone or when something needs "
+            "him, never a list of running or waiting threads (D-2026-12-23-owner-action-replies)." + last)
 
 
 def run_prompt(payload: dict) -> int:
