@@ -25,8 +25,8 @@ that the user's action is still needed.
 ## Hand-kept input
 
 `curated.json` holds what no code host can tell: `asof` (clock time of this pass), `repos` (a list of
-`{"repo": "owner/name", "short": "XX"}`), `open_items`, `decisions` (each with a `find` text that locates
-its line in the repo's decision log) and `artifacts`. Rewrite it at the start of each pass from live checks.
+`{"repo": "owner/name", "short": "XX"}`), `open_items` and `artifacts`. The decisions list is not hand-kept: the helper reads the newest 6 entries
+of each repo's decision log on every run, so it cannot fall behind. Rewrite it at the start of each pass from live checks.
 
 ## Stale meter
 

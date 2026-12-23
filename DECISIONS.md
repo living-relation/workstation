@@ -1232,6 +1232,11 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** blocking folders named `backup` (a real feature name in some repos); a GitHub check in every repo's template (the template is mid-change in another PR; the commit check already runs on the PCs and in cloud clones).
 - **Reopen if:** a repo needs such a file often enough that `.guard-allow` grows, or leftovers still reach a PR from a session without the hook pack.
 
+## D-2026-12-23-keeper-guard: the artifact keeper's replies always end with the artifact list, and it is reminded to log each lesson
+- **Context:** The artifact-keeper skill (D-2026-12-22-artifact-keeper) says every reply ends with the project's artifact list and every correction goes back into the skill in the same pass. The owner asked for hooks so the keeper keeps updating itself ("build hooks and rules for yourself so that you constantly update yourself as the template so it's a self-development loop"). Both habits were only words, and the list missed a page another thread had made.
+- **Decision:** `hooks/keeper-guard.py` marks a session as a keeper when the Skill tool is called for artifact-keeper or its slash command is typed, and touches no other session. In a keeper session a reply with no artifact list at its end is held once (sent again unchanged, it goes through), and each wake adds one line asking for the lesson to be logged in the same pass. The skill now says to build the list from a live lookup, and its board helper reads decisions from each repo's log.
+- **Why not hold replies until a lesson is logged:** a hook cannot tell whether a message held a lesson, and a hold must never leave the user with silence.
+
 ## D-2026-12-23-decision-back-links: an older decision now says which later one replaced it, and a check keeps it that way
 - **Status:** accepted, 2026-12-23 (the owner asked for the cleanup skills to run on this repo; no rule changes, only cross-links)
 - **Source:** WS repo cleanup thread, 2026-12-23 (repo-cleanup and iterative-cleaning).

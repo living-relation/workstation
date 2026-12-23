@@ -17,3 +17,6 @@ and the rule it became. Add a line whenever a rule is added or changed.
 - 2026-12-22: A claim about another project's code was stated as fact unchecked. Rule: state only what the pass checked.
 - 2026-12-22: The owner asked for a running artifact list. Rule: every reply ends with it, flags only on ageing items.
 - 2026-12-22: The owner asked for a self-development loop. Rule: lessons go back into this skill in the same pass.
+- 2026-12-22: Another thread made a page and the end-of-reply list missed it. Rule: build the list from a live lookup every reply, and check entries the listing still shows after a delete.
+- 2026-12-22: The board's hand-kept decisions list fell 4 hours behind. Rule: the helper reads decisions from each repo's log; nothing a source can give is hand-kept.
+- 2026-12-23: The list and the lesson log were only words. Rule: the keeper guard hook holds a reply with no list once and asks for the lesson on each wake.

@@ -288,3 +288,17 @@ still runs (D-2026-12-08-keep-hooks-path). When no gitleaks is found it download
 a note. It says one line when it changed something. Try it on a folder: `python hooks/cloud-git-hooks.py run <dir>`.
 Off switches for the owner only: `WORKSTATION_CLOUD_HOOKS=off`, or `git config workstation.cloudHooks off` in a repo.
 Claude Code only.
+
+## Keeper guard (`keeper-guard.py`, `run-py.sh`)
+
+D-2026-12-23-keeper-guard. Holds an artifact keeper (the manual-only `artifact-keeper` skill) to two habits a hook
+can see. A session is marked as a keeper by a Skill call for artifact-keeper or its slash command; every other
+session exits at once.
+- **pre** (PreToolUse `Skill` and `mcp__hearthbot__post_message|reply`): a reply with no artifact list at its end
+  (a line naming artifacts with a linked line under it, or "no artifacts") is held once; sent again unchanged it
+  goes through.
+- **prompt** (UserPromptSubmit): one line on each wake: log a lesson from this message into the skill in the same
+  pass, and load the skill again if a compaction dropped it.
+
+Per-session mark in the temp folder (`workstation-keeper/`). Fails open. Off switch: `WORKSTATION_KEEPER_GUARD=off`.
+Tests: `scripts/test_keeper_guard.py`.

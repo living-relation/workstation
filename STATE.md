@@ -6,7 +6,7 @@ Updated: 2026-12-23 -- Claude (repo cleanup, PR 237: replaced decisions back-lin
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-decision-back-links, D-2026-12-22-leftover-files-step, D-2026-12-22-guard-init-hooks-path)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard, D-2026-12-22-leftover-files-step)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (repo cleanup, PR 237: replaced decisions back-lin
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-decision-back-links, D-2026-12-22-leftover-files-step, D-2026-12-22-guard-init-hooks-path
+- Latest_ADR: D-2026-12-23-decision-back-links, D-2026-12-23-keeper-guard, D-2026-12-22-leftover-files-step
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
