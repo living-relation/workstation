@@ -560,7 +560,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Cursor exposes a file-backed User Rules path.
 
 ## D-2026-12-12-state-fresh-gate: trunk STATE moves with every merge; cloud sessions get the Stop hooks
-- **Status:** accepted, 2026-12-12 (the user, V7 a: all six fixes from the workstation-core audit)
+- **Status:** accepted, 2026-12-12 (the user, V7 a: all six fixes from the workstation-core audit); part superseded by D-2026-12-23-context-guard-python-first (the 80% context check runs in Python first)
 - **Context:** an audit of two project repos found the trunk `STATE.md` six days and ten merges stale in one, while the user expected state to move at every merge. Nothing in the template asked for it: no hook writes `STATE.md`, `state-check` looks only at DECISIONS/rules/SPEC/data, and `state-files-gate` only checks that no branch file is left. Cloud sessions have no PowerShell, so `run-ps.sh` silenced the Stop STATE lint, the 80% context handoff and the pr-closeout nudge there; the nudge also matched only `gh pr create`, while cloud sessions open PRs with `gh api`. A shared repo whose working trunk is `dev` got a stray `STATE-dev.md` from post-checkout. Cursor took over `core.hooksPath` in a second repo (the 2026-12-07 BACKLOG line), and nothing reported it.
 - **Decision:**
   - The PR's last commit archives the branch `STATE-<slug>.md` **and rewrites the trunk `STATE.md`** from it (goal, next step, Latest_ADR, Updated). The root `STATE.md` still has no hook writer; it changes only in PRs.
@@ -1545,3 +1545,12 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Supersedes:** part of D-2026-12-23-status-board-everywhere (a plain page is no longer left alone; the record's file name).
 - **Reopen if:** plain pages gain a way to load saved data files.
 
+## D-2026-12-23-context-guard-python-first: the 80% context check runs in Python first, PowerShell only without it
+- **Status:** accepted, 2026-12-23 (a failure our own checks kept hitting; no owner choice involved)
+- **Context:** the check has 15 s. Its large-transcript test failed now and then on GitHub's Windows machine (14.3 s and 16.8 s against a 10 s limit). Reading the transcript takes under 0.1 s. The time is PowerShell's own start when its files are not in memory. Measured on GitHub's Windows machine with the disk cache emptied before each run: PowerShell alone 4 to 10 s, the whole check 4 to 29 s, so a session on a slow PC lost its handoff reminder. The Python version alone takes about 1 s.
+- **Decision:** `hooks/run-ps.sh` runs `hook_fallback.py context-guard` first when `find_python` finds a usable Python, on every system, and `context-guard.ps1` only when there is none. The whole check now takes 2 to 8 s from an empty disk cache and 0.6 s otherwise. The Python version also reads the numbers the statusline saved, as the PowerShell one does. The statusline mode stays PowerShell.
+- **Test:** the 10 s limit stays. It now times the command the plugin really runs. The PowerShell script on its own is timed after one PowerShell start, so its number is the script's work and not the cold start.
+- **Rejected:** a longer limit (the session waits as long); rewriting the PowerShell script without its slow commands (tried: it saves about 1 s of 5).
+- **Known limits:** a PC with no Python still pays PowerShell's cold start. The other PowerShell checks do too; none of them has gone past its limit in our runs.
+- **Supersedes:** part of D-2026-12-12-state-fresh-gate (the Python version ran only where PowerShell is missing).
+- **Reopen if:** another PowerShell check runs past its limit.

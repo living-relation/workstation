@@ -52,7 +52,10 @@ treated as deny. `hooks/cursor-hooks.json` does not wire this script.
 Every Claude command is `sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-ps.sh" "${CLAUDE_PLUGIN_ROOT}/<path>/<script>.ps1" [args]`
 (most scripts are in `hooks/`; memory-link-guard, context-guard and pr-closeout-nudge run from `memory/hooks/` and
 `context/claude/` with `-FromPlugin`, see `context/README.md`).
-`run-ps.sh` runs the script with `powershell`, else `pwsh`; stdin, stdout and the exit code pass
+`context-guard` is the exception: `run-ps.sh` runs its Python version (`hook_fallback.py`) first when there is a
+usable Python, and PowerShell only without one, because PowerShell's cold start can outlast the hook's 15 s
+(D-2026-12-23-context-guard-python-first).
+`run-ps.sh` runs every other script with `powershell`, else `pwsh`; stdin, stdout and the exit code pass
 through (exit 2 still blocks). With neither on PATH (Linux cloud sessions such as Claude Code web and
 mobile, containers, WSL) it always exits 0:
 - `Stop` for `state-lint-stop` and `context-guard`, `PreCompact` for `context-guard`, and `PostToolUse`

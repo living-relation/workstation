@@ -51,7 +51,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |
-| `hooks/hook_fallback.py` | No-PowerShell fallback for the Stop, PreCompact and PostToolUse hooks (Linux cloud sessions, containers, WSL). |
+| `hooks/hook_fallback.py` | Python versions of the Stop, PreCompact and PostToolUse hooks. |
 | `hooks/keeper-guard.py` | keeper-guard: the artifact keeper keeps its two reply habits and keeps teaching its own skill |
 | `hooks/markers-check.py` | markers-check: SessionStart. Compares short ids and speaks only when one differs |
 | `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
