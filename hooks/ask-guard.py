@@ -805,7 +805,7 @@ def mode_check(text: str, payload: dict, session: str) -> str | None:
             save_state(session, state)
         return None
     detail = "; ".join("%s: %s (read from %s)%s" % (name, info.get("mode") or "not set", info.get("source") or "?",
-                                                     (" - " + info["note"]) if info.get("note") else "")
+                                                     (" - " + info["note"].rstrip(".")) if info.get("note") else "")
                        for name, info in entries)
     changed = (" The branch mode changed since this session last showed `%s`." % told) if told and told != footer else ""
     state["mode_footer"] = footer
