@@ -368,3 +368,20 @@ By hand: `list`, `close`, `keep`, `done <session>`, and `run <name> [--hold] [--
 work. Another installed copy of this hook shares the folder and the first one takes each event. Raise `VERSION` in the
 file with every change. Fails open. Off switch for the owner only: `AGENT_WINDOW_CLEANUP=off`.
 Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real one with Chrome and Edge on Windows CI).
+Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real one with Edge on Windows CI).
+## Status board (`status-board.py`, `run-py.sh`)
+
+D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page
+template in the artifact-keeper skill and remade when the template changes.
+- **start** (SessionStart): in a folder with a `repo-profile.json` (or with repos right under it), reads the
+  project's board record. No board on record, or one made from an older template: tells the session the exact
+  steps (render the page, publish it over an older status page's link if that page is a data-board page; a plain page is left alone and the board gets a new link, record the link). Where
+  the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats
+  do not each make a board.
+- **stop** (Stop): holds the end of the turn once while the board this session was asked for is still owed.
+- **render / record / check**: run by the session. The template's version is the hash of the page file, so any
+  change to the template marks every recorded board as behind.
+
+A hook cannot publish a page. A session with no tool for that records why (`record --cannot`), and the next
+session that can publish picks it up. The hook never deletes or replaces anything itself. Fails open. Off
+switch: `WORKSTATION_STATUS_BOARD=off`. Tests: `scripts/test_status_board.py`. Claude Code only.

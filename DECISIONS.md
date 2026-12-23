@@ -1205,7 +1205,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** GitHub's own required checks cover every PR check in both repos, so the guard is only a second line.
 
 ## D-2026-12-22-artifact-keeper: a manual-only skill keeps one project's artifacts current and its library slim
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); part superseded by D-2026-12-23-status-board-everywhere (the board itself is now made unasked)
 - **Source:** the owner ran a trial thread whose only job was the project's artifacts, then asked for it in this plugin: "any project can use you basically as an agent running a thread specifically for artifacts in that project", "it must be manually called by the user", "it may spawn up to 2 subagents", and on its limits "lock yourself to just looking at artifacts updating them suggesting new ones suggesting compiling them together and asking to clean out old ones". The trial showed most "waiting on you" rows were wrong because they were copied from earlier readings, and that a page section the owner cannot act on is "no good".
 - **Decision:** `skills/artifact-keeper/` (with `disable-model-invocation: true`, so only the user starts it; it never starts or schedules itself). It works on one project's artifacts and shared files only, with at most 2 helper agents. It reads every status live before showing it, keeps one status board (waiting list, finish line, stale meter, artifact verdicts), makes every board section link to the place to act, asks with each item named before any removal, treats the user's uploads as the user's, and ends every reply with a short linked list of the project's artifacts with a flag only on ageing ones. `board_data.py` builds the board's data for projects on GitHub; `references/board-data.md` holds the fields and the stale meter's formula. The skill is updated as the trial thread learns.
 - **Reopen if:** the owner wants it to start by itself or on a schedule, or to work across projects.
@@ -1518,3 +1518,18 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** Edge as a fallback (the owner does not want it at all); reloading one tab through Chrome's debug port (more to break, and tabs close with the window).
 - **Supersedes:** in D-2026-12-23-window-cleanup, only which browser the helper starts.
 - **Reopen if:** the owner wants another test browser, or a PC cannot have Chrome.
+
+## D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking
+- **Status:** accepted, 2026-12-23 (the owner: "every project must get a status board if it doesn't have one ... it must be enforced")
+- **Context:** The status board page lived only in the files of the project it was first built in. The owner asked for the template to ship in the plugin, for every project using the plugin to get a board made from it automatically, for a project's older status page of another kind to be replaced by it, and for boards to follow the template when it changes.
+- **Decision:**
+  - The page ships in the artifact-keeper skill (`assets/board-page.html`). Its version is the hash of the file, so nothing is hand-numbered.
+  - `hooks/status-board.py` runs at every session start in a folder that uses the plugin. With no board on record, or one made from an older template, it gives the session the exact steps; at the end of the turn it holds once while the board is still owed. `render`, `record` and `check` are run by the session.
+  - One board per project: the record lives in the project's shared files where there are any, and the first session asked claims the job for two hours. Elsewhere it is the `status_board` entry of the repo's `repo-profile.json`.
+  - An older status page is replaced by publishing the board over its link as a new version, with one plain line to the owner saying what was replaced. Nothing is deleted. A plain page (one that does not load saved data files) is left alone and the board gets a new link, until a plain-page version of the template ships.
+  - Making and remaking the board is the one thing the artifact keeper does unasked; the rest of the skill stays manual (D-2026-12-22-artifact-keeper).
+- **Known limits:** a hook cannot publish a page. A session with no page tool (Cursor, a plain terminal) records why and the next session that can publish does it. The hook remakes the page when the template changes; refreshing the board's numbers stays the keeper's job.
+- **Rejected:** a hand-kept version number (it gets forgotten); one board per repo (a project can hold several repos); deleting the older status page (it cannot be undone).
+- **Supersedes:** part of D-2026-12-22-artifact-keeper (manual start only: the board itself is now made unasked).
+- **Reopen if:** pages can be published without a session, or projects need to opt out.
+

@@ -133,3 +133,16 @@ def test_a_weak_closing_match_keeps_the_line_and_marks_it():
     rows = bd.backlog_rows(text, "P", "u", NOW)
     assert len(rows) == 1 and rows[0]["maybe_closed"] and rows[0]["item"].startswith("Maybe closed: ADR to log")
     assert bd.summarize([], [], [], rows, [])["maybe_closed"] == 1
+
+
+def test_board_page_template_ships_and_is_project_neutral():
+    page = (SRC.parent / "assets" / "board-page.html").read_text(encoding="utf-8")
+    assert "{{PROJECT}}" in page and "{{REPOS}}" in page
+    for own in ("HB and WS", "chan_", "living-relation"):
+        assert own not in page
+    # every data file the helper writes has a place on the page
+    for name in ("summary", "open_items", "finish", "drift", "artifacts", "decisions", "prs"):
+        assert f'data-source="{name}"' in page, name
+    # thread links offer the desktop app first, the web link stays
+    assert "claude://" in page and "Open in desktop app" in page and "web" in page
+
