@@ -189,7 +189,7 @@ WSL side (only if you want the Python helpers, e.g. the INVENTORY generator): `b
   `skills/EXCLUDE.txt` lists Claude-app-owned skills (the harness.design app's skills); those, and any SKILL.md with
   `source: harness-design-app`, are left alone, and `link-skills.ps1` never moves or removes their folders.
 
-  **This repo is the source of truth for its skills** (all 27). `wizard` is this repo's copy of
+  **This repo is the source of truth for its skills** (all 28). `wizard` is this repo's copy of
   [claude-wizard](https://github.com/vlad-ko/claude-wizard) `skill/` at base `43756e1` (`skills/wizard/UPSTREAM.md`).
   The autopilot skills (`grill`, `domain-glossary`, `to-spec`, `to-tickets`, `triage-lite`, `issue-run`) are adapted from Matt Pocock's MIT skills; see [THIRD-PARTY.md](THIRD-PARTY.md).
   New repos: the `new-repo` skill (`scripts/new_repo.py`) asks private or public every time, creates the GitHub repo and seeds `main` with the full template and a front-page README (`templates/new-repo/`) in one starter commit; git-safety-guard allows only that first commit and push (D-2026-12-19-new-repo-path).

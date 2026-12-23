@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: add95ea
-Updated: 2026-12-22 -- Claude (live branch mode, copy-ready handoffs)
+Last_Verified_SHA: cbdca49
+Updated: 2026-12-22 -- Claude (live branch mode, copy-ready handoffs, reply shape checks)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-merge-guard-gaps)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-reply-shape-checks, D-2026-12-22-artifact-keeper)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-22 -- Claude (live branch mode, copy-ready handoffs)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-merge-guard-gaps
+- Latest_ADR: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-reply-shape-checks
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-22 @ bad224c (merged branches, 3 old backlog lines closed)
