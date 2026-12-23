@@ -182,7 +182,7 @@ class EventMode(Base):
         self.commit("STATE.md", "not a state file\n")
         code, out = self.check(labels=["no-state-change"], body="State: no change")
         self.assertEqual(code, 1, out)
-        self.assertIn("close-out: missing trunk-state-format", out)
+        self.assertIn("close-out: missing trunk-state-format, branch-state-archived", out)
         self.assertIn("line 1 must be the title", out)
 
     def test_branch_state_left_at_top_fails(self):
@@ -205,12 +205,52 @@ class EventMode(Base):
         self.assertEqual(code, 1, out)
         self.assertIn("but not this branch's", out)
 
-    def test_label_skips_state_files_but_not_the_line(self):
-        self.commit("app.py", "a = 2\n")
-        self.assertEqual(self.check(labels=["no-state-change"], body="State: no change")[0], 0)
-        code, out = self.check(labels=["no-state-change"], body="")
+    def test_label_waives_the_branch_notes_of_a_docs_only_pr_and_says_so(self):
+        self.commit("README.md", "a typo fixed\n")
+        code, out = self.check(labels=["no-state-change"], body="State: no change")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: complete (waived: no state change)")
+        self.assertIn("branch state file: waived", out)
+        self.assertNotIn("NOTE", out)
+        code, out = self.check(labels=["no-state-change"], body="")  # never the State line
         self.assertEqual(code, 1, out)
-        self.assertIn("close-out: missing state-line", out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: missing state-line")
+        code, out = self.check(body="State: no change")  # same PR without the label: the notes are needed
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing branch-state-archived", out)
+
+    def test_label_is_ignored_when_code_changed(self):
+        self.commit("app.py", "a = 2\n")
+        code, out = self.check(labels=["no-state-change"], body="State: no change")
+        self.assertEqual(code, 1, out)
+        self.assertIn("NOTE    label no-state-change ignored: the PR changes code (app.py)", out)
+        self.assertIn("::notice title=PR close-out::label no-state-change ignored", out)
+        self.assertIn("close-out: missing trunk-state, branch-state-archived", out)
+
+    def test_label_is_ignored_when_the_trunk_state_changed(self):
+        self.commit("README.md", "docs\n")
+        self.commit("STATE.md", good_state("two"))
+        code, out = self.check(labels=["no-state-change"], body="State: no change")
+        self.assertEqual(code, 1, out)
+        self.assertIn("label no-state-change ignored: the PR changes a state file (STATE.md)", out)
+        self.assertIn("close-out: missing branch-state-archived", out)
+
+    def test_label_is_ignored_when_a_branch_state_file_changed(self):
+        self.commit("README.md", "docs\n")
+        self.commit(f"STATE-{SLUG}.md", "branch\n")
+        code, out = self.check(labels=["no-state-change"], body="State: no change")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"label no-state-change ignored: the PR changes a state file (STATE-{SLUG}.md)", out)
+        self.assertIn("still at the top", out)
+
+    def test_ignored_label_on_a_closed_out_pr_is_complete_without_the_waiver(self):
+        self.commit("app.py", "a = 2\n")
+        self.commit("STATE.md", good_state("two"))
+        self.archive()
+        code, out = self.check(labels=["no-state-change"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: complete")
+        self.assertIn("label no-state-change ignored", out)
 
     def test_bot_pr_is_skipped(self):
         code, out = self.check(user_type="Bot", body="")
@@ -246,13 +286,14 @@ class RepoMode(Base):
         self.env.update({"WORKSTATION_CLOSEOUT_GH": str(fake), "FAKE_GH_FIXTURE": str(self.fixture)})
 
     def set_fixture(self, *, merged=True, branch_sha=None, profile=None, body="State: archived.", files=None,
-                    ref=BR, fail=False, state=good_state()):
+                    ref=BR, fail=False, state=good_state(), labels=(), label_events=None):
         pre = "repos/acme/widget"
         data = {
             f"{pre}/pulls/7": {
                 "number": 7, "state": "closed", "merged_at": "2026-12-22T10:00:00Z" if merged else None,
                 "merge_commit_sha": "c" * 40 if merged else "d" * 40,
-                "body": body, "labels": [], "user": {"type": "User"}, "html_url": "https://github.com/acme/widget/pull/7",
+                "body": body, "labels": [{"name": n} for n in labels], "user": {"type": "User"},
+                "html_url": "https://github.com/acme/widget/pull/7",
                 "head": {"ref": ref, "sha": "a" * 40, "repo": {"full_name": "acme/widget"}}, "base": {"ref": "main"}},
             f"{pre}/pulls/7/files?per_page=100&page=1": files if files is not None else [
                 {"filename": "app.py", "status": "modified"}, {"filename": "STATE.md", "status": "modified"},
@@ -261,6 +302,9 @@ class RepoMode(Base):
         if state is not None:  # a merged PR is read at its merge commit, an open one at its head
             data[f"{pre}/contents/STATE.md?ref={('c' if merged else 'a') * 40}"] = {
                 "content": base64.b64encode(state.encode()).decode()}
+        if label_events is not None:  # GitHub's event log for the PR: (event, label, time)
+            data[f"{pre}/issues/7/events?per_page=100&page=1"] = [
+                {"event": e, "label": {"name": n}, "created_at": t} for e, n, t in label_events]
         if branch_sha:
             data[f"{pre}/git/ref/heads/{ref}"] = {"object": {"sha": branch_sha}}
         if profile is not None:
@@ -329,6 +373,45 @@ class RepoMode(Base):
         code, out = self.check()
         self.assertEqual(code, 2, out)
         self.assertIn("close-out: not checked", out)
+
+    DOCS_ONLY = [{"filename": "README.md", "status": "modified"}]
+    LABEL = ("no-state-change",)
+
+    def test_label_put_on_before_the_merge_waives_a_docs_only_pr(self):
+        self.set_fixture(files=self.DOCS_ONLY, labels=self.LABEL, state=None, label_events=[
+            ("labeled", "bug", "2026-12-22T11:00:00Z"), ("labeled", "no-state-change", "2026-12-22T09:00:00Z")])
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: complete (waived: no state change)")
+
+    def test_label_put_on_after_the_merge_is_ignored(self):
+        self.set_fixture(files=self.DOCS_ONLY, labels=self.LABEL, state=None, label_events=[
+            ("labeled", "no-state-change", "2026-12-22T09:00:00Z"), ("unlabeled", "no-state-change", "2026-12-22T09:30:00Z"),
+            ("labeled", "no-state-change", "2026-12-22T10:00:01Z")])
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("label no-state-change ignored: it was put on after the merge", out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: missing branch-state-archived")
+
+    def test_label_with_no_record_of_when_is_ignored(self):
+        self.set_fixture(files=self.DOCS_ONLY, labels=self.LABEL, state=None, label_events=[])
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("label no-state-change ignored: cannot tell when it was put on", out)
+
+    def test_label_on_a_merged_pr_that_changed_state_is_ignored(self):
+        self.set_fixture(labels=self.LABEL, files=[{"filename": "app.py", "status": "modified"},
+                                                   {"filename": "STATE.md", "status": "modified"}])
+        code, out = self.check()  # the two real PRs this was used on: STATE.md rewritten, no notes filed
+        self.assertEqual(code, 1, out)
+        self.assertIn("label no-state-change ignored: the PR changes a state file (STATE.md)", out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: missing branch-state-archived")
+
+    def test_label_on_an_open_docs_only_pr_waives_without_the_event_log(self):
+        self.set_fixture(merged=False, files=self.DOCS_ONLY, labels=self.LABEL, state=None)
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: complete (waived: no state change)")
 
     def test_github_error_is_not_checked(self):
         self.set_fixture(fail=True)
