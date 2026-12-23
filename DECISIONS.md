@@ -1105,6 +1105,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** when a reply asks the owner to tell, pass, paste or forward anything to another chat, thread, project, agent or session, the same reply carries the whole handoff in one fenced code block, ready to copy, written as self-contained as a plugin-problem block (who it is for, why, the full end state, exact steps or text, each part opening with a Check). An agent that can reach that chat itself (`message_coordinator`, `message_thread`) does it instead. In the plain-reporting rule and the account, project, cloud and Cursor paste texts. ask-guard holds a message (pre) whose lines ask for such a relay and that has no code block, at most twice in a row; a finished reply (Stop) once. Lines in the agent's own sections (Done, Next, Found) and lines asking the owner themselves ("tell me") do not count.
 - **Reopen if:** the guard holds messages that ask no relay, or the owner wants files to count as the handoff.
 
+## D-2026-12-22-project-session-guard: the reply guard fits claude.ai project sessions
+- **Status:** accepted, 2026-12-22 (found the same evening, right after D-2026-12-22-reply-shape-checks went live)
+- **Problem:** two things the guard assumed are not true in a claude.ai project session (main chat or thread). Plain text at the end of a turn never reaches the owner there (only hearthbot calls do), yet the stop side held it for a missing Mode line. And such a session keeps no transcript on disk, so the check for a second question card while one is open, which read the transcript, never fired on the one surface that has those cards.
+- **Decision:**
+  - The stop side skips the handoff, merge-list, end-of-turn and Mode checks when the session is a project session: `CLAUDE_CODE_PROJECTS_SESSION=1`, a hearthbot call in the turn, or a hearthbot call this guard saw earlier in the session. Every hearthbot reply or post is still checked before it is sent.
+  - The open-card check keeps its own record when no transcript can be read: the IDs of the last request_decision or ask_decision card the guard let through. A new card with another ID is held once; sent again it goes out and becomes the open card. A `close_decision` call clears the record, so the guard now also runs before that tool.
+- **Known limit:** a card the owner answered by tapping is not seen by any hook, so the next card is held once with a note to send it again if the earlier one was answered.
+- **Reopen if:** project sessions start to keep a transcript, or the one extra hold after a tapped answer costs more than it saves.
+
 ## D-2026-12-22-reply-shape-checks: three reply rules that were text only are now checked
 - **Status:** accepted, 2026-12-22 (the owner's rule audit)
 - **Source:** the owner, 2026-12-22: "make sure they're all actually enforced otherwise they're a waste and it's just bloat." The audit of that day found the end-of-turn sections, the merge list and one-card-at-a-time written down but checked by nothing.
