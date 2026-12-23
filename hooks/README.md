@@ -141,7 +141,21 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   offers lettered choices but never had a card is held once, with the card steps; sending the same text again means
   the surface has no card tool, and the guard stops asking for cards that session. A card is held once per session
   if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
-  `request_decision`, which has no typing box). Reminder lines for questions already on a card need no `Checked:` line.
+  `request_decision`, which has no typing box). Questions already on a card, or already sent once in a text, need no
+  new `Checked:` line when listed again. The card ask waits while a card is open: the other questions wait their turn
+  in the reply's list.
+- **Open questions in full (D-2026-12-23-questions-in-full):** a reply (pre, and Stop outside project sessions) that
+  lists an open question pointing to a card, a link or "see above", with no lettered choices, or with fewer than 9
+  words of title and context before its choices is held (pre: at most twice in a row; Stop: once). A `Checked:` line
+  must name what was read; a question on how a running app works or on access needs code files and the app named.
+- **Owner-only replies (D-2026-12-23-owner-action-replies, D-2026-12-23-merge-now-list):** in a set-up repo, a reply
+  with a section about work still running or waiting (Next, In progress, Still working, Waiting on ...) and a long
+  reply with no `Open questions` line are each held once per session. A reply saying a PR waits on the owner's merge
+  needs a `Merge now` section, and a merge section that calls a PR not ready (checks failing or running, conflicts,
+  draft, keep open) is held.
+- **Open questions in the repo (D-2026-12-23-repo-not-artifacts):** a card whose ID is in none of the `BACKLOG.md`
+  files of the set-up repos at the session's folder (the repo holding it, or clones one level below) is held once
+  per ID, so the question is written into the repo before it goes out.
 
 
 ## Coordinator guard (`coordinator-guard.py`, `run-py.sh`)
@@ -160,12 +174,13 @@ coordinator-kit (or its slash command). A hold must never leave the owner with s
     `no-git`, `Mode: not set`, `no repo`) or no question letter is held once; sent again it goes through. A thread
     started with no brief text is never held. Either way the coordinator is reminded, on that call and on the
     next three wakes, until a `message_thread` carries both.
-  - **reply:** a `post_message` with a "waiting on you" line that has no link (card or PR), or an open-question
-    line with no link to its card, is held once; sent again unchanged it goes through. "Not waiting on you" lines
-    pass, and so does a question whose card this session posted in the last 15 minutes or that rides on the same
-    message.
+  - **reply:** a `post_message` with a "waiting on you" line that has no link (card or PR) is held once; sent again
+    unchanged it goes through. "Not waiting on you" lines pass. Open questions are not checked here: ask-guard holds
+    any reply whose open questions are not written out in full (D-2026-12-23-questions-in-full), so this guard no
+    longer asks for a card link in their place.
 - **prompt** (UserPromptSubmit): each wake of a marked session gets one reminder line: check thread reports
-  against the kit's report check, send misses back, nudge quiet threads.
+  against the kit's report check (open questions in full), send misses back, nudge quiet threads, post to the owner
+  only at a milestone or when something needs him.
 - **compact** (SessionStart `compact|clear`): the kit must be loaded again.
 State: `workstation-coordinator/<session>.json` in the temp folder (14 days). Fails open. Off switch for the owner:
 `WORKSTATION_COORDINATOR_GUARD=off`. Not in Cursor (no project main chat there; the duties still load with the rules).

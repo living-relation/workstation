@@ -469,7 +469,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a repo needs a deliberate local change to a template.
 
 ## D-2026-12-09-agent-cleanup-scope: agents clean what they made that nothing else cleans
-- **Status:** accepted, 2026-12-09 (the user); its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode; long-lived-branch protection finished by D-2026-12-18-branch-sweep
+- **Status:** accepted, 2026-12-09 (the user); its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode; long-lived-branch protection finished by D-2026-12-18-branch-sweep; part superseded by D-2026-12-23-agent-cleanup (agent-made leftovers in the repo and the project too, checked first and named afterwards)
 - **Source:** the user, Claude project "Plugin Analysis and Fixing", 2026-12-09 ET: deleting everything after a merge "doesn't work with my 2 working styles change, for long lived branches"; GitHub and Claude have their own settings for merged branches; cleanup "should be more about old abandoned or orphaned worktrees or unmerged changes, scratch files, temporary backups, duplicates, stale files ... things it created outside of the working repo folder", and it should not ask about files it did not make "unless they are blatant rule breakers".
 - **Decision:**
   - An agent deletes, without asking, what it made and no setting cleans: scratch clones, scratch and temp files, temp backups, duplicates, anything it made outside the working repo folder, and its own abandoned or orphaned worktree.
@@ -487,7 +487,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a lock is needed for an app that is not a CAD program.
 
 ## D-2026-12-08-no-backups: no backups anywhere; git history is the backup
-- **Status:** accepted, 2026-12-08 (the user)
+- **Status:** accepted, 2026-12-08 (the user); part superseded by D-2026-12-23-agent-cleanup (the agents' own leftovers need no yes to delete)
 - **Source:** the user, Claude chat on pstack and concise mode, 2026-12-08 ET: "no backups. No asking to backup. There's too many things making too many backups for no reason ... I really need everyone to stop trying to back up everything all the time!!" and "I need all those backups it made to go away."
 - **Context:** D-2026-11-28-maintenance-auto-prune stopped install and uninstall backups only. The shared rule still said "Back up before config changes", the backup-dryrun-apply skill backed up every move and reorganization, link-skills.ps1 moved old skills into `~\.skills-backup`, context-guard.ps1 copied every transcript into `~\.claude\compaction-backups` on each compaction, make-shortcuts.ps1 and cleanup-legacy.ps1 kept copies under `%LOCALAPPDATA%\Workstation\backups`, and MIGRATION.md and REORGANIZE.md copied files aside first. On 2026-12-08 they held about 3.7 GB on DansPC and 3 GB on RESEARCH-SPARK-ENGR.
 - **Decision:**
@@ -994,7 +994,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the owner wants a default again.
 
 ## D-2026-12-20-merge-list: PRs waiting for the owner's merge are listed under the open questions, every reply, read live
-- **Status:** accepted, 2026-12-20 (the owner)
+- **Status:** accepted, 2026-12-20 (the owner); part superseded by D-2026-12-23-merge-now-list (only PRs ready to merge now are listed, as links at the end of the reply)
 - **Source:** the owner, 2026-12-20: "Any time merges have to be done by the user, the agent lists every pr needing a merge, in merge order, under the open questions. Just like questions, it repeats until they're merged. And it always checks the live state of the pr in GitHub before hand."
 - **Decision:** `memory/templates/pr-merges.md` (marker `pr-merges:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py`, the same way as the question rule. Every PR only the owner can merge (repo settings or rules need a person, trust rung, the agent's merge refused or blocked, no write access) goes in a `🔀 Waiting for your merge` section right under the open questions, one `- **Merge N:**` line each, in merge order (a PR goes before any PR that builds on it; else oldest first), in every reply until it merges or closes. Right before each reply the agent reads each PR's live state on GitHub (state, merged, mergeable state, check runs on its head); a merged or closed PR is reported once, then dropped; failing, running or missing checks and conflicts are shown and fixed if the PR is the agent's; when GitHub can't be read the line says `live: not checked (<why>)`. PRs the agent merges itself are not listed. The concise skill, `instructions/projects-AGENTS.md` and the hookless paste texts (account, project, cloud, Cursor) carry the same rule.
 - **Fix found on the way:** Claude Code caps each hook's output at 10,000 characters and shows only a 2,000-character preview of the rest without asking the agent to read it (code.claude.com/docs/en/hooks, "JSON output"). The rules-inject text was already about 12,600 characters, so the PR-watch and plain-reporting rules were cut off in Claude Code sessions. `hooks.json` now runs rules-inject twice, `-Part 1` (memory store, questions, plugin problems) and `-Part 2` (PR watch, plain reporting, merge list); `run-ps.sh` passes the argument to `rules_fallback.py`. Each part stays under 9,500 characters (repo test). Cursor still gets one block.
@@ -1016,7 +1016,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
 
 ## D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on
-- **Status:** accepted, 2026-12-21 (the owner)
+- **Status:** accepted, 2026-12-21 (the owner); part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card")
 - **Source:** the owner, 2026-12-21: tappable question cards "should be built into WS as an always on feature", and "Every question card needs to have an other option for me to type in an answer".
 - **Decision:**
   - `memory/templates/question-cards.md` (marker `question-cards:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (part 2 of 2 in Claude Code; part 1 has no room under the 10,000-character cap), with a one-line pointer in the question rule. Every ID'd question to the owner goes on a tappable card when the surface has a card tool (claude.ai project threads `request_decision`, Claude Code `AskUserQuestion`, Cursor `AskQuestion` where the model has it); plain text in the question-rule format is the fallback (subagents, headless runs, surfaces with no card tool).
@@ -1115,7 +1115,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** project sessions start to keep a transcript, or the one extra hold after a tapped answer costs more than it saves.
 
 ## D-2026-12-22-reply-shape-checks: three reply rules that were text only are now checked
-- **Status:** accepted, 2026-12-22 (the owner's rule audit)
+- **Status:** accepted, 2026-12-22 (the owner's rule audit); part superseded by D-2026-12-23-owner-action-replies (the end-of-turn sections) and D-2026-12-23-merge-now-list (the merge section)
 - **Source:** the owner, 2026-12-22: "make sure they're all actually enforced otherwise they're a waste and it's just bloat." The audit of that day found the end-of-turn sections, the merge list and one-card-at-a-time written down but checked by nothing.
 - **Decision:** ask-guard also checks, on a hearthbot reply or post before it is sent and on a finished reply:
   - End-of-turn sections: a reply of 60 words or more in a set-up repo with none of the section headings (Done, Found, Next, Blockers, Open) is held once per session. A short direct answer is exempt. The rule is now in the plain-reporting rule, where every session reads it.
@@ -1131,7 +1131,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the owner wants several cards at once again.
 
 ## D-2026-12-22-name-deletes: before asking to delete anything, name each item in plain words
-- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-6)
+- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-6); part superseded by D-2026-12-23-agent-cleanup (the agents' own leftovers are named after the delete, with no question)
 - **Source:** the owner, 2026-12-15, after an agent listed files to delete by bare codes and the owner almost approved one they wanted: "rather than giving arbitrary file names as a string of letters and numbers, tell me what it is next time. you almost deleted something i didn't want you to."
 - **Decision:** before asking for a yes to delete, overwrite or replace anything, say what each item is in plain words, what replaces it and whether it can be undone. An ID or file code goes in brackets after the name, never alone. A general "delete the old files" is not a yes for an item the owner has not seen named. The standing permission to clean up merged branches is unchanged. In `memory/templates/question-cards.md`, the shared memory section and every paste text.
 - **Reopen if:** the owner wants a different format for delete lists.
@@ -1211,7 +1211,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the owner wants it to start by itself or on a schedule, or to work across projects.
 
 ## D-2026-12-22-coordinator-duties: every project's main chat runs as coordinator, loads the kit and checks its threads, and a guard holds it to that
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); part superseded by D-2026-12-23-questions-in-full (open questions in full, no card links) and D-2026-12-23-owner-action-replies (what the coordinator posts)
 - **Source:** the owner, 2026-12-22: "Your whole purpose is to make sure the rules get followed and if they aren't, you fix it", and "The coordinator for every project should do that. That's supposed to be built into the coordinator kit ... We're just enforcing it more." That project's main chat had not loaded the coordinator kit until told to, gave threads no branch mode, passed on "waiting on you" claims that were not true, and never checked close-outs.
 - **Decision:** (1) The duties load in every session with the rules (`memory/templates/coordinator.md`, rules-inject part 3, Cursor too): a claude.ai project's main chat, or any chat the owner makes coordinator, loads the coordinator-kit skill first, briefs each thread with each repo's branch mode and its own question letter, tells running threads when a mode changes, checks each thread report (Mode line, close-out marks, a true "waiting on you", copy-ready handoffs, card links, plugin-problem blocks) before passing it on, sends a miss back to the thread and turns a repeated miss into a WS enforcement fix, and keeps threads moving. Threads skip the block. (2) `hooks/coordinator-guard.py` enforces the parts a hook can see. The main chat and its threads share the same environment (checked 2026-12-22: both have CLAUDE_CODE_CHILD_SESSION=1 and CLAUDE_CODE_PROJECTS_SESSION=1), so the session is marked as the coordinator by its first start_thread or ask_decision call (tools only the main chat has) or by loading the kit. In a marked session it holds start_thread, ask_decision and post_message until the kit skill has been called (again after a compaction), holds a written thread brief with no branch mode or question letter, and holds a message to the owner that says something waits on him without a link, or lists an open question without a link to its card. A hold must never leave the owner with silence: the kit is asked for at most twice between compactions (a failed Skill call counts, a missing skill file holds nothing), the brief and reply holds happen once and the same call sent again goes through, a thread started with no brief text (straight on the owner's message) is only reminded until a message to the thread carries the mode and letter, "not waiting on you" lines pass, and a question whose card was just posted or rides on the same message needs no link. Each wake of a marked session gets a one-line reminder to check thread reports and thread states. (3) The coordinator-kit skill gains a claude.ai project section: how to brief, the report check with the GitHub reads behind each item, and what to do with misses and quiet threads.
 - **Not covered by a hook:** whether a thread's report itself is complete (the main chat's incoming messages are not a stable format to parse), and mode-change messages to running threads. Those stay kit duties; the thread-side guards (Mode line, handoffs in ask-guard; close-out checks) catch them at the source.
@@ -1268,3 +1268,53 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
   - Tests: one per case in `scripts/test_pr_closeout_check.py` (counts on a docs-only PR; ignored with code, with the trunk state, with a branch state file; put on before the merge, after it, or with no record; an open PR).
 - **Supersedes:** the sentence "The `no-state-change` label skips the rewrite and archive marks" in D-2026-12-22-closeout-check: the label now waives the archive mark only, and only on a PR that changes no code and no state file, put on before the merge.
 - **Reopen if:** a repo needs code PRs that record nothing (then give that repo a narrower code rule in `.state-check-paths`, not the label back), or agents start labelling docs-only PRs that do carry decisions.
+
+## D-2026-12-23-questions-in-full: every reply ends with every open question written out in full, and each question carries a line of context
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report from the Spark Robotic Projects main chat, parts 1 and 2)
+- **Source:** the owner, 2026-12-22: he "has asked many times that every reply end with every open question written out in full. It keeps being dropped because the rules say the opposite." The question-card rule told agents to list each open question as one line "on the card", with no choices, and the coordinator guard asked for a card link in place of the question.
+- **Decision:**
+  - Every reply to the owner ends with every open question in full: ID and title, one line of context (what it is and why it matters, plain words), every lettered choice and the ⭐ pick, every reply until it is answered. Never "on the card", a link or "see above" in its place: the card is extra, not a replacement. With none open: `Open questions: none`. The coordinator lists every open question of the project (its own and its threads'); a thread or a single chat lists its own.
+  - Every question carries one line of context. No question about how an app that already runs works, and none about who can see or do what, until the agent has looked in its code and in the app itself; the `Checked:` line names the files and screens read. Any `Checked:` line names what was read, not just "docs".
+  - ask-guard holds a reply (before it is sent, and once after a finished reply outside project chats) that lists an open question pointing to a card, a link or an earlier message, with no lettered choices, or with fewer than 9 words of title and context before its choices; at most twice in a row. It holds a `Checked:` line that names nothing read, and on an app or access question one that names no code file and no screen. A question that went out once in a text needs no new `Checked:` line when it is listed again, and the card ask waits while a card is open (the other questions are listed in full meanwhile). The coordinator guard no longer asks for card links.
+  - Changed together: the question rule, the question-card rule, the coordinator rules, the coordinator kit, the concise skill and the artifact keeper skill.
+- **Supersedes:** the "The reply still lists open questions ... one line per open question ... on the card, with no choices" bullet of D-2026-12-21-question-cards; the "open questions linked to their cards" checks of D-2026-12-22-coordinator-duties.
+- **Rejected:** keeping the card link as an option (the owner reads the reply, not the card); a context check by meaning (a hook cannot judge it; a word count catches the bare "A1 Colour: a) b)" lines that were the problem).
+- **Reopen if:** the 9-word floor holds real questions that are clear, or replies grow too long because many questions stay open (then answer or close them, not shorten them).
+
+## D-2026-12-23-owner-action-replies: replies hold only what the owner must act on, and the coordinator posts only when something is done or needs him
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report, part 3)
+- **Source:** the owner, 2026-12-22: replies carried lists of running and waiting threads and several posts in a row with nothing for him to do.
+- **Decision:**
+  - A reply leads with the result in a line or two (Done). Then only what the owner must answer, do, merge or delete: Open questions (in full), For you (things to do that are not questions), Merge now, then the Mode line. No still-working or waiting sections: no lists of running, queued or waiting work or threads, no Next or In progress lists. A project summary only when the owner asks, as a short bulleted list at the end.
+  - The coordinator posts only when a milestone or phase is done or something needs the owner, never several posts with nothing for him; it asks a quiet thread for status itself instead of posting it.
+  - ask-guard, in a set-up repo, holds once per session a reply with a section about work still running or waiting (a heading such as Next, In progress, Still working, Running, Waiting on), and once per session a reply of 60 words or more with no `Open questions` line.
+  - Changed together: the plain-reporting rule, the coordinator rules and kit, the concise skill's reply shape, and the paste texts.
+- **Supersedes:** the end-of-turn section list (Done, Found, Next, Blockers, Open questions) in D-2026-12-22-reply-shape-checks; the coordinator kit's "what is next, blockers" report.
+- **Rejected:** keeping Next and Blockers sections (they report work the owner cannot act on; a blocker that needs him is a question or a For-you item).
+- **Reopen if:** the owner misses knowing what is still running (then a summary on request is the place, not every reply).
+
+## D-2026-12-23-merge-now-list: the merge list shows only pull requests the owner should merge right now
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report, part 4)
+- **Source:** the owner, 2026-12-22: the merge list told agents to list PRs that were not ready, with a note, and "the owner clicks every PR link by habit".
+- **Decision:** the list holds only PRs that only the owner can merge and that are ready now (every check passed on the current base, no conflict, not a draft), read live on GitHub first, as a bulleted list of links in merge order at the very end of the reply, just above the Mode line, under `🔀 Merge now`: `- [<repo> #<n>](<url>) <what it does>`. A PR that must stay open, is not ready, or that the agent merges itself is never linked or numbered. ask-guard holds a reply that says a PR waits on the owner's merge with no `Merge now` section (the old `Waiting for your merge` heading still counts) and a merge section line that calls its PR not ready (checks failing or running, conflicts, draft, keep open).
+- **Supersedes:** in D-2026-12-20-merge-list, the place (right under the open questions), the line shape (`Merge 1:` with live state) and listing not-ready PRs with a note.
+- **Rejected:** keeping not-ready PRs with a warning (the owner clicks the link anyway).
+- **Reopen if:** a ready PR gets held because its plain description uses a not-ready word.
+
+## D-2026-12-23-repo-not-artifacts: project information lives in the repo; artifacts are copies the owner may delete
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report, part 6)
+- **Source:** the owner, 2026-12-22: open questions, decisions and checklists were kept only in artifacts and cards, so no other agent could repeat them.
+- **Decision:**
+  - Nothing a project relies on may live only in an artifact, a card or a chat. Open questions go in the repo's `BACKLOG.md` under `## Open questions`, in full (ID, context, choices, ⭐, date), in the agent's next commit, and the entry is deleted once answered (the answer goes to its home: DECISIONS, rules, STATE). Decisions go in DECISIONS; checklists and to-dos in `BACKLOG.md` and STATE. Artifacts are copies built from the repo; the owner may delete any of them at any time.
+  - ask-guard holds a question card once per ID when the session works in set-up repos (the repo holding its folder, or clones one level below) and none of their `BACKLOG.md` files holds the ID yet. Sent again, it goes out (the entry may be on another branch).
+  - Rule text in the shared memory block, the question rule and the artifact keeper skill.
+- **Rejected:** a new open-questions file in every repo (BACKLOG.md already holds "open or waiting items", and a new template file would make every repo refresh); the STATE file (30 lines, `[NEXT]` only).
+- **Reopen if:** the BACKLOG entries go stale after answers (then a close-out check for answered IDs).
+
+## D-2026-12-23-agent-cleanup: agents decide the clean-up of their own leftovers, check first and name them afterwards
+- **Status:** accepted, 2026-12-23 (the owner)
+- **Source:** the owner, 2026-12-22 22:11 ET, answering clean-up cards: "These go without saying. There's no good reason to keep them, so you need to decide this kind of thing on your own. You know this is a forward moving, ever improving project. So things that hold it up and prevent efficiency or cleanliness have to be addressed."
+- **Decision:** a leftover an agent made (scratch and temp files, its own old branches, worktrees, artifacts, state or project files) that nothing uses and that can be rebuilt or is already filed elsewhere is deleted without a question: the agent checks first (nothing reads it, it is not the only copy), deletes it, then names each item in plain words in its reply. Still asked first: anything the owner made or uploaded, an only copy, or a file whose use is unclear. In the shared memory block, the shared projects guide, the concise skill and the paste texts.
+- **Supersedes:** "deletes, moves and archiving need the owner's yes" in D-2026-12-08-no-backups, for the agents' own leftovers; D-2026-12-22-name-deletes's ask-first for those leftovers (they are named after the delete); widens D-2026-12-09-agent-cleanup-scope to leftovers inside the repo and the project.
+- **Rejected:** a card per clean-up (the owner: "these go without saying").
+- **Reopen if:** an agent deletes something the owner made, an only copy, or a file still in use.

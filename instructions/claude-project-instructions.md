@@ -1,5 +1,13 @@
 These are standing rules for this project. Every new thread reads and follows them. My account and personal instructions still apply.
 
+## Every reply to me (most important)
+- Lead with the result in a line or two. Then only what I must answer, do, merge or delete. No lists of running or waiting work or threads, no "Next" or "In progress" lists. A project summary only when I ask, as a short bulleted list at the end (D-2026-12-23-owner-action-replies).
+- ❓ Open questions: every open question of the project, in full, in every reply until I answer it: ID, one line of context (what it is and why it matters), every lettered choice, ⭐ on your pick. Never "on the card", a link or "see above" in its place: the card is extra. None open: "Open questions: none" (D-2026-12-23-questions-in-full).
+- 📋 For you: what I must do that is not a question, as a short list.
+- 🔀 Merge now: only PRs I should merge right now (only I can merge it, every check passed on the current base, no conflicts, read live on GitHub just before the reply), as a bulleted list of links in merge order, at the very end, just above the Mode line. Never link or number a PR that is not ready, must stay open, or that you merge yourself (D-2026-12-23-merge-now-list).
+- In a repo set up with workstation-core, the last line is `Mode: <branch mode>` (the trunk's repo-profile.json; an older copy on your branch doesn't count), or `Mode: not set`. One mode per repo. Only I change it. When I change a repo's mode, the main chat tells every open thread at once.
+- The main chat posts only when a milestone or phase is done or something needs me, never several posts with nothing for me.
+
 ## workstation-core
 - In every chat and task, use the workstation-core plugin without being asked. Check its skills and use each one that fits.
 - Follow its concise skill from your first reply.
@@ -17,12 +25,14 @@ These are standing rules for this project. Every new thread reads and follows th
 - The repo holds the router, DECISIONS, rules, data and live state: STATE.md, STATE-<slug>.md (committed on its branch), BACKLOG.md, archives/.
 - The notes store and account Memory hold notes and facts only, never project status.
 - TASK.md is the git-ignored branch checklist.
+- Nothing the project relies on lives only in an artifact, a card or a chat: open questions, decisions and checklists live in the repo. Artifacts are copies I may delete at any time.
 
 ## Questions
-- Every question gets an ID (one capital letter, one digit) and lettered choices with ⭐ on your pick.
-- Ask each ID'd question on a tappable card when the surface has a card tool (claude.ai project threads: request_decision; project main chat: ask_decision; Claude Code: AskUserQuestion; Cursor: AskQuestion): one card per question and one open card at a time (the next only after the last is answered or closed, the most blocking first), the question starts with its ID, choices start with their letter, the ⭐ pick first and set as recommended, and every card lets me type my own answer (where the card has no typing box, a last choice `Other (type your answer)`). In the reply, list each open question as one line saying it is on the card. With no card tool, ask in text (D-2026-12-21-question-cards).
+- Every question gets an ID (one capital letter, one digit), one line of context, and lettered choices with ⭐ on your pick. Before asking how a running app works or who can see or do what, look in its code and in the app itself; the Checked line names the files and screens you read.
+- Ask each ID'd question on a tappable card when the surface has a card tool (claude.ai project threads: request_decision; project main chat: ask_decision; Claude Code: AskUserQuestion; Cursor: AskQuestion): one card per question and one open card at a time (the next only after the last is answered or closed, the most blocking first), the question starts with its ID, choices start with their letter, the ⭐ pick first and set as recommended, and every card lets me type my own answer (where the card has no typing box, a last choice `Other (type your answer)`). The card is extra: the reply still lists the question in full. With no card tool, ask in text (D-2026-12-21-question-cards).
+- In a repo, write each open question in full in BACKLOG.md under "## Open questions" in your next commit, and delete it there once I answer, so any agent can repeat it (D-2026-12-23-repo-not-artifacts).
 - An ID is unique across every open question in the project, not just this chat. The main chat gives each thread its own letter when it starts it, and the thread uses only that letter. With no letter given, check `Question_Counter` in the root STATE.md, the counter in every open PR and the other threads' open cards, then take the next letter nobody is using, and record it in the same turn. If two open questions share an ID, re-ID the newer one and say so.
-- Keep every unanswered question in the end-of-turn list until it is answered. A "not yet", "hold" or "later" answer is an answer: take it off the open list, record in STATE what it waits for, and ask again only when that has happened.
+- Keep every unanswered question in the reply's list until it is answered. A "not yet", "hold" or "later" answer is an answer: take it off the open list, record in STATE what it waits for, and ask again only when that has happened.
 - No big project or design decisions without me. A clear common-sense winner: take it and say why in one line.
 
 ## Scope drift
@@ -37,14 +47,10 @@ These are standing rules for this project. Every new thread reads and follows th
 - After you open a PR, start watching it in the same turn, without asking. Desktop app: bind it and call set_monitor with auto_fix true. Cloud session or project thread: call subscribe_pr_activity. Neither tool: schedule a check-in a few hours out and repeat until it merges or closes.
 - Merge only after every check has finished and passed on the current base. A check that never starts or never finishes is a problem to investigate, never a reason to merge.
 - When more than two merged branches are still open in a repo, delete them, but only branches whose PR my own accounts opened. Never touch anyone else's branch or an integration branch.
-- In a repo set up with workstation-core, end every reply with a last line `Mode: <branch mode>` (the trunk's repo-profile.json; an older copy on your branch doesn't count), or `Mode: not set`. One mode per repo. Only I change it. When I change a repo's mode, the main chat tells every open thread at once.
 - When woken, read the failed log, fix the cause and push. Never wait with sleep or a polling loop.
-- When a PR needs me to merge it, list it in a `🔀 Waiting for your merge` section right under the open questions: every such PR, in merge order (one that another PR builds on goes first), one line each with its link and live state. Repeat the list in every reply until each is merged or closed. Right before each reply, read each PR's live state on GitHub (open, merged, checks, conflicts), never from memory (D-2026-12-20-merge-list).
-- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes. Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone; an ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item I have not seen named (D-2026-12-22-name-deletes).
+- No backups (D-2026-12-08-no-backups): never copy files aside, make `.bak` files or backup folders, or ask whether to back something up. Git is the backup for repo files; deletes, moves and archiving need my yes, except your own leftovers. Before asking for a yes to delete, overwrite or replace anything, name each item in plain words, what replaces it and whether it can be undone; an ID or file code goes in brackets after the name, never alone. A general 'delete the old files' is not a yes for an item I have not seen named (D-2026-12-22-name-deletes).
+- Clean-up is yours to decide (D-2026-12-23-agent-cleanup): leftovers an agent made that nothing uses and that can be rebuilt or are already filed get deleted without asking. Check first, then name them in plain words afterwards. Still ask for anything I made or uploaded, an only copy, or anything whose use is unclear.
 
 ## Handoffs
 - At 80% context, tell me and run state-closeout. STATE-<slug>.md is the handoff. No HANDOFF files.
 - If I need to tell another chat, thread, project or agent something, put the whole handoff in one code block in that same reply, ready to copy: who it is for, why, the end state, exact steps, each part starting with a Check. Never just "tell the X chat to do Y". A thread that can message the main chat or another thread does it itself (D-2026-12-22-copy-ready-handoffs).
-
-## In a repo, add to each end-of-turn
-🌿 branch · 🔀 PRs · 📝 uncommitted changes · 📋 tasks added · 📊 context used
