@@ -17,8 +17,9 @@ after each compaction) and the Cursor desktop app (sessionStart, `additional_con
 (`instructions/claude-cloud-environment-setup-script.sh`) installs PowerShell so every `.ps1` hook runs in full there
 (D-2026-12-18-cloud-full-capability). A sandbox still without PowerShell cannot run the `.ps1` hooks, so `run-ps.sh`
 loads the rules through `rules_fallback.py` when Python is there, else reports WORKSTATION RULES NOT LOADED once
-per session (see Launcher). A Cursor My Machines worker session: Cursor's docs list project `.cursor/hooks.json`
-and `~/.cursor/hooks.json`, not local plugins, so the plugin's hooks may not run there (unverified). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
+per session (see Launcher). A Cursor My Machines worker session loads the local plugin's skills and rules but
+not its hooks, and a Cursor cloud machine loads no local plugin at all (Cursor docs, checked 2026-12-23): there the pasted User Rules tell the agent to read the plugin
+from GitHub (D-2026-12-23-cursor-cloud-loads-from-github). Chat on claude.ai ignores plugin hooks and Cowork loads them (claude.com/docs/plugins/platform-support, checked 2026-12-18). The new unified experience, where chat and Cowork are one app, may load them: unified experience only, unverified.
 `install.ps1` no longer creates or appends them in `~\.claude\CLAUDE.md` or `~\.cursor\rules`. If an older install
 already appended a marked block there, it stays; the hook skips the page only when that file has the `rules-page`
 block. Placeholders come from
@@ -283,8 +284,10 @@ and, at most once every 30 minutes per PC (`WORKSTATION_CURSOR_REFRESH_MINUTES`)
 compares `.source-commit` in the copy with `git ls-remote <repository> HEAD`; when they differ it shallow-clones main to
 a temp folder, replaces the copy's top-level items (skip list from `workstation/cursor-copy-lib.ps1`; `local.toml` is
 kept), drops items main no longer has, writes `.source-commit` and deletes the temp clone. The next Cursor chat gets one
-note telling the agent to ask for **Developer: Reload Window** (or, after a failure, where the log is). Acts only from a
-Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workstation` or git. Touches no other plugin.
+note telling the agent to ask for **Developer: Reload Window** (or, after a failure, where the log is). Chats on a
+Cursor worker load the copy but run no plugin hooks, so Claude Code's SessionStart runs this hook too: it starts the same
+pass for this PC's Cursor copy, when there is one, and says nothing (D-2026-12-23-cursor-worker-plugins). In Cursor it
+acts only from a Cursor local copy, never from a git clone; silent without `%LOCALAPPDATA%\Workstation` or git. Touches no other plugin.
 Dry run: `python hooks/cursor-copy-refresh.py run --dest <copy> --dry-run`. Off switch for the owner only:
 `WORKSTATION_CURSOR_REFRESH=off`.
 

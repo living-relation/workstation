@@ -1,12 +1,15 @@
 """cursor-copy-refresh (D-2026-12-18-cursor-copy-refresh): the Cursor copy refreshes itself from main."""
 import importlib.util
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "hooks" / "cursor-copy-refresh.py"
@@ -117,6 +120,35 @@ class HookOrder(Base):
         self.assertEqual(len(spawned), 1, "showing the note must not reset the 30-minute timer")
 
 
+class FromClaudeCode(Base):
+    """D-2026-12-23: outside Cursor the hook refreshes this PC's Cursor copy, silently, and never makes one."""
+
+    def run_it(self, age_s=7200):
+        spawned = []
+        home = self.tmp / "home"
+        folder_fn = "ws_folder"
+        (self.folder / cr.STATE_NAME).write_text("{}", encoding="utf-8")
+        then = time.time() - age_s
+        os.utime(self.folder / cr.STATE_NAME, (then, then))
+        out = io.StringIO()
+        with mock.patch.object(cr, folder_fn, lambda: self.folder), \
+                mock.patch.object(cr.Path, "home", classmethod(lambda cls: home)), \
+                mock.patch.object(cr, "spawn_background", lambda folder, dest: spawned.append(dest)), \
+                mock.patch.object(cr.shutil, "which", lambda name: name), \
+                mock.patch.object(sys, "stdin", io.StringIO("{}")), mock.patch.object(sys, "stdout", out):
+            cr.hook()
+        self.assertEqual(out.getvalue(), "")
+        return spawned
+
+    def test_refreshes_the_copy_when_due(self):
+        write(self.dest / ".cursor-plugin" / "plugin.json", "{}")
+        self.assertEqual(self.run_it(), [self.dest])
+        self.assertEqual(self.run_it(age_s=60), [], "at most every 30 minutes")
+
+    def test_no_copy_on_this_pc_means_nothing_is_made(self):
+        self.assertEqual(self.run_it(), [])
+
+
 class Hook(unittest.TestCase):
     def run_hook(self, env_extra):
         env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_CURSOR_REFRESH")}
@@ -128,15 +160,19 @@ class Hook(unittest.TestCase):
     def test_silent_from_a_git_clone(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "Workstation").mkdir()
-            self.assertEqual(self.run_hook({"LOCALAPPDATA": d}), "")
+            self.assertEqual(self.run_hook({"LOCALAPPDATA": d, "HOME": d, "USERPROFILE": d}), "")
             self.assertFalse((Path(d) / "Workstation" / cr.STATE_NAME).exists())
 
-    def test_wired_in_cursor_session_start_only(self):
+    def test_wired_in_cursor_and_claude_session_start(self):
         cursor = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]
         cmds = [h["command"] for h in cursor["sessionStart"] if "cursor-copy-refresh.py" in h["command"]]
         self.assertEqual(len(cmds), 1)
         self.assertIn("${CURSOR_PLUGIN_ROOT}", cmds[0])
-        self.assertNotIn("cursor-copy-refresh", (ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        # Claude Code runs it too: a chat on a Cursor worker loads the copy but runs no plugin hooks.
+        claude = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        cmds = [h["command"] for g in claude["SessionStart"] for h in g["hooks"] if "cursor-copy-refresh.py" in h["command"]]
+        self.assertEqual(len(cmds), 1)
+        self.assertIn("run-py.sh", cmds[0])
 
     def test_skip_list_matches_copier(self):
         lib = (ROOT / "workstation" / "cursor-copy-lib.ps1").read_text(encoding="utf-8-sig")

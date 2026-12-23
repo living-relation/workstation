@@ -6,8 +6,9 @@ current with main by itself (D-2026-12-18-cursor-copy-refresh).
     python hooks/cursor-copy-refresh.py run --dest <copy>                             (the background pass)
     python hooks/cursor-copy-refresh.py run --dest <copy> --dry-run                   (say what it would do)
 
-The hook acts only when it runs from a Cursor local copy (its folder sits under .cursor/plugins/local), never from a
-git clone. It never waits on the network: it (1) passes on one note when the last pass refreshed the copy or failed
+In Cursor the hook acts only when it runs from a Cursor local copy (its folder sits under .cursor/plugins/local). Claude
+Code runs it at session start too and it then starts the same pass for this PC's Cursor copy, silently: chats on a Cursor
+worker load the copy but run no plugin hooks, so they never refresh it. It never makes a copy that is not there. It never waits on the network: it (1) passes on one note when the last pass refreshed the copy or failed
 and that note was not passed on yet, and (2) starts a detached background pass, at most once every
 WORKSTATION_CURSOR_REFRESH_MINUTES (default 30) per PC.
 
@@ -84,6 +85,12 @@ def is_cursor_copy(root: Path) -> bool:
 
 def repository(root: Path) -> str:
     return str(_json(root / ".claude-plugin" / "plugin.json").get("repository") or "")
+
+
+def home_copy() -> Path | None:
+    """This PC's Cursor copy, when it has one. Never makes one."""
+    dest = Path.home() / ".cursor" / "plugins" / "local" / "workstation-core"
+    return dest if (dest / ".cursor-plugin" / "plugin.json").is_file() and is_cursor_copy(dest) else None
 
 
 def remote_head(url: str) -> str:
@@ -276,7 +283,12 @@ def hook() -> int:
     except Exception:
         pass
     folder = ws_folder()
-    if folder is None or not shutil.which("git") or not is_cursor_copy(PLUGIN):
+    if folder is None or not shutil.which("git"):
+        return 0
+    if not is_cursor_copy(PLUGIN):  # Claude Code: refresh this PC's Cursor copy, say nothing here
+        dest = home_copy()
+        if dest is not None and due(folder):
+            spawn_background(folder, dest)
         return 0
     run_now = due(folder)  # before pending_note, which rewrites the state file and so resets its age
     note = pending_note(folder)

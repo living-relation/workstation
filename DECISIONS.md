@@ -1443,3 +1443,22 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** dropping the check for repos with their own question file (the owner wants every open question in the repo); requiring a `repo-profile.json` key only (ST185 already names the file in its role table, so it needs no change).
 - **Supersedes:** in D-2026-12-23-repo-not-artifacts, "open questions go in the repo's `BACKLOG.md` under `## Open questions`" for repos that name their own file.
 - **Reopen if:** a repo keeps open questions in a form the check cannot find by ID (an issue tracker, a table without IDs), or a role-table row names a file that is not where its questions live.
+
+## D-2026-12-23-cursor-cloud-loads-from-github: a Cursor chat without the plugin reads it from GitHub
+- **Status:** accepted, 2026-12-23
+- **Source:** the owner, 2026-12-23: a new Cursor chat had the pasted User Rules but opened with "workstation-core isn't in this session's skill list".
+- **Context:** the only Cursor copy is `~/.cursor/plugins/local/workstation-core` on each PC. Cursor's docs (plugins and customize-cursor pages, checked 2026-12-23): the editor, `cursor-agent` and self-hosted workers load that folder (workers without its hooks); a hosted cloud machine, which is what the web and phone apps start, loads only plugins installed for the account or team. The account-level install was removed 2026-12-18 because the editor loaded it as a second, older copy, so cloud chats have had no plugin since. User Rules did reach that chat. The chat in the Source line turned out to run on a worker on a PC, a different cause (D-2026-12-23-cursor-worker-plugins); the owner then said "set up both", so this entry covers the cloud chats.
+- **Decision:** the Cursor User Rules text tells the agent what to do when the plugin is not in its skill list: read the PC copy if this machine has it, else clone this public repo into the temp folder, else read the raw files; then follow the one-page rules and the concise skill, and open other skills from there. Read-only. It says in one line where it loaded from. INSTALL.md lists which Cursor chats load what.
+- **Limits:** the agent does this, not Cursor: the skills are not in the `/` menu there and no plugin hook runs (hosted machines run only a repo's own `.cursor/hooks.json`).
+- **Tests:** `scripts/test_install_catalog.py` (the addresses match this repo and every file the text names exists).
+- **Rejected:** installing the plugin on the Cursor account again (the editor loads both copies, and that one went stale before); Cursor's skill sync from `~/.cursor/skills` (a second copy on the PC); copying the skills into every repo's `.cursor/skills`; an install script per cloud environment (one per repo to keep up).
+- **Reopen if:** Cursor loads local plugins on its cloud machines, lets an account plugin be off in the editor, or replaces an account copy with the local one of the same name in the editor too (workers already do).
+
+## D-2026-12-23-cursor-worker-plugins: chats on a Cursor worker load the plugins
+- **Status:** accepted, 2026-12-23
+- **Source:** the owner, 2026-12-23: "All my Cursor chats run connected to a remote worker on a local machine, or directly on a machine" and "But set up both", after a new chat had no workstation-core skills.
+- **Context:** the worker behind that chat was started one minute before it on Cursor CLI 2026.10.22. Cursor's docs (self-hosted pool page, "Home folder config", checked 2026-12-23): a worker loads `~/.cursor/plugins/local` from CLI 2026.11.19 on, and a running worker never updates itself. The plugin copy on that PC was fine. Workers run no plugin hooks, so chats there also never refresh the copy.
+- **Decision:** Start Cursor worker reads the CLI version first and runs `agent update` when it is older than 2026.11.19; Health check warns when a running worker is older and says to Stop and Start it. It never stops or restarts a worker: the owner does. Claude Code's session start also refreshes this PC's Cursor copy, so a PC used only through workers stays current.
+- **Tests:** `workstation/cursor-worker/tests/test-cursor-worker.ps1` and `scripts/test_cursor_copy_refresh.py` (class FromClaudeCode).
+- **Rejected:** updating at every Start (slow, and a working version is enough); restarting a running worker (it would cut open chats).
+- **Reopen if:** Cursor updates workers by itself, runs local plugin hooks on workers, or raises the version it needs.
