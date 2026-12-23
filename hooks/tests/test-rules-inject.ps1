@@ -26,7 +26,7 @@ Check 'claude: prints the question-format rule' ($r.Out -match 'questions:v1' -a
 Check 'claude: prints the plain-reporting rule' ($r.Out -match 'plain-reporting:v1' -and $r.Out -match 'no code jargon')
 Check 'claude: prints the PR-watch rule' ($r.Out -match 'pr-watch:v1' -and $r.Out -match 'subscribe_pr_activity' -and $r.Out -match 'auto_fix')
 Check 'claude: prints the question-card rule' ($r.Out -match 'question-cards:v1' -and $r.Out -match 'request_decision' -and $r.Out -match 'AskUserQuestion')
-Check 'claude: prints the merge-list rule' ($r.Out -match 'pr-merges:v1' -and $r.Out -match 'Waiting for your merge' -and $r.Out -match 'merge order')
+Check 'claude: prints the merge-list rule' ($r.Out -match 'pr-merges:v1' -and $r.Out -match 'Merge now' -and $r.Out -match 'merge order')
 Check 'claude: prints the coordinator duties' ($r.Out -match 'coordinator:v1' -and $r.Out -match 'coordinator-kit' -and $r.Out -match 'start_thread')
 Check 'claude: prints the plugin-problems rule' ($r.Out -match 'plugin-problems:v1' -and $r.Out -match 'HB and WS Plugins' -and $r.Out -match 'Plugin problem: workstation-core')
 

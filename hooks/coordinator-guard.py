@@ -25,10 +25,11 @@ A hold must never leave the owner with silence, so every hold is short-lived:
     with no brief text (straight on the owner's message) is never held. Either way the guard notes that the thread
     still needs them and reminds the coordinator (on that call and on the next wakes) until a message_thread
     carries both.
-  - reply: a post_message line that says something waits on the owner with no link (to the open card or the PR),
-    or an open-question line with no link to its card, is held once; sent again, it goes through. Lines that say
-    something does not wait on him are skipped, and so is a question whose card this session posted in the last
-    15 minutes or that goes out on the same message.
+  - reply: a post_message line that says something waits on the owner with no link (to the open card or the PR)
+    is held once; sent again, it goes through. Lines that say something does not wait on him are skipped. Open
+    questions are not checked here: the ask-guard hook holds, on every surface including this one, a reply whose open
+    questions are not written out in full (D-2026-12-23-questions-in-full); this guard no longer asks for card links
+    in their place.
 prompt: in a coordinator session, adds one short reminder to each wake: check each thread report against the kit's
   report check, send misses back, keep threads moving. Loading the kit through its slash command counts.
 compact: forgets that the kit was loaded (its text left the context); the session stays marked as the coordinator.
@@ -52,7 +53,6 @@ KIT = "coordinator-kit"
 KIT_FILE = Path(__file__).resolve().parents[1] / "skills" / KIT / "SKILL.md"
 DECISION = "D-2026-12-22-coordinator-duties"
 KEEP_DAYS = 14
-CARD_FRESH_S = 15 * 60
 OWED_WAKES = 3
 EMPTY_BRIEF = 80
 COORD_ONLY = re.compile(r"^mcp__hearthbot__(start_thread|ask_decision)$")
@@ -62,14 +62,10 @@ LETTER = re.compile(r"(?i:\bletter)\s*[:=]?\s*[\"'`*(]*([A-Z])(?![A-Za-z])|\b[A-
 WAITS = re.compile(r"\b(waiting|waits|wait|blocked|held|stuck)\s+(on|for)\s+(you|your|dan)\b"
                    r"|\bneeds?\s+(you\b|your\s+(yes|go|go-ahead|merge|answer|approval|ok|reply|input|pick)\b)", re.I)
 NEGATED = re.compile(r"\b(not|no|nothing|none|never|without)\b|n['’]t\b", re.I)
-MERGE_HEAD = re.compile(r"^\W*waiting for your merge\W*$", re.I)
+MERGE_HEAD = re.compile(r"^\W*(?:waiting for your merge|merge now)\W*$", re.I)
 LINK = re.compile(r"\]\(|https?://|#cmsg_")
-OPEN_HEAD = re.compile(r"open questions?", re.I)
 ID_LINE = re.compile(r"^[\s>*_\-•·❓]*([A-Z]\d{1,2})\b(?!\.\d)")
-CARD_WORD = re.compile(r"\bcard\b", re.I)
-CARD_KEY = re.compile(r"card|decision|widget", re.I)
 LABEL_KEY = re.compile(r"title|name|model|effort|(^|_)ids?$", re.I)
-SECTION_END = re.compile(r"^\s*#|waiting for your merge|^\s*(✅|➡️|⛔|🔀|📋|🌿|Mode:)", re.I)
 
 
 def state_dir() -> Path:
@@ -164,37 +160,21 @@ def brief_missing(text: str) -> list[str]:
     return out
 
 
-def reply_lines(text: str, carded: set[str]) -> tuple[list[str], list[str]]:
-    """(lines that say something waits on the owner with no link, open-question lines with no card link)."""
-    waits, ids = [], []
-    in_open = False
+def reply_lines(text: str) -> list[str]:
+    """Lines that say something waits on the owner with no link. Open questions are the ask-guard hook's to check
+    (written out in full, D-2026-12-23-questions-in-full), so a question line is never asked for a card link here."""
+    waits = []
     for raw in text.splitlines():
         line = raw.strip()
-        if not line:
+        if not line or ID_LINE.match(line):
             continue
-        found = ID_LINE.match(line)
-        if OPEN_HEAD.search(line) and not found:
-            in_open = True
-            continue
-        if in_open and SECTION_END.search(line):
-            in_open = False
-        has_link = bool(LINK.search(line))
-        if WAITS.search(line) and not has_link and not NEGATED.search(line) and not MERGE_HEAD.match(line):
+        if WAITS.search(line) and not LINK.search(line) and not NEGATED.search(line) and not MERGE_HEAD.match(line):
             waits.append(line)
-        if found and not has_link and found.group(1) not in carded and (in_open or CARD_WORD.search(line)):
-            ids.append(line)
-    return waits, ids
+    return waits
 
 
 def short(lines: list[str], limit: int = 4) -> str:
     return "; ".join(f'"{ln[:120]}"' for ln in lines[:limit])
-
-
-def fresh_cards(state: dict) -> set[str]:
-    now = time.time()
-    cards = {k: v for k, v in (state.get("cards") or {}).items() if now - float(v) < CARD_FRESH_S}
-    state["cards"] = cards
-    return set(cards)
 
 
 def emit(decision: str | None, text: str) -> None:
@@ -225,21 +205,15 @@ def check_brief(state: dict, data: dict) -> tuple[str | None, str | None]:
 
 
 def check_reply(state: dict, data: dict) -> str | None:
-    carded = fresh_cards(state)
-    waits, ids = reply_lines(str(data.get("text") or ""), carded)
-    if any(CARD_KEY.search(str(k)) and v for k, v in data.items()):
-        ids = []  # the card goes out on this same message
-    parts = []
+    waits = reply_lines(str(data.get("text") or ""))
+    reason = None
     if waits:
-        parts.append("before saying something waits on the owner, check it live: a card that is still open, or a PR "
-                     "only he can merge (repo rules), and link it on that line; if it does not really wait on him, "
-                     "do it or send it back to the thread, and drop the claim. Lines: " + short(waits))
-    if ids:
-        parts.append("give every open question from an unanswered card a link to its card on its line (post the "
-                     "card first if it is new). Lines: " + short(ids))
-    return hold_once(state, "reply", (f"coordinator-guard ({DECISION}): message held (not shown yet). Please "
-                                      + "; and ".join(parts) + ". If it is right as written, send it again "
-                                      "unchanged: it goes through.") if parts else None)
+        reason = (f"coordinator-guard ({DECISION}): message held (not shown yet). Please check it live before saying "
+                  "something waits on the owner: a card that is still open (its question written out in full in the "
+                  "reply), or a PR only he can merge (repo rules) that is ready now, linked under Merge now; if it "
+                  "does not really wait on him, do it or send it back to the thread, and drop the claim. Lines: "
+                  + short(waits) + ". If it is right as written, send it again unchanged: it goes through.")
+    return hold_once(state, "reply", reason)
 
 
 def run_pre(payload: dict) -> int:
@@ -270,10 +244,6 @@ def run_pre(payload: dict) -> int:
         reason, note = check_brief(state, data)
     if not reason and name == "post_message":
         reason = check_reply(state, data)
-    if not reason and name == "ask_decision":
-        found = ID_LINE.match(" ".join(strings(data)).strip())
-        if found:
-            state.setdefault("cards", {})[found.group(1)] = time.time()
     save_state(session, state)
     if reason:
         emit("deny", reason)
@@ -290,9 +260,10 @@ def reminder(state: dict) -> str:
     last = f" {owed} thread(s) you started still lack a branch mode or question letter: send them." if owed else ""
     return (f"coordinator-guard ({DECISION}): you are this project's coordinator. {first}This wake: check any thread "
             "report against the kit's report check before you pass it on (Mode line, close-out marks on a PR it "
-            "opened or merged, \"waiting on you\" really true, copy-ready handoffs, card links) and send each miss "
-            "back to the thread; check thread states and nudge quiet or wrongly blocked threads, resolve finished "
-            "ones." + last)
+            "opened or merged, \"waiting on you\" really true, copy-ready handoffs, open questions written out in full) "
+            "and send each miss back to the thread; check thread states and nudge quiet or wrongly blocked threads, "
+            "resolve finished ones. Post to the owner only at a milestone or when something needs him, never a list "
+            "of running or waiting threads (D-2026-12-23-owner-action-replies)." + last)
 
 
 def run_prompt(payload: dict) -> int:

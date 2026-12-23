@@ -2,7 +2,7 @@
 name: "concise"
 description: >-
   Use when the user asks for short, plain answers or turns on concise mode ("keep it short", "less jargon",
-  "tl;dr"): simple words, Done / Found / Next / Open summaries, one screen max, plus the work habits (prove it
+  "tl;dr"): simple words, Done / Open questions / For you summaries, one screen max, plus the work habits (prove it
   works, smallest change). On for the session until turned off; new chats start off unless the project prefers
   it on.
 ---
@@ -26,34 +26,35 @@ A plain "be concise" or "shorter" about one answer applies to that reply only; i
 - The reply shape applies to chat replies only, not to files, code, commits or documents being written. The work habits below apply to the work itself.
 
 ## Reply shape (every reply while on)
-One reply per turn, sent only once the information is in hand: never several replies in a row. Use these four bold headers, in this order (plus the merge list after Open when a PR waits for the owner), each a short bulleted list; leave out a section that has nothing:
+One reply per turn, sent only once the information is in hand: never several replies in a row. A reply carries only the result and what the owner must act on (D-2026-12-23-owner-action-replies). Use these sections, in this order, each a short bulleted list; leave out a section that has nothing:
 
-- **Done**: what finished. Group related items into one bullet with a bold lead label (e.g. `- **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84)`). PR numbers in parentheses after the item they belong to. Last bullet: one repo-tidiness line when it applies (e.g. `- Clean: main d0717f4, no open PRs / branches / worktrees`).
-- **Found**: facts or problems discovered that matter to a decision, one line each. Flag a real risk with ⚠️.
-- **Next**: what Claude will do next, one line each, or one bullet with the items joined by " · ".
-- **❓ Open**: every unanswered question (earlier ones too), at the very end. One line each, in this exact shape:
-  `- **<ID> <few-word title>** (<one short context clause, only if needed>): a) ⭐ <option> · b) <option> · c) <option>`
-  - IDs, choices and the ⭐ follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start); this skill adds only the one-line shape above.
-  - Where a card tool exists, each question goes on its own tappable card and its Open line becomes `- **<ID> <question>:** on the card`, no choices (`${CLAUDE_PLUGIN_ROOT}/memory/templates/question-cards.md`, D-2026-12-21-question-cards).
-  - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <docs you read> - no answer`.
-- **🔀 Waiting for your merge**: right after Open, every PR only the owner can merge, in merge order, repeated every reply until merged or closed, each line read live from GitHub first (`${CLAUDE_PLUGIN_ROOT}/memory/templates/pr-merges.md`, injected each session start, D-2026-12-20-merge-list). Shape: `- **Merge 1:** [<repo> #<n>](<url>) <what it does> · live: <state> (checked <time>)`.
+- **✅ Done**: the result, first. Group related items into one bullet with a bold lead label (e.g. `- **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84)`). PR numbers in parentheses after the item they belong to. A fact that matters to a choice goes into that question's context line, not into a separate list.
+- **❓ Open questions**: every unanswered question (earlier ones too), in full, every reply until it is answered (D-2026-12-23-questions-in-full). Each one in this exact shape:
+  `- **<ID> <few-word title>:** <one line of context: what it is and why it matters>. a) ⭐ <option> · b) <option> · c) <option>`
+  - IDs, choices and the ⭐ follow the question rule (`${CLAUDE_PLUGIN_ROOT}/memory/templates/questions.md`, injected each session start); this skill adds only the shape above.
+  - Where a card tool exists, each question also goes on its own tappable card, one open card at a time (`${CLAUDE_PLUGIN_ROOT}/memory/templates/question-cards.md`). The card is extra: the line above stays in full, never "on the card", a link or "see above".
+  - None open: `Open questions: none`.
+  - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <files you read> - no answer`.
+- **📋 For you**: what the owner must do, delete or paste that is not a question, as a short list. Nothing about work still running or waiting: no Next, In progress or thread-status lists.
+- **🔀 Merge now**: last, just above the Mode line: only PRs the owner should merge right now (every check passed, no conflicts), a bulleted list of links in merge order, repeated every reply until merged or closed (`${CLAUDE_PLUGIN_ROOT}/memory/templates/pr-merges.md`, D-2026-12-23-merge-now-list). Shape: `- [<repo> #<n>](<url>) <what it does>`. A PR that is not ready, must stay open or that Claude merges itself is never linked.
 
-Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open. Name only principles whose file you read this session.
+A project summary only when the owner asks for one, as a short bulleted list at the end.
+
+Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open questions. Name only principles whose file you read this session.
 
 No intro, no TL;DR line, no closing summary, no status footer beyond these sections (this replaces any end-of-turn checklist or emoji footer the user's other preferences ask for, while concise mode is on). Aim for 15 bullets or fewer in the whole reply. A short answer to a direct question can skip the headers.
 
 Example:
 
-**Done**
+**✅ Done**
 - **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84); 168 tests pass
-- Clean: main d0717f4, no open PRs / branches / worktrees
 
-**Next**
-- DBC PDM-wide names · bus-load check · preliminary ECU-control plan
+**❓ Open questions**
+- **W3 Default current limits:** 19 outputs trip at 20 A today, too low for the pumps. a) ⭐ each output's rating · b) leave 20 A
+- **P1 Move button:** the button sits under Advanced and nobody finds it. a) ⭐ keep under Advanced · b) remove
 
-**❓ Open**
-- **W3 Default current limits** (20 A now on 19 outputs): a) ⭐ each output's rating · b) leave 20 A
-- **P1 Move button:** a) ⭐ keep under Advanced · b) remove
+**📋 For you**
+- Paste the new project text into the project settings
 
 ## How to write
 - Plain, simple words, at about an 8th-grade reading level. Explain things the way you would to a smart non-expert.

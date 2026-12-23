@@ -283,7 +283,7 @@ def test_python_fallback_loads_the_rules(tmp_path):
         assert "<!-- plugin-problems:v1 -->" in result.stdout and "HB and WS Plugins" in result.stdout
         assert "<!-- pr-watch:v1 -->" in result.stdout and "subscribe_pr_activity" in result.stdout
         assert "<!-- plain-reporting:v1 -->" in result.stdout and "no code jargon" in result.stdout
-        assert "<!-- pr-merges:v1 -->" in result.stdout and "Waiting for your merge" in result.stdout
+        assert "<!-- pr-merges:v1 -->" in result.stdout and "Merge now" in result.stdout
         assert "<!-- question-cards:v1 -->" in result.stdout and "request_decision" in result.stdout
         assert "<!-- coordinator:v1 -->" in result.stdout and "coordinator-kit" in result.stdout
         assert "{{" not in result.stdout

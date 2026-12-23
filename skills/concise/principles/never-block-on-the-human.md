@@ -17,5 +17,5 @@ The human supervises asynchronously. Agents must stay unblocked. Make reasonable
 **Workstation rules (they win over the lines above):**
 - Big project or design-direction choices, real tradeoffs only the owner can weigh, and steps that cannot be undone are asked, as lettered questions with ⭐ on your pick. A common-sense pick that fits the repo's decisions is taken and named in one line.
 - Messages, posts and anything sent outside the repo need the owner's yes.
-- Deletes, moves and overwrites outside git need the owner's yes. No backups (D-2026-12-08-no-backups).
+- Deletes, moves and overwrites outside git need the owner's yes, except the agents' own leftovers that nothing uses and that can be rebuilt or are already filed: delete those, checked first and named afterwards (D-2026-12-23-agent-cleanup). No backups (D-2026-12-08-no-backups).
 - Never force-push, never skip hooks or CI.

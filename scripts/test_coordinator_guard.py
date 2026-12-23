@@ -219,24 +219,22 @@ def test_saying_it_does_not_wait_on_the_owner_passes(tmp_path, line):
     assert pre("post_message", {"text": line}, tmp_path) is None
 
 
-def test_open_question_without_card_link_is_held(tmp_path):
+def test_open_questions_are_not_asked_for_card_links_here(tmp_path):
+    """The ask-guard hook checks open questions are written out in full (D-2026-12-23-questions-in-full); this
+    guard no longer asks for a card link in their place."""
     coordinator(tmp_path)
-    text = "Done.\n\n❓ Open questions\n- Z1 colour of the logo: on the card\n- Z2 [size](#cmsg_a/cmsg_b)"
-    out = pre("post_message", {"text": text}, tmp_path)
-    assert denied(out) and "Z1 colour" in reason(out) and "Z2" not in reason(out)
+    text = ("Done.\n\n❓ Open questions\n- **Z1 Logo colour:** the new sign goes up Friday and the old logo is "
+            "red. a) ⭐ keep red · b) blue")
+    assert pre("post_message", {"text": text}, tmp_path) is None
+    assert pre("post_message", {"text": "W3 is on the card in the audit thread."}, tmp_path) is None
 
 
-def test_card_mention_outside_the_list_needs_a_link(tmp_path):
+def test_reminder_asks_for_questions_in_full(tmp_path):
     coordinator(tmp_path)
-    assert denied(pre("post_message", {"text": "W3 is on the card in the audit thread."}, tmp_path))
-
-
-def test_card_posted_just_before_the_message_passes(tmp_path):
-    coordinator(tmp_path)
-    assert pre("ask_decision", {"question": "Z1 Which logo colour?", "options": []}, tmp_path) is None
-    assert pre("post_message", {"text": "❓ Open questions\n- Z1 logo colour: on the card"}, tmp_path) is None
-    # another question, with no card from this session, is still held
-    assert denied(pre("post_message", {"text": "❓ Open questions\n- Y2 size: on the card"}, tmp_path))
+    out = run("prompt", {"session_id": "s1", "prompt": "a thread finished"}, tmp_path)
+    text = out["hookSpecificOutput"]["additionalContext"]
+    assert "open questions written out in full" in text and "card links" not in text
+    assert "never a list of running or waiting threads" in text
 
 
 def test_card_sent_on_the_same_message_passes(tmp_path):

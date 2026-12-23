@@ -79,14 +79,15 @@ def test_each_hit_holds_once_then_checked_line_lets_it_through(repo, tmp_path):
 
 
 def test_checked_block_stops_after_two(repo, tmp_path):
-    q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green"
+    q = "- **B1 Colour:** the lobby wall is bare; which paint colour goes on it? a) ⭐ blue · b) green"
     outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(4)]
     assert "card" in reason(outs[0])  # no card yet: held once for a card
     assert "Checked:" in reason(outs[1]) and "Checked:" in reason(outs[2]) and outs[3] is None
 
 
 def test_unanswered_question_with_checked_line_passes(repo, tmp_path):
-    q = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer"
+    q = ("- **B1 Colour:** the lobby wall is bare; which paint colour goes on it? a) ⭐ blue · b) green\n"
+         "Checked: DECISIONS.md - no answer")
     assert "card" in reason(run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path))
     assert run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo), tmp_path) is None  # no card tool here
 
@@ -213,7 +214,8 @@ def test_runs_through_the_launcher(repo, tmp_path):
 
 # ---------- question cards (D-2026-12-21-question-cards) ----------
 
-COLOUR = "- **B1 Colour:** which paint colour for the lobby wall? a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer"
+COLOUR = ("- **B1 Colour:** the lobby wall is bare; which paint colour goes on it? a) ⭐ blue · b) green\n"
+          "Checked: DECISIONS.md - no answer")
 CARD = {"question": "B1: Which paint colour for the lobby wall?", "recommended": 0,
         "options": [{"label": "a) ⭐ blue", "consequence": "Paint it blue."},
                     {"label": "b) green", "consequence": "Paint it green."},
@@ -229,11 +231,12 @@ def test_text_choice_question_is_held_for_a_card_once(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path) is None
 
 
-def test_card_is_recorded_and_reminder_line_passes(repo, tmp_path):
+def test_card_is_recorded_and_the_full_question_passes(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="c2"), tmp_path) is None
-    reminder = "❓\n- **B1 Which paint colour for the lobby wall?:** on the card"
-    assert run("pre", pre("mcp__hearthbot__post_message", {"text": reminder}, repo, session="c2"), tmp_path) is None
-    # even the full text with choices passes once the question has its card
+    # the card is extra: the reply still writes the question out in full (D-2026-12-23-questions-in-full)
+    reminder = "❓ Open questions\n- **B1 Which paint colour for the lobby wall?:** on the card"
+    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": reminder}, repo, session="c2"), tmp_path))
+    assert "in full" in out and "B1" in out
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c2"), tmp_path) is None
 
 
@@ -517,7 +520,7 @@ def test_merge_wait_without_the_section_is_held(tmp_path):
     text = "The fix is ready. [app #12](https://github.com/o/app/pull/12) is waiting for your merge."
     msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="g1")
     out = reason(run("pre", msg, tmp_path))
-    assert "Waiting for your merge" in out and "Merge 1" in out
+    assert "Merge now" in out and "merge order" in out
     assert run("pre", msg, tmp_path) and run("pre", msg, tmp_path) is None  # two holds in a row, then through
 
 
@@ -548,13 +551,13 @@ def test_long_reply_without_sections_is_held_once(repo, tmp_path):
     _profiled(repo)
     msg = pre("mcp__hearthbot__post_message", {"text": LONG + "\n\nMode: short-lived"}, repo, session="g4")
     out = reason(run("pre", msg, tmp_path))
-    assert "end-of-turn sections" in out and "Done, Found, Next" in out
+    assert "end-of-turn sections" in out and "Open questions: none" in out
     assert run("pre", msg, tmp_path) is None
 
 
 def test_sections_or_a_short_answer_pass(repo, tmp_path):
     _profiled(repo)
-    sectioned = "**Done**\n- " + LONG + "\n\n**Next**\n- Watch the checks\n\nMode: short-lived"
+    sectioned = "**Done**\n- " + LONG + "\n\nOpen questions: none\n\nMode: short-lived"
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": sectioned}, repo, session="g5"), tmp_path) is None
     short = "Yes, the export works in Safari now.\n\nMode: short-lived"
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": short}, repo, session="g6"), tmp_path) is None
@@ -663,3 +666,152 @@ def test_close_decision_clears_the_open_card(tmp_path):
     assert run("pre", close, tmp_path) is None
     assert run("pre", _card("K2", "p5", "", tmp_path), tmp_path) is None
 
+
+
+# ---------- open questions in full, context, owner-only replies (D-2026-12-23-questions-in-full and friends) ----------
+
+FULL = ("❓ Open questions\n- **B1 Lobby colour:** the lobby wall is bare and the painters come on Monday. "
+        "a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer")
+
+
+@pytest.mark.parametrize("text, why", [
+    ("❓ Open questions\n- **B1 Lobby colour:** on the card", "points to a card"),
+    ("❓ Open questions\n- **B1 Lobby colour:** see above", "points to a card"),
+    ("❓ Open questions\n- B1 [Lobby colour](#cmsg_a/cmsg_b)", "points to a card"),
+    ("❓ Open questions\n- **B1 Lobby colour:** which colour goes on the bare lobby wall", "no lettered choices"),
+    ("❓ Open questions\n- **B1 Colour:** a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer", "no line of context"),
+])
+def test_open_question_not_in_full_is_held(tmp_path, text, why):
+    tpath = transcript(tmp_path, [owner("go"), _card_use("B1")])  # B1 is on its card: only the list shape counts
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="q1", tpath=tpath)
+    out = reason(run("pre", msg, tmp_path))
+    assert "in full" in out and "B1" in out and why in out
+
+
+def test_full_question_passes_and_holds_stop_after_two(tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), _card_use("B1")])
+    msg = pre("mcp__hearthbot__post_message", {"text": FULL}, tmp_path, session="q2", tpath=tpath)
+    assert run("pre", msg, tmp_path) is None
+    bad = "❓ Open questions\n- **B1 Lobby colour:** on the card"
+    msg = pre("mcp__hearthbot__post_message", {"text": bad}, tmp_path, session="q3")
+    assert run("pre", msg, tmp_path) and run("pre", msg, tmp_path) and run("pre", msg, tmp_path) is None
+
+
+@pytest.mark.parametrize("text", [
+    "✅ Done\n- U1 answered (a): one page\n\nOpen questions: none",
+    "❓ Open questions\n- **B1 Lobby colour:** the lobby wall is bare and the painters come on Monday.\n"
+    "  a) ⭐ blue · b) green\n\n📋 For you\n- U2 is closed",
+    "Open questions: none",
+])
+def test_mentions_and_multiline_questions_pass(tmp_path, text):
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="q4"), tmp_path) is None
+
+
+def test_finished_reply_with_a_card_pointer_is_flagged_once(tmp_path):
+    payload = {"session_id": "q5", "cwd": str(tmp_path),
+               "last_assistant_message": "❓ Open questions\n- **B1 Lobby colour:** on the card"}
+    out = run("stop", payload, tmp_path)
+    assert out["decision"] == "block" and "already reached the owner" in out["reason"]
+    assert run("stop", payload, tmp_path) is None
+
+
+def test_relisted_question_needs_no_new_checked_line(repo, tmp_path):
+    data = {"text": FULL}
+    assert reason(run("pre", pre("mcp__hearthbot__post_message", data, repo, session="q6"), tmp_path))  # card ask
+    assert run("pre", pre("mcp__hearthbot__post_message", data, repo, session="q6"), tmp_path) is None
+    again = {"text": FULL.replace("\nChecked: DECISIONS.md - no answer", "")}
+    assert run("pre", pre("mcp__hearthbot__post_message", again, repo, session="q6"), tmp_path) is None
+
+
+def test_question_waiting_for_its_card_turn_is_not_held_for_a_card(repo, tmp_path):
+    tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
+    text = FULL.replace("B1", "K2")
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, repo, session="q7", tpath=tpath)
+    assert run("pre", msg, tmp_path) is None
+
+
+@pytest.mark.parametrize("checked, held", [
+    ("Checked: the docs - no answer", True),
+    ("Checked: DECISIONS.md, STATE - no answer", False),
+])
+def test_checked_line_must_name_what_was_read(repo, tmp_path, checked, held):
+    text = FULL.replace("Checked: DECISIONS.md - no answer", checked)
+    session = "q8" + str(held)
+    run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, session=session), tmp_path)  # card ask, once
+    out = run("pre", pre("mcp__hearthbot__reply", {"text": text}, repo, session=session), tmp_path)
+    assert (out is not None) == held
+    if held:
+        assert "naming the files" in reason(out)
+
+
+def test_access_question_needs_code_and_app_named(repo, tmp_path):
+    q = ("❓ Open questions\n- **B2 Invoice page:** the new clerk role was added last week; who can see the invoices "
+         "page? a) ⭐ managers only · b) every clerk\n")
+    weak = q + "Checked: DECISIONS.md - no answer"
+    run("pre", pre("mcp__hearthbot__reply", {"text": weak}, repo, session="q9"), tmp_path)  # card ask, once
+    out = reason(run("pre", pre("mcp__hearthbot__reply", {"text": weak}, repo, session="q9"), tmp_path))
+    assert "code" in out and "screens" in out
+    strong = q + "Checked: src/auth/roles.ts and the invoices page in the app - no answer"
+    assert run("pre", pre("mcp__hearthbot__reply", {"text": strong}, repo, session="q9"), tmp_path) is None
+
+
+@pytest.mark.parametrize("heading", ["**Next**", "➡️ Next", "## Still working", "Waiting on checks", "**In progress:**"])
+def test_still_working_section_is_held_once(repo, tmp_path, heading):
+    _profiled(repo)
+    text = f"**Done**\n- The fix is in\n\n{heading}\n- thread A\n\nOpen questions: none\n\nMode: short-lived"
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, repo, session="w1" + heading)
+    out = reason(run("pre", msg, tmp_path))
+    assert "still running or waiting" in out
+    assert run("pre", msg, tmp_path) is None
+
+
+@pytest.mark.parametrize("line", ["- Next step: watch it", "Next, I fixed the button.", "⏳ Waiting on you",
+                                  "🔀 Waiting for your merge"])
+def test_owner_items_and_sentences_are_not_wait_sections(repo, tmp_path, line):
+    _profiled(repo)
+    text = f"**Done**\n- The fix is in\n{line}\n\nOpen questions: none\n\nMode: short-lived"
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, repo, session="w2"), tmp_path) is None
+
+
+def test_merge_now_heading_counts_and_unready_pr_is_held(tmp_path):
+    ready = ("**Done**\n- Fix is ready\n\n🔀 **Merge now**\n- [app #12](https://github.com/o/app/pull/12) fixes "
+             "the failing export\n")
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": ready}, tmp_path, session="m9"), tmp_path) is None
+    for bad in ("- [app #13](https://github.com/o/app/pull/13) adds search · live: open, checks running",
+                "- [app #14](https://github.com/o/app/pull/14) adds search · has conflicts",
+                "- [app #15](https://github.com/o/app/pull/15) adds search (draft)"):
+        text = ready + bad
+        out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="m" + bad[8:10]),
+                         tmp_path))
+        assert "not ready" in out and "never linked" in out
+
+
+def test_card_needs_its_question_in_the_backlog_once(repo, tmp_path):
+    _profiled(repo)
+    out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b1"), tmp_path))
+    assert "BACKLOG.md" in out and "## Open questions" in out and "B1" in out
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b1"), tmp_path) is None
+    (repo / "BACKLOG.md").write_text("# Backlog\n\n## Open questions\n- **B1 Lobby colour:** ...\n", encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b2"), tmp_path) is None
+
+
+def test_backlog_check_finds_clones_one_level_down(repo, tmp_path):
+    _profiled(repo)  # tmp_path/proj is a set-up clone; the session starts in tmp_path (a project session)
+    out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, tmp_path, session="b3"), tmp_path))
+    assert "BACKLOG.md (proj)" in out
+
+
+def test_backlog_check_skips_folders_with_no_set_up_repo(repo, tmp_path):
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b4"), tmp_path) is None
+
+
+def test_new_rules_ship_in_the_rule_blocks():
+    tpl = ROOT / "memory" / "templates"
+    cards = (tpl / "question-cards.md").read_text(encoding="utf-8")
+    assert "D-2026-12-23-questions-in-full" in cards and ":** on the card`, with no choices" not in cards
+    assert "D-2026-12-23-merge-now-list" in (tpl / "pr-merges.md").read_text(encoding="utf-8")
+    assert "D-2026-12-23-owner-action-replies" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")
+    assert "context" in (tpl / "questions.md").read_text(encoding="utf-8")
+    shared = (tpl / "claude-global-memory-section.md").read_text(encoding="utf-8")
+    assert "D-2026-12-23-agent-cleanup" in shared
+    assert "D-2026-12-23-repo-not-artifacts" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")
