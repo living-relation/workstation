@@ -1085,6 +1085,36 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Decision:** the plain-reporting rule says the last line of every reply in a set-up repo (one with repo-profile.json) is `Mode: <mode>` or `Mode: not set`, exempt from the no-jargon rule. The ask-guard hook holds a hearthbot reply or post, or a finished reply (Stop), without it once per session, then lets it through. The Stop check skips a turn that talked to the owner through hearthbot tools, because its final text is not shown to the owner.
 - **Reopen if:** the line is still missing often (then hold every time), or it gets in the way where the owner doesn't want it.
 
+## D-2026-12-22-live-branch-mode: every session reads the live branch mode, and a wrong Mode line is held
+- **Status:** accepted, 2026-12-22 (the owner)
+- **Source:** the owner, 2026-12-22: "Your threads are not using the same Branch mode that you are. You failed to communicate it or something did not enforce it. That's something that needs to be fixed." Earlier the same day: "set the WS mode to short lived" and "a branch mode should be set already ... It should be communicating the mode to all of the threads."
+- **Context:** three gaps let a project thread show `Mode: not set` for hours after the owner saved short-lived on main (HB PR 166). (1) The mode came from the checkout's own repo-profile.json: a branch that started before the change still had the old file, so state-inject and the guard both said "not set", and the guard enforced that stale value. (2) A cloud or claude.ai project session starts in the folder that holds the clones (for example /home/user), not inside one; state-inject printed nothing there and the guard checked nothing. (3) The guard only checked that some `Mode:` line existed, never its value, and only once per session, and nothing told a running session that the mode changed.
+- **Decision:**
+  - The binding mode is the newest saved answer (`state_paths.live_profile`): this checkout's repo-profile.json, unless a remote trunk (origin's integration branch, base branch or default branch) saved a different mode that this branch has not changed since it split off; then the trunk wins. A branch that changed the mode itself (committed or not) keeps its answer. `--fetch` refreshes the trunk refs first, at most every 10 minutes per clone (stamp in the git folder's workstation/ folder, 6-second limit, no credential prompts).
+  - A folder that holds set-up clones one level down gets one mode per clone (`state_paths.py --modes`; more than 6 means a projects root: none). The footer is `Mode: <mode>` when they agree, else `Mode: <repo> <mode> · <repo> <mode>`.
+  - state-inject (and its Python fallback) fetches and prints the live mode at every session start and compaction, in a repo or in such a folder. session-start's scan says when the trunk's mode overrides this branch's copy. pr-ci-guard reads the same live profile for integration-mode handling.
+  - ask-guard re-reads the live mode (with the throttled fetch) before each reply: a Mode line with the wrong value is held every time with the exact line to use and an order to work in that mode; a missing line is held once per session, and once more after the live mode changes.
+  - The project paste text: when the owner changes a repo's mode, the main chat tells every open thread at once.
+- **Rejected:** a per-session mode setting (D-2026-12-18-mode-footer); trusting the coordinator to relay every change (it missed one); always taking the trunk's file (the branch that saves a new mode would be held to the old one until it merged).
+- **Reopen if:** the fetch slows replies, or a repo's trunk is not on origin.
+
+## D-2026-12-22-copy-ready-handoffs: a reply that asks the owner to pass something on carries the handoff
+- **Status:** accepted, 2026-12-22 (the owner)
+- **Source:** the owner, 2026-12-22: "If you need me to tell another chat to do something you need to do it with a handoff so that I can copy it" and "That also needs to be enforced as a rule."
+- **Context:** agents ended replies with to-dos like "tell the HB chat to rerun the check", leaving the owner to write the message. The self-contained handoff rules existed only for plugin-problem blocks (D-2026-12-15-plugin-problems-report).
+- **Decision:** when a reply asks the owner to tell, pass, paste or forward anything to another chat, thread, project, agent or session, the same reply carries the whole handoff in one fenced code block, ready to copy, written as self-contained as a plugin-problem block (who it is for, why, the full end state, exact steps or text, each part opening with a Check). An agent that can reach that chat itself (`message_coordinator`, `message_thread`) does it instead. In the plain-reporting rule and the account, project, cloud and Cursor paste texts. ask-guard holds a message (pre) whose lines ask for such a relay and that has no code block, at most twice in a row; a finished reply (Stop) once. Lines in the agent's own sections (Done, Next, Found) and lines asking the owner themselves ("tell me") do not count.
+- **Reopen if:** the guard holds messages that ask no relay, or the owner wants files to count as the handoff.
+
+## D-2026-12-22-reply-shape-checks: three reply rules that were text only are now checked
+- **Status:** accepted, 2026-12-22 (the owner's rule audit)
+- **Source:** the owner, 2026-12-22: "make sure they're all actually enforced otherwise they're a waste and it's just bloat." The audit of that day found the end-of-turn sections, the merge list and one-card-at-a-time written down but checked by nothing.
+- **Decision:** ask-guard also checks, on a hearthbot reply or post before it is sent and on a finished reply:
+  - End-of-turn sections: a reply of 60 words or more in a set-up repo with none of the section headings (Done, Found, Next, Blockers, Open) is held once per session. A short direct answer is exempt. The rule is now in the plain-reporting rule, where every session reads it.
+  - Merge list (D-2026-12-20-merge-list): a reply that says a pull request waits on the owner's merge, with no `Waiting for your merge` section, is held, at most twice in a row. The agent's own planned merges do not count.
+  - One card at a time (D-2026-12-22-one-card-at-a-time): one AskUserQuestion call with more than one question is a card-shape problem (held once per session); a request_decision or ask_decision card sent while an earlier card has no answer or close after it is held once per new card. Unsure whether the earlier card was answered means not held.
+- **Rejected:** holding every reply without sections (short answers are allowed to skip them); requiring both Done and Next (a section with nothing in it is left out).
+- **Reopen if:** these hold replies that follow the rules, or the rules are still broken often (then hold every time).
+
 ## D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first
 - **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-4)
 - **Source:** the owner's standing rule of 2026-12-18: "ask all questions using a mult choice card i can click, one at a time". The card rule allowed up to 4 per call and never said to wait.

@@ -1,23 +1,23 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 4d8be81
-Updated: 2026-12-23 -- Claude (artifact keeper: hook for its list and lessons, live artifact list; PR 236; after the close-out check)
+Last_Verified_SHA: 5c65379
+Updated: 2026-12-23 -- Claude (artifact keeper: hook for its list and lessons, live artifact list, PR 236; after live branch mode and reply checks, PR 234)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-closeout-check, D-2026-12-22-coordinator-duties)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs, D-2026-12-22-reply-shape-checks, D-2026-12-22-closeout-check)
 
 ## Active Blocker
 - Status: NONE
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Owner: re-paste the changed paste texts (project instructions, Code personal, Cursor, cloud environment; changed 2026-12-22: thread letters, one card at a time, named deletes) on each account, project, environment and PC. Other open items: BACKLOG.md.
+- [NEXT] Owner: re-paste the changed paste texts (account, project, Code personal, Cursor, cloud environment; changed 2026-12-22: thread letters, one card at a time, named deletes, live branch mode, copy-ready handoffs) on each account, project, environment and PC. Other open items: BACKLOG.md.
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-keeper-guard, D-2026-12-22-closeout-check, D-2026-12-22-coordinator-duties
+- Latest_ADR: D-2026-12-23-keeper-guard, D-2026-12-22-live-branch-mode, D-2026-12-22-copy-ready-handoffs
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-22 @ bad224c (merged branches, 3 old backlog lines closed)

@@ -221,3 +221,93 @@ class WorktreeTests(TempDirCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiveModeTests(TempDirCase):
+    """The trunk's saved branch mode wins over an older branch copy (D-2026-12-22-live-branch-mode)."""
+
+    def setUp(self):
+        super().setUp()
+        self.origin = Path(self.tmp) / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True,
+                       capture_output=True)
+        self.up = make_repo(self.tmp, "upstream")
+        git(self.up, "remote", "add", "origin", str(self.origin))
+        commit_file(self.up, "repo-profile.json", json.dumps({"version": 1}), "profile, no mode yet")
+        commit_file(self.up, "STATE.md", "# STATE\n", "state")
+        git(self.up, "push", "-q", "origin", "main")
+        git(Path(self.tmp), "clone", "-q", str(self.origin), "work")
+        self.work = Path(self.tmp) / "work"
+        git(self.work, "config", "user.name", "Test")
+        git(self.work, "config", "user.email", "test@example.invalid")
+        git(self.work, "config", "core.hooksPath", str(Path(self.tmp) / "no-hooks"))
+        git(self.work, "checkout", "-q", "-b", "feat/old")
+        commit_file(self.work, "a.txt", "x\n", "branch work")
+
+    def owner_sets(self, mode):
+        commit_file(self.up, "repo-profile.json", json.dumps({"version": 1, "branch_mode": mode,
+                                                                "base_branch": "main"}), "set mode " + mode)
+        git(self.up, "push", "-q", "origin", "main")
+
+    def test_branch_copy_counts_until_the_trunk_is_fetched(self):
+        self.owner_sets("short-lived")
+        info = state_paths.live_profile(self.work)
+        self.assertEqual((info["mode"], info["source"]), (None, "this checkout"))
+
+    def test_fetched_trunk_mode_wins_over_an_older_branch_copy(self):
+        self.owner_sets("short-lived")
+        info = state_paths.live_profile(self.work, fetch=True)
+        self.assertEqual((info["mode"], info["source"]), ("short-lived", "origin/main"))
+        self.assertIn("trunk's answer wins", info["note"])
+        self.assertIn("Mode: short-lived", state_paths.resolve(str(self.work))["mode_line"])
+
+    def test_fetch_runs_at_most_once_per_interval(self):
+        self.owner_sets("short-lived")
+        self.assertEqual(state_paths.live_profile(self.work, fetch=True)["mode"], "short-lived")
+        self.owner_sets("integration")
+        self.assertEqual(state_paths.live_profile(self.work, fetch=True)["mode"], "short-lived")
+        with mock.patch.object(state_paths, "MODE_FETCH_EVERY", 0):
+            self.assertEqual(state_paths.live_profile(self.work, fetch=True)["mode"], "integration")
+
+    def test_a_branch_that_changed_the_mode_itself_keeps_its_answer(self):
+        self.owner_sets("short-lived")
+        state_paths.live_profile(self.work, fetch=True)
+        commit_file(self.work, "repo-profile.json", json.dumps({"version": 1, "branch_mode": "integration",
+                                                                  "integration_branch": "feat/old"}), "own pick")
+        info = state_paths.live_profile(self.work)
+        self.assertEqual((info["mode"], info["source"]), ("integration", "this checkout"))
+
+    def test_an_unsaved_edit_here_keeps_its_answer(self):
+        self.owner_sets("short-lived")
+        state_paths.live_profile(self.work, fetch=True)
+        (self.work / "repo-profile.json").write_text(json.dumps({"branch_mode": "integration"}), encoding="utf-8")
+        self.assertEqual(state_paths.live_profile(self.work)["mode"], "integration")
+
+    def test_parent_folder_lists_each_set_up_clone(self):
+        self.owner_sets("short-lived")
+        entries = state_paths.folder_modes(self.tmp, fetch=True)
+        self.assertEqual([(name, info["mode"]) for name, info in entries],
+                         [("upstream", "short-lived"), ("work", "short-lived")])
+        self.assertEqual(state_paths.mode_footer(entries), "Mode: short-lived")
+        self.assertIn("work short-lived", state_paths.folder_mode_text(entries))
+
+    def test_repos_that_differ_are_named_in_the_footer(self):
+        entries = [("ws", {"mode": "short-lived"}), ("hb", {"mode": None})]
+        self.assertEqual(state_paths.mode_footer(entries), "Mode: ws short-lived · hb not set")
+        self.assertEqual(state_paths.mode_footer([]), "")
+
+    def test_a_projects_root_with_many_repos_gives_no_modes(self):
+        for index in range(state_paths.MAX_FOLDER_REPOS + 1):
+            repo = make_repo(Path(self.tmp) / "root", "r%d" % index)
+            (repo / "repo-profile.json").write_text(json.dumps({"branch_mode": "short-lived"}), encoding="utf-8")
+        self.assertEqual(state_paths.folder_modes(Path(self.tmp) / "root"), [])
+
+    def test_modes_cli_prints_the_footer(self):
+        self.owner_sets("short-lived")
+        result = run_tool("state_paths.py", "--modes", "--fetch", "--json", "--repo", self.work)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["footer"], "Mode: short-lived")
+        self.assertIn("Branch mode for this repo: short-lived", data["text"])
+        empty = run_tool("state_paths.py", "--modes", "--repo", Path(self.tmp) / "nothing-here")
+        self.assertEqual(empty.returncode, 1)

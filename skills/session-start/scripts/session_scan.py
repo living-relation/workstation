@@ -220,7 +220,24 @@ def check_profile(state_dir: str | None, root: Path) -> dict:
             if entry["rung"] == 1:
                 entry["meaning"] = "rung 1 (old default): raise to 3 in the next PR unless the repo's rules say the owner merges"
         res[sub] = entry
+    live_mode_note(res, state_dir, root)
     return res
+
+
+def live_mode_note(res: dict, state_dir: str, root: Path) -> None:
+    """When the trunk saved a branch mode after this branch started, that one binds (D-2026-12-22-live-branch-mode)."""
+    try:
+        sp = load_state_paths(root)
+        live = sp.live_profile(state_dir, folder=state_dir)
+    except Exception:  # noqa: BLE001 - the plain branch-mode line stands
+        return
+    if live.get("source") == "this checkout":
+        return
+    mode = live.get("mode") or "not set"
+    meaning = ("set on the trunk after this branch started; this branch's copy is older: work in the trunk's mode"
+               if live.get("mode") else "not chosen yet on the trunk either")
+    res["branch-mode"] = {"exit": 0 if live.get("mode") else 2, "meaning": meaning,
+                          "text": "branch mode: %s (live, from %s)" % (mode, live["source"])}
 
 
 # ---------------------------------------------------------------- stop signs (step 2)
