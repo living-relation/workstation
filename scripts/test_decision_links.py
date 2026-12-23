@@ -16,7 +16,6 @@ ENTRY = re.compile(r"(?m)^(?=## D-)")
 HEAD = re.compile(r"## (D-\d{4}-\d{2}-\d{2}-[\w-]+):")
 REF = re.compile(r"D-\d{4}-\d{2}-\d{2}-[\w-]*\w")
 SUPERSEDES = re.compile(r"^- \*\*Supersedes:\*\*\s*(.*)$", re.M)
-MOVED = re.compile(r"^- (D-\d{4}-\d{2}-\d{2}-[\w-]+): ", re.M)
 CITED = re.compile(r"\bD-\d{4}-\d{2}-\d{2}-[a-z0-9-]*[a-z0-9]\b")
 # A slip in an old entry (the log is append-only): it means D-2026-11-24-no-powershell-quiet.
 KNOWN_SLIPS = {"D-2026-11-24-no-ps-stop-silent"}
@@ -60,12 +59,10 @@ def test_every_replaced_decision_names_its_replacement():
         "(CONTRIBUTING, D-2026-12-23-decision-back-links): %s" % bad)
 
 
-def test_moved_decisions_are_listed_and_in_one_place_only():
+def test_moved_decisions_are_in_one_place_only():
     log, moved = entries(log_text()), entries(archive_text())
     assert moved, "no archived decisions found"
     assert not set(log) & set(moved), "in the log and in the archive: %s" % sorted(set(log) & set(moved))
-    listed = MOVED.findall(log_text().split("\n## ", 1)[0])
-    assert sorted(listed) == sorted(moved), "the list at the top of DECISIONS.md must name each archived entry once"
 
 
 def test_every_decision_id_in_the_repo_leads_to_an_entry():

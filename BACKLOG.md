@@ -20,9 +20,3 @@ Upkeep 2026-12-22: three lines older than 14 days were checked live and closed; 
 - [BKLG] 2026-12-23: Autopilot skills still to build (from the 2026-12-14 Phase 2 line; the spark CAD pilot is dropped): `tdd-seams` and `code-review-2axis` (`issue-run` has short inline versions), later `ui-test-fix` and `retro`. Build only when the owner asks for them.
 - [BKLG] 2026-12-23: Add the clean-up options (`repo_profile.py cleanup --default`) and the shipped autopilot block to each state-template repo in its next PR (the doctor shows MISSING). The per-PC `workstation.branchOwners` half is done on both PCs.
 - [BKLG] 2026-12-23: PC setup never switches the git hook pack on for a clone (only the state-init hook question and the cloud hook do). Found 2026-12-23: the workstation and handbuilt-cad clones on DansPC and RESEARCH-SPARK-ENGR had only `.githooks`, so the state lint never ran at commit there; set by hand that day (`core.hooksPath` = the PC's `hooks/git`, `workstation.chainHooksPath .githooks`). Have setup (or the cloud hook, extended to PCs) do it, and correct the context line of D-2026-12-22-cloud-git-hooks ("on a PC, setup points core.hooksPath at hooks/git").
-
-## Open questions
-- **V1 Shorter start for every session** (asked 2026-12-23): only 6 of 157 decisions could move to the archive, so the log is still about 300 KB, which no session can read in one go. Should sessions read a short list (one line per decision) and open the full entry only when their work touches it?
-  - a) ⭐ Yes, read the short list: a script makes the list from the log (about 25 KB), a check keeps it current, and the start-here guide points to it. No decision moves or changes.
-  - b) No, leave it: every session is still told to read the whole log.
-  - c) Other (type your answer)

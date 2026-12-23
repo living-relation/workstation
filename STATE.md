@@ -2,11 +2,11 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: c186fc1
-Updated: 2026-12-23 -- Claude (replaced and finished decisions moved to the archive)
+Updated: 2026-12-23 -- Claude (sessions start from a short decision list; replaced decisions archived)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-decision-archive, D-2026-12-23-no-window-jobs, D-2026-12-23-state-fresh-no-label)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-short-decision-list, D-2026-12-23-decision-archive, D-2026-12-23-no-window-jobs)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (replaced and finished decisions moved to the arch
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-decision-archive, D-2026-12-23-no-window-jobs, D-2026-12-23-state-fresh-no-label
+- Latest_ADR: D-2026-12-23-short-decision-list, D-2026-12-23-decision-archive, D-2026-12-23-no-window-jobs
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

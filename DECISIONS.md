@@ -2,15 +2,9 @@
 
 Append only. A change is a new entry that names the one it supersedes. Newest at the bottom.
 
-An entry that is fully replaced, or that only records finished one-off work, moves word for word to
-`archives/DECISIONS-<date>.md` (D-2026-12-23-decision-archive). Look an id up in both places. Moved so far, all in
-`archives/DECISIONS-20261223.md`:
-- D-2026-11-23-retire-skill-zips: finished: the old skill zip files and their packer are gone
-- D-2026-11-24-fusion-desktop-lock: replaced by D-2026-12-09-app-locks-moved-out
-- D-2026-12-02-plugin-update-after-merge: replaced by D-2026-12-08-plugin-auto-update
-- D-2026-12-08-agent-cleanup-after-merge: replaced by D-2026-12-09-agent-cleanup-scope
-- D-2026-12-18-context-folder: finished: the `handoff/` hook folder is now `context/`
-- D-2026-12-23-retire-handoff-forwarder: finished: the old handoff skill name is gone
+Start with `SHORT-DECISION-LIST.md` (one line per decision), then read here, in full, each entry your work touches. An
+entry that is fully replaced, or that only records finished one-off work, moves word for word to
+`archives/DECISIONS-<date>.md` (D-2026-12-23-decision-archive); the short list says which.
 
 ## D-2026-11-22-state-in-repo: live state lives in each repo
 - **Status:** accepted, 2026-11-22 (Dan)
@@ -56,7 +50,7 @@ An entry that is fully replaced, or that only records finished one-off work, mov
 - **Reopen if:** Cursor's `subagentStart` grows an `additional_context` field, or Claude Code starts passing `SessionStart` context into Task-tool subagents.
 
 ## D-2026-11-24-install-runs-catalog: install runs the catalog commands; no npm and no local MCP
-- **Status:** accepted, 2026-11-24 (Dan); superseded 2026-12-18 by D-2026-12-18-one-plugin-channel
+- **Status:** accepted, 2026-11-24 (Dan); catalog install commands superseded 2026-12-18 by D-2026-12-18-one-plugin-channel (the paste helper, the setup guide and "no npm, no local MCP" still hold)
 - **Source:** Dan's approval of items AL, AK, AM, and AQ (2026-11-24).
 - **Context:** D-2026-11-23-claude-code-catalog put the Claude Code catalog commands in the docs and rejected having install scripts run them. PC setup also depended on an agent freely reading SETUP-PROMPT.txt. A local npm package or MCP server was considered as another way to ship the same tools.
 - **Decision:**
@@ -1562,9 +1556,21 @@ An entry that is fully replaced, or that only records finished one-off work, mov
 - **Source:** the BACKLOG line of 2026-12-23: every session is told to read this log, and it held 157 entries, about 304 KB, on the day of the move.
 - **Decision:**
   - An entry moves, word for word, to `archives/DECISIONS-<date>.md` only when it is fully replaced by later entries or only records finished one-off work. The owner's yes covers those two kinds and nothing else. An entry with any part still in force, or where that is unclear, stays.
-  - The list at the top of this file names each moved entry in one line, so a search for its id here still finds it.
-  - First move: 6 entries (3 replaced, 3 finished), about 8 KB. The other 151 stay. Looked at and kept: D-2026-11-24-install-runs-catalog (its Status says superseded, but its setup guide, paste helper and "no npm, no local MCP" parts are still how things work), D-2026-11-23-claude-code-catalog (the Health check still uses that copy as its fallback) and D-2026-12-22-template-refresh-ask (the "quiet until the next version" switch still exists).
-  - The question guard already searches `archives/`, and gives an archived decision the same weight as one here. `scripts/test_decision_links.py` now reads both places: a replaced entry must name its replacement wherever it sits, no id may be in both, each moved id must be on the list, and every decision id written in this repo's files must lead to an entry.
+  - The short list (D-2026-12-23-short-decision-list) names each moved entry and the archive file that holds it.
+  - First move: 6 entries (3 replaced, 3 finished), about 8 KB. The other 151 stay. Looked at and kept: D-2026-11-24-install-runs-catalog (its Status said superseded, but its setup guide, paste helper and "no npm, no local MCP" parts are still how things work; the Status line now says which part was replaced), D-2026-11-23-claude-code-catalog (the Health check still uses that copy as its fallback) and D-2026-12-22-template-refresh-ask (the "quiet until the next version" switch still exists).
+  - The question guard already searches `archives/`, and gives an archived decision the same weight as one here. `scripts/test_decision_links.py` now reads both places: a replaced entry must name its replacement wherever it sits, no id may be in both, and every decision id written in this repo's files must lead to an entry.
 - **Rejected:** moving partly replaced entries, or cutting them down (they still hold rules, and the log is append-only); a shorter copy of each moved entry here (two texts drift).
 - **Supersedes:** none; does what D-2026-12-23-decision-back-links left for the owner's yes.
 - **Reopen if:** a moved entry turns out to hold a rule that is still needed (move it back, word for word).
+
+## D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
+- **Status:** accepted, 2026-12-23 (the coordinator's pick on question V1, not the owner's own answer; the owner can change it)
+- **Source:** V1, asked after the archive move: 6 of 157 entries could move, so this log is still about 300 KB, which no session can read in one go. The coordinator took V1 a because it fits the owner's yes on P2, deletes nothing and is easy to undo.
+- **Decision:**
+  - `SHORT-DECISION-LIST.md` has one line per decision: id, title, and what later decisions replaced, in full or in part and which part. Archived ones are listed as history. It is about 25 KB.
+  - The start-here guide (`AGENTS.md`) says: read the short list, then open, in full, each entry the work touches. The question guard still searches the full log and the archive.
+  - `scripts/gen-decision-list.py` makes the list from the log, never by hand. The `code-index` check and the repo tests fail when it is out of date or a decision is missing from it.
+  - This repo only. Other repos keep their own start-here guide; moving them is a separate question for the owner.
+- **Rejected:** a hand-kept list (it goes stale); short summaries of each rule (a second text that drifts from the first); changing the shared session-start skill or the state-init template (that would move every repo).
+- **Supersedes:** none.
+- **Reopen if:** agents miss a rule because its title did not show that it applied, or the list grows past what one read can hold.
