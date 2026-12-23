@@ -51,3 +51,12 @@ def test_summary_counts_only_checked_waiting_rows():
     assert (s["waiting_on_you"], s["open_questions"], s["owner_todos"], s["blockers"], s["threads_working"]) == (2, 1, 1, 1, 1)
     assert (s["prs_open"], s["artifacts_need_action"], s["left_to_finish"]) == (1, 1, 3)
     assert s["stale_score"] == 5.5 and s["stale_level"] == "Drifting" and s["stale_items"] == 2
+
+
+def test_latest_decisions_reads_both_layouts_newest_first():
+    log = ["# Log", "## D-2026-12-20-old-one: an older choice", "text",
+           "- 2026-12-21: Rows come from a standard (the owner: \"quote\"). More words.",
+           "## D-2026-12-22-new-one: the newest choice"]
+    rows = bd.latest_decisions(log, "WS", "https://x/DECISIONS.md", keep=2)
+    assert [r["decision"] for r in rows] == ["The newest choice", "Rows come from a standard"]
+    assert rows[0]["link"].endswith("#L5") and rows[1]["date"] == "2026-12-21" and rows[0]["repo"] == "WS"

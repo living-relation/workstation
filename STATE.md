@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 9f52a5e
-Updated: 2026-12-22 -- Claude (artifact-keeper skill added)
+Updated: 2026-12-23 -- Claude (artifact keeper: live artifact list, decisions read from the log)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.

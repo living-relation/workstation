@@ -108,7 +108,11 @@ Every reply ends with a running list of the project's artifacts, as very short b
 - a flag, shown **only** when the item is ageing or stale: its content is behind its source, or nothing has
   refreshed it for 7 days. No flag means current. Say in three or four words why it is flagged.
 
-Keep the list in step with the board's artifact rows. An item leaves the list in the reply that reports its removal.
+Build the list from a live lookup of the project's artifacts in every reply (the project's artifact listing
+tool), never from memory or from the last reply: other threads make pages too, and theirs belong in the list
+the moment they exist. A listing can still name a page that was deleted; open any entry you did not expect
+before you show it. Add each new page to the board's artifact rows in the same pass. An item leaves the list
+in the reply that reports its removal.
 
 ## Keep this skill learning (the owner's rule, 2026-12-22)
 
