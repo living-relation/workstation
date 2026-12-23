@@ -23,6 +23,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
+| `.github/pr-closeout-check.py` | PR close-out check: did the agent close out this pull request? (D-2026-12-22-closeout-check) |
 | `.github/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `.github/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `.github/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
@@ -128,6 +129,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/artifact-keeper/board_data.py` | Build the artifact keeper's status board data files (stdlib only; needs the gh command signed in). |
 | `skills/git-checker/git-checker.ps1` | (no description comment) |
 | `skills/git-checker/git-checker.sh` | Read-only check of local git clones vs origin/main. Only runs `git fetch`. |
+| `skills/git-checker/hooks/pr-closeout-check.py` | PR close-out check: did the agent close out this pull request? (D-2026-12-22-closeout-check) |
 | `skills/git-checker/hooks/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `skills/git-checker/hooks/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `skills/git-checker/hooks/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |

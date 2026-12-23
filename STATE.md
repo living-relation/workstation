@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 3b54b18
-Updated: 2026-12-23 -- Claude (artifact keeper: hook for its list and lessons, live artifact list, decisions read from the log; PR 236)
+Last_Verified_SHA: 4d8be81
+Updated: 2026-12-23 -- Claude (artifact keeper: hook for its list and lessons, live artifact list; PR 236; after the close-out check)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-coordinator-duties, D-2026-12-22-artifact-keeper)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-closeout-check, D-2026-12-22-coordinator-duties)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (artifact keeper: hook for its list and lessons, l
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-keeper-guard, D-2026-12-22-coordinator-duties, D-2026-12-22-artifact-keeper
+- Latest_ADR: D-2026-12-23-keeper-guard, D-2026-12-22-closeout-check, D-2026-12-22-coordinator-duties
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-22 @ bad224c (merged branches, 3 old backlog lines closed)

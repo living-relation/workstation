@@ -108,4 +108,20 @@ foreach ($cmd in @(
 )) { Check "create nudges: $cmd" ((Run-Command $cmd) -match 'pr-closeout') }
 Check 'PowerShell create nudges' ((Run-Command 'gh.exe pr create --fill' 'PowerShell') -match 'pr-closeout')
 
+# After a merge that worked: finish the close-out (D-2026-12-22-closeout-check)
+function Run-Merge([string]$Command, $Response, [string]$Tool = 'Bash', $ToolInput = $null) {
+  if ($null -eq $ToolInput) { $ToolInput = @{ command = $Command } }
+  (Invoke-Hook @{ hook_event_name = 'PostToolUse'; tool_name = $Tool; tool_input = $ToolInput; tool_response = $Response }).Out
+}
+$ok = '{"sha":"abc","merged":true,"message":"Pull Request successfully merged"}'
+$mApi = Run-Merge 'gh api -X PUT repos/org/repo/pulls/9/merge -f merge_method=merge' $ok
+Check 'api merge nudges after-merge close-out' ($mApi -match 'just merged' -and $mApi -match 'org/repo/pull/9' -and $mApi -match 'pr-closeout-check\.py' -and $mApi -match '--repo org/repo --pr 9' -and $mApi -match 'Remote Desktop Commander')
+Check 'failed merge is quiet' (Is-Quiet (Run-Merge 'gh api -X PUT repos/org/repo/pulls/9/merge' '{"message":"Pull Request is not mergeable"}'))
+Check 'merge mention is quiet' (Is-Quiet (Run-Merge 'echo "gh api -X PUT repos/org/repo/pulls/9/merge"' $ok))
+Check 'read of the merge endpoint is quiet' (Is-Quiet (Run-Merge 'gh api repos/org/repo/pulls/9/merge' $ok))
+$mPr = Run-Merge 'gh pr merge 9 --merge' 'Merged pull request org/repo#9 https://github.com/org/repo/pull/9'
+Check 'gh pr merge nudges with the URL from its output' ($mPr -match 'just merged' -and $mPr -match '--repo org/repo --pr 9')
+$mMcp = Run-Merge '' @{ merged = $true } 'mcp__github__merge_pull_request' @{ owner = 'org'; repo = 'repo'; pullNumber = 9 }
+Check 'MCP merge nudges' ($mMcp -match 'just merged' -and $mMcp -match '--repo org/repo --pr 9')
+
 if ($fail) { exit 1 } else { 'ALL PASS' }

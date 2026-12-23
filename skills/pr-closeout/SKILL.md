@@ -1,9 +1,10 @@
 ---
 name: pr-closeout
 description: >-
-  Use after a pull request opens, or when the user says "close out" or "wrap up this PR": save where things
-  stand (state-closeout), commit the moved notes on the PR branch, add a state line to the PR body, save new
-  preferences, run the checks, archive the branch state file as the last commit, report.
+  Use after a pull request opens and again after it merges, or when the user says "close out" or "wrap up this
+  PR": save where things stand (state-closeout), commit the moved notes on the PR branch, add a state line to the
+  PR body, save new preferences, run the checks, archive the branch state file as the last commit, delete the
+  merged branch, prove it with the close-out check, report.
 ---
 
 # PR close-out
@@ -56,6 +57,7 @@ hygiene, and reports in a few lines. Any repo.
 3. **`State:` line.** Add one line to the PR body (`gh pr edit <n> --body-file <file>`), e.g.
    `State: STATE-<slug>.md -> 1 ADR (<id>), 1 RULE (<file>), 2 BKLG; NEXT updated` or
    `State: no change`. A router line that names another PR-body field stays. A line that puts a handoff file or a `CLAUDE.md` in the repo does not.
+   The `closeout` CI check fails the PR until the line is there, and re-runs when you edit the body (D-2026-12-22-closeout-check).
 4. **Memory (notes only).** Find the store with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` (`notes_dir`).
    - **Where you run decides how you reach it.** On the PC (Claude Code, Cursor): write
      the files directly. In a cloud session or the Grok Bot: use Desktop Commander or Remote
@@ -79,10 +81,13 @@ hygiene, and reports in a few lines. Any repo.
    `git mv` back, update it, and archive again before merge.
    **In the same last commit, rewrite the trunk `STATE.md`** from the branch file (D-2026-12-12-state-fresh-gate):
    the goal, the one `[NEXT]` step for the trunk after this merge, `Latest_ADR`, and the `Updated:` line
-   (date and who). Keep it to 30 lines and lint it (`state_lint.py`). The `state-fresh` CI check blocks a
+   (date and who). Keep it to 30 lines and lint it (`state_lint.py`): the `closeout` CI check runs the same
+   format rules on the trunk file and fails the PR when it breaks them. The `state-fresh` CI check blocks a
    PR into the trunk that changes code without it; the `no-state-change` label is for a PR that truly
-   moves nothing (a typo, a bot regen).
-7. **Clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope). Without
+   moves nothing (a typo, a bot regen). The `closeout` CI check (`pr-closeout` workflow) fails the PR until it
+   archives **this branch's own** state file; no branch state file yet (an agent removed it, or the branch never had
+   one): write it with state-closeout first, then archive it. The label skips this mark, never the `State:` line.
+7. **After the merge: clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope; the reminder hook says so after every merge that worked, and pr-ci-guard holds your turn while a PR you opened has merged but its branch is still on GitHub, D-2026-12-22-closeout-check). Without
    asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
    you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.
    Branches follow the branch mode (D-2026-12-12-branch-delete-by-mode): in short-lived mode, once the
@@ -96,7 +101,10 @@ hygiene, and reports in a few lines. Any repo.
    GitHub refuses the delete from a cloud session, delete it on the owner's PC through Remote Desktop Commander
    (`git -C <the PC's clone> push origin --delete <branch>`; D-2026-12-18-cloud-full-capability). Leave
    what you did not make alone, and ask only about a clear rule breaker (see repo-cleanup).
-8. **Report**, in at most 6 lines:
+8. **Prove it, then report.** Run the close-out check on the PR (after the merge, once the branch is deleted):
+   `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/hooks/pr-closeout-check.py --repo <owner>/<repo> --pr <n>`.
+   Fix every `MISSING` line it prints. Report in at most 6 lines:
+   - close-out: the check's last line, word for word (`close-out: complete`)
    - state: what moved where (or "no change"), and the STATE lint result
    - memory: the notes added or updated (or "none")
    - checks: pass/fail
@@ -106,7 +114,9 @@ hygiene, and reports in a few lines. Any repo.
    and what changed in the app or system, not file, function or table names or commit hashes. The PR link is fine.
 
 ## Where it runs
-One skill file for every agent. The workstation-core plugin runs `${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1`
+Enforced, not only reminded (D-2026-12-22-closeout-check): the `closeout` CI check fails a PR whose marks are
+missing (State line, trunk STATE rewritten and in the state format, its own archived state file), pr-ci-guard refuses the merge and holds the turn
+while any check fails, and after the merge it holds the turn while the branch is still on GitHub. One skill file for every agent. The workstation-core plugin runs `${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1`
 as a PostToolUse hook in Claude Code (`${CLAUDE_PLUGIN_ROOT}/hooks/hooks.json`) and Cursor (`${CLAUDE_PLUGIN_ROOT}/hooks/cursor-hooks.json`).
 Skills get in from the workstation-core plugin in the workstation-plugins catalog (`INSTALL.md`): turned on at claude.ai
 for Claude desktop and chat (Sync automatically on, so updates arrive after merges to main), and installed with
