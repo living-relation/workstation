@@ -199,7 +199,8 @@ def check(root: Path):
     return errors
 
 
-SKIP_COMMAND_SKILLS = frozenset({"agent-handoff-pack"})
+# Skills with no Cursor command wrapper. Empty since D-2026-12-23-retire-handoff-forwarder.
+SKIP_COMMAND_SKILLS = frozenset()
 
 
 def _check_cursor_commands(root: Path):
