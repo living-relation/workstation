@@ -145,4 +145,7 @@ def test_board_page_template_ships_and_is_project_neutral():
         assert f'data-source="{name}"' in page, name
     # thread links offer the desktop app first, the web link stays
     assert "claude://" in page and "Open in desktop app" in page and "web" in page
+    # optional parts: shown only when their data exists
+    assert 'id="phases" data-embeddable hidden' in page and 'data-source="phases"' in page
+    assert "{{BOARD_CLASS}}" in page and "r.context" in page and "r.choices" in page and "byPhase" in page
 

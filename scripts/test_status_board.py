@@ -16,7 +16,7 @@ def call(args, tmp_path, payload=None, cwd=None, **env):
     tmp = tmp_path / "tmp"
     tmp.mkdir(exist_ok=True)
     full = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
-                WORKSTATION_BOARD_RECORD=str(tmp_path / "board.json"), **env)
+                WORKSTATION_BOARD_RECORD=str(tmp_path / "ws-board-record.json"), **env)
     if "WORKSTATION_STATUS_BOARD" not in env:
         full.pop("WORKSTATION_STATUS_BOARD", None)
     return subprocess.run([sys.executable, str(HOOK), *args], input=json.dumps(payload or {}), capture_output=True,
@@ -46,7 +46,7 @@ def test_a_project_with_no_board_is_asked_to_make_one(tmp_path):
     text = start(tmp_path, project(tmp_path))
     assert "STATUS BOARD OWED" in text and "render" in text and "record --url" in text
     assert "same link" in text and "never delete" in text  # an older status page is replaced over its own link
-    assert "plain page" in text and "leave it exactly as it is" in text  # a plain page is never published over
+    assert "--plain --data" in text and "leave it exactly as it is" in text  # a plain page gets the plain version
 
 
 def test_a_folder_that_does_not_use_the_plugin_is_left_alone(tmp_path):
@@ -60,7 +60,7 @@ def test_recording_the_link_settles_it(tmp_path):
     start(tmp_path, cwd)
     assert call(["record", "--url", "https://claude.ai/artifact/x", "--replaced", "Old status page"], tmp_path,
                 cwd=cwd).returncode == 0
-    record = json.loads((tmp_path / "board.json").read_text(encoding="utf-8"))
+    record = json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))
     assert record["url"].endswith("/x") and record["replaced"] == ["Old status page"] and "claim" not in record
     assert start(tmp_path, cwd) is None
     assert stop(tmp_path) is None
@@ -69,7 +69,7 @@ def test_recording_the_link_settles_it(tmp_path):
 
 def test_a_changed_template_marks_the_board_behind(tmp_path):
     cwd = project(tmp_path)
-    (tmp_path / "board.json").write_text(json.dumps({"url": "https://claude.ai/artifact/x", "template": "old"}),
+    (tmp_path / "ws-board-record.json").write_text(json.dumps({"owner": "workstation-core status-board", "url": "https://claude.ai/artifact/x", "template": "old"}),
                                          encoding="utf-8")
     text = start(tmp_path, cwd)
     assert "STATUS BOARD BEHIND" in text and "https://claude.ai/artifact/x" in text
@@ -121,3 +121,70 @@ def test_the_hook_is_wired_for_session_start_and_stop():
     for event, mode in (("SessionStart", "start"), ("Stop", "stop")):
         commands = [h["command"] for entry in hooks[event] if not entry.get("matcher") for h in entry["hooks"]]
         assert any(c.endswith(f'status-board.py" {mode}') for c in commands), event
+
+
+def test_plain_render_is_one_page_with_the_data_built_in(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "summary.json").write_text(json.dumps({"rows": [{"waiting_on_you": 2}], "meta": []}), encoding="utf-8")
+    (data / "phases.json").write_text(json.dumps({"rows": [{"app": "A </script> b", "phase": "1 Planned"}],
+                                                  "meta": [{"updatedAt": "2026-12-23T13:58:00Z"}]}), encoding="utf-8")
+    out = tmp_path / "plain" / "index.html"
+    proc = call(["render", "--project", "Demo", "--repos", "AA", "--out", str(out), "--plain", "--data", str(data),
+                 "--phases", "top"], tmp_path)
+    assert proc.returncode == 0, proc.stderr
+    page = out.read_text(encoding="utf-8")
+    assert page.startswith("<!DOCTYPE html>") and "window.BOARD_DATA" in page and "window.dash" in page
+    assert '"waiting_on_you": 2' in page and 'class="kb phases-top"' in page
+    assert page.count("</script>") == 2  # the helper script and the page script; data cannot close a script early
+    assert call(["render", "--project", "D", "--repos", "A", "--out", str(out), "--plain"], tmp_path).returncode == 1
+
+
+def test_a_plain_board_is_remade_as_a_plain_page(tmp_path):
+    cwd = project(tmp_path)
+    assert call(["record", "--url", "https://claude.ai/artifact/p", "--plain"], tmp_path, cwd=cwd).returncode == 0
+    record = json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))
+    assert record["plain"] is True
+    record["template"] = "old"
+    (tmp_path / "ws-board-record.json").write_text(json.dumps(record), encoding="utf-8")
+    assert "render with --plain" in start(tmp_path, cwd)
+
+
+def test_a_projects_own_file_under_the_old_name_is_never_written(tmp_path):
+    cwd = project(tmp_path)
+    theirs = tmp_path / "board.json"
+    theirs.write_text(json.dumps({"rows": [{"app": "A"}], "claim": {"session": "s0", "at": 1.0}}, indent=2) + "\n",
+                      encoding="utf-8")
+    assert "STATUS BOARD OWED" in start(tmp_path, cwd)
+    assert json.loads(theirs.read_text(encoding="utf-8")) == {"rows": [{"app": "A"}]}  # only our old entry is gone
+    before = theirs.read_text(encoding="utf-8")
+    call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd)
+    start(tmp_path, cwd, session="s2")
+    assert theirs.read_text(encoding="utf-8") == before
+    assert json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))["owner"].startswith("workstation")
+
+
+def test_a_record_saved_under_the_old_name_is_carried_over(tmp_path):
+    cwd = project(tmp_path)
+    version = call(["check"], tmp_path, cwd=cwd).stdout.split("template ")[1].split()[0]
+    (tmp_path / "board.json").write_text(json.dumps({"url": "https://claude.ai/artifact/x", "template": version,
+                                                     "made": "2026-12-23"}), encoding="utf-8")
+    assert start(tmp_path, cwd) is None  # no second board
+    assert not (tmp_path / "board.json").exists()
+    assert json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))["url"].endswith("/x")
+
+
+def test_the_hook_refuses_to_write_a_file_that_is_not_its_record(tmp_path):
+    cwd = project(tmp_path)
+    (tmp_path / "ws-board-record.json").write_text('{"someone": "else"}', encoding="utf-8")
+    assert start(tmp_path, cwd) is None  # fails open, writes nothing
+    assert (tmp_path / "ws-board-record.json").read_text(encoding="utf-8") == '{"someone": "else"}'
+
+
+def test_a_hold_keeps_the_hook_quiet(tmp_path):
+    cwd = project(tmp_path)
+    start(tmp_path, cwd)
+    assert call(["record", "--hold", "moving our own page over next week"], tmp_path, cwd=cwd).returncode == 0
+    assert start(tmp_path, cwd, session="other") is None
+    assert stop(tmp_path) is None
+
