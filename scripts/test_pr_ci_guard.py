@@ -288,6 +288,20 @@ class MergeMode(GuardBase):
         self.assertEqual(code, 2)
         self.assertIn("Not finished after a long wait: slow", err)
 
+    def test_turning_on_auto_merge_is_checked_like_a_merge(self):
+        self.set_fixture(pr_fixture(checks=(("unit", "queued", None),)))
+        code, _, err = self.merge(f"gh api -X PUT repos/{O}/{R}/pulls/{N}/ccr/auto_merge -f merge_method=squash")
+        self.assertEqual(code, 2)
+        self.assertIn("Checks still running: unit", err)
+
+    def test_pr_number_in_a_variable_is_blocked(self):
+        self.set_fixture(pr_fixture())
+        for command in (f"gh api -X PUT repos/{O}/{R}/pulls/$N/merge",
+                        f"for n in 1 2; do gh api -X PUT repos/{O}/{R}/pulls/${{n}}/merge; done"):
+            code, _, err = self.merge(command)
+            self.assertEqual(code, 2, command)
+            self.assertIn("shell variable", err)
+
     def test_read_only_merge_endpoint_is_not_checked(self):
         self.set_fixture(pr_fixture(behind=1))
         self.assertEqual(self.merge(f"gh api repos/{O}/{R}/pulls/{N}/merge")[0], 0)
@@ -363,6 +377,10 @@ class Wiring(unittest.TestCase):
         cstop = [h for h in cursor["stop"] if "pr-ci-guard.py" in h["command"]]
         self.assertEqual(len(cstop), 1)
         self.assertTrue(cstop[0]["command"].endswith(" stop"))
+        cpre = [h for h in cursor["preToolUse"] if "pr-ci-guard.py" in h["command"]]
+        self.assertEqual(len(cpre), 1)
+        self.assertTrue(cpre[0]["command"].endswith(" merge"))
+        self.assertIn("Shell", cpre[0]["matcher"])
 
     def test_workflow_copy_matches_template(self):
         self.assertEqual(OWN_COPY.read_bytes(), TEMPLATE.read_bytes())
