@@ -42,7 +42,7 @@ If this root also has `.cursor\rules\projects-structure.mdc`, keep the same rule
 5. **Keep `active\README.md` current if you use one.** When you add, rename, move or archive a project, update it in the same change.
 6. **Do not recreate missing paths.** If a path under `Projects\` no longer exists (for example from Cursor's recent list or an old note), find where the project lives now under `active\` instead of creating an empty folder there.
 7. **Git:** not every project is a git repo. Plain folders are fine and stay local-only. Never turn a project into a git repo unless the user asks. Pull and push one repo at a time, by hand or through the agent that owns it (no batch pull/push scripts); pulls are fast-forward only; never force-push.
-8. **Do not delete project files** unless the user explicitly asks.
+8. **Do not delete project files** unless the user explicitly asks. The agents' own leftovers that nothing uses and that can be rebuilt or are already filed are the exception: delete them without asking, checked first and named afterwards (D-2026-12-23-agent-cleanup).
 9. **Follow each repo's own rules.** Before changing anything in a project, read and follow its `AGENTS.md`, decisions, `CONTRIBUTING.md`, hooks (`.pre-commit-config.yaml`, `core.hooksPath`, `.git/hooks`), and CI workflows. Their rules and decisions still bind. Never bypass a hook or gate without the user's explicit yes: no `--no-verify`, and no direct pushes of generated or bot-owned files. If an older agent doc's layout differs from the workstation-core template, that layout is migrated into the template, keeping every rule. A layout difference is not a blocker or a reason to stop. These root rules only cover where things live.
 
 <!-- shared-memory:v1 -->

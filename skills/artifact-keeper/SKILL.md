@@ -95,7 +95,8 @@ for again and again, a decision made from scattered notes. Say what it replaces.
 - Fewer questions: do everything that can be undone, then say what was done. Ask only for removals and for
   choices that change what the user gets.
 - One question at a time, on a tappable card where there is one, with the recommended choice first.
-- End each reply with the open questions (each linked to its card) or "none".
+- End each reply with every open question written out in full (ID, context line, every choice, ⭐; the card is extra, never a link in its place) or `Open questions: none` (D-2026-12-23-questions-in-full).
+- Artifacts are copies the owner may delete at any time (D-2026-12-23-repo-not-artifacts): every open question, decision and checklist shown on a board also lives in its repo (`BACKLOG.md`, DECISIONS, STATE), and the board is built from there, never the other way round.
 - State as fact only what this pass checked. Mark anything else "not confirmed".
 
 ## The artifact list at the end of every reply (the owner's rule, 2026-12-22)
