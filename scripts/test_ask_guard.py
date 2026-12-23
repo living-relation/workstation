@@ -823,11 +823,80 @@ def test_card_needs_its_question_in_the_backlog_once(repo, tmp_path):
 def test_backlog_check_finds_clones_one_level_down(repo, tmp_path):
     _profiled(repo)  # tmp_path/proj is a set-up clone; the session starts in tmp_path (a project session)
     out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, tmp_path, session="b3"), tmp_path))
-    assert "BACKLOG.md (proj)" in out
+    assert "proj: BACKLOG.md" in out
 
 
 def test_backlog_check_skips_folders_with_no_set_up_repo(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b4"), tmp_path) is None
+
+
+# D-2026-12-23-open-questions-file: a repo may name its own open-questions file
+ROLE_ROW = ("# Agent guide\n\n| Role | Location | Read when |\n|---|---|---|\n| Backlog | `BACKLOG.md` | next task |\n"
+            "| Open questions for Dan | `docs/NEEDS-DAN.md` (the only home for open questions) | before asking |\n")
+
+
+def _needs_dan(repo, text="# Needs Dan\n"):
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / "docs" / "NEEDS-DAN.md").write_text(text, encoding="utf-8")
+
+
+def test_card_passes_when_its_id_is_in_the_file_the_role_table_names(repo, tmp_path):
+    _profiled(repo)
+    (repo / "AGENTS.md").write_text(ROLE_ROW, encoding="utf-8")
+    _needs_dan(repo, "# Needs Dan\n\n- **B1 Lobby colour:** which paint? a) ⭐ blue · b) green\n")
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q1"), tmp_path) is None
+
+
+def test_unrecorded_card_is_held_naming_the_repos_own_file(repo, tmp_path):
+    _profiled(repo)
+    (repo / "AGENTS.md").write_text(ROLE_ROW, encoding="utf-8")
+    _needs_dan(repo)
+    out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q2"), tmp_path))
+    assert "docs/NEEDS-DAN.md" in out and "AGENTS.md role table" in out and "B1" in out
+    assert "under `## Open questions`" not in out
+
+
+def test_profile_key_names_the_file_and_wins_over_the_role_table(repo, tmp_path):
+    (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "branch_mode": "short-lived",
+                                                        "open_questions": "docs/QUESTIONS.md"}), encoding="utf-8")
+    (repo / "AGENTS.md").write_text(ROLE_ROW, encoding="utf-8")
+    _needs_dan(repo, "# Needs Dan\n\n- **B1 Lobby colour:** ...\n")
+    (repo / "docs" / "QUESTIONS.md").write_text("# Questions\n", encoding="utf-8")
+    out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q3"), tmp_path))
+    assert "docs/QUESTIONS.md" in out and "repo-profile.json `open_questions`" in out
+    (repo / "docs" / "QUESTIONS.md").write_text("# Questions\n\n- **B1 Lobby colour:** ...\n", encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q4"), tmp_path) is None
+
+
+def test_backlog_still_counts_when_the_repo_names_its_own_file(repo, tmp_path):
+    _profiled(repo)
+    (repo / "AGENTS.md").write_text(ROLE_ROW, encoding="utf-8")
+    _needs_dan(repo)
+    (repo / "BACKLOG.md").write_text("# Backlog\n\n## Open questions\n- **B1 Lobby colour:** ...\n", encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q5"), tmp_path) is None
+
+
+@pytest.mark.parametrize("named", ["docs/MISSING.md", "../outside.md", ""])
+def test_missing_or_outside_file_falls_back_to_the_backlog(repo, tmp_path, named):
+    (tmp_path / "outside.md").write_text("- **B1 Lobby colour:** ...\n", encoding="utf-8")
+    (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "branch_mode": "short-lived",
+                                                        "open_questions": [named]}), encoding="utf-8")
+    out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="q6" + str(len(named))),
+                     tmp_path))
+    assert "proj: BACKLOG.md" in out and "under `## Open questions`" in out
+
+
+def test_rule_texts_name_the_repos_own_open_questions_file():
+    texts = {p: (ROOT / p).read_text(encoding="utf-8") for p in (
+        "memory/templates/rules-page.md", "skills/concise/references/question-cards.md", "hooks/README.md",
+        "skills/state-init/references/role-table.md")}
+    for p, t in texts.items():
+        assert "open_questions" in t, p
+    for p in ("instructions/claude-project-instructions.md", "instructions/cursor-user-rules.md",
+              "instructions/claude-cloud-environment-setup-script.sh", "skills/coordinator-kit/SKILL.md",
+              "skills/concise/references/plain-reporting.md"):
+        t = (ROOT / p).read_text(encoding="utf-8")
+        assert "open-questions file" in t and "names its own" in t, p
 
 
 def test_new_rules_ship_in_the_rule_blocks():

@@ -1347,7 +1347,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** a ready PR gets held because its plain description uses a not-ready word.
 
 ## D-2026-12-23-repo-not-artifacts: project information lives in the repo; artifacts are copies the owner may delete
-- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report, part 6)
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report, part 6); open-questions file part superseded by D-2026-12-23-open-questions-file (a repo may name its own file)
 - **Source:** the owner, 2026-12-22: open questions, decisions and checklists were kept only in artifacts and cards, so no other agent could repeat them.
 - **Decision:**
   - Nothing a project relies on may live only in an artifact, a card or a chat. Open questions go in the repo's `BACKLOG.md` under `## Open questions`, in full (ID, context, choices, ⭐, date), in the agent's next commit, and the entry is deleted once answered (the answer goes to its home: DECISIONS, rules, STATE). Decisions go in DECISIONS; checklists and to-dos in `BACKLOG.md` and STATE. Artifacts are copies built from the repo; the owner may delete any of them at any time.
@@ -1431,3 +1431,15 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Rejected:** counting any repo whose folder the session named or read (reading is not owning); telling ownership from the clone's own push history (it cannot tell two sessions that share a clone apart); dropping the scan of a projects root altogether (a session that pushes to a pull request another chat opened would then never be held for it); skipping drafts completely (a failed check on a draft is still its author's to fix).
 - **Supersedes:** the "matched by the checked-out branch" part of D-2026-12-08-pr-ci-guard and the "every worktree's branch is checked" part of D-2026-12-16-pr-watch, for sessions outside a cloud container.
 - **Reopen if:** agents push in ways the record does not show (then add that way), or a pull request is left red because the chat that pushed to it ended and no later chat owns it (then a wake-up from GitHub, not a wider blame, is the fix).
+
+## D-2026-12-23-open-questions-file: a repo may keep its open questions in its own file, and the question check reads that file
+- **Status:** accepted, 2026-12-23 (a problem report from the ST185 Link ECU Config main chat, passed on by this project's main chat; the owner opened direct project-to-project reports on 2026-12-22)
+- **Source:** in `st185-link-ecu-config` the ask-guard hook held question card O5 and said to write it under `## Open questions` in BACKLOG.md. That repo's own rules keep open questions only in `docs/NEEDS-DAN.md` (its decisions R119 and A96 a, its AGENTS.md role-table row "Open questions for Dan", its `.claude/rules/questions.md`), and O5 was already there in full, so the hook asked for a second copy the repo forbids. Reproduced in the cloud with a stand-in repo laid out the same way.
+- **Decision:**
+  - A repo's open-questions file is `BACKLOG.md` under `## Open questions` unless the repo names its own: the `open_questions` key in `repo-profile.json` (a path, or a list of paths, from the repo root), else the backticked (or linked, or plain) paths on the `AGENTS.md` role-table row whose role mentions open questions. A named path that does not exist, or that points outside the repo, is skipped; with none left the default holds.
+  - The ask-guard record check (D-2026-12-23-repo-not-artifacts) looks for a card's ID in that file, and in `BACKLOG.md` too, so a question recorded in either place passes. Its message names the file it checked and where the name came from, and says how a repo names its own.
+  - The rules page, the question-cards and plain-reporting texts, the coordinator kit, the state-init role table (a new optional row), the hooks README and the paste texts (project, cloud, Cursor) say the same.
+- **Tests:** `scripts/test_ask_guard.py` (a card passes when its ID is in the file the AGENTS.md row or the profile key names and not in BACKLOG.md; an unrecorded ID is held with that file named; the profile key wins over the row; a missing or outside path falls back to BACKLOG.md; the rule texts name the key).
+- **Rejected:** dropping the check for repos with their own question file (the owner wants every open question in the repo); requiring a `repo-profile.json` key only (ST185 already names the file in its role table, so it needs no change).
+- **Supersedes:** in D-2026-12-23-repo-not-artifacts, "open questions go in the repo's `BACKLOG.md` under `## Open questions`" for repos that name their own file.
+- **Reopen if:** a repo keeps open questions in a form the check cannot find by ID (an issue tracker, a table without IDs), or a role-table row names a file that is not where its questions live.

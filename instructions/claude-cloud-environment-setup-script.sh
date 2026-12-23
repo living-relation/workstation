@@ -15,7 +15,8 @@ cat > ~/.claude/CLAUDE.md <<'PREFS'
   No Next, Blockers, in-progress or waiting lists; a summary only when I ask.
 - Open questions: every one in full, every reply until answered: ID, one line of context (what and why), every lettered choice,
   the star pick. Never "on the card", a link or "see above" instead. None open: "Open questions: none". In a repo, also write
-  each in BACKLOG.md under "## Open questions" and delete it once answered. For a running app or access, read its code and the app first.
+  each in its open-questions file (BACKLOG.md "## Open questions", unless the repo names its own) and delete it once answered.
+  For a running app or access, read its code and the app first.
 - Use the workstation-core plugin without being asked: check its skills and use each one that fits. Follow its concise skill from your first reply. In a repo or project
   folder, run its session-start skill before reading code or changing anything. If workstation-core is not available, say so in one line, then carry on.
 - After you open a PR, start watching it in the same turn: subscribe_pr_activity (cloud) or set_monitor with auto_fix true (desktop). When woken, read the failed log, fix

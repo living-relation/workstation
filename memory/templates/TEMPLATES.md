@@ -38,7 +38,7 @@ enforces.
 |---|---|---|
 | memory store, no backups, clean-up, named deletes (`shared-memory`, was `claude-global-memory-section.md`; Cursor copy `claude-shared-memory.mdc`, a duplicate, removed) | 4. State, notes and files | `skills/state-closeout/references/memory-store.md` |
 | questions (`questions`) | 2. Questions: look first, shape, IDs | `skills/concise/references/questions.md` |
-| question cards (`question-cards`) | 1. open questions in full; 2. cards, BACKLOG record | `skills/concise/references/question-cards.md` |
+| question cards (`question-cards`) | 1. open questions in full; 2. cards, open-questions record | `skills/concise/references/question-cards.md` |
 | plain reporting, Mode line, handoffs, update line, reply shape, artifacts (`plain-reporting`) | 1. Every reply to the owner; 4. artifacts | `skills/concise/references/plain-reporting.md` |
 | merge list (`pr-merges`) | 1. Merge now | `skills/pr-closeout/references/pr-merges.md` |
 | PR watching, merge when green, branch clean-up, cloud capability (`pr-watch`) | 3. Pull requests and git | `skills/pr-closeout/references/pr-watch.md` |

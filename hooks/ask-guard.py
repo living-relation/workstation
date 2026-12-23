@@ -67,8 +67,11 @@ card check waits while a card is open: questions waiting for their card turn are
 Checked: line must name what was read (a file or doc name, code, a screen); a question on how a running app works or
 on who can see or do what needs code files and the app itself named there.
 
-Open questions live in the repo (D-2026-12-23-repo-not-artifacts): a card whose ID is in none of the BACKLOG.md files
-of the set-up repos at the session's folder (the repo holding it, or the clones one level below) is held once per ID.
+Open questions live in the repo (D-2026-12-23-repo-not-artifacts): a card whose ID is in none of the open-questions
+files of the set-up repos at the session's folder (the repo holding it, or the clones one level below) is held once per
+ID. A repo's open-questions file is the one it names (D-2026-12-23-open-questions-file): the `open_questions` key in
+repo-profile.json (a path or a list of paths, from the repo root), else the paths on the AGENTS.md role-table row whose
+role mentions open questions, else BACKLOG.md (under `## Open questions`). An ID found in BACKLOG.md also counts.
 One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call with more than one question counts as
 a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
 close_decision after it in the transcript is held once per new card ID.
@@ -911,9 +914,65 @@ def setup_repos(cwd: str) -> list[Path]:
     return out
 
 
+OPEN_Q_KEY = "open_questions"  # repo-profile.json key naming the repo's open-questions file(s)
+DEFAULT_OPEN_Q = "BACKLOG.md"
+
+
+def _repo_paths(repo: Path, names) -> list[str]:
+    """The names that are files inside repo (no `#anchor`, no escape outside the repo), in order, no repeats."""
+    out = []
+    try:
+        root = repo.resolve()
+    except OSError:
+        return out
+    for n in names:
+        n = str(n).split("#", 1)[0].strip().strip("/\\")
+        if not n or n in out:
+            continue
+        try:
+            f = (repo / n).resolve()
+            if f.is_file() and (f == root or root in f.parents):
+                out.append(n)
+        except OSError:
+            continue
+    return out
+
+
+def open_question_files(repo: Path) -> tuple[list[str], str]:
+    """(repo-relative files holding the repo's open questions, where that came from) (D-2026-12-23-open-questions-file):
+    the repo-profile.json `open_questions` key, else the paths on the AGENTS.md role-table row whose role mentions open
+    questions, else BACKLOG.md. A named file that does not exist is skipped; with none left, BACKLOG.md."""
+    try:
+        prof = json.loads((repo / "repo-profile.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prof = {}
+    val = prof.get(OPEN_Q_KEY) if isinstance(prof, dict) else None
+    vals = [val] if isinstance(val, str) else val if isinstance(val, list) else []
+    named = _repo_paths(repo, [v for v in vals if isinstance(v, str)])
+    if named:
+        return named, f"repo-profile.json `{OPEN_Q_KEY}`"
+    try:
+        agents = (repo / "AGENTS.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        agents = ""
+    for line in agents.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) < 2 or not re.search(r"open[ -]questions?", cells[0], re.I):
+            continue
+        found = re.findall(r"`([^`\s]+)`", cells[1]) or re.findall(r"\[[^\]]*\]\(([^)\s]+)\)", cells[1]) \
+            or re.findall(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.\w+)", cells[1])
+        named = _repo_paths(repo, found)
+        if named:
+            return named, "the AGENTS.md role table"
+    return [DEFAULT_OPEN_Q], ""
+
+
 def backlog_record_check(tool: str, data: dict, payload: dict, session: str) -> str | None:
-    """Hold a card once per ID when the session works in set-up repos and none of their BACKLOG.md files holds the
-    question yet; else None."""
+    """Hold a card once per ID when the session works in set-up repos and none of their open-questions files
+    (open_question_files; BACKLOG.md always counts too) holds the question yet; else None."""
     ids = card_ids(tool, data)
     if not ids:
         return None
@@ -922,23 +981,32 @@ def backlog_record_check(tool: str, data: dict, payload: dict, session: str) -> 
         return None
     state = load_state(session)
     held = set(state.get("backlog_held") or [])
-    texts = []
+    texts, homes = [], []
     for r in repos:
-        try:
-            texts.append((r / "BACKLOG.md").read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            pass
+        files, source = open_question_files(r)
+        homes.append((r.name, files, source))
+        for name in dict.fromkeys([*files, DEFAULT_OPEN_Q]):
+            try:
+                texts.append((r / name).read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                pass
     missing = [i for i in ids if i not in held and not any(re.search(r"\b%s\b" % i, t) for t in texts)]
     if not missing:
         return None
     state["backlog_held"] = sorted(held | set(missing))
     save_state(session, state)
-    names = ", ".join(r.name for r in repos)
-    return ("ask-guard (open questions live in the repo, D-2026-12-23-repo-not-artifacts): card held (not shown). "
-            f"{', '.join(missing)} is not in BACKLOG.md ({names}). Write it there in full under `## Open questions` "
-            "(ID, one line of context, every choice, the ⭐ pick, the date) and commit it with your next commit, so any "
-            "agent can repeat it; delete the entry once it is answered. Then send the card again. If it is already "
-            "recorded in another branch's BACKLOG.md, send it again as it is: the guard holds each ID only once.")
+    where = "; ".join(f"{name}: {', '.join(files)}" + (f" (named in {src})" if src else "") for name, files, src in homes)
+    own = any(src for _, _, src in homes)
+    how = ("the way that file keeps them" if own and len(homes) == 1
+           else "under `## Open questions` in BACKLOG.md, or the way the repo's own file keeps them" if own
+           else "under `## Open questions`")
+    return ("ask-guard (open questions live in the repo, D-2026-12-23-repo-not-artifacts, "
+            f"D-2026-12-23-open-questions-file): card held (not shown). {', '.join(missing)} is not in the repo's "
+            f"open-questions file ({where}). Write it there in full {how} (ID, one line of context, every choice, the "
+            "⭐ pick, the date) and commit it with your next commit, so any agent can repeat it; delete the entry once it "
+            "is answered. Then send the card again. If it is already recorded on another branch, send it again as it "
+            "is: the guard holds each ID only once. A repo that keeps open questions somewhere else names that file in "
+            f"repo-profile.json (`\"{OPEN_Q_KEY}\": \"<path>\"`) or on its AGENTS.md role-table row for open questions.")
 
 
 # ---------- mode line ----------

@@ -149,9 +149,12 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   per message text: the session sends it itself (a thread with `message_coordinator`, a main chat with
   `resolve_project_session`, then `send_message`). The same text sent again (the send failed or the tool is missing)
   goes on to the copy-ready check, which wants the whole handoff in a code block.
-- **Open questions in the repo (D-2026-12-23-repo-not-artifacts):** a card whose ID is in none of the `BACKLOG.md`
+- **Open questions in the repo (D-2026-12-23-repo-not-artifacts):** a card whose ID is in none of the open-questions
   files of the set-up repos at the session's folder (the repo holding it, or clones one level below) is held once
-  per ID, so the question is written into the repo before it goes out.
+  per ID, so the question is written into the repo before it goes out. A repo's open-questions file is `BACKLOG.md`
+  (under `## Open questions`) unless the repo names its own (D-2026-12-23-open-questions-file): the `open_questions`
+  key in `repo-profile.json` (a path or a list of paths), else the paths on its `AGENTS.md` role-table row whose role
+  mentions open questions. An ID found in `BACKLOG.md` always counts too.
 
 
 ## Coordinator guard (`coordinator-guard.py`, `run-py.sh`)

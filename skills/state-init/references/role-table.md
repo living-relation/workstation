@@ -15,6 +15,7 @@ Paths: `${CLAUDE_PLUGIN_ROOT}` is the plugin's folder (if unfilled: two levels a
 | Data (values) | `<paths>` or none | before using or changing a value |
 | Live state | `STATE.md` (trunk), `STATE-<slug>.md` (committed on its branch), `archives/` at the repo root | every session; `archives/` only for history |
 | Backlog | `BACKLOG.md` at the repo root | picking the next task, or recording an after-merge step |
+| Open questions (optional row) | `BACKLOG.md` under `## Open questions` by default; a repo that keeps them elsewhere puts its file here (or `open_questions` in `repo-profile.json`), and the ask-guard hook checks that file (D-2026-12-23-open-questions-file) | before asking the owner, and when a question is answered |
 | Notes | store `<project>/INDEX.md` (preferences, machine facts, gotchas; no status) | before asking the maintainer anything |
 | Branch checklist | `TASK.md` at the worktree root, git-ignored | while working the branch |
 | Repo profile | `repo-profile.json` (code / CAD / docs / harness, the branch mode, the `autopilot` block, and `template_id`; committed; a rerun uses it) | when rerunning state-init |
