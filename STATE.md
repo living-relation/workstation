@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 4ef8699
-Updated: 2026-12-22 -- Claude (rule audit: the merge guard's end-of-turn holds for a session's own pull request also work in project threads)
+Last_Verified_SHA: 8b6cdf8
+Updated: 2026-12-23 -- Claude (close-out check: an integration batch PR passes with its feeder branches' archived state files; a renamed repo is not a fork)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full, D-2026-12-23-owner-action-replies)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-closeout-batch-pr, D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full)
 
 ## Active Blocker
 - Status: NONE
@@ -19,6 +19,6 @@ Updated: 2026-12-22 -- Claude (rule audit: the merge guard's end-of-turn holds f
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full, D-2026-12-23-owner-action-replies
+- Latest_ADR: D-2026-12-23-closeout-batch-pr, D-2026-12-22-guard-own-record, D-2026-12-23-questions-in-full
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
