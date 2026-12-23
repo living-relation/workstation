@@ -19,6 +19,9 @@ every item earns its place.
 
 - **Manual start only.** The user starts it. It never starts itself, is never started by another skill or agent,
   and never schedules itself. A refresh schedule is made only when the user asks for one.
+  One exception (the owner's, 2026-12-23, D-2026-12-23-status-board-everywhere): making the project's status
+  board, and remaking its page when the template changes, happens in any session without being asked. The
+  status-board hook says when and how. Everything else here stays manual.
 - **Artifacts only.** Update them, suggest new ones, suggest merging them, ask to clear out old ones. Anything
   else it notices (a PC fix, a rule gap, another chat's to-do) is passed on in one line to whoever owns it
   (the user, or the project's main chat), never worked on here.
@@ -74,6 +77,9 @@ artifact and file list with a verdict each; latest decisions; recent pull reques
 
 - Read [references/board-data.md](references/board-data.md) when building or refreshing the board: the data
   files, the stale meter's formula, and the helper script that builds them for projects on GitHub.
+- Every project that uses this plugin has exactly one board. A project's older status page of another kind is
+  replaced by it: publish the board over that page's link as a new version, so the old one stays in its history,
+  and tell the user in one plain line what was replaced. Replace only what is clearly a status board.
 - Start from the page template, `assets/board-page.html` (how to use it is in that reference); do not design a
   new page. A link to a project thread offers the desktop app first, with a web link beside it.
 - **Live data**: a page that shows project state should load its data when opened, from saved data files this

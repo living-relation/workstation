@@ -6,7 +6,7 @@ Updated: 2026-12-23 -- Claude (every project using the plugin gets one status bo
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-status-board-everywhere, D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (every project using the plugin gets one status bo
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner, D-2026-12-23-cursor-worker-plugins
+- Latest_ADR: D-2026-12-23-status-board-everywhere, D-2026-12-23-auto-pc-setup, D-2026-12-23-shortcut-owner
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

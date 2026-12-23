@@ -28,12 +28,17 @@ that the user's action is still needed.
 count tiles (each jumps to its section, filtered), the waiting and open-items table, the finish line, the stale
 meter, the artifact list, decisions and pull requests. It loads the data files above when opened.
 
-- Copy it into the project's working folder, replace `{{PROJECT}}` (the project's name) and `{{REPOS}}` (the
-  repos' short names), and publish it as the page of a data-board artifact (on claude.ai: the Data artifact
+- Make the project's page with `python "${CLAUDE_PLUGIN_ROOT}/hooks/status-board.py" render --project "<name>"
+  --repos "<short names>" --out <working folder>/index.html`. It fills in the names and stamps the template's
+  version. Publish it as the page of a data-board artifact (on claude.ai: the Data artifact
   type, one dataset per data file, same names). Never edit the copy inside the plugin.
 - Thread links: a row whose `link` is a claude.ai project-thread address shows "Open in desktop app" (the same
   address starting `claude://`, which the desktop app opens) and a small "web" link beside it. Any other link
   opens in a new tab.
+- After publishing, `status-board.py record --url <link>` writes the project's board record (the shared files'
+  `status-board/board.json`, else the repo's `repo-profile.json`). The status-board hook reads it at each session
+  start: no board, or one made from an older template, and the session is told to make or remake it. `check`
+  prints the state.
 - A change the user asks for on a project's board goes back into this template in the same pass, in the
   plugin's own project; elsewhere, report it as a plugin problem.
 
