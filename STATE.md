@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: ba36f41
-Updated: 2026-12-23 -- Claude (owner's report part 5: one-page start-of-session rules, full texts in the skills; projects send handoffs to each other directly)
+Last_Verified_SHA: e87cd6b
+Updated: 2026-12-23 -- Claude (close-out check: an integration batch PR passes with its feeder branches' archived state files; a renamed repo is not a fork)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs, D-2026-12-23-questions-in-full)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (owner's report part 5: one-page start-of-session 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs, D-2026-12-23-questions-in-full
+- Latest_ADR: D-2026-12-23-closeout-batch-pr, D-2026-12-23-one-page-rules, D-2026-12-23-direct-project-handoffs
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

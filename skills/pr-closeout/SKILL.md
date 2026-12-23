@@ -87,7 +87,8 @@ Full text of the two PR rules behind this skill (the one-page rules printed each
    format rules on the trunk file and fails the PR when it breaks them. The `state-fresh` CI check blocks a
    PR into the trunk that changes code without it. The `closeout` CI check (`pr-closeout` workflow) fails the PR until it
    archives **this branch's own** state file; no branch state file yet (an agent removed it, or the branch never had
-   one): write it with state-closeout first, then archive it. The `no-state-change` label waives only the archived branch state file, only on a PR that changes no code and no state file, and never when it was put on after the merge (D-2026-12-22-closeout-label-limits):
+   one): write it with state-closeout first, then archive it. The batch PR from an integration branch also passes with the
+   state files its feeder branches archived in their own PRs into it (D-2026-12-23-closeout-batch-pr). The `no-state-change` label waives only the archived branch state file, only on a PR that changes no code and no state file, and never when it was put on after the merge (D-2026-12-22-closeout-label-limits):
    the check then prints `close-out: complete (waived: no state change)`, and anywhere else it ignores the label and
    says why. Never add the label to turn a check green, and never to a merged PR: do the close-out.
 7. **After the merge: clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope; the reminder hook says so after every merge that worked, and pr-ci-guard holds your turn while a PR you opened has merged but its branch is still on GitHub, D-2026-12-22-closeout-check). Without

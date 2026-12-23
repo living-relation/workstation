@@ -481,6 +481,19 @@ def open_pr_for_branch(owner: str, repo: str, branch: str) -> int | None:
 KEPT_BRANCHES = re.compile(r"^(main|master|dev|develop|development|trunk|staging|production)$|^(release|hotfix)/")
 
 
+def same_repo(pr: dict, slug: str) -> bool:
+    """The PR's head branch lives in the base repo, not in a fork. Told by repo id, so a renamed repo (GitHub answers
+    under the new name, the clone's remote may still carry the old one) still counts as itself; by name otherwise."""
+    head = (pr.get("head") or {}).get("repo") or {}
+    base = (pr.get("base") or {}).get("repo") or {}
+    if not head:
+        return False
+    if head.get("id") is not None and base.get("id") is not None:
+        return head["id"] == base["id"]
+    name = str(base.get("full_name") or slug or "").lower()
+    return bool(name) and str(head.get("full_name") or "").lower() == name
+
+
 def merged_leftover(owner: str, repo: str, number: int, keep: set[str]) -> dict | None:
     """A merged PR whose head branch is still on GitHub at the merged head (nothing pushed since): delete it."""
     pr = gh_api(f"repos/{owner}/{repo}/pulls/{number}")
@@ -490,7 +503,7 @@ def merged_leftover(owner: str, repo: str, number: int, keep: set[str]) -> dict 
     ref, sha = head.get("ref") or "", head.get("sha") or ""
     if not ref or not sha or KEPT_BRANCHES.search(ref) or any(k and fnmatch.fnmatchcase(ref, k) for k in keep):
         return None
-    if str((head.get("repo") or {}).get("full_name") or "").lower() != f"{owner}/{repo}".lower():
+    if not same_repo(pr, f"{owner}/{repo}"):
         return None  # a fork's branch is not ours to delete
     live = gh_api(f"repos/{owner}/{repo}/git/ref/heads/{quote(ref, safe='/')}")
     if not isinstance(live, dict) or ((live.get("object") or {}).get("sha") or "") != sha:
