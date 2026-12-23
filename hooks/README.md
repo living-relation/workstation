@@ -381,7 +381,7 @@ Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real on
 
 D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page
 template in the artifact-keeper skill and remade when the template changes.
-- **start** (SessionStart): in a folder with a `repo-profile.json` (or with repos right under it), reads the
+- **start** (SessionStart): in a folder with a `repo-profile.json` (or, where the project has shared files, with repos right under it; a plain PC folder that only holds repos is left alone), reads the
   project's board record. No board on record, or one made from an older template: tells the session the exact
   steps (render the page, publish it over an older status page's link, as the plain version when that page is a plain page (`render --plain --live <folder>`: the page reads the project's files when opened; or `--plain --data <folder>`: data built in), record the link). Where
   the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats

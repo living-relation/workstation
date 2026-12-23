@@ -15,8 +15,8 @@ HOOK = ROOT / "hooks" / "status-board.py"
 def call(args, tmp_path, payload=None, cwd=None, **env):
     tmp = tmp_path / "tmp"
     tmp.mkdir(exist_ok=True)
-    full = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
-                WORKSTATION_BOARD_RECORD=str(tmp_path / "ws-board-record.json"), **env)
+    full = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp))
+    full.update({"WORKSTATION_BOARD_RECORD": str(tmp_path / "ws-board-record.json"), **env})
     if "WORKSTATION_STATUS_BOARD" not in env:
         full.pop("WORKSTATION_STATUS_BOARD", None)
     return subprocess.run([sys.executable, str(HOOK), *args], input=json.dumps(payload or {}), capture_output=True,
@@ -208,3 +208,17 @@ def test_a_hold_keeps_the_hook_quiet(tmp_path):
     assert start(tmp_path, cwd, session="other") is None
     assert stop(tmp_path) is None
 
+
+def test_a_plain_folder_that_only_holds_repos_is_no_project(tmp_path):
+    # a PC folder with many repos and no shared project files: never pick the first repo as "this project"
+    cwd = project(tmp_path)
+    other = cwd / "repo-b"
+    other.mkdir()
+    (other / "repo-profile.json").write_text('{"version": 1}', encoding="utf-8")
+    quiet = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
+    assert start(tmp_path, cwd, **quiet) is None
+    assert "STATUS BOARD OWED" in start(tmp_path, cwd / "repo-a", session="s2", **quiet)  # inside a repo it still asks
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    asked = start(tmp_path, cwd, session="s3", WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(shared))
+    assert "STATUS BOARD OWED" in asked                    # a project with shared files: the repos under it count
