@@ -81,7 +81,8 @@ hygiene, and reports in a few lines. Any repo.
    `git mv` back, update it, and archive again before merge.
    **In the same last commit, rewrite the trunk `STATE.md`** from the branch file (D-2026-12-12-state-fresh-gate):
    the goal, the one `[NEXT]` step for the trunk after this merge, `Latest_ADR`, and the `Updated:` line
-   (date and who). Keep it to 30 lines and lint it (`state_lint.py`). The `state-fresh` CI check blocks a
+   (date and who). Keep it to 30 lines and lint it (`state_lint.py`): the `closeout` CI check runs the same
+   format rules on the trunk file and fails the PR when it breaks them. The `state-fresh` CI check blocks a
    PR into the trunk that changes code without it; the `no-state-change` label is for a PR that truly
    moves nothing (a typo, a bot regen). The `closeout` CI check (`pr-closeout` workflow) fails the PR until it
    archives **this branch's own** state file; no branch state file yet (an agent removed it, or the branch never had
@@ -114,7 +115,7 @@ hygiene, and reports in a few lines. Any repo.
 
 ## Where it runs
 Enforced, not only reminded (D-2026-12-22-closeout-check): the `closeout` CI check fails a PR whose marks are
-missing (State line, trunk STATE, its own archived state file), pr-ci-guard refuses the merge and holds the turn
+missing (State line, trunk STATE rewritten and in the state format, its own archived state file), pr-ci-guard refuses the merge and holds the turn
 while any check fails, and after the merge it holds the turn while the branch is still on GitHub. One skill file for every agent. The workstation-core plugin runs `${CLAUDE_PLUGIN_ROOT}/context/claude/pr-closeout-nudge.ps1`
 as a PostToolUse hook in Claude Code (`${CLAUDE_PLUGIN_ROOT}/hooks/hooks.json`) and Cursor (`${CLAUDE_PLUGIN_ROOT}/hooks/cursor-hooks.json`).
 Skills get in from the workstation-core plugin in the workstation-plugins catalog (`INSTALL.md`): turned on at claude.ai

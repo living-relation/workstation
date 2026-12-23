@@ -6,6 +6,7 @@ small gh stand-in. Nothing reaches the network.
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 import os
 import shutil
@@ -23,6 +24,40 @@ WORKFLOW = ROOT / "skills" / "git-checker" / "hooks" / "pr-closeout.yml"
 OWN_WORKFLOW = ROOT / ".github" / "workflows" / "pr-closeout.yml"
 BR = "feat/x"
 SLUG = "feat-x"
+
+
+def good_state(note="one"):
+    """A STATE.md that passes the state format; note varies it so a commit changes the file."""
+    return textwrap.dedent(f"""\
+        # STATE (max 30 lines, overwrite only)
+        Repo: widget
+        Branch: main
+        Last_Verified_SHA: abc1234
+        Updated: 2026-12-22 -- Claude ({note})
+
+        ## Current Goal
+        - Objective: ship the widget
+        - Spec_Ref: none
+
+        ## Active Blocker
+        - Status: NONE
+        - Detail: none
+
+        ## Next Single Step
+        - [NEXT] build the next part
+
+        ## Pointers
+        - Branch_States: none
+        - Backlog: BACKLOG.md
+        - Latest_ADR: none
+        """)
+
+
+def load(path):
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 FAKE_GH = textwrap.dedent('''
     import json, os, sys
@@ -93,7 +128,7 @@ class EventMode(Base):
 
     def test_complete_pr_passes(self):
         self.commit("app.py", "a = 2\n")
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         self.archive()
         code, out = self.check()
         self.assertEqual(code, 0, out)
@@ -101,7 +136,7 @@ class EventMode(Base):
         self.assertIn(f"archives/STATE-{SLUG}-20261222.md", out)
 
     def test_missing_state_line_fails_with_annotation(self):
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         self.archive()
         code, out = self.check(body="Fixes the thing.\n\nStatement: none")
         self.assertEqual(code, 1, out)
@@ -109,7 +144,7 @@ class EventMode(Base):
         self.assertIn("::error title=PR close-out: state-line::", out)
 
     def test_state_line_forms(self):
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         self.archive()
         for body in ("**State:** no change", "- State: x", "> State : x", "## Summary\n`State`: x"):
             self.assertEqual(self.check(body=body)[0], 0, body)
@@ -130,22 +165,41 @@ class EventMode(Base):
         code, out = self.check()
         self.assertEqual(code, 0, out)
         self.assertIn("no code changed", out)
+        self.assertIn("format: not changed by this PR", out)  # main's own STATE.md is not this PR's to fix
+
+    def test_broken_trunk_state_fails(self):
+        self.commit("app.py", "a = 2\n")
+        self.commit("STATE.md", good_state("two") + "- [DONE] built the first part\n" + "filler\n" * 25)
+        self.archive()
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing trunk-state-format", out)
+        self.assertIn("has 47 lines; the maximum is 30", out)
+        self.assertIn("leftover tag [DONE]", out)
+        self.assertIn("::error title=PR close-out: trunk-state-format::", out)
+
+    def test_label_does_not_skip_the_format_of_a_changed_state(self):
+        self.commit("STATE.md", "not a state file\n")
+        code, out = self.check(labels=["no-state-change"], body="State: no change")
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing trunk-state-format", out)
+        self.assertIn("line 1 must be the title", out)
 
     def test_branch_state_left_at_top_fails(self):
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         self.commit(f"STATE-{SLUG}.md", "branch\n")
         code, out = self.check()
         self.assertEqual(code, 1, out)
         self.assertIn("still at the top", out)
 
     def test_no_branch_state_fails(self):
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         code, out = self.check()
         self.assertEqual(code, 1, out)
         self.assertIn(f"STATE-{SLUG}-<date>.md", out)
 
     def test_another_branch_archive_does_not_count(self):
-        self.commit("STATE.md", "state 2\n")
+        self.commit("STATE.md", good_state("two"))
         self.archive(name="STATE-goal-detail.md")
         code, out = self.check()
         self.assertEqual(code, 1, out)
@@ -169,7 +223,7 @@ class EventMode(Base):
         git(self.repo, "merge", "-q", "--ff-only", BR)
         git(self.repo, "checkout", "-q", BR)
         self.commit("app.py", "a = 3\n")
-        self.commit("ops/STATE.md", "state 2\n")
+        self.commit("ops/STATE.md", good_state("two"))
         self.archive(folder="ops")
         self.assertEqual(self.check("--state-dir", "ops")[0], 0)
         self.assertEqual(self.check()[0], 1)  # root STATE.md untouched, no root archive
@@ -192,17 +246,21 @@ class RepoMode(Base):
         self.env.update({"WORKSTATION_CLOSEOUT_GH": str(fake), "FAKE_GH_FIXTURE": str(self.fixture)})
 
     def set_fixture(self, *, merged=True, branch_sha=None, profile=None, body="State: archived.", files=None,
-                    ref=BR, fail=False):
+                    ref=BR, fail=False, state=good_state()):
         pre = "repos/acme/widget"
         data = {
             f"{pre}/pulls/7": {
                 "number": 7, "state": "closed", "merged_at": "2026-12-22T10:00:00Z" if merged else None,
+                "merge_commit_sha": "c" * 40 if merged else "d" * 40,
                 "body": body, "labels": [], "user": {"type": "User"}, "html_url": "https://github.com/acme/widget/pull/7",
                 "head": {"ref": ref, "sha": "a" * 40, "repo": {"full_name": "acme/widget"}}, "base": {"ref": "main"}},
             f"{pre}/pulls/7/files?per_page=100&page=1": files if files is not None else [
                 {"filename": "app.py", "status": "modified"}, {"filename": "STATE.md", "status": "modified"},
                 {"filename": f"archives/STATE-{SLUG}-20261222.md", "status": "renamed"}],
         }
+        if state is not None:  # a merged PR is read at its merge commit, an open one at its head
+            data[f"{pre}/contents/STATE.md?ref={('c' if merged else 'a') * 40}"] = {
+                "content": base64.b64encode(state.encode()).decode()}
         if branch_sha:
             data[f"{pre}/git/ref/heads/{ref}"] = {"object": {"sha": branch_sha}}
         if profile is not None:
@@ -257,6 +315,21 @@ class RepoMode(Base):
         self.assertEqual(code, 1, out)
         self.assertIn("close-out: missing state-line, trunk-state, branch-state-archived, branch-deleted", out)
 
+    def test_broken_trunk_state_on_github_fails(self):
+        self.set_fixture(state=good_state() + "- [TASK] later work\n")
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing trunk-state-format", out)
+        self.assertIn("leftover tag [TASK]", out)
+        self.set_fixture(merged=False, state=good_state() + "- [TASK] later work\n")
+        self.assertEqual(self.check()[0], 1)  # an open PR is read at its head commit
+
+    def test_unreadable_trunk_state_is_not_checked(self):
+        self.set_fixture(state=None)
+        code, out = self.check()
+        self.assertEqual(code, 2, out)
+        self.assertIn("close-out: not checked", out)
+
     def test_github_error_is_not_checked(self):
         self.set_fixture(fail=True)
         code, out = self.check()
@@ -266,6 +339,51 @@ class RepoMode(Base):
     def test_needs_repo_and_pr(self):
         code, _ = self.run_check("--repo", "acme/widget")
         self.assertEqual(code, 2)
+
+
+class SameFormatRulesAsTheStateLint(unittest.TestCase):
+    """The check carries its own copy of the state format (a repo has no plugin scripts in CI); it must never
+    drift from scripts/state/state_lint.py."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "state"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts" / "state"))
+        self.check = load(CHECK)
+        self.lint = load(ROOT / "scripts" / "state" / "state_lint.py")
+
+    def test_same_problems_on_the_same_samples(self):
+        good = good_state()
+        broken = [
+            good + "filler\n" * 20,
+            good.replace("# STATE (max 30 lines, overwrite only)", "# STATE"),
+            good.replace("Last_Verified_SHA: abc1234\n", ""),
+            good.replace("Updated: 2026-12-22 -- Claude (one)", "Updated: yesterday"),
+            good.replace("## Active Blocker", "## Blockers"),
+            good.replace("- Spec_Ref: none\n", ""),
+            good.replace("- Status: NONE", "- Status: maybe"),
+            good.replace("- [NEXT] build the next part", "- build the next part"),
+            good.replace("- [NEXT] build the next part", "- [NEXT] build (carried 2)"),
+            good + "- [DONE] shipped\n- [BKLG] later\n- [ADR] why\n",
+            good + "- Owner_Notes: none\n",
+            good + "- Question_Counter: A01\n",
+            "", "state\n",
+        ]
+        fine = [good, (ROOT / "STATE.md").read_text(encoding="utf-8"),
+                good + "- Question_Counter: U16\n- Last_Cleanup: 2026-12-22 @ abc1234\n- Kept_Branches: none\n"]
+        for text in broken + fine:
+            self.assertEqual(self.check.state_problems(text), self.lint.lint_text(text), text[:80])
+        for text in broken:
+            self.assertTrue(self.check.state_problems(text), text[:80])
+        for text in fine:
+            self.assertEqual(self.check.state_problems(text), [], text[:80])
+
+    def test_same_constants(self):
+        for name in ("MAX_LINES", "TITLE", "HEADER_KEYS", "SECTIONS", "SECTION_KEYS", "OPTIONAL_POINTER_KEYS",
+                     "ALLOWED_TAG", "TAGS"):
+            self.assertEqual(getattr(self.check, name), getattr(self.lint, name), name)
+        for name in ("POINTER_LINE", "CARRIED", "STATUS", "UPDATED", "QUESTION_COUNTER"):
+            self.assertEqual(getattr(self.check, name).pattern, getattr(self.lint, name).pattern, name)
+            self.assertEqual(getattr(self.check, name).flags, getattr(self.lint, name).flags, name)
 
 
 class Copies(unittest.TestCase):
