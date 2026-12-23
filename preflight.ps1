@@ -516,7 +516,7 @@ foreach ($r in @($skillRoots | Where-Object Owner -eq 'cursor')) {
 foreach ($rf in $ruleFiles) { Report-Scan "rule $($rf.FullName)" (Get-MemoryScan @($rf)) }
 Add-Finding 'OK' 'cursor-skills' 'scan scope' ("checked $cursorSkillDirs Cursor skill folder(s) and $($ruleFiles.Count) rule file(s) for hard-coded memory paths. Skill roots: " + $(if ($skillRoots.Count) { (($skillRoots | ForEach-Object Path) -join ' | ') } else { 'none found' }))
 
-# Named skills: where they exist (plain answer). handoff-sync-continue is retired (merged into agent-handoff-pack).
+# Named skills: where they exist (plain answer). handoff-sync-continue is retired (replaced by state-closeout).
 foreach ($name in 'claude-cowork', 'handoff-sync-continue') {
   $found = @()
   foreach ($r in $skillRoots) { $p = Join-Path $r.Path $name; if (Test-Path -LiteralPath $p -PathType Container) { $found += [pscustomobject]@{ Path = $p; Owner = $r.Owner } } }
@@ -525,8 +525,8 @@ foreach ($name in 'claude-cowork', 'handoff-sync-continue') {
     else { Add-Finding 'OK' 'skills' "skill '$name'" 'not found in any skill folder checked (see cursor-skills scan scope)' }
     continue
   }
-  if (-not $found.Count) { Add-Finding 'OK' 'skills' "skill '$name'" 'retired (merged into agent-handoff-pack); no old copy found' }
-  foreach ($f in $found) { Add-Finding 'WARN' 'skills' $f.Path "retired skill (merged into agent-handoff-pack); an old copy is still in a skills folder" }
+  if (-not $found.Count) { Add-Finding 'OK' 'skills' "skill '$name'" 'retired (replaced by state-closeout); no old copy found' }
+  foreach ($f in $found) { Add-Finding 'WARN' 'skills' $f.Path "retired skill (replaced by state-closeout); an old copy is still in a skills folder" }
 }
 
 # Claude instruction texts (package instructions\, pasted by hand; never edited by install). Read-only reminder.
@@ -617,6 +617,16 @@ $oldNames = @($TK.LegacyShortcutNames)
 $scLeaves = @(@($TK.Shortcuts | ForEach-Object { Split-Path $_.Script -Leaf }) + @($legacyLeaves | Where-Object { $_ -match '(?i)start|stop|status|pull|push' }) | Select-Object -Unique)
 $bridgeScriptRx = '(?i)(' + (($scLeaves | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')'
 $ourShortcutDirs = @($TK.Shortcuts | ForEach-Object { (Split-Path (Join-Path $BridgeDir $_.Script) -Parent).ToLower() } | Select-Object -Unique)
+# True when the script belongs to a Workstation toolkit: its folder, or one of the two above it, is a package
+# (toolkit.psd1) or a toolkit folder ($markers, e.g. health\workstation-common.ps1; older copies have no toolkit.psd1).
+function Test-ToolkitScript([string]$Script) {
+  $d = Split-Path $Script -Parent
+  for ($i = 0; $i -lt 3 -and $d; $i++) {
+    foreach ($mk in @('toolkit.psd1') + $markers) { if (Test-Path -LiteralPath (Join-Path $d $mk) -PathType Leaf) { return $true } }
+    $d = Split-Path $d -Parent
+  }
+  return $false
+}
 $desks = @($DesktopDir); if (-not $testMode) { $desks += [Environment]::GetFolderPath('CommonDesktopDirectory') }
 $desks += $ScDir   # where the shortcuts live now (inside the package)
 $scFound = 0
@@ -634,12 +644,18 @@ foreach ($dk in @($desks | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
     $li = Get-Lnk $l.FullName
     $runs = "$($li.Target) $($li.Args)"
     if ($runs -notmatch $bridgeScriptRx -and $newNames -notcontains $base -and $oldNames -notcontains $base) { continue }
-    $scFound++
     $sp = $null; $m = [regex]::Match($runs, '(?i)"([^"]*' + $bridgeScriptRx.Substring(4) + ')"'); if ($m.Success) { $sp = Expand-UserPath $m.Groups[1].Value }
     # Ours = the script is one of this package's shortcut targets or anywhere inside this clone's toolkit.
     $ours = ($sp -and ($ourShortcutDirs -contains (Split-Path $sp -Parent).ToLower() -or (Test-Under $sp $BridgeDir)))
     $legacy = ($sp -and (@($LegacyDirs | Where-Object { Test-Under $sp $_ }).Count -or $legacyLeaves -contains (Split-Path $sp -Leaf)))
     $isNew = ($newNames -contains $base)
+    # A script name alone (pc-setup.ps1) does not make a shortcut ours: another product may use the same name.
+    # Without one of our shortcut names, the script must sit in a Workstation toolkit (D-2026-12-23-shortcut-owner).
+    $unproven = ($sp -and -not $ours -and -not $legacy -and -not $isNew -and $oldNames -notcontains $base -and -not (Test-ToolkitScript $sp))
+    $gone = ($unproven -and -not (Test-Path -LiteralPath $sp -PathType Leaf))
+    if ($unproven -and -not $gone) { continue }
+    $scFound++
+    if ($gone) { Add-Finding 'WARN' 'shortcuts' $l.FullName "runs a script that is not there ($sp), so its owner cannot be told; delete the shortcut if nothing uses it"; continue }
     $onUserDesktop = ($DesktopDir -and $l.DirectoryName -and ($l.DirectoryName.TrimEnd('\') -ieq $DesktopDir.TrimEnd('\')))
     $desktopEntry = $null
     if ($onUserDesktop) { $desktopEntry = @($TK.Shortcuts | Where-Object { $_.Desktop -eq $true -and $_.Name -eq $base }) | Select-Object -First 1 }
