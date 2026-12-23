@@ -123,6 +123,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
+| `skills/artifact-keeper/board_data.py` | Build the artifact keeper's status board data files (stdlib only; needs the gh command signed in). |
 | `skills/git-checker/git-checker.ps1` | (no description comment) |
 | `skills/git-checker/git-checker.sh` | Read-only check of local git clones vs origin/main. Only runs `git fetch`. |
 | `skills/git-checker/hooks/registry-check.py` | Automation registry check (read-only). Stdlib only. |

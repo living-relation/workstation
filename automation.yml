@@ -259,7 +259,7 @@ automations:
     enabled: true
     run_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File cleanup-legacy.ps1 -WhatIf
   - id: skill-tools
-    script: [skills/git-checker/git-checker.ps1, skills/git-checker/git-checker.sh, skills/git-checker/hooks/registry-check.py, skills/git-checker/hooks/state-check.sh, skills/iterative-cleaning/refcheck.py]
+    script: [skills/git-checker/git-checker.ps1, skills/git-checker/git-checker.sh, skills/git-checker/hooks/registry-check.py, skills/git-checker/hooks/state-check.sh, skills/iterative-cleaning/refcheck.py, skills/artifact-keeper/board_data.py]
     trigger: manual
     reads: [the repo they are run in (read-only)]
     writes: [report to the console; registry-check --set edits automation.yml]
