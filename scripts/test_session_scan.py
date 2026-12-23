@@ -291,3 +291,21 @@ def test_scan_writes_nothing(tmp_path):
     after = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--ignored"],
                            capture_output=True).stdout
     assert before == after
+
+
+def test_trunk_mode_saved_after_the_branch_started_is_reported(tmp_path):
+    """A branch that started before the owner saved the mode on main works in main's mode (D-2026-12-22-live-branch-mode)."""
+    repo = make_repo(tmp_path)
+    (repo / "repo-profile.json").write_text(json.dumps({"version": 1}), encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "profile, no mode")
+    git(repo, "checkout", "-q", "-b", "feat/old")
+    git(repo, "checkout", "-q", "main")
+    (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "branch_mode": "short-lived",
+                                                         "base_branch": "main"}), encoding="utf-8")
+    git(repo, "commit", "-q", "-am", "owner sets the mode")
+    git(repo, "update-ref", "refs/remotes/origin/main", "main")  # what a fetch of the trunk leaves behind
+    git(repo, "checkout", "-q", "feat/old")
+    entry = scan(repo, tmp_path / "home")["profile"]["branch-mode"]
+    assert entry["exit"] == 0 and "short-lived (live, from origin/main)" in entry["text"]
+    assert "trunk" in entry["meaning"]
