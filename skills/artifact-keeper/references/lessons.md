@@ -27,3 +27,5 @@ and the rule it became. Add a line whenever a rule is added or changed.
 - 2026-12-23: A branch a thread was still working on was scored as stale. Rule: name working branches in the data file; they are not counted.
 - 2026-12-23: Three cards were listed as open from another chat's note; the user had answered all three. Rule: a question not checked in this pass is never listed as open.
 - 2026-12-23: A weak match between a closing line and an open line hid lines that may still be open. Rule: a weak match keeps the line and marks it "Maybe closed".
+- 2026-12-23: Thread links on the board opened the browser, not the desktop app the owner works in. Rule: a thread link offers the desktop app first, with a web link beside it.
+- 2026-12-23: The board page lived only in one project's files, so the package could not make the same board elsewhere. Rule: the page ships with the skill as a template, and a board change goes back into it in the same pass.

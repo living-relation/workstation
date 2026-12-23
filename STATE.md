@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: abfbb4a
-Updated: 2026-12-23 -- Claude (PC setup no longer stops on another program's setup shortcut)
+Updated: 2026-12-23 -- Claude (the artifact keeper ships its status board page as a template)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.

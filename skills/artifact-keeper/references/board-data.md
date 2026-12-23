@@ -22,6 +22,21 @@ came from and when they were read.
 Every row carries a `link` that opens the place to act on it. `waiting` is `yes` only when this pass checked
 that the user's action is still needed.
 
+## The page template
+
+`${CLAUDE_PLUGIN_ROOT}/skills/artifact-keeper/assets/board-page.html` is the board page, ready to use: the
+count tiles (each jumps to its section, filtered), the waiting and open-items table, the finish line, the stale
+meter, the artifact list, decisions and pull requests. It loads the data files above when opened.
+
+- Copy it into the project's working folder, replace `{{PROJECT}}` (the project's name) and `{{REPOS}}` (the
+  repos' short names), and publish it as the page of a data-board artifact (on claude.ai: the Data artifact
+  type, one dataset per data file, same names). Never edit the copy inside the plugin.
+- Thread links: a row whose `link` is a claude.ai project-thread address shows "Open in desktop app" (the same
+  address starting `claude://`, which the desktop app opens) and a small "web" link beside it. Any other link
+  opens in a new tab.
+- A change the user asks for on a project's board goes back into this template in the same pass, in the
+  plugin's own project; elsewhere, report it as a plugin problem.
+
 ## Hand-kept input
 
 `curated.json` holds what no code host can tell: `asof` (clock time of this pass), `repos`, `active_branches`,

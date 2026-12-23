@@ -74,6 +74,8 @@ artifact and file list with a verdict each; latest decisions; recent pull reques
 
 - Read [references/board-data.md](references/board-data.md) when building or refreshing the board: the data
   files, the stale meter's formula, and the helper script that builds them for projects on GitHub.
+- Start from the page template, `assets/board-page.html` (how to use it is in that reference); do not design a
+  new page. A link to a project thread offers the desktop app first, with a web link beside it.
 - **Live data**: a page that shows project state should load its data when opened, from saved data files this
   skill rewrites, when the user has approved that for the page. Ask once per page. A page usually cannot read
   a code host by itself, so say plainly that "live" means "as of the last refresh" and show that time.

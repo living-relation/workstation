@@ -1,0 +1,282 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.kb{display:grid;gap:var(--cds-gap-lg)}
+.kb-title{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
+.kb-lede{color:var(--color-fg-muted);margin:4px 0 0}
+.kb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--cds-gap-md)}
+.kb-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.kb-tile .n{font-family:var(--font-anthropic-serif);font-weight:400;font-size:2.4rem;line-height:1.1;font-variant-numeric:tabular-nums;min-height:2.6rem}
+.kb-tile .l{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+a.kb-tile{display:block;color:inherit;text-decoration:none;cursor:pointer}
+a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
+.kb-flash{outline:2px solid var(--color-warn);outline-offset:2px}
+.kb-gauge{position:relative;height:14px;border-radius:999px;background:var(--cds-chart-grid);overflow:hidden;margin:var(--cds-gap-sm) 0 4px}
+.kb-gauge-fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:999px;background:var(--color-ok)}
+.kb-gauge-fill.mid{background:var(--color-warn)} .kb-gauge-fill.high{background:var(--color-bad)}
+.kb-gauge-scale{display:flex;justify-content:space-between;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.kb-big{font-family:var(--font-anthropic-serif);font-weight:400;font-size:2rem;font-variant-numeric:tabular-nums}
+.kb-tile.warn .n{color:var(--color-warn)}
+.kb-tile.ok .n{color:var(--color-ok)}
+.kb h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-sm)}
+.kb-sub{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0 0 var(--cds-gap-sm)}
+.kb-wrap{overflow-x:auto}
+.kb table{width:100%;border-collapse:collapse;font-size:var(--cds-font-size-body)}
+.kb th{text-align:left;font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);padding:6px 8px;border-bottom:1px solid var(--color-border-line)}
+.kb td{padding:8px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.kb tbody{min-height:3rem}
+.kb-chip{display:inline-block;font-size:var(--cds-font-size-caption);padding:1px 8px;border-radius:999px;border:1px solid var(--color-border-line);white-space:nowrap}
+.kb-chip.bad{color:var(--color-bad);border-color:var(--color-bad)}
+.kb-chip.warn{color:var(--color-warn);border-color:var(--color-warn)}
+.kb-chip.ok{color:var(--color-ok);border-color:var(--color-ok)}
+.kb-btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--cds-gap-sm)}
+.kb-btn{font:inherit;font-size:var(--cds-font-size-caption);background:var(--color-panel);color:var(--color-fg);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:4px 10px;cursor:pointer}
+.kb-btn[aria-pressed=true]{border-color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.kb-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--cds-gap-lg)}
+.kb ul.kb-dec{list-style:none;margin:0;padding:0}
+.kb-dec li{padding:6px 0;border-bottom:1px solid var(--color-border-line)}
+.kb-dec .r{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-right:6px}
+.kb a{color:inherit}
+.kb-muted{color:var(--color-fg-muted)}
+.kb-weblink{font-size:.85em;opacity:.75}
+</style>
+<div class="kb">
+  <header id="top">
+    <h1 class="kb-title">{{PROJECT}} status board</h1>
+    <p class="kb-lede" data-read lang="en"><span data-draw="lede">—</span></p>
+  </header>
+
+  <section class="kb-tiles" id="tiles" aria-label="Counts. Each opens its section.">
+    <a class="kb-card kb-tile" id="t-you" href="#open-items" data-go="open-items" data-f="you"><div class="n dash-skeleton" data-draw="t_you" data-source="summary" data-field="waiting_on_you" data-row="0">—</div><div class="l">Waiting on you →</div></a>
+    <a class="kb-card kb-tile" id="t-q" href="#open-items" data-go="open-items" data-f="q"><div class="n dash-skeleton" data-draw="t_q" data-source="summary" data-field="open_questions" data-row="0">—</div><div class="l">Open questions and prompts →</div></a>
+    <a class="kb-card kb-tile" id="t-stale" href="#drift" data-go="drift" data-f=""><div class="n dash-skeleton" data-draw="t_stale" data-source="summary" data-field="stale_score" data-row="0">—</div><div class="l">Stale meter (higher = more to prune) →</div></a>    <a class="kb-card kb-tile" id="t-blk" href="#open-items" data-go="open-items" data-f="blk"><div class="n dash-skeleton" data-draw="t_blk" data-source="summary" data-field="blockers" data-row="0">—</div><div class="l">Blockers →</div></a>
+    <a class="kb-card kb-tile" id="t-work" href="#open-items" data-go="open-items" data-f="work"><div class="n dash-skeleton" data-draw="t_work" data-source="summary" data-field="threads_working" data-row="0">—</div><div class="l">Threads working now →</div></a>
+    <a class="kb-card kb-tile" id="t-art" href="#artifacts" data-go="artifacts" data-f="act"><div class="n dash-skeleton" data-draw="t_art" data-source="summary" data-field="artifacts_need_action" data-row="0">—</div><div class="l">Artifacts needing action →</div></a>
+  </section>
+
+  <section class="kb-card" id="open-items" data-embeddable>
+    <h2>Open items</h2>
+    <p class="kb-sub">Each row's link opens its card or thread, so you can check it is still waiting before you act. Answered cards drop off at the next sweep.</p>
+    <div class="kb-btns" role="group" aria-label="Show">
+      <button class="kb-btn" type="button" data-i="all" aria-pressed="true">All</button>
+      <button class="kb-btn" type="button" data-i="you" aria-pressed="false">Waiting on you</button>
+      <button class="kb-btn" type="button" data-i="q" aria-pressed="false">Questions and prompts</button>
+      <button class="kb-btn" type="button" data-i="work" aria-pressed="false">In progress</button>
+    </div>
+    <p class="kb-sub" data-draw="itemsnote"></p>
+    <div class="kb-wrap"><table data-source="open_items" data-row-key="id">
+      <thead><tr><th data-field="id">ID</th><th data-field="item">What</th><th data-field="status">Status</th><th data-field="link">Open</th><th data-field="since">Since</th><th data-field="where">Where</th></tr></thead>
+      <tbody data-draw="items"></tbody>
+    </table></div>
+  </section>
+
+  <section class="kb-card" id="finish" data-embeddable>
+    <h2>Finish line</h2>
+    <p class="kb-sub"><span class="kb-big" data-draw="fcount" data-source="summary" data-field="left_to_finish" data-row="0">—</span> backlog lines left in {{REPOS}}. The project is complete when this reaches 0. Oldest first. Each row opens its line.</p>
+    <div class="kb-wrap"><table data-source="finish" data-row-key="link">
+      <thead><tr><th data-field="repo">Repo</th><th data-field="date">Since</th><th data-field="item">What is left</th><th data-field="link_label">Open</th></tr></thead>
+      <tbody data-draw="frows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="kb-card" id="drift" data-embeddable>
+    <h2>Stale meter</h2>
+    <p class="kb-sub">Grows with old merged branches, STATE files behind main, old backlog lines and files waiting on cleanup. Older items weigh more. Each row opens the place to fix it.</p>
+    <p><span class="kb-big" data-draw="dscore" data-source="summary" data-field="stale_score" data-row="0">—</span> <span data-draw="dlevel">—</span></p>
+    <div class="kb-gauge" role="img" aria-label="Stale meter" data-draw="dgauge"></div>
+    <div class="kb-gauge-scale"><span>0 Tidy</span><span>5 Drifting</span><span>15 Needs a clean run</span><span>30+</span></div>
+    <div class="kb-wrap"><table data-source="drift" data-row-key="item">
+      <thead><tr><th data-field="area">Area</th><th data-field="item">What</th><th data-field="age_days">Age (days)</th><th data-field="points">Points</th><th data-field="link_label">Open</th></tr></thead>
+      <tbody data-draw="drows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="kb-card" id="artifacts" data-embeddable>
+    <h2>Artifacts and project files</h2>
+    <p class="kb-sub">Oldest first. "Decide in thread" opens the keeper thread, where you answer and I do it. Nothing is deleted without your yes.</p>
+    <div class="kb-btns" role="group" aria-label="Filter">
+      <button class="kb-btn" type="button" data-f="act" aria-pressed="true">Needs action</button>
+      <button class="kb-btn" type="button" data-f="all" aria-pressed="false">All</button>
+    </div>
+    <div class="kb-wrap"><table data-source="artifacts" data-row-key="name">
+      <thead><tr><th data-field="name">Item</th><th data-field="status">Status</th><th data-field="action">Proposed</th><th data-field="link_label">Open</th><th data-field="made">Made</th><th data-field="why">Why</th></tr></thead>
+      <tbody data-draw="arts"></tbody>
+    </table></div>
+  </section>
+
+  <div class="kb-two">
+    <section class="kb-card" id="decisions" data-embeddable>
+      <h2>Latest decisions</h2>
+      <p class="kb-sub">Newest first. Each opens its entry in the repo's decision log.</p>
+      <ul class="kb-dec" data-draw="decs" data-source="decisions"></ul>
+    </section>
+    <section class="kb-card" id="prs" data-embeddable>
+      <h2>Recent pull requests</h2>
+      <p class="kb-sub">The 12 most recently updated in each repo. Each number opens the PR on GitHub.</p>
+      <div class="kb-wrap"><table data-source="prs" data-row-key="repo,pr">
+        <thead><tr><th data-field="repo">Repo</th><th data-field="pr">PR</th><th data-field="title">Title</th><th data-field="state">State</th><th data-field="merged">Merged</th></tr></thead>
+        <tbody data-draw="prs"></tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+<script>
+  function appLink(td,url){ if(!/^https:\/\/claude\.ai\/code\/project\//.test(url||'')) return; const web=td.lastChild; web.textContent='web ↗'; web.className='kb-weblink'; const a=document.createElement('a'); a.href='claude://'+url.slice(8); a.textContent='Open in desktop app'; a.title='Opens the Claude desktop app on this computer'; td.insertBefore(a,web); td.insertBefore(document.createTextNode(' · '),web); }
+
+(function(){
+  const fmtDay = d3.utcFormat('%Y-%m-%d');
+  function tile(name, field, goodZero){
+    dash.draw(name, (el) => {
+      const s = dash.data('summary');
+      if (s.status === 'loading') return;
+      el.classList.remove('dash-skeleton');
+      if (s.status !== 'ok' || !s.data.length){ el.textContent = '—'; return; }
+      const v = +s.data[0][field];
+      el.textContent = String(v);
+      const card = el.closest('.kb-tile');
+      if (card){ const lim = field === 'stale_score' ? 5 : 0; card.classList.toggle('warn', v > lim && !goodZero); card.classList.toggle('ok', v <= lim); }
+    });
+  }
+  tile('t_you','waiting_on_you'); tile('t_q','open_questions'); 
+  tile('t_blk','blockers'); tile('t_stale','stale_score'); tile('t_work','threads_working', true); tile('t_art','artifacts_need_action');
+
+  dash.draw('lede', (el) => {
+    const s = dash.data('summary');
+    if (s.status !== 'ok' || !s.data.length){ el.textContent = '—'; return; }
+    const r = s.data[0];
+    const parts = [];
+    parts.push(r.blockers ? r.blockers + ' blocker' + (r.blockers>1?'s':'') : 'No blockers');
+    parts.push('stale meter at ' + r.stale_score);
+    parts.push(r.waiting_on_you + ' thing' + (r.waiting_on_you===1?'':'s') + ' wait on you');
+    parts.push(r.artifacts_need_action + ' files or pages need tidying');
+    if (r.left_to_finish != null) parts.push(r.left_to_finish + ' backlog lines left to finish');
+    el.textContent = parts.join(', ') + '.';
+  });
+
+  function chipClass(s){
+    s = (s||'').toLowerCase();
+    if (/stale|waiting on you|on a card/.test(s)) return 'warn';
+    if (/current|working|done|merged/.test(s)) return 'ok';
+    if (/dropped|superseded|off topic|scattered/.test(s)) return 'bad';
+    return '';
+  }
+  function cell(tr, text, cls){ const td = tr.insertCell(); if (cls){ const s=document.createElement('span'); s.className='kb-chip '+cls; s.textContent=text; td.appendChild(s);} else td.textContent = text ?? ''; return td; }
+  function failRow(tb, n, msg){ const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = n; td.className='kb-muted'; td.textContent = msg; }
+
+  dash.draw('items', (tb) => {
+    const d = dash.data('open_items'); tb.replaceChildren();
+    if (d.status === 'error') return failRow(tb, 6, 'Could not load the open items.');
+    if (d.status !== 'ok') return;
+    const keep = (r) => ifilt === 'all' || ifilt === 'blk' ? true
+      : ifilt === 'you' ? r.waiting === 'yes'
+      : ifilt === 'q' ? (r.kind === 'Question' || r.kind === 'Waiting prompt')
+      : ifilt === 'work' ? r.kind === 'In progress' : true;
+    const rows = d.data.filter(keep);
+    if (!rows.length) return failRow(tb, 6, 'Nothing here right now.');
+    rows.forEach((r) => {
+      const tr = tb.insertRow(); cell(tr, r.id); cell(tr, r.item); cell(tr, r.status, chipClass(r.status)||'warn');
+      const td = tr.insertCell();
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      cell(tr, r.since); cell(tr, r.where); });
+  });
+
+
+  function level(v){ return v < 5 ? ['Tidy','ok'] : v < 15 ? ['Drifting','mid'] : ['Needs a clean run','high']; }
+  dash.draw('dscore', (el) => { const s = dash.data('summary'); el.textContent = (s.status === 'ok' && s.data.length) ? String(s.data[0].stale_score) : '—'; });
+  dash.draw('dlevel', (el) => { const s = dash.data('summary'); el.textContent = (s.status === 'ok' && s.data.length) ? level(+s.data[0].stale_score)[0] : '—'; });
+  dash.draw('dgauge', (el) => {
+    const s = dash.data('summary'); let f = el.querySelector('.kb-gauge-fill'); if (!f){ f = document.createElement('div'); f.className = 'kb-gauge-fill'; el.replaceChildren(f); }
+    if (s.status !== 'ok' || !s.data.length){ f.style.width = '0'; return; }
+    const v = +s.data[0].stale_score; const l = level(v);
+    f.style.width = Math.min(100, v / 30 * 100) + '%'; f.classList.toggle('mid', l[1] === 'mid'); f.classList.toggle('high', l[1] === 'high');
+    el.setAttribute('aria-label', 'Stale meter ' + v + ' of 30: ' + l[0]);
+  });
+  dash.draw('fcount', (el) => { const s = dash.data('summary'); el.textContent = (s.status === 'ok' && s.data.length && s.data[0].left_to_finish != null) ? String(s.data[0].left_to_finish) : '—'; });
+  dash.draw('frows', (tb) => {
+    const d = dash.data('finish'); tb.replaceChildren();
+    if (d.status === 'error') return failRow(tb, 4, 'Could not load the finish line.');
+    if (d.status !== 'ok') return;
+    if (!d.data.length) return failRow(tb, 4, 'Nothing left. The project is complete.');
+    d.data.forEach((r) => {
+      const tr = tb.insertRow(); cell(tr, r.repo); cell(tr, r.date); cell(tr, r.item);
+      const td = tr.insertCell();
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+    });
+  });
+  dash.draw('drows', (tb) => {
+    const d = dash.data('drift'); tb.replaceChildren();
+    if (d.status === 'error') return failRow(tb, 5, 'Could not load the stale meter.');
+    if (d.status !== 'ok') return;
+    if (!d.data.length) return failRow(tb, 5, 'Nothing stale. Nice.');
+    d.data.forEach((r) => {
+      const tr = tb.insertRow(); cell(tr, r.area); cell(tr, r.item); cell(tr, r.age_days == null ? '' : d3.format('.0f')(r.age_days)); cell(tr, d3.format('.1f')(r.points));
+      const td = tr.insertCell();
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+    });
+  });
+  let ifilt = 'all';
+  function setItems(f){
+    ifilt = f || 'all';
+    document.querySelectorAll('.kb-btn[data-i]').forEach((x) => x.setAttribute('aria-pressed', String(x.getAttribute('data-i') === (ifilt === 'blk' ? 'all' : ifilt))));
+    dash.draw('items'); dash.draw('itemsnote');
+  }
+  document.querySelectorAll('.kb-btn[data-i]').forEach((b) => b.addEventListener('click', () => setItems(b.getAttribute('data-i'))));
+  dash.draw('itemsnote', (el) => {
+    const s = dash.data('summary');
+    if (ifilt !== 'blk' || s.status !== 'ok' || !s.data.length){ el.textContent = ''; return; }
+    el.textContent = s.data[0].blockers ? s.data[0].blockers + ' blocker(s) are listed below.' : 'No blockers: both repos report none. All open items are shown.';
+  });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('a.kb-tile[data-go]').forEach((t) => t.addEventListener('click', (e) => {
+    e.preventDefault();
+    const go = t.getAttribute('data-go'), f = t.getAttribute('data-f');
+    if (go === 'open-items') setItems(f);
+    if (go === 'artifacts' && f){ const b = document.querySelector('.kb-btn[data-f="'+f+'"]'); if (b) b.click(); }
+    const sec = document.getElementById(go);
+    if (!sec) return;
+    sec.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+    sec.classList.remove('kb-flash'); void sec.offsetWidth; sec.classList.add('kb-flash');
+    setTimeout(() => sec.classList.remove('kb-flash'), 1400);
+    dash.setLink(go);
+  }));
+  let filt = 'act';
+  document.querySelectorAll('.kb-btn[data-f]').forEach((b) => b.addEventListener('click', () => {
+    filt = b.getAttribute('data-f');
+    document.querySelectorAll('.kb-btn[data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    dash.draw('arts');
+  }));
+  dash.draw('arts', (tb) => {
+    const d = dash.data('artifacts'); tb.replaceChildren();
+    if (d.status === 'error') return failRow(tb, 6, 'Could not load the artifact list.');
+    if (d.status !== 'ok') return;
+    const rows = d.data.filter((r) => filt === 'all' || r.status !== 'Current')
+      .slice().sort((a,b) => String(a.made).localeCompare(String(b.made)));
+    rows.forEach((r) => { const tr = tb.insertRow(); cell(tr, r.name); cell(tr, r.status, chipClass(r.status)); cell(tr, r.action);
+      const td = tr.insertCell();
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=(r.link_label||'Open')+' ↗'; td.appendChild(a); appLink(td,r.link); }
+      cell(tr, r.made); cell(tr, r.why); });
+  });
+
+  dash.draw('decs', (ul) => {
+    const d = dash.data('decisions'); ul.replaceChildren();
+    if (d.status === 'error'){ const li=document.createElement('li'); li.className='kb-muted'; li.textContent='Could not load decisions.'; ul.appendChild(li); return; }
+    if (d.status !== 'ok') return;
+    d.data.forEach((r) => { const li = document.createElement('li'); const s = document.createElement('span'); s.className='r'; s.textContent = r.repo + ' · ' + r.date; li.appendChild(s);
+      if (/^https:\/\//.test(r.link||'')){ const a=document.createElement('a'); a.href=r.link; a.target='_blank'; a.rel='noopener'; a.textContent=r.decision+' ↗'; li.appendChild(a); } else li.appendChild(document.createTextNode(r.decision));
+      ul.appendChild(li); });
+  });
+
+  dash.draw('prs', (tb) => {
+    const d = dash.data('prs'); tb.replaceChildren();
+    if (d.status === 'error') return failRow(tb, 5, 'Could not load pull requests.');
+    if (d.status !== 'ok') return;
+    d.data.forEach((r) => {
+      const tr = tb.insertRow(); tr.setAttribute('data-key', encodeURIComponent(r.repo)+','+encodeURIComponent(String(r.pr)));
+      cell(tr, r.repo);
+      const td = tr.insertCell();
+      if (/^https:\/\//.test(r.url||'')){ const a=document.createElement('a'); a.href=r.url; a.target='_blank'; a.rel='noopener'; a.textContent='#'+r.pr; td.appendChild(a); } else td.textContent = '#'+r.pr;
+      cell(tr, r.title); cell(tr, r.state, r.state==='Open'?'warn':'ok'); cell(tr, r.merged);
+    });
+  });
+})();
+</script>
