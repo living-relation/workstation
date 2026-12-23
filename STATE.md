@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: b471db1
+Last_Verified_SHA: d05baa5
 Updated: 2026-12-23 -- Claude (git checks on by themselves on PCs, repaired after Cursor takes them over)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-git-checks-on-pcs, D-2026-12-23-keeper-changed-only, D-2026-12-23-questions-in-scope)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-git-checks-on-pcs, D-2026-12-23-short-decision-list, D-2026-12-23-decision-archive)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (git checks on by themselves on PCs, repaired afte
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-git-checks-on-pcs, D-2026-12-23-keeper-changed-only, D-2026-12-23-questions-in-scope
+- Latest_ADR: D-2026-12-23-git-checks-on-pcs, D-2026-12-23-short-decision-list, D-2026-12-23-decision-archive
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

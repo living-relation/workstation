@@ -14,7 +14,8 @@ JARGON = re.compile(
 
 
 def titles():
-    for line in (ROOT / "DECISIONS.md").read_text(encoding="utf-8").splitlines():
+    files = [ROOT / "DECISIONS.md", *sorted((ROOT / "archives").glob("DECISIONS-*.md"))]
+    for line in "\n".join(f.read_text(encoding="utf-8") for f in files).splitlines():
         m = HEAD.match(line)
         if m and m.group(2) >= FIRST_CHECKED and m.group(1) not in GRANDFATHERED:
             yield m.group(1), m.group(3)
