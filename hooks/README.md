@@ -127,6 +127,11 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   yet; and denies an ID'd text question with no `Checked:` line (at most twice in a row). The owner sees nothing.
 - **Stop (`stop`):** the reply already reached the owner, so it blocks once and has the agent correct itself in one line
   when a hit answers the question. Silent when `stop_hook_active` is set (Cursor: `loop_limit` 1).
+- **Open elsewhere (D-2026-12-23-questions-open-elsewhere):** a question another chat of the project already asked goes
+  through with no card and no `Checked:` line. The guard notes each card it lets through in the project's shared files
+  (`status-board/ws-open-cards.json`, dropped at `close_decision`, at that chat's next card or after 14 days) and reads
+  that file, a board's `open_items.json` there, and the open-questions files on other fetched branches. The ID and two
+  key words must match. What it cannot see is held once, and the same text sent again goes through.
 - **`lookup`:** `python hooks/ask-guard.py lookup "<question>" [--repo DIR]` prints the same hits; running it in a
   turn counts as having seen them.
 - Each hit blocks once per session (`<temp>/workstation-ask-guard/<session>.json`); questions with fewer than three key

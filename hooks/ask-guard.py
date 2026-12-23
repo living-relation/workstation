@@ -38,8 +38,17 @@ Question cards (D-2026-12-21-question-cards): an ID'd question with lettered cho
 (AskUserQuestion, request_decision, Cursor AskQuestion) when the surface has one. The guard notes every card's
 question IDs (from the card call itself and from the transcript). A text message (pre) or finished reply (stop)
 that asks an ID'd question with choices that never had a card is held once, with the card steps. Sending the same
-text again means this surface has no card tool: the guard stops asking for cards for the rest of the session.
+text again means this surface has no card tool: the guard stops asking for cards for the rest of the session (in a
+claude.ai project session, which has one, only for the questions in that text).
 A question already on a card (a reminder line in the open-question list) needs no Checked: line.
+
+Questions open elsewhere in the project (D-2026-12-23-questions-open-elsewhere): every reply lists every open question
+of the project, so a question another chat already asked needs no card here and no Checked: line. Each cloud session
+is its own machine, so the guard looks where it can see: the cards other sessions of the project noted in the shared
+project files (status-board/ws-open-cards.json, written by this guard only), the open_items.json data of a status
+board kept there, and the open-questions files on the repo's other fetched branches (this branch's own copy does not
+count: a question written there may be new). The ID and two key words must match. A question open somewhere the guard
+cannot see is held once, and the hold says to send the text again and never to make a second card.
 
 Mode line (D-2026-12-18-mode-footer, D-2026-12-22-mode-line-guard, D-2026-12-22-live-branch-mode): in a repo set up
 with workstation-core (a repo-profile.json at its root, or on its trunk), the last line of every reply is
@@ -101,6 +110,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -640,6 +650,115 @@ def card_problems(tool: str, data: dict) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
+# ---------- questions already open elsewhere in the project (D-2026-12-23-questions-open-elsewhere) ----------
+
+CARDS_NAME = "ws-open-cards.json"  # a name only this guard uses, in the project's shared files
+CARDS_OWNER = "workstation-core ask-guard"
+CARD_DAYS = 14   # a noted card older than this is taken as answered
+BRANCHES = 20    # newest fetched branches searched for the question
+TRUNKS = ("main", "master", "trunk")
+
+
+def shared_files() -> Path | None:
+    """The claude.ai project's shared folder, the one place every session of the project can read; else None."""
+    folder = Path(os.environ.get("WORKSTATION_SHARED_FILES") or "/mnt/project-files")
+    return folder if folder.is_dir() else None
+
+
+def noted_cards() -> list[dict]:
+    """The open cards sessions of this project noted in the shared files."""
+    shared = shared_files()
+    if not shared:
+        return []
+    try:
+        data = json.loads((shared / "status-board" / CARDS_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get("cards") if isinstance(data, dict) and data.get("owner") == CARDS_OWNER else None
+    oldest = time.time() - CARD_DAYS * 86400
+    return [r for r in rows or [] if isinstance(r, dict) and float(r.get("at") or 0) > oldest]
+
+
+def note_shared_card(session: str, cards: list[tuple[str, str]]) -> None:
+    """Replace this session's noted cards with (ID, question) pairs; none clears them. One card is open at a time in
+    a chat, so a new card means the last one was answered. Never fails: the note only saves a needless hold."""
+    shared = shared_files()
+    if not shared or not session:
+        return
+    before = noted_cards()
+    rows = [r for r in before if r.get("session") != session]
+    if not cards and len(rows) == len(before):
+        return
+    rows += [{"id": i, "question": q[:300], "session": session, "at": int(time.time())} for i, q in cards]
+    path = shared / "status-board" / CARDS_NAME
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"owner": CARDS_OWNER, "cards": rows}, indent=1, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
+    except OSError:
+        pass
+
+
+def board_questions() -> list[tuple[str, str]]:
+    """(ID, text) of the rows in a status board's open_items.json, where a project keeps its data in the shared files."""
+    shared = shared_files()
+    out: list[tuple[str, str]] = []
+    for path in [*shared.glob("*/open_items.json"), *shared.glob("*/data/open_items.json")] if shared else []:
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8")).get("rows") or []
+            out += [(str(r.get("id") or ""), f"{r.get('item') or ''} {r.get('context') or ''}") for r in rows
+                    if isinstance(r, dict)]
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return out
+
+
+def _git(repo: Path, *args: str) -> str:
+    try:
+        proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=4, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return proc.stdout
+
+
+def branch_questions(repo: Path, ids: list[str]) -> list[tuple[str, str]]:
+    """(ID, line) for lines naming one of the IDs in the open-questions files on the repo's other fetched branches."""
+    own = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    refs = []
+    for ref in _git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/remotes").split():
+        branch = ref.split("/", 3)[-1]
+        if branch != "HEAD" and (branch != own or own in TRUNKS):
+            refs.append(ref)
+    if not refs:
+        return []
+    files = list(dict.fromkeys([*open_question_files(repo)[0], DEFAULT_OPEN_Q]))
+    found = _git(repo, "grep", "-h", "-w", "-F", *[a for i in ids for a in ("-e", i)], *refs[:BRANCHES], "--", *files)
+    return [(i, line) for line in dict.fromkeys(found.splitlines()) for i in ids
+            if (m := ID_LINE.match(line)) and m.group(1) == i]
+
+
+def same_question(one: str, other: str) -> bool:
+    """The two texts share at least two key words (IDs get used again once a question is answered)."""
+    a, b = set(keywords(one)), set(keywords(other))
+    return len(a & b) >= min(2, len(a), len(b))
+
+
+def open_elsewhere(text: str, payload: dict, known: set[str]) -> set[str]:
+    """IDs of the text's questions, not in known, that another chat of the project already has open."""
+    asked = {i: block for i, block, _ in question_blocks(text) if i in choice_ids(text) and i not in known}
+    if not asked:
+        return set()
+    seen = [(str(r.get("id") or ""), str(r.get("question") or "")) for r in noted_cards()] + board_questions()
+    found = {i for i, q in seen if i in asked and same_question(asked[i], q)}
+    for repo in setup_repos(str(payload.get("cwd") or os.getcwd())):
+        left = [i for i in asked if i not in found]
+        if not left:
+            break
+        found |= {i for i, line in branch_questions(repo, left) if same_question(asked[i], line)}
+    return found
+
+
 # ---------- one open card at a time ----------
 
 ASYNC_CARD = re.compile(r"(?:^|__)(?:request_decision|ask_decision)$")
@@ -702,6 +821,7 @@ def note_open_cards(tool: str, data: dict, session: str) -> None:
         state = load_state(session)
         state["open_cards"] = ids
         save_state(session, state)
+        note_shared_card(session, [(i, str(data.get("question") or "")) for i in ids])
 
 
 def note_asked(text: str, session: str) -> None:
@@ -773,13 +893,17 @@ CARD_STEPS = (
     "Claude Code: AskUserQuestion; Cursor: AskQuestion): the question starts with its ID (`A1: ...`), each choice "
     "label starts with its letter (`a) ...`), the ⭐ pick first as `a) ⭐ <words>` and set as the card's recommended "
     "choice where the tool has one, and a last `Other (type your answer)` choice where the card has no typing "
-    "box of its own (request_decision). Then list it in the reply as `- **A1 <question>:** on the card`, without the "
-    "choices. If this surface has no card tool, send the same text again unchanged; the guard will not ask again "
-    "this session."
+    "box of its own (request_decision). The reply still lists it in full (ID, one line of context, every choice). "
+)
+OPEN_ELSEWHERE = (
+    "A question another chat of this project already has open needs no card here: never make a second card for it, "
+)
+SEND_AGAIN = (
+    OPEN_ELSEWHERE + "send the same text again unchanged and it goes through. Do the same if this surface has no card tool."
 )
 
 
-def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
+def card_check(text: str, payload: dict, state: dict, mode: str, project: bool = False) -> str | None:
     """The hold reason when a text asks ID'd questions with choices that never had a card, else None."""
     if state.get("no_card_tool"):
         return None
@@ -793,19 +917,21 @@ def card_check(text: str, payload: dict, state: dict, mode: str) -> str | None:
         return None  # a card is open: the others wait their turn in the reply's question list
     nagged = set(state.get("card_nagged") or [])
     if any(i in nagged for i in open_ids):
-        state["no_card_tool"] = True  # held once already and sent again as text: no card tool here
+        # held once already and sent again as text: open in another chat, or no card tool here
+        if project:
+            state["carded"] = sorted(carded | set(open_ids))
+        else:
+            state["no_card_tool"] = True
         return None
     state["card_nagged"] = sorted(nagged | set(open_ids))
     joined = ", ".join(open_ids)
     if mode == "stop":
         return (f"ask-guard (question cards, D-2026-12-21-question-cards): your reply asked {joined} as text with "
-                "choices; the owner answers on cards. " + CARD_STEPS.replace(
-                    "If this surface has no card tool, send the same text again unchanged; the guard will not ask "
-                    "again this session.",
-                    "Post the cards now. If this surface has no card tool, say so in one line and stop; the guard "
-                    "will not ask again this session."))
+                "choices; the owner answers on cards. " + CARD_STEPS + "Post the cards now. " + OPEN_ELSEWHERE
+                + "just stop. If this surface has no card tool, say so in one line and stop; the guard will not ask "
+                "again.")
     return (f"ask-guard (question cards, D-2026-12-21-question-cards): message held (not sent). {joined} "
-            "asks the owner to choose in plain text. " + CARD_STEPS)
+            "asks the owner to choose in plain text. " + CARD_STEPS + SEND_AGAIN)
 
 
 # ---------- open questions in full (D-2026-12-23-questions-in-full) ----------
@@ -1470,6 +1596,8 @@ def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: di
             return held
         state = load_state(session) | {"seen": state["seen"]}
     problem = checked_problem(text, units) if (mode == "pre" and is_text and has_id) else None
+    if problem == "missing" and not drop_carded(units, has_id, set(state.get("carded") or []))[1]:
+        problem = None  # sent again after the card hold: open in another chat, which did the looking
     if problem:
         if state.get("checked_blocks", 0) >= max_blocks():
             state["checked_blocks"] = 0
@@ -1541,11 +1669,22 @@ def last_reply(payload: dict) -> str:
     return ""
 
 
+def note_elsewhere(text: str, payload: dict, known: set[str], session: str) -> set[str]:
+    """open_elsewhere, remembered for the session as questions that have their card."""
+    found = open_elsewhere(text, payload, known)
+    if found:
+        state = load_state(session)
+        state["carded"] = sorted(set(state.get("carded") or []) | found)
+        save_state(session, state)
+    return found
+
+
 def cards_between(text: str, payload: dict, session: str, mode: str = "pre"):
     """The card check as a step for decide(): loads and saves its own state."""
     def step():
         state = load_state(session)
-        held = card_check(text, payload, state, mode)
+        tool = str(payload.get("tool_name") or "")
+        held = card_check(text, payload, state, mode, is_project_session(tool))
         save_state(session, state)
         return held
     return step
@@ -1583,6 +1722,8 @@ def run_pre(payload: dict) -> int:
             if closing:
                 state["open_cards"] = []
             save_state(session, state)
+        if closing:
+            note_shared_card(session, [])
     if not (is_card or re.match(r"^mcp__hearthbot__(reply|post_message|this_task)$", tool)):
         return 0
     state = load_state(session)
@@ -1601,6 +1742,7 @@ def run_pre(payload: dict) -> int:
     if is_text:
         carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
             iter_entries(str(payload.get("transcript_path") or "")))
+        carded |= note_elsewhere(text, payload, carded, session)
         units, has_id = drop_carded(units, has_id, carded)
         between = cards_between(text, payload, session)
     reason = decide(units, has_id, is_text, text, payload, "pre", between)
@@ -1627,6 +1769,7 @@ def run_stop(payload: dict) -> int:
     units, has_id = text_questions(text)
     carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
         iter_entries(str(payload.get("transcript_path") or "")))
+    carded |= note_elsewhere(text, payload, carded, session)
     units, has_id = drop_carded(units, has_id, carded)
     held = decide(units, has_id, True, text, payload, "stop", cards_between(text, payload, session, "stop"))
     if not held:

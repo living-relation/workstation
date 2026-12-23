@@ -560,7 +560,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** Cursor exposes a file-backed User Rules path.
 
 ## D-2026-12-12-state-fresh-gate: trunk STATE moves with every merge; cloud sessions get the Stop hooks
-- **Status:** accepted, 2026-12-12 (the user, V7 a: all six fixes from the workstation-core audit); part superseded by D-2026-12-23-context-guard-python-first (the 80% context check runs in Python first)
+- **Status:** accepted, 2026-12-12 (the user, V7 a: all six fixes from the workstation-core audit); part superseded by D-2026-12-23-context-guard-python-first (the 80% context check runs in Python first); part superseded by D-2026-12-23-state-fresh-no-label (the label no longer skips the check)
 - **Context:** an audit of two project repos found the trunk `STATE.md` six days and ten merges stale in one, while the user expected state to move at every merge. Nothing in the template asked for it: no hook writes `STATE.md`, `state-check` looks only at DECISIONS/rules/SPEC/data, and `state-files-gate` only checks that no branch file is left. Cloud sessions have no PowerShell, so `run-ps.sh` silenced the Stop STATE lint, the 80% context handoff and the pr-closeout nudge there; the nudge also matched only `gh pr create`, while cloud sessions open PRs with `gh api`. A shared repo whose working trunk is `dev` got a stray `STATE-dev.md` from post-checkout. Cursor took over `core.hooksPath` in a second repo (the 2026-12-07 BACKLOG line), and nothing reported it.
 - **Decision:**
   - The PR's last commit archives the branch `STATE-<slug>.md` **and rewrites the trunk `STATE.md`** from it (goal, next step, Latest_ADR, Updated). The root `STATE.md` still has no hook writer; it changes only in PRs.
@@ -1016,7 +1016,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
 
 ## D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on
-- **Status:** accepted, 2026-12-21 (the owner); part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill)
+- **Status:** accepted, 2026-12-21 (the owner); part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through)
 - **Source:** the owner, 2026-12-21: tappable question cards "should be built into WS as an always on feature", and "Every question card needs to have an other option for me to type in an answer".
 - **Decision:**
   - `memory/templates/question-cards.md` (marker `question-cards:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (part 2 of 2 in Claude Code; part 1 has no room under the 10,000-character cap), with a one-line pointer in the question rule. Every ID'd question to the owner goes on a tappable card when the surface has a card tool (claude.ai project threads `request_decision`, Claude Code `AskUserQuestion`, Cursor `AskQuestion` where the model has it); plain text in the question-rule format is the fallback (subagents, headless runs, surfaces with no card tool).
@@ -1258,7 +1258,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Reopen if:** the back-link check flags a reference that is not a replacement.
 
 ## D-2026-12-22-closeout-label-limits: the no-change label waives the branch notes only for a pull request that changed nothing, and never after the merge
-- **Status:** accepted, 2026-12-22 (the owner, same evening: close-out "needs to be enforced as a rule"; the coordinator found the gap within an hour of D-2026-12-22-closeout-check landing)
+- **Status:** accepted, 2026-12-22 (the owner, same evening: close-out "needs to be enforced as a rule"; the coordinator found the gap within an hour of D-2026-12-22-closeout-check landing); part superseded by D-2026-12-23-state-fresh-no-label (the state-fresh workflow no longer skips on the label)
 - **Source:** the `no-state-change` label was put on HB PRs 174 and 177 after they had merged (GitHub's event log: merged 00:04 and 00:22 UTC, labelled 01:18 UTC, taken off again 20 seconds later on the coordinator's word). Both had rewritten the trunk `STATE.md` and neither had filed its branch notes, yet both flipped to `close-out: complete`. The check's own fix text offered the label ("Truly nothing to record: label no-state-change"), and so did the `state-fresh` failure message. An escape an agent can apply to itself, even after the fact, is not enforcement.
 - **Decision:**
   - In `pr-closeout-check.py` the label now waives one mark only, the archived branch state file, and only when the PR really changed no state: it is ignored when the PR changes code (the same code rule as `state-fresh`), when it changes any state file (the trunk `STATE.md`, a `STATE-<slug>.md`, an archived one), and, for a merged PR, when GitHub's event log shows the label was last put on after the merge or does not show when. An ignored label prints a `NOTE` line with the reason (a notice in CI) and the PR is checked as if it had no label.
@@ -1315,7 +1315,7 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Limit:** matching a closing line to its open line is a best effort on shared words; a closing line that fits nothing closes nothing.
 
 ## D-2026-12-23-questions-in-full: every reply ends with every open question written out in full, and each question carries a line of context
-- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report from the Spark Robotic Projects main chat, parts 1 and 2)
+- **Status:** accepted, 2026-12-23 (the owner's plugin-problem report from the Spark Robotic Projects main chat, parts 1 and 2); part superseded by D-2026-12-23-questions-open-elsewhere (a question another chat asked needs no card; a thread lists those too)
 - **Source:** the owner, 2026-12-22: he "has asked many times that every reply end with every open question written out in full. It keeps being dropped because the rules say the opposite." The question-card rule told agents to list each open question as one line "on the card", with no choices, and the coordinator guard asked for a card link in place of the question.
 - **Decision:**
   - Every reply to the owner ends with every open question in full: ID and title, one line of context (what it is and why it matters, plain words), every lettered choice and the ⭐ pick, every reply until it is answered. Never "on the card", a link or "see above" in its place: the card is extra, not a replacement. With none open: `Open questions: none`. The coordinator lists every open question of the project (its own and its threads'); a thread or a single chat lists its own.
@@ -1567,3 +1567,31 @@ Append only. A change is a new entry that names the one it supersedes. Newest at
 - **Known limits:** a PC with no Python still pays PowerShell's cold start. The other PowerShell checks do too; none of them has gone past its limit in our runs.
 - **Supersedes:** part of D-2026-12-12-state-fresh-gate (the Python version ran only where PowerShell is missing).
 - **Reopen if:** another PowerShell check runs past its limit.
+
+## D-2026-12-23-questions-open-elsewhere: a reply may repeat a question another chat of the project already asked
+- **Status:** accepted, 2026-12-23 (a problem report from another project's main chat; it applies the owner's rule in D-2026-12-23-questions-in-full: every open question of the project, in full, in every reply)
+- **Context:** a thread that listed another thread's open question was held and told to make a card for it, which would be a second card for the same question. The hold also told it to list the question as "on the card", which the rule forbids. Every cloud session runs on its own machine, so the guard knew only its own session's cards.
+- **Decision:**
+  - A question goes through with no card and no `Checked:` line when its ID and two key words match one that is open elsewhere: a card another session of the project noted, a row in a status board's `open_items.json` kept in the shared project files, or an entry in the open-questions file on another fetched branch of the repo.
+  - The guard notes each card it lets through in `status-board/ws-open-cards.json` in the shared project files, and takes it out at `close_decision`, at that chat's next card, or after 14 days. It writes no other file there.
+  - An entry only on the session's own branch does not count: it may be a new question that still needs its card.
+  - What the guard cannot see (a card made before this version, a branch not fetched, a board whose data lives only in its page) is held once. The hold says never to make a second card and to send the same text again, which goes through. In a project session that no longer switches the card check off for the rest of the session.
+  - No hold text says "on the card" any more.
+- **Known limits:** a hook cannot read another thread's cards or a board page's own data directly. A tap on a card tells the guard nothing, so a noted card can outlive its answer until that chat's next card; the key-word match keeps it from hiding a new question with the same ID. Two sessions writing the note at the same moment can lose one entry, which costs one hold.
+- **Rejected:** dropping the card check for listed questions (new questions would go out with no card); going by the question letter (the guard does not know which letter a thread was given).
+- **Supersedes:** part of D-2026-12-21-question-cards and D-2026-12-23-questions-in-full.
+- **Reopen if:** hooks can read a project's cards, or the noted cards hide a new question.
+
+## D-2026-12-23-drift-shared-repo: the template check finds copies kept in a shared repo's state folder
+- **Status:** accepted, 2026-12-23 (a problem report from another project's main chat, confirmed here with a made-up repo)
+- **Context:** in a shared repo that keeps its state and its copied checks in a module folder, the template check looked only at the root. It said "0 behind, 18 missing" while one copy there was an older version.
+- **Decision:** `template_drift.py` finds the state folder the way the state tools do (env `WORKSTATION_STATE_DIR`, then git config `workstation.stateDir`), or takes it as `--state-dir`. It looks in `<state folder>/ci/`, then at the usual paths under the state folder, then at the usual paths from the root. In such a repo the templates it does not keep are counted as "not kept in this shared repo" and not listed as missing. The health check uses the same search. A normal repo reads as before.
+- **Rejected:** a list of copy paths in `repo-profile.json` (one more thing to keep up to date; the folder is already known).
+- **Reopen if:** a shared repo keeps its copies somewhere else.
+
+## D-2026-12-23-state-fresh-no-label: no label skips the check that the trunk's state file was rewritten
+- **Status:** accepted, 2026-12-23 (a problem report from another project's main chat; it finishes the owner's D-2026-12-22-closeout-label-limits)
+- **Context:** the check's message said the `no-state-change` label is no way round it, but its workflow still skipped on that label. D-2026-12-22-closeout-label-limits limits the label to PRs that change no code, and those pass this check without any label.
+- **Decision:** `state-fresh.yml` has no label condition any more, and the script, the gate docs and the workflow say the same. A code PR always needs the trunk `STATE.md` rewritten.
+- **Supersedes:** part of D-2026-12-12-state-fresh-gate and D-2026-12-22-closeout-label-limits (both kept the skip).
+- **Reopen if:** a repo needs code PRs that record nothing (then give it a narrower code rule in `.state-check-paths`).

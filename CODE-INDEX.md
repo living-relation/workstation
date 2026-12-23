@@ -27,7 +27,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `.github/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `.github/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `.github/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
-| `.github/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
+| `.github/state-fresh.sh` | Trunk STATE freshness gate (block; no label skips it). |
 
 ## context
 
@@ -134,7 +134,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `skills/git-checker/hooks/registry-check.py` | Automation registry check (read-only). Stdlib only. |
 | `skills/git-checker/hooks/state-check.sh` | Graduation check (STATE files are not homes; live state is checked by state_lint.py and state-files-gate). |
 | `skills/git-checker/hooks/state-files-gate.sh` | Branch state gate (always blocks; no mode, no label escape). Template: skills/git-checker/hooks/. |
-| `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; the no-state-change label skips it in the workflow). |
+| `skills/git-checker/hooks/state-fresh.sh` | Trunk STATE freshness gate (block; no label skips it). |
 | `skills/git-checker/template_drift.py` | Template drift: compare a repo's copies of the workstation template files with this clone's versions. |
 | `skills/iterative-cleaning/refcheck.py` | Stale-reference check for prose docs in a git repo (stdlib only). |
 | `skills/session-start/scripts/session_scan.py` | Session-start scan: the fixed, read-only checks of the session-start skill in one run. Stdlib only. |

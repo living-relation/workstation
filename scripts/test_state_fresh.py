@@ -55,6 +55,12 @@ class FreshTests(unittest.TestCase):
         self.assertEqual(GATE.read_bytes(), TEMPLATE.read_bytes())
         self.assertEqual(WORKFLOW.read_bytes(), WORKFLOW_TEMPLATE.read_bytes())
 
+    def test_no_label_skips_the_check(self):
+        # D-2026-12-23-state-fresh-no-label: the script says the label is no way round it, so the workflow has none
+        text = WORKFLOW_TEMPLATE.read_text(encoding="utf-8")
+        self.assertNotIn("labels", text)
+        self.assertNotIn("no-state-change", text)
+
     def test_docs_only_passes(self):
         self.commit("README.md", "docs\n")
         self.commit("docs/guide.txt", "docs\n")

@@ -12,6 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "hooks" / "ask-guard.py"
 RUN_PY = ROOT / "hooks" / "run-py.sh"
+# never the project's real shared files; a test about them sets its own folder
+os.environ["WORKSTATION_SHARED_FILES"] = str(ROOT / "no-shared-files-in-tests")
 
 
 @pytest.fixture()
@@ -79,10 +81,15 @@ def test_each_hit_holds_once_then_checked_line_lets_it_through(repo, tmp_path):
 
 
 def test_checked_block_stops_after_two(repo, tmp_path):
+    q = "- **B1 Colour:** the lobby wall is bare; which paint colour goes on it?"  # no choices: no card ask
+    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(3)]
+    assert "Checked:" in reason(outs[0]) and "Checked:" in reason(outs[1]) and outs[2] is None
+
+
+def test_text_sent_again_after_the_card_hold_goes_through(repo, tmp_path):
     q = "- **B1 Colour:** the lobby wall is bare; which paint colour goes on it? a) ⭐ blue · b) green"
-    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9"), tmp_path) for _ in range(4)]
-    assert "card" in reason(outs[0])  # no card yet: held once for a card
-    assert "Checked:" in reason(outs[1]) and "Checked:" in reason(outs[2]) and outs[3] is None
+    outs = [run("pre", pre("mcp__hearthbot__reply", {"text": q}, repo, session="s9b"), tmp_path) for _ in range(3)]
+    assert "card" in reason(outs[0]) and outs[1] is None and outs[2] is None
 
 
 def test_unanswered_question_with_checked_line_passes(repo, tmp_path):
@@ -225,10 +232,19 @@ CARD = {"question": "B1: Which paint colour for the lobby wall?", "recommended":
 def test_text_choice_question_is_held_for_a_card_once(repo, tmp_path):
     text = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path))
     assert "request_decision" in text and "AskUserQuestion" in text and "B1" in text
-    # sent again unchanged: no card tool here, so no more card holds this session
+    # sent again unchanged: it is open in another chat, so it goes through; a new question is still held
+    assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path) is None
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path) is None
     other = COLOUR.replace("B1", "B2")
+    assert "B2" in reason(run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path))
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path) is None
+
+
+def test_no_card_tool_outside_a_project_ends_the_card_holds(repo, tmp_path):
+    first = {"session_id": "c1b", "cwd": str(repo), "last_assistant_message": COLOUR}
+    assert run("stop", first, tmp_path)["decision"] == "block"
+    assert run("stop", first, tmp_path) is None
+    assert run("stop", dict(first, last_assistant_message=COLOUR.replace("B1", "B2")), tmp_path) is None
 
 
 def test_card_is_recorded_and_the_full_question_passes(repo, tmp_path):
@@ -257,6 +273,81 @@ def test_stop_asks_for_cards_once(repo, tmp_path):
     assert run("stop", payload, tmp_path) is None
     cur = run("stop", dict(payload, session_id=None, conversation_id="c5"), tmp_path)
     assert "AskQuestion" in cur["followup_message"]
+
+
+# ---------- questions open elsewhere in the project (D-2026-12-23-questions-open-elsewhere) ----------
+
+ASKED = COLOUR.split("\n")[0]  # no Checked: line: the chat that asked it did the looking
+
+
+def _shared(tmp_path):
+    folder = tmp_path / "shared"
+    folder.mkdir(exist_ok=True)
+    return folder
+
+
+def _post(repo, session, text=ASKED):
+    return pre("mcp__hearthbot__post_message", {"text": text}, repo, session=session)
+
+
+def test_question_on_another_threads_card_goes_through(repo, tmp_path):
+    shared = str(_shared(tmp_path))
+    assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="threadA"), tmp_path,
+               WORKSTATION_SHARED_FILES=shared) is None
+    assert run("pre", _post(repo, "threadB"), tmp_path, WORKSTATION_SHARED_FILES=shared) is None
+    # the same ID on another question is a new question
+    new = "- **B1 Supplier:** the framed parts need a maker before Friday. a) ⭐ Acme · b) Zenith"
+    assert "B1" in reason(run("pre", _post(repo, "threadC", new), tmp_path, WORKSTATION_SHARED_FILES=shared))
+    # closed: no longer open elsewhere
+    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_1", "chose": 0}, repo, session="threadA")
+    assert run("pre", close, tmp_path, WORKSTATION_SHARED_FILES=shared) is None
+    assert "B1" in reason(run("pre", _post(repo, "threadD"), tmp_path, WORKSTATION_SHARED_FILES=shared))
+
+
+def test_old_note_and_foreign_file_do_not_count(repo, tmp_path):
+    folder = _shared(tmp_path) / "status-board"
+    folder.mkdir()
+    card = {"id": "B1", "question": CARD["question"], "session": "threadA", "at": 1}
+    for n, data in enumerate(({"owner": "workstation-core ask-guard", "cards": [card]},
+                              {"cards": [dict(card, at=4102444800)]}, ["x"])):
+        (folder / "ws-open-cards.json").write_text(json.dumps(data), encoding="utf-8")
+        assert reason(run("pre", _post(repo, f"old{n}"), tmp_path, WORKSTATION_SHARED_FILES=str(folder.parent)))
+
+
+def test_question_in_the_boards_data_goes_through(repo, tmp_path):
+    folder = _shared(tmp_path) / "keeper" / "data"
+    folder.mkdir(parents=True)
+    (folder / "open_items.json").write_text(json.dumps({"rows": [
+        {"id": "B1", "kind": "Question", "item": "Which paint colour for the lobby wall?"}]}), encoding="utf-8")
+    assert run("pre", _post(repo, "board"), tmp_path, WORKSTATION_SHARED_FILES=str(tmp_path / "shared")) is None
+
+
+def test_question_on_another_branch_goes_through_but_not_from_this_branch(tmp_path):
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    ident = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null")
+    line = "## Open questions\n- **B1 Lobby colour:** which paint colour goes on the lobby wall? a) blue b) green\n"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    (origin / "repo-profile.json").write_text('{"version": 1, "branch_mode": "short-lived"}', encoding="utf-8")
+    (origin / "BACKLOG.md").write_text("# Backlog\n", encoding="utf-8")
+    _git(origin, "add", "-A")
+    _git(origin, *ident, "commit", "-qm", "start")
+    _git(origin, "switch", "-qc", "thread-a")
+    (origin / "BACKLOG.md").write_text("# Backlog\n" + line, encoding="utf-8")
+    _git(origin, *ident, "commit", "-qam", "ask")
+    subprocess.run(["git", "clone", "-q", "-b", "main", str(origin), str(clone)], check=True, capture_output=True)
+    _git(clone, "switch", "-qc", "thread-b")
+    text = ASKED + "\n\nMode: short-lived"
+    assert run("pre", _post(clone, "other-branch", text), tmp_path) is None
+    _git(clone, "switch", "-q", "thread-a")  # its own branch: written down, never asked on a card
+    assert "B1" in reason(run("pre", _post(clone, "own-branch", text), tmp_path))
+
+
+def test_no_hold_says_on_the_card_or_asks_for_a_second_card(repo, tmp_path):
+    held = reason(run("pre", _post(repo, "words", COLOUR), tmp_path))
+    assert "on the card" not in held and "never make a second card" in held and "send the same text again" in held
+    stop = run("stop", {"session_id": "words2", "cwd": str(repo), "last_assistant_message": COLOUR}, tmp_path)["reason"]
+    assert "on the card`" not in stop and "never make a second card" in stop
 
 
 def test_doc_answer_comes_before_the_card_ask(repo, tmp_path):
