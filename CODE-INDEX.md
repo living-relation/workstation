@@ -48,7 +48,6 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/cloud-git-hooks.py` | cloud-git-hooks: SessionStart, cloud sessions only. Switches the workstation git hook pack on in each cloud clone |
 | `hooks/coordinator-guard.py` | coordinator-guard: the coordinator follows its duties in every project (D-2026-12-22-coordinator-duties). |
 | `hooks/cursor-copy-refresh.py` | cursor-copy-refresh: Cursor sessionStart. Keeps this plugin's Cursor copy (~/.cursor/plugins/local/workstation-core) |
-| `hooks/drift-banner.ps1` | SessionStart hook (Claude Code): banner of the drift check's WARN findings; reads only drift.json. |
 | `hooks/git-safety-guard.ps1` | PreToolUse guard for shell commands: blocks git commands that skip safety steps. |
 | `hooks/git/state-hook-lib.sh` | Shared by the state git hooks (pre-commit, post-checkout, post-merge). Sourced, never run. |
 | `hooks/git_safety_guard.py` | Python twin of git-safety-guard.ps1, for sessions with no PowerShell (Linux cloud, containers, WSL). |

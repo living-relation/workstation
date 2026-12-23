@@ -18,11 +18,18 @@ stop: for each git repo at the session's cwd (or, when the cwd is not a repo, ev
   - a PR this session opened has merged, but its branch is still on GitHub with nothing pushed since the merge
     (short-lived cleanup, pr-closeout step 7; kept and integration branches never count; D-2026-12-22-closeout-check).
   Pending checks never block (the PR subscription or a check-in wakes the agent when they finish).
+  Two softer holds, each asked once per PR and only for PRs this session opened (D-2026-12-22-merge-when-green):
+  - every check has passed on the current base, GitHub shows the merge as clean and the repo's saved profile lets
+    the agent merge (autopilot trust rung 3), yet the PR is still open: merge it, never wait for the owner's yes.
+    A draft, the shared integration PR and a repo with no clone under the session's cwd never count.
+  - the PR is open and the session's transcript shows no call that watches it (subscribe_pr_activity or a
+    scheduled check-in that names the PR, or set_monitor): start watching it (D-2026-12-16-pr-watch).
   Loop limit: each problem (repo, PR, head sha, problem, behind count) blocks at most
   WORKSTATION_PR_GUARD_MAX_BLOCKS times (default 3) per session. After that the stop is let through
   with one systemMessage, so a problem the agent cannot fix (needs the owner) never loops the session.
 merge: blocks (exit 2) a PR merge call while that PR has failing or pending checks, a conflict, or a base
-  that moved since its checks ran. It also blocks when no check has started on the PR head while the base's
+  that moved since its checks ran. A workflow run on the PR head that has not finished counts as pending even
+  before its jobs show up as checks (a queued workflow has none yet). It also blocks when no check has started on the PR head while the base's
   newest commit has checks (CI never ran), and names any check still unfinished after
   WORKSTATION_PR_GUARD_STUCK_MINUTES (default 60) as stuck: a check that never runs or never finishes is a
   problem to investigate, never a reason to merge (D-2026-12-18-merge-after-all-checks). Recognised: `gh api -X PUT .../pulls/<n>/merge`,
@@ -196,6 +203,82 @@ def session_prs(transcript: str | None) -> list[tuple[str, str, int]]:
     return out
 
 
+WATCH_TOOL = re.compile(r"(?:subscribe_pr_activity|set_monitor|send_later|create_trigger|ScheduleWakeup|CronCreate)$")
+
+
+def session_watches(transcript: str | None, owner: str, repo: str, number: int) -> bool:
+    """True when this session's transcript holds a call that watches the PR: set_monitor (the desktop app binds
+    the PR first, so its input need not name it), or a subscription or scheduled check-in whose input names the
+    PR's number. No transcript, or one that cannot be read: True, so the guard never asks on a guess."""
+    if not transcript:
+        return True
+    names = re.compile(rf"(?<![\w.]){number}(?![\w.])")
+    main_file = Path(transcript)
+    for path in [main_file, *sorted(main_file.with_suffix("").glob("subagents/**/*.jsonl"))]:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    if '"tool_use"' not in line:
+                        continue
+                    try:
+                        content = json.loads(line)["message"]["content"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    for block in content if isinstance(content, list) else []:
+                        if not isinstance(block, dict) or block.get("type") != "tool_use":
+                            continue
+                        name = str(block.get("name") or "")
+                        if not WATCH_TOOL.search(name):
+                            continue
+                        if name.endswith("set_monitor") or names.search(json.dumps(block.get("input"))):
+                            return True
+        except OSError:
+            if path == main_file:
+                return True
+    return False
+
+
+def repo_dir_for(cwd: Path, owner: str, repo: str) -> Path | None:
+    """The clone of owner/repo at or one folder below the session's cwd, or None."""
+    for repo_dir in find_repos(cwd):
+        slug = parse_slug(git(repo_dir, "remote", "get-url", "origin"))
+        if slug and (slug[0].lower(), slug[1].lower()) == (owner.lower(), repo.lower()):
+            return repo_dir
+    return None
+
+
+def trust_rung(repo_dir: Path) -> int:
+    """autopilot.trust_rung from the repo's saved profile (the live one when state_paths.py loads), 0 when unknown.
+    3 = the agent merges its own PR once every check passes (D-2026-12-18-merge-without-asking)."""
+    data = None
+    tools = Path(__file__).resolve().parent.parent / "scripts" / "state"
+    if (tools / "state_paths.py").is_file():
+        sys.path.insert(0, str(tools))
+        try:
+            import state_paths  # noqa: E402
+            data = state_paths.live_profile(str(repo_dir))["profile"]
+        except Exception:  # noqa: BLE001 - fall back to the working copy
+            data = None
+        finally:
+            sys.path.pop(0)
+    if not isinstance(data, dict):
+        places = [repo_dir]
+        sub = os.environ.get("WORKSTATION_STATE_DIR") or git(repo_dir, "config", "--get", "workstation.stateDir")
+        if sub:
+            places.insert(0, repo_dir / sub)
+        for place in places:
+            try:
+                data = json.loads((place / "repo-profile.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                break
+    try:
+        return int(((data if isinstance(data, dict) else {}).get("autopilot") or {}).get("trust_rung") or 0)
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
 def branch_profile(repo_dir: Path) -> dict:
     """The saved branch mode: {"mode", "integration_branch", "base_branch"} or {}. The live one when state_paths.py
     loads (a mode saved on the trunk after this branch started wins, D-2026-12-22-live-branch-mode)."""
@@ -282,6 +365,16 @@ def check_details(owner: str, repo: str, sha: str) -> tuple[list[str], list[str]
             pending.append(name)
             if _age_minutes(st.get("created_at")) > limit:
                 stuck.append(name)
+    # A workflow that is queued has no check runs yet, so its jobs are invisible above and the PR can read as all
+    # green while tests have not started (D-2026-12-22-merge-when-green). Any unfinished workflow run on this
+    # commit counts as pending, and as stuck past the same limit.
+    flows = gh_api(f"repos/{owner}/{repo}/actions/runs?head_sha={sha}&per_page=100")
+    for flow in (flows or {}).get("workflow_runs", []) or [] if isinstance(flows, dict) else []:
+        if flow.get("status") != "completed":
+            name = f"workflow {flow.get('name') or 'run'} ({flow.get('status') or 'not started'})"
+            pending.append(name)
+            if _age_minutes(flow.get("created_at")) > limit:
+                stuck.append(name)
     return failing, pending, stuck, total
 
 
@@ -315,6 +408,7 @@ def inspect_pr(owner: str, repo: str, number: int) -> dict | None:
         "head_sha": head, "head_ref": (pr.get("head") or {}).get("ref") or "", "base": base,
         "failing": failing, "pending": pending, "stuck": stuck, "total": total, "no_checks": False,
         "conflict": conflict, "behind": behind,
+        "merge_state": pr.get("mergeable_state") or "", "draft": bool(pr.get("draft")),
     }
 
 
@@ -368,6 +462,18 @@ def fix_lines(info: dict, for_merge: bool = False) -> list[str]:
                      f"delete (403): delete it on the owner's PC through Remote Desktop Commander (git -C <the PC's "
                      f"clone> push origin --delete {ref}). Starting the next piece of work on it? Push that first; "
                      "a branch with new commits does not count.")
+    if info.get("ready"):
+        lines.append("  * Every check has passed on the current base and GitHub shows nothing blocking the merge, but "
+                     "it is still open. Merge it now, the way this repo merges, then finish pr-closeout (delete or "
+                     "keep the branch by the repo's branch mode, run the close-out check). Never wait for the owner's "
+                     "yes (D-2026-12-18-merge-without-asking). Asked once: if something outside GitHub holds it (a "
+                     "merge order, a check on the owner's PC still to run, the owner said wait), say so in your reply "
+                     "with the PR link.")
+    if info.get("unwatched"):
+        lines.append("  * You opened this PR and nothing in this session watches it, so a check that fails after your "
+                     "reply would wake nobody (D-2026-12-16-pr-watch). Start watching it now: subscribe_pr_activity "
+                     "(cloud session or project thread), set_monitor with auto_fix true (desktop app), or a scheduled "
+                     f"check-in that names PR #{n} where neither exists. Asked once.")
     if info["conflict"]:
         lines.append(f"  * Merge conflict with {base}: git fetch origin {base} && git merge origin/{base}, "
                      "resolve, run the tests, push.")
@@ -397,9 +503,25 @@ def blocking(info: dict) -> bool:
     return bool(info["failing"] or info["conflict"] or info["behind"] > 0 or info.get("leftover"))
 
 
+def ready_to_merge(info: dict) -> bool:
+    """Every check finished and passed on the current base, and GitHub itself shows the merge as clean (no required
+    review or check outstanding). A repo with no checks at all never counts: that is for the merge guard to judge."""
+    return bool(info["total"] > 0 and not info["failing"] and not info["pending"] and not info["stuck"]
+                and not info["conflict"] and info["behind"] == 0 and not info.get("draft")
+                and info.get("merge_state") == "clean")
+
+
+def soft(info: dict) -> bool:
+    """A hold that is asked once and never repeated: green and unmerged, or opened and not watched."""
+    return bool(info.get("ready") or info.get("unwatched")) and not blocking(info)
+
+
 def problem_key(info: dict) -> str:
     kinds = "+".join(k for k, on in (("failing", info["failing"]), ("conflict", info["conflict"]),
-                                       ("behind", info["behind"] > 0), ("leftover", info.get("leftover"))) if on)
+                                       ("behind", info["behind"] > 0), ("leftover", info.get("leftover")),
+                                       ("ready", info.get("ready")), ("unwatched", info.get("unwatched"))) if on)
+    if kinds == "unwatched":  # once per PR, not once per push
+        return f"{info['owner']}/{info['repo']}#{info['number']}:unwatched"
     return f"{info['owner']}/{info['repo']}#{info['number']}@{info['head_sha']}:{kinds}:{info['behind']}"
 
 
@@ -449,6 +571,16 @@ def run_stop(payload: dict) -> int:
         if info and blocking(info):
             info["integration"] = prof.get("mode") == "integration" and prof.get("integration_branch") == info["head_ref"]
             found.append(info)
+        elif info and not info.get("leftover"):  # open and nothing wrong: is it done, and is anyone watching?
+            home = repo_dir_for(cwd, owner, repo)
+            if home is not None and ready_to_merge(info):
+                home_prof = branch_profile(home)
+                shared = home_prof.get("mode") == "integration" and home_prof.get("integration_branch") == info["head_ref"]
+                info["ready"] = not shared and trust_rung(home) >= 3
+            if not info.get("ready") and not session_watches(payload.get("transcript_path"), owner, repo, number):
+                info["unwatched"] = True
+            if soft(info):
+                found.append(info)
     for repo_dir in find_repos(cwd):
         if time.monotonic() > deadline:
             break
@@ -481,10 +613,10 @@ def run_stop(payload: dict) -> int:
     block, spent = [], []
     for info in found:
         key = problem_key(info)
-        if counts.get(key, 0) < max_blocks:
+        if counts.get(key, 0) < (1 if soft(info) else max_blocks):
             counts[key] = counts.get(key, 0) + 1
             block.append(info)
-        elif not counts.get(key + ":warned"):
+        elif not soft(info) and not counts.get(key + ":warned"):
             counts[key + ":warned"] = 1
             spent.append(info)
     save_counts(path, counts)
@@ -492,14 +624,18 @@ def run_stop(payload: dict) -> int:
         if all(i.get("leftover") for i in block):
             lines = ["pr-ci-guard: you merged this PR, but its close-out is not finished. Finish it before you end "
                      "your turn (D-2026-12-22-closeout-check):"]
+        elif all(soft(i) for i in block):
+            lines = ["pr-ci-guard: you own this PR until it merges and its branch is cleaned up. One thing is left "
+                     "before you end your turn (D-2026-12-22-merge-when-green):"]
         else:
             lines = ["pr-ci-guard: you own this PR until it merges and its branch is cleaned up, and it is not done "
                      "as it stands. Fix it before you end your turn (D-2026-12-08-pr-ci-guard):"]
         for info in block:
             lines.extend(fix_lines(info))
-        lines.append("If you truly cannot fix it now (it needs the owner's decision or access you lack), say so "
-                     f"plainly in your reply with the PR link; this guard stops asking after {max_blocks} tries "
-                     "per problem.")
+        if not all(soft(i) for i in block):
+            lines.append("If you truly cannot fix it now (it needs the owner's decision or access you lack), say so "
+                         f"plainly in your reply with the PR link; this guard stops asking after {max_blocks} tries "
+                         "per problem.")
         msg = "\n".join(lines)
         out = {"followup_message": msg} if is_cursor(payload) else {"decision": "block", "reason": msg}
         print(json.dumps(out))
