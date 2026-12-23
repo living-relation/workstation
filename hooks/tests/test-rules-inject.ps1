@@ -7,7 +7,7 @@ $home1 = Join-Path $t 'home'
 $local = Join-Path $t 'local'
 $projects = 'C:\Test Projects'
 Write-TestFile (Join-Path $local 'Workstation\workstation.json') (@{ projectsRoot = $projects } | ConvertTo-Json)
-$envBase = @{ USERPROFILE = $home1; HOME = $home1; LOCALAPPDATA = $local; WORKSTATION_PROJECTS_ROOT = $null }
+$envBase = @{ USERPROFILE = $home1; HOME = $home1; LOCALAPPDATA = $local; WORKSTATION_PROJECTS_ROOT = $null; CLAUDE_CODE_REMOTE = $null }
 function Start-Session([hashtable]$Extra, $Payload) {
   $e = @{}; foreach ($k in $envBase.Keys) { $e[$k] = $envBase[$k] }
   if ($Extra) { foreach ($k in $Extra.Keys) { $e[$k] = $Extra[$k] } }
@@ -67,6 +67,9 @@ Check 'cursor: silent when the rule file has every block' ($r.Out.Trim() -eq '' 
 $r = Start-Session @{ LOCALAPPDATA = (Join-Path $t 'no-local') }
 Check 'no projects root: silent exit 0' ($r.Out.Trim() -eq '' -and $r.Code -eq 0)
 Remove-Item -LiteralPath (Join-Path $home1 '.claude\CLAUDE.md') -Force
+$r = Start-Session @{ LOCALAPPDATA = (Join-Path $t 'no-local'); CLAUDE_CODE_REMOTE = 'true' }
+Check 'cloud, no projects root: still prints the rules' ($r.Code -eq 0 -and $r.Out -match 'questions:v1' -and $r.Out -match 'question-cards:v1')
+Check 'cloud, no projects root: labels instead of paths' ($r.Out -match '<Projects>' -and $r.Out -notmatch '\{\{' -and $r.Out -match 'cloud session')
 $r = Start-Session @{ LOCALAPPDATA = (Join-Path $t 'no-local'); WORKSTATION_PROJECTS_ROOT = 'D:\P' }
 Check 'WORKSTATION_PROJECTS_ROOT wins' ($r.Out -match [regex]::Escape('D:\P\_claude'))
 

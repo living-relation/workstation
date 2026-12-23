@@ -12,6 +12,9 @@
 # it), so nothing is loaded twice. Placeholders are filled from the projects root saved by install.ps1
 # (%LOCALAPPDATA%\Workstation\workstation.json) or WORKSTATION_PROJECTS_ROOT.
 # Silent exit 0 when this PC is not a workstation PC (no projects root) or there is nothing to add
+# A cloud session (CLAUDE_CODE_REMOTE=true) has no projects root but still gets the rules, with labels such as
+# <Projects> in place of the paths, the same as hooks/rules_fallback.py (D-2026-12-22-cloud-rules-pwsh: the cloud
+# setup script installs pwsh, so this script, not the fallback, runs there).
 # (the user's own rule file already has the block, or a template is missing). An unexpected error
 # exits 0 with a loud fail: Claude Code gets systemMessage plus additionalContext; Cursor sessionStart
 # gets the same instruction in additional_context (it cannot show a user message). The agent is told
@@ -70,6 +73,11 @@ function Format-RulesInjection {
     '{{PROJECTS_ROOT}}'      = $ProjectsRoot
     '{{CLAUDE_PROJECT_KEY}}' = ($ProjectsRoot -replace '[^A-Za-z0-9]', '-')
   }
+  if (-not $ProjectsRoot) {
+    $map['{{PROJECTS_ROOT_FWD}}'] = '<Projects>'
+    $map['{{PROJECTS_ROOT}}'] = '<Projects>'
+    $map['{{CLAUDE_PROJECT_KEY}}'] = '<project-key>'
+  }
   if ($Cursor) {
     $memName = 'claude-shared-memory.mdc'
     $own = @(Get-ChildItem -LiteralPath (Join-Path (Join-Path $UserHome '.cursor') 'rules') -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
@@ -97,6 +105,7 @@ function Format-RulesInjection {
     elseif ($Part -eq 2) { 'rules-inject: workstation-core rules, part 2 of 3 (plugin problems, PR watching, plain reporting). They apply to this session.' }
     elseif ($Part -eq 3) { 'rules-inject: workstation-core rules, part 3 of 3 (PRs waiting for the owner''s merge, question cards, coordinator duties). They apply to this session.' }
     else { 'rules-inject: workstation-core rules (memory store, question format, plugin problems, PR watching, plain reporting, PRs waiting for the owner''s merge, question cards, coordinator duties). They apply to this session.' }
+  if (-not $ProjectsRoot) { $head += ' No projects root on this machine (cloud session): <Projects> stands for the owner''s projects folder.' }
   return (($head, ($parts -join "`n`n")) -join "`n")
 }
 
@@ -108,7 +117,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $hookIn = Read-StateHookInput
     if ($env:WORKSTATION_INJECT_FAIL) { throw $env:WORKSTATION_INJECT_FAIL }
     $root = Get-RulesProjectsRoot
-    if (-not $root) { exit 0 }
+    if (-not $root -and "$env:CLAUDE_CODE_REMOTE" -ne 'true') { exit 0 }
     $templates = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'memory') 'templates'
     $cursor = [bool](Test-CursorHook $hookIn)
     $text = Format-RulesInjection -TemplatesDir $templates -ProjectsRoot $root -UserHome (Get-RulesHome) -Cursor $cursor -Part $(if ($cursor) { 0 } else { $Part })
