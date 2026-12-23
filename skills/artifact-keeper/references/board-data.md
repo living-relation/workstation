@@ -39,10 +39,17 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   version. Publish it as the page of a data-board artifact (on claude.ai: the Data artifact
   type, one dataset per data file, same names). Never edit the copy inside the plugin.
 - `--phases top` puts the apps-by-phase table at the very top; the default is below the count tiles.
-- A plain page's link (a page that is not a data board): add `--plain --data <folder with the data files>`. The
-  result is one self-contained page with the data built in, published over that link as a new version, and
-  recorded with `record --url <link> --plain`. It shows the data as of that render, so render and publish it
-  again at each refresh.
+- A plain page's link (a page that is not a data board): add `--plain` and one of two ways to give it data.
+  `--live <folder inside the project's shared files>` (for example `status-board/data`): the page reads the data
+  files each time it opens, as the person looking at it, shows when they were last updated and has a "Read again"
+  button. Declare the `files` capability with this project's id on the artifact, then publish. A refresh is only
+  new data files, and a page shared by mistake shows no project data. Use this wherever the project has shared
+  files. `--data <folder with the data files>`: the data is built into the page, so render and publish it again
+  at each refresh; use it only where there are no shared project files. Either way it is published over that
+  link as a new version and recorded with `record --url <link> --plain`.
+- Times are shown in Eastern Time everywhere on the board; the data files keep UTC stamps (`...Z`).
+- Phone layout: under 700 px wide each table row stacks, with the column name beside each value, and a thread
+  link is the normal link (a phone has no desktop app). The plain page uses one set of light and dark colors.
 - Thread links: a row whose `link` is a claude.ai project-thread address shows "Open in desktop app" (the same
   address starting `claude://`, which the desktop app opens) under the row's own label, and a small "web" link
   beside it. Any other link

@@ -378,7 +378,7 @@ D-2026-12-23-status-board-everywhere. Every project that uses this plugin has on
 template in the artifact-keeper skill and remade when the template changes.
 - **start** (SessionStart): in a folder with a `repo-profile.json` (or with repos right under it), reads the
   project's board record. No board on record, or one made from an older template: tells the session the exact
-  steps (render the page, publish it over an older status page's link, as the plain version (`render --plain`) when that page is a plain page, record the link). Where
+  steps (render the page, publish it over an older status page's link, as the plain version when that page is a plain page (`render --plain --live <folder>`: the page reads the project's files when opened; or `--plain --data <folder>`: data built in), record the link). Where
   the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats
   do not each make a board.
 - **stop** (Stop): holds the end of the turn once while the board this session was asked for is still owed.
