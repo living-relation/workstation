@@ -1623,3 +1623,14 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - A session with no record of its own that finds a copy treats the board as in place: it never asks to make or remake it. Only a session that can read the real record decides whether the board is behind.
   - The copy is a copy. The record in the shared files stays the one that counts.
 - **Consequences:** The first session of each project after this update leaves a one-line change in each repo's profile to commit. Until that is merged, a PC session in that repo can still be asked once. Tests: `scripts/test_status_board.py`.
+
+## D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
+- **Status:** accepted, 2026-12-23 (the BACKLOG line of 2026-12-20: first real run on a PC; no owner question, a test-tool fix)
+- **Context:** Each test chat could use the owner's connectors, and only writing tools were off, so a query like "file this revision" could have acted for real. With file tools the chat also spent its turns looking around the PC for "this bracket" before it picked a skill, which read as a miss.
+- **Decision:**
+  - A test chat gets the Skill tool and nothing else, no MCP servers or connectors, an empty folder and 2 turns. A run that fails (sign-in, usage limit) stops the test instead of counting as "did not trigger".
+  - Screen with `--model haiku`. A query that misses there is checked on a larger model before a description is reworded for it: four `grill` queries missed on the small model (it asks the questions itself, without the skill) and all four start the skill on a larger one.
+  - A query names its own subject. "Post the plan we just discussed" has no plan in a new chat, and asking for it is the right answer. Seven such queries (`grill`, `to-spec`) were rewritten.
+- **Consequences:** Six descriptions were reworded after 17 of 126 queries missed: `doctor`, `grill`, `pc-setup`, `session-start`, `state-closeout`, `to-spec`. No skill started when it should not. handbuilt-cad's copy of the test got the same change.
+- **Supersedes:** none.
+- **Reopen if:** a skill that passes here is often missed in real chats, where file tools are on.

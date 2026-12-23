@@ -8,7 +8,7 @@
     "should_trigger": true
   },
   {
-    "query": "turn this conversation into a ready-for-agent issue",
+    "query": "settled: CSV export on the orders page, one button, current filter only. Turn that into a ready-for-agent issue",
     "should_trigger": true
   },
   {
@@ -20,11 +20,11 @@
     "should_trigger": true
   },
   {
-    "query": "this is decided, hand it to agents as a spec",
+    "query": "dark mode follows the system setting, no switch. That's decided, hand it to agents as a spec",
     "should_trigger": true
   },
   {
-    "query": "post the plan we just discussed as an issue labelled ready-for-agent",
+    "query": "the plan: rename the Jobs tab to Work orders on every screen. Post it as an issue labelled ready-for-agent",
     "should_trigger": true
   },
   {

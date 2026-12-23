@@ -10,6 +10,9 @@ should_trigger true, and below it for should_trigger false.
 Each query sits in a fixed split, train (about 70%) or validation (about 30%), picked from a hash of
 its text, so the split never changes between runs. Tune descriptions on train; judge on validation.
 
+Each run is a new chat, so a query must carry its own subject: "post the plan we just discussed" has no plan
+to post there, and the right answer is to ask for it, not to start a skill.
+
 Not run in CI: it costs model calls and needs a sign-in. Runs only read: the child runs get the Skill tool and
 nothing else, no MCP servers or connectors (--strict-mcp-config), start in an empty folder and stop after
 2 turns. With connectors a query like "wrap up this PR" could act for real; with file tools a run spends its

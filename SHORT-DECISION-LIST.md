@@ -164,6 +164,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
 - D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board
+- D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

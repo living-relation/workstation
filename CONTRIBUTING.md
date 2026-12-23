@@ -46,6 +46,8 @@ changed by hand and are never refreshed (D-2026-12-22-refresh-keeps-hand-edits; 
   negatives are near misses) and output tests in `evals/evals.json` (`skill_name`, `evals`: `id`, `prompt`,
   `expected_output`, `assertions`). Run `python scripts/skill_trigger_eval.py <name>` by hand (signed-in
   Claude Code CLI; 3 runs per query; passes at a 0.5 trigger rate; `--split train|validation`). Not in CI.
+  Screen with `--model haiku` (a run on the default model costs about 40 times more) and check a query that misses there
+  on a larger model before rewording for it. Each run is a new chat, so a query must name its own subject.
 
 **A replaced decision says so** (D-2026-12-23-decision-back-links): when a new entry's `Supersedes:` line names an older
 decision, add `superseded by <new id>` (or `part superseded by <new id>`, with a few words on which part) to the older
