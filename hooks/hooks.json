@@ -53,6 +53,16 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "^Skill$|^mcp__hearthbot__(start_thread|ask_decision|post_message|message_thread)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/coordinator-guard.py\" pre",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -66,7 +76,7 @@
         ]
       },
       {
-        "matcher": "^(Bash|PowerShell)$|create_pull_request$",
+        "matcher": "^(Bash|PowerShell)$|create_pull_request$|merge_pull_request$",
         "hooks": [
           {
             "type": "command",
@@ -169,6 +179,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "compact|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/coordinator-guard.py\" compact",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -177,6 +197,11 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-update-announce.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/coordinator-guard.py\" prompt",
             "timeout": 10
           }
         ]
