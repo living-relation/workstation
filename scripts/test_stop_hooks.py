@@ -34,7 +34,10 @@ class Base(unittest.TestCase):
         (self.tmp / "tmp").mkdir()
         (self.tmp / ".claude").mkdir()
         self.env = {k: v for k, v in os.environ.items()
-                    if k not in ("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_DISABLE_1M_CONTEXT", "CURSOR_VERSION")}
+                    if k not in ("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_DISABLE_1M_CONTEXT", "CURSOR_VERSION",
+                                 # a cloud container owns its clones, so the guard would treat every branch as its
+                                 # own there; the tests mean a PC session unless one sets these itself
+                                 "CLAUDE_CODE_REMOTE", "CLAUDE_CODE_PROJECTS_SESSION")}
         self.env.update(USERPROFILE=str(self.tmp), HOME=str(self.tmp), TEMP=str(self.tmp / "tmp"),
                         TMP=str(self.tmp / "tmp"), TMPDIR=str(self.tmp / "tmp"),
                         CLAUDE_CONFIG_DIR=str(self.tmp / ".claude"))
@@ -173,18 +176,34 @@ class PrGuard(Base):
                      WORKSTATION_PR_GUARD_STATE_DIR=str(self.tmp / "state"))
         self.assertLess(time.monotonic() - start, 20)
 
+    def pushed(self, slug="acme/widget", branch="feat/x"):
+        """A session record that shows its own push of the branch to the repo (D-2026-12-23-guard-own-prs-only)."""
+        use = {"message": {"content": [{"type": "tool_use", "id": "p1", "name": "Bash",
+                                        "input": {"command": f"git push -u origin {branch}"}}]}}
+        result = {"message": {"content": [{"type": "tool_result", "tool_use_id": "p1", "content":
+                                           f"To https://github.com/{slug}.git\n * [new branch]      {branch} -> {branch}\n"}]}}
+        path = self.tmp / "pushed.jsonl"
+        path.write_text(json.dumps(use) + "\n" + json.dumps(result) + "\n", encoding="utf-8")
+        return path
+
     def test_twelfth_repo_is_checked(self):
         root = self.tmp / "active"
         for i in range(11):
             self.make_repo(root / f"a{i:02d}", f"acme/other{i}", "main")
         self.make_repo(root / "workstation", "acme/widget", "feat/x")
-        self.assertIn("acme/widget PR #7", self.stop(root))
+        self.assertIn("acme/widget PR #7", self.stop(root, self.pushed()))
 
     def test_projects_root_finds_repos_under_active(self):
         root = self.tmp / "projects"
         (root / "_scratch").mkdir(parents=True)
         self.make_repo(root / "active" / "widget", "acme/widget", "feat/x")
-        self.assertIn("acme/widget PR #7", self.stop(root))
+        self.assertIn("acme/widget PR #7", self.stop(root, self.pushed()))
+
+    def test_projects_root_is_quiet_about_repos_the_session_never_pushed_to(self):
+        root = self.tmp / "projects"
+        self.make_repo(root / "active" / "widget", "acme/widget", "feat/x")
+        self.assertEqual(self.stop(root).strip(), "")
+        self.assertEqual(self.stop(root, self.pushed("acme/elsewhere")).strip(), "")
 
     def transcript(self, command, sidechain=False):
         use = {"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
