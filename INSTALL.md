@@ -110,6 +110,17 @@ $dest = "$env:USERPROFILE\.cursor\plugins\local\workstation-core"; if (Test-Path
 
 6. Paste `instructions/cursor-user-rules.md` into Cursor > Settings > Rules > **User Rules** (account cloud; a script cannot write it). `install-plugins.ps1` opens that file and waits once when the source hash changes. Claude chat / Claude Code keep their own install sections above; this step is Cursor-only.
 
+**Which Cursor chats load it.** The copy above only reaches chats that run on that PC (cursor.com/docs/plugins and cursor.com/docs/customize-cursor, checked 2026-12-23):
+
+| Cursor chat | Loads the PC copy? | How the plugin gets there |
+| --- | --- | --- |
+| Cursor editor or `cursor-agent` on the PC | yes, skills and hooks | the copy |
+| Worker on your PC (My Machines) | skills and rules yes, hooks no | the copy; the User Rules carry the rules |
+| Cloud machine, started from the web, phone or desktop | no | the User Rules tell the agent to read the plugin from GitHub |
+| Terminal app `grok` | no (it reads `~/.grok/plugins`) | the same, if it gets your User Rules (not checked) |
+
+Do not also add this repo under Cursor's **Customize** page to reach cloud chats: the editor would then load the plugin twice (D-2026-12-23-cursor-cloud-loads-from-github).
+
 The only catalog is `.claude-plugin/marketplace.json`.
 
 | Field | Value |
