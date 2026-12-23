@@ -13,7 +13,7 @@ Updated: 2026-12-23 -- Claude (Cursor chats load the plugin: PC workers and clou
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Owner: re-paste the paste texts (account, project, Code personal, Cursor, cloud environment; changed again 2026-12-23: questions in full, owner-only replies, merge-now list, clean-up, direct handoffs, a repo's own open-questions file; Cursor also: how to load a missing plugin).
+- [NEXT] Owner: Stop, then Start the Cursor worker on the home PC; paste the Cursor User Rules text again (the other pasted texts are current).
 
 ## Pointers
 - Branch_States: none
