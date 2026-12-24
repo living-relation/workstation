@@ -11,7 +11,7 @@ Per-repo git hooks for live state in the repo (decision 2026-11-22). They call t
 
 | `applypatch-msg`, `pre-applypatch`, `post-applypatch`, `pre-merge-commit`, `prepare-commit-msg`, `commit-msg`, `post-commit`, `pre-rebase`, `post-rewrite`, `pre-push`, `pre-auto-gc` | Pass-through only (identical files): run the repo's own hook of the same name and return its exit code, so moving `core.hooksPath` to the pack never drops a hook the repo already had (for example a `commit-msg` co-author line). `reference-transaction` and other per-ref or tool-specific hooks are not passed through. |
 
-`pre-commit` also runs `sot_guard.py check` when the repo has `.claude/sot.json`: a changed source of truth must pass every check its entry lists, and a generated (derived) file may change only with its source.
+`pre-commit` also runs `sot_guard.py check --staged` when the repo has `.claude/sot.json`: a source of truth this commit changes must pass every check its entry lists, and a generated (derived) file may change only with its source, or after it on the same branch. A commit that touches neither runs no checks. The whole pull request is checked in the repo's CI.
 
 No hook writes the root `STATE.md`. It changes in a PR: the coordinator's, or the PR's last commit, which
 archives the branch file and rewrites `STATE.md` from it (pr-closeout step 6). The `state-fresh` CI check

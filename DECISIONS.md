@@ -1694,6 +1694,21 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** none; adds to D-2026-12-23-auto-pc-setup.
 - **Reopen if:** the owner allows the re-run in auto mode, or picks another way for setup to update itself.
 
+## D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
+- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator left the design to the thread)
+- **Context:** the commit hook ran the checks of every source changed since the trunk. One source change therefore re-ran its checks on every later commit of the branch, and in an integration repo on every branch cut from the integration branch. In the reported repo those checks passed the fixed limit of 600 seconds, so a commit with one new, unrelated file was refused. Shown with real commits in test repos in both branch modes.
+- **Decision:**
+  - The hook runs `sot_guard.py check --staged`: only entries whose source or generated file is in the commit. Edits that are not in the commit do not count.
+  - A generated file may still follow its source in a later commit of the same branch; the entry's checks then run. "The same branch" starts at the integration branch in integration mode, so a source changed on the integration branch does not excuse a hand edit on a branch cut from it. On the integration branch itself, and in short-lived mode, it starts at the trunk.
+  - A merge commit is checked only for files that differ from every side; the rest was checked where it was made.
+  - `check` without `--staged` is unchanged and is the full check for CI.
+  - An entry can set `timeout` in seconds for its checks; the default stays 600.
+  - With older state tools (a `workstation.stateTools` setting) the hook runs the full check, as before.
+- **Known limits:** a bad source that got in without the hook is no longer stopped by the next commit; CI has to catch it. This plugin ships no CI workflow for it, because the checks need the repo's own setup: each repo runs them in its own CI. A copy of the plugin older than this one calls a registry with `timeout` invalid and blocks commits until it is updated.
+- **Rejected:** only comparing with the integration branch (short-lived branches and the integration branch itself would keep the problem); a longer limit alone (every commit would still wait); warning instead of blocking on a timeout (a source could then go in unchecked).
+- **Supersedes:** none.
+- **Reopen if:** bad source values reach a trunk because a repo's CI does not run the checks (then ship a CI workflow).
+
 ## D-2026-12-23-utf8-output: on Windows an answer from GitHub is no longer lost, and a lost answer never counts as "missing"
 - **Status:** accepted, 2026-12-23 (a plugin problem found on the close-out of PR 269; no owner question, a bug fix)
 - **Context:** On Windows the close-out check said a finished PR had no archived state file. GitHub's answer held a letter that Windows' default text setting (cp1252) can't read, so Python dropped the whole answer while the exit code still said 0, and the check took "nothing" for "no such file". About 20 more calls in the hooks and scripts read git or gh the same way.

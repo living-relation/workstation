@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 49c7483
-Updated: 2026-12-23 -- Claude (a refused PC setup re-run is said out loud, never worked around)
+Last_Verified_SHA: cd53467
+Updated: 2026-12-23 -- Claude (a commit is held up only by the sources of truth it changes itself)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-refused-setup-said, D-2026-12-23-trigger-test-skill-only, D-2026-12-23-board-only-in-artifacts)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-sot-check-per-commit, D-2026-12-23-refused-setup-said, D-2026-12-23-trigger-test-skill-only)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (a refused PC setup re-run is said out loud, never
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-refused-setup-said, D-2026-12-23-trigger-test-skill-only, D-2026-12-23-board-only-in-artifacts
+- Latest_ADR: D-2026-12-23-sot-check-per-commit, D-2026-12-23-refused-setup-said, D-2026-12-23-trigger-test-skill-only
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
