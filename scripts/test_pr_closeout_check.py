@@ -590,6 +590,7 @@ class RepoMode(Base):
             {"filename": "app.py", "status": "modified", "patch": "+ \u0410 \u274f"},
             {"filename": "STATE.md", "status": "modified"},
             {"filename": f"archives/STATE-{SLUG}-20261222.md", "status": "renamed"}])
+        self.env.update(PYTHONIOENCODING="cp1252", PYTHONUTF8="0")  # a plain Windows PC, whatever this machine is set to
         code, out = self.check()
         self.assertEqual(code, 0, out)
         self.assertEqual(out.strip().splitlines()[-1], "close-out: complete")

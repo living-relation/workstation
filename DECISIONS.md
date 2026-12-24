@@ -1714,6 +1714,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Context:** On Windows the close-out check said a finished PR had no archived state file. GitHub's answer held a letter that Windows' default text setting (cp1252) can't read, so Python dropped the whole answer while the exit code still said 0, and the check took "nothing" for "no such file". About 20 more calls in the hooks and scripts read git or gh the same way.
 - **Decision:**
   - A script that reads another program's output as text names the encoding: `text=True, encoding="utf-8", errors="replace"`. `scripts/test_subprocess_encoding.py` finds a call that does not, on any OS. Two calls are left alone: Windows' own `where` does not write UTF-8, and `retire-cli-copy.py` is a PC setup file, so changing it would re-run setup on every PC for this alone (BACKLOG 2026-12-23).
+  - The close-out check also prints in UTF-8, so a letter in a State line can't stop it halfway (CI on a plain Windows machine showed this; the work PC's own Python setting had hidden it).
   - The close-out check treats empty output from gh, or a diff it could not read, as "could not read" (`close-out: not checked`, exit 2), never as a missing mark.
 - **Consequences:** A repo with its own copy of the close-out or registry check needs the new copy (`template_drift.py` lists it). handbuilt-cad got it in its own PR.
 - **Supersedes:** none.
