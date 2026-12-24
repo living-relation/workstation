@@ -167,7 +167,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-short-update-line: the plugin update line is short, with no version or ID, and a new session gets none
 - D-2026-12-23-git-checks-on-pcs: commit checks switch on by themselves on PCs too, and come back after Cursor takes them over
 - D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link
-- D-2026-12-23-sot-check-per-commit: the commit hook checks only the sources of truth that commit changes; CI checks the whole pull request
+- D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

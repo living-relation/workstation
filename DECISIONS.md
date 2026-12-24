@@ -1661,7 +1661,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** the "writes the board's link" part of D-2026-12-23-board-link-copy-in-repo. The list with one entry per project and the quiet PC session stay.
 - **Not covered:** a project with no shared files keeps its whole record, link included, in `repo-profile.json` (`status_board`, D-2026-12-23-status-board-everywhere). That is the only record such a project has; moving it is a separate change.
 
-## D-2026-12-23-sot-check-per-commit: the commit hook checks only the sources of truth that commit changes; CI checks the whole pull request
+## D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 - **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator left the design to the thread)
 - **Context:** the commit hook ran the checks of every source changed since the trunk. One source change therefore re-ran its checks on every later commit of the branch, and in an integration repo on every branch cut from the integration branch. In the reported repo those checks passed the fixed limit of 600 seconds, so a commit with one new, unrelated file was refused. Shown with real commits in test repos in both branch modes.
 - **Decision:**
