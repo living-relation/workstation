@@ -30,13 +30,22 @@ Tests on a PC, also through a remote tool (Remote Desktop Commander), in one cal
 The browser is Chrome with a throwaway profile, never Edge (the owner, 2026-12-23). No Chrome on the PC: it says so and
 opens nothing. A command that starts Edge is refused; an Edge window that a program opens by itself is still closed.
 
-What counts as the session's own (proof, never a guess from a title):
-  - the window's process carries this session's mark in its environment (CLAUDE_CODE_SESSION_ID, which Claude Code
-    gives every command and which child processes inherit, or the mark `run` sets); or
-  - it is a browser window whose page comes from a local address served by such a process. This is the common
-    leftover: a test opens an app window with `chrome --app=http://127.0.0.1:<port>`, the browser that is already
-    running shows it, the test server stops, and the window stays. The browser process is the owner's, so only
-    that one window is closed, never the process, and not when it holds other tabs too.
+What counts as the session's own (proof, never a guess from a title, and never the mark alone):
+  - the window's process carries this session's mark in its environment (CLAUDE_CODE_SESSION_ID, or the mark `run`
+    sets) AND its parents lead back to this session's own Claude Code program. Child processes inherit the mark, so a
+    Fusion the session restarted passes it on to everything other sessions and the owner later start from that
+    Fusion (2026-12-24: another session's unsaved editor was nearly closed). A window that came through a shared
+    program or a kept app is never proven;
+  - the shell that started it has often ended, so its parents lead nowhere. Then the mark counts only when the first
+    process of the chain started while one of this session's commands ran, and no shared program carried the mark by
+    then;
+  - or it is a browser window whose page comes from a local address served right now by such a process. This is the
+    common leftover: a test opens an app window with `chrome --app=http://127.0.0.1:<port>` and the browser that is
+    already running shows it. The browser process is the owner's, so only that one window is closed, never the
+    process, and not when it holds other tabs too. A port whose server has ended proves nothing.
+Whatever is not certain is "not proven" and stays open. A window with unsaved work (its title says so, or it asks to
+save) is never closed by itself, proven or not; only naming its id closes it. One conversation open in two programs
+has one mark; each program keeps its own notes.
 A program people keep one copy of (browsers, Office, editors, terminals, CAD) is never closed on the first test alone.
 A window that was there before the session, or that shows up while none of its commands runs, is never listed
 unless proven. A new window seen during a command without proof is listed as "not proven"; closing it takes --sure.
@@ -65,9 +74,10 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = 2  # raise with every change: the newest copy wins the shared folder
+VERSION = 3  # raise with every change: the newest copy wins the shared folder
 WIN = sys.platform == "win32"
 SESSION_VAR = "CLAUDE_CODE_SESSION_ID"
+PID_VAR = "CLAUDE_PID"  # the Claude Code program a command belongs to
 RUN_VAR = "AGENT_WINDOW_RUN"
 HIDE_VAR = "AGENT_WINDOW_HIDDEN"
 SHARED_NAME = "window_cleanup.py"
@@ -75,8 +85,9 @@ KEEP_DAYS = 7
 SETTLE_S = 60  # a page may need this long to load before its address can be read
 BROWSERS = {"msedge", "chrome", "brave", "chromium", "vivaldi", "opera", "firefox"}
 SHARED = BROWSERS | {"explorer", "code", "cursor", "claude", "windowsterminal", "excel", "winword", "powerpnt",
-                     "outlook", "onenote", "acrobat", "acrord32", "fusion360", "sldworks", "freecad", "notepad",
+                     "outlook", "onenote", "acrobat", "acrord32", "fusion360", "fusionlauncher", "sldworks", "freecad", "notepad",
                      "devenv", "slack", "teams", "ms-teams"}
+UNSAVED = re.compile(r"^\s*[*\u25cf\u2022]|\*\s*(?:$|[-\u2013\u2014|])|\bunsaved\b|\bnot saved\b|[\[(]modified[\])]", re.I)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 
 _B = r"(?:msedge|chrome|firefox|brave|chromium)(?:\.exe)?"
@@ -134,7 +145,8 @@ class Desktop:
         for fn, args, res in ((u.EnumWindows, [self.PROC, w.LPARAM], w.BOOL),
                               (u.EnumChildWindows, [w.HWND, self.PROC, w.LPARAM], w.BOOL),
                               (u.IsWindow, [w.HWND], w.BOOL), (u.IsWindowVisible, [w.HWND], w.BOOL),
-                              (u.IsHungAppWindow, [w.HWND], w.BOOL), (u.GetWindow, [w.HWND, w.UINT], w.HWND),
+                              (u.IsHungAppWindow, [w.HWND], w.BOOL), (u.IsWindowEnabled, [w.HWND], w.BOOL),
+                              (u.GetWindow, [w.HWND, w.UINT], w.HWND),
                               (u.GetWindowLongW, [w.HWND, ctypes.c_int], ctypes.c_long),
                               (u.GetWindowTextW, [w.HWND, w.LPWSTR, ctypes.c_int], ctypes.c_int),
                               (u.GetClassNameW, [w.HWND, w.LPWSTR, ctypes.c_int], ctypes.c_int),
@@ -253,6 +265,10 @@ class Desktop:
             if uia:
                 call(uia, 2)
             ole.CoUninitialize()
+
+    def asking(self, hwnd) -> bool:
+        """True when a dialog of its own blocks the window, for example "Save changes?"."""
+        return bool(self.u.IsWindow(hwnd)) and not self.u.IsWindowEnabled(hwnd)
 
     def close_window(self, hwnd):
         self.u.PostMessageW(hwnd, 0x0010, 0, 0)
@@ -395,6 +411,7 @@ class Ledger:
         self.path = home() / "sessions" / (_safe(session) + ".json")
         self.session = session
         self.d: dict = {}
+        self.me: list = []  # the program this session runs in, when a hook of it opens the notes
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -416,9 +433,16 @@ class Ledger:
             self.d = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.d = {}
-        for key, empty in (("known", []), ("items", {}), ("ports", []), ("running", {}), ("new", {})):
+        for key, empty in (("known", []), ("items", {}), ("running", {}), ("new", {}), ("spans", []), ("carriers", {})):
             self.d.setdefault(key, empty)
         self.d.setdefault("session", self.session)
+        if self.d.get("v", 0) < 3:  # older versions took the mark alone as proof, so what they noted is not proven
+            for item in self.d["items"].values():
+                item["proven"] = False
+        self.d["running"] = {k: r for k, r in self.d["running"].items() if isinstance(r, dict)}
+        self.d["v"] = VERSION
+        if self.me:
+            self.d["agent"] = self.me
         return self.d
 
     def __exit__(self, *exc):
@@ -453,14 +477,71 @@ def claim(key: str, seconds: float) -> bool:
 
 # ---------- whose window is it ----------
 
-class Owner:
-    """A mark in the environment that names one session or one `run`."""
+def seconds(filetime: int) -> float:
+    return filetime / 10 ** 7 - 11644473600
 
-    def __init__(self, var: str, value: str):
-        self.var, self.value = var, value
+
+class Owner:
+    """One session or one `run`: its mark (an environment variable) and its notes. d["agent"] is the program it runs in,
+    d["spans"] when its commands ran, d["carriers"] the shared programs that carry its mark."""
+
+    def __init__(self, var: str, value: str, d: dict):
+        self.var, self.value, self.d = var, value, d
+        self.via = ""
+
+    def marked(self, pid: int) -> bool:
+        return bool(self.value) and DESK.env(pid).get(self.var) == self.value
+
+    def lent(self, pid: int) -> bool:
+        """True for a program others work in too: a shared one, or one the session keeps open for the owner."""
+        return DESK.exe(pid) in SHARED or self.kept(pid)
+
+    def kept(self, pid: int) -> bool:
+        return any(i.get("pid") == pid and i["state"] == "kept" for i in self.d["items"].values())
+
+    def note_carriers(self) -> None:
+        """Remember each shared program that carries the mark: what starts from it can be anyone's, also after it ended."""
+        old = self.d["carriers"]
+        for key, c in old.items():
+            if not c["gone"] and DESK.born(c["pid"]) != c["born"]:
+                c["gone"] = time.time()
+        for pid in DESK.processes():
+            born = DESK.born(pid) if self.lent(pid) else 0
+            if born and "%d:%d" % (pid, born) not in old and [pid, born] != self.d.get("agent") and self.marked(pid):
+                exe = DESK.exe(pid)
+                if exe not in BROWSERS or not OWN_PROFILE.search(DESK.cmdline(pid)):  # a test's own browser starts nothing else
+                    old["%d:%d" % (pid, born)] = {"pid": pid, "born": born, "exe": exe, "gone": 0}
 
     def has(self, pid: int) -> bool:
-        return bool(self.value) and DESK.env(pid).get(self.var) == self.value
+        """True when the process is the owner's for sure. Else self.via may name the program it came through."""
+        self.via = ""
+        agent = self.d.get("agent") or []
+        if not agent or not self.marked(pid) or self.kept(pid):
+            return False
+        if self.var == RUN_VAR and str(profile_of(self.value)) in DESK.cmdline(pid):
+            return True  # the run's own browser, whoever asked for the page
+        if self.var == SESSION_VAR and DESK.env(pid).get(PID_VAR, str(agent[0])) != str(agent[0]):
+            return False  # the same conversation, open in another program
+        parents, born = DESK.processes(), DESK.born(pid)
+        for _ in range(64):
+            up = parents.get(pid, 0)
+            up_born = DESK.born(up) if up else 0
+            if [up, up_born] == list(agent):
+                return True
+            if not up_born or up_born > born:  # the parent has ended (its number may be in use again)
+                break
+            if self.lent(up):
+                self.via = DESK.exe(up)
+                return False
+            pid, born = up, up_born
+        if self.var == SESSION_VAR and PID_VAR not in DESK.env(pid):
+            return False
+        for c in self.d["carriers"].values():
+            if c["born"] <= born and not (c["gone"] and c["gone"] < seconds(born)):
+                self.via = c["exe"]
+                return False
+        return bool(born) and any(a <= seconds(born) <= b for a, b in self.d["spans"] +
+                                  [[r["at"], time.time()] for r in self.d.get("running", {}).values() if r["at"]])
 
 
 def local_port(url: str) -> int:
@@ -471,28 +552,27 @@ def local_port(url: str) -> int:
         return 0
 
 
-def note_ports(owner: Owner, ports: list) -> list:
-    """Local ports served by the owner's processes, remembered after the server stops."""
-    for port, pid in DESK.listeners().items():
-        if port not in ports and owner.has(pid):
-            ports.append(port)
-    return ports[-200:]
-
-
-def proof(owner: Owner, win: dict, ports: list) -> bool:
+def proof(owner: Owner, win: dict) -> bool:
     """True when the window is the owner's for sure. Fills in win['exe'] and, for a browser, win['url']."""
     pid = win["pid"]
     win["exe"] = win.get("exe") or DESK.exe(pid)
-    if owner.has(pid) and (win["exe"] not in SHARED or
-                           (win["exe"] in BROWSERS and OWN_PROFILE.search(DESK.cmdline(pid)))):
-        return True
+    win["via"] = ""
+    own_browser = win["exe"] in BROWSERS and bool(OWN_PROFILE.search(DESK.cmdline(pid)))
+    if win["exe"] not in SHARED or own_browser:
+        if owner.has(pid):
+            return True
+        win["via"] = owner.via
     if win["exe"] in BROWSERS:
         url, win["tabs"] = DESK.page(win["hwnd"])
         win["url"] = url or win.get("url", "")
         port = local_port(url)
-        if port and win["tabs"] < 2:  # with more tabs it can be a window the owner opened
-            now = DESK.listeners().get(port)
-            return owner.has(now) if now else port in ports
+        # not with more tabs (the owner may have opened it), nor in a test browser that is not this session's
+        if port and win["tabs"] < 2 and not (own_browser and DESK.env(pid).get(SESSION_VAR, DESK.env(pid).get(RUN_VAR))):
+            server = DESK.listeners().get(port)
+            if server and DESK.exe(server) not in SHARED:
+                if owner.has(server):
+                    return True
+                win["via"] = win["via"] or owner.via
     return False
 
 
@@ -505,7 +585,7 @@ def someone_elses(owner: Owner, win: dict, command: str) -> bool:
     """True when a new, unproven window is clearly not from this session's command, so it is not even listed."""
     pid, url = win["pid"], win.get("url", "")
     env = DESK.env(pid)
-    if win["exe"] not in SHARED and marked_other(owner, env):
+    if (win["exe"] not in SHARED or OWN_PROFILE.search(DESK.cmdline(pid))) and marked_other(owner, env):
         return True
     if url and not url.startswith("about:"):
         port = local_port(url)
@@ -523,7 +603,7 @@ def someone_elses(owner: Owner, win: dict, command: str) -> bool:
 
 def look(d: dict, owner: Owner, command: str | None) -> None:
     """Compare the desktop with the notes. command: the command that just ran, or None when none was running."""
-    d["ports"] = note_ports(owner, d["ports"])
+    owner.note_carriers()
     now, seen = time.time(), DESK.windows()
     known, fresh = set(d["known"]), {}
     for hwnd, w in seen.items():
@@ -532,13 +612,13 @@ def look(d: dict, owner: Owner, command: str | None) -> None:
         if item and item["pid"] == w["pid"]:
             item["title"] = w["title"]
             if not item["proven"] and item["state"] == "open" and now - item["at"] < SETTLE_S:
-                item["proven"] = proof(owner, item, d["ports"])
+                item["proven"] = proof(owner, item)
             continue
         if hwnd in known:
             continue
         first = d["new"].get(key) or {"at": now, "command": command}
         win = {"hwnd": hwnd, "pid": w["pid"], "title": w["title"], "at": first["at"]}
-        proven = proof(owner, win, d["ports"])
+        proven = proof(owner, win)
         during = first["command"]
         if proven or (during is not None and not someone_elses(owner, win, during)):
             d["items"]["w" + key] = dict(win, kind="window", proven=proven, state="open", asked=0,
@@ -554,15 +634,22 @@ def look(d: dict, owner: Owner, command: str | None) -> None:
             item["state"] = "closed"
 
 
-def close_items(items: list, sure: bool = False) -> list:
-    """Ask each window to close, end a left-over process of its own, and return the ones still open."""
+def close_items(items: list, sure: bool = False, by_itself: bool = False, named: bool = True) -> list:
+    """Ask each window to close, and return the ones still open. by_itself: nobody asked for it now, so a program is never
+    ended. Without `named` a window with unsaved work is left alone."""
     live = DESK.windows()
     todo = [i for i in items if live.get(i["hwnd"], {}).get("pid") == i["pid"] and DESK.born(i["pid"]) == i["born"]]
+    waits = []
     for i in list(todo):
+        i["title"] = live[i["hwnd"]]["title"]
         if i["exe"] in BROWSERS and not sure and not OWN_PROFILE.search(DESK.cmdline(i["pid"])) and DESK.page(i["hwnd"])[1] > 1:
             i["proven"] = False  # the owner added a tab of their own since
             todo.remove(i)
             i["state"] = "tabs"
+            continue
+        if UNSAVED.search(i["title"]) and not (named and i["proven"]):
+            todo.remove(i)
+            waits.append(i)
             continue
         DESK.close_window(i["hwnd"])
     stop = time.time() + 4
@@ -572,9 +659,10 @@ def close_items(items: list, sure: bool = False) -> list:
         live = DESK.windows()
         left = [i for i in left if live.get(i["hwnd"], {}).get("pid") == i["pid"]]
     for i in list(left):
-        if i["proven"] and i["exe"] not in SHARED:
+        if i["proven"] and i["exe"] not in SHARED and not by_itself and not DESK.asking(i["hwnd"]):
             DESK.end_process(i["pid"])
             left.remove(i)
+    left += waits
     for i in items:
         i["state"] = "open" if i in left or i["state"] == "tabs" else "closed"
     return [i for i in items if i["state"] == "open"]
@@ -590,8 +678,34 @@ def session_of(p: dict) -> str:
     return str(p.get("session_id") or p.get("conversation_id") or "")
 
 
-def owner_of(session: str) -> Owner:
-    return Owner(SESSION_VAR, session)
+def owner_of(d: dict) -> Owner:
+    return Owner(SESSION_VAR, d["session"], d)
+
+
+def notes(p: dict) -> Ledger:
+    """This session's notes. A second program with the same conversation open gets its own, while the first still runs."""
+    session, me = session_of(p), agent_process() if DESK.ok else []
+    ledger = Ledger(session)
+    if me:
+        try:
+            held = json.loads(ledger.path.read_text(encoding="utf-8")).get("agent") or me
+        except (OSError, ValueError):
+            held = me
+        second = Ledger("%s-%d" % (session, me[0]))
+        if held != me and DESK.born(held[0]) == held[1] or second.path.exists():
+            ledger = second
+            ledger.session = session
+    ledger.me = me
+    return ledger
+
+
+def ran(d: dict, use: str | None = None) -> str | None:
+    """A command (or, without `use`, every command) has ended: note when it ran, so what it started can be told apart."""
+    done = [d["running"].pop(k) for k in ([use] if use else list(d["running"])) if k in d["running"]]
+    for r in done:
+        if r["at"]:
+            d["spans"] = (d["spans"] + [[r["at"], time.time()]])[-1000:]
+    return done[0]["text"] if done else None
 
 
 def on_a_desktop() -> bool:
@@ -657,10 +771,10 @@ def on_pre(p: dict) -> dict | None:
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": why}}
     if DESK.ok and not remote:
-        with Ledger(session_of(p)) as d:
-            busy = " ; ".join(d["running"].values()) if d["running"] else None
-            look(d, owner_of(session_of(p)), busy)
-            d["running"][str(p.get("tool_use_id") or "x")] = (command or tool)[:2000]
+        with notes(p) as d:
+            busy = " ; ".join(r["text"] for r in d["running"].values()) if d["running"] else None
+            look(d, owner_of(d), busy)
+            d["running"][str(p.get("tool_use_id") or "x")] = {"text": (command or tool)[:2000], "at": time.time() if command else 0}
     return None
 
 
@@ -674,7 +788,7 @@ def on_post(p: dict) -> None:
         return
     if opened and (i.get("tabId") or i.get("tab_id")):
         return  # moved a tab it already had
-    with Ledger(session_of(p)) as d:
+    with notes(p) as d:
         items, now = d["items"], time.time()
         if opened and not p.get("error"):
             m = TAB_ID.search(text)
@@ -692,31 +806,35 @@ def on_post(p: dict) -> None:
             items.setdefault("a" + _safe(name)[-40:], {"kind": "app", "title": "app %s" % name, "state": "open",
                                                        "asked": 0, "at": now, "proven": False})
         if DESK.ok:
-            command = d["running"].pop(str(p.get("tool_use_id") or "x"), None)
-            look(d, owner_of(session_of(p)), command or command_of(p) or tool)
+            command = ran(d, str(p.get("tool_use_id") or "x"))
+            look(d, owner_of(d), command or command_of(p) or tool)
 
 
 def describe(key: str, i: dict) -> str:
     if i["kind"] != "window":
         return "- %s: %s" % (key, i["title"])
     return "- %s: \"%s\" (%s%s), %s" % (key, i["title"][:80], i.get("exe") or "?", ", " + i["url"][:80] if i.get("url") else "",
-                                        "opened by this session" if i["proven"] else
+                                        "opened by this session" + (", has UNSAVED work" if UNSAVED.search(i["title"]) else "")
+                                        if i["proven"] else
                                         "NOT PROVEN: it appeared while `%s` ran%s" % (
                                             i.get("command", "")[:60],
+                                            ("; it came through %s, which others use too" % i["via"] if i.get("via") else "") +
+                                            ("; it has UNSAVED work" if UNSAVED.search(i["title"]) else "") +
                                             ("; its page is served by " + i["server"] if i.get("server") else "") +
                                             ("; it has %d tabs" % i["tabs"] if i.get("tabs", 0) > 1 else "")))
 
 
 def on_stop(p: dict) -> dict | None:
-    session = session_of(p)
-    with Ledger(session) as d:
+    ledger = notes(p)
+    session = ledger.path.stem
+    with ledger as d:
         if DESK.ok:
-            d["running"] = {}
-            look(d, owner_of(session), None)
+            ran(d)
+            look(d, owner_of(d), None)
         due = {k: i for k, i in d["items"].items() if i["state"] == "open" and i["asked"] < 2}
         late = [i for i in due.values() if i["asked"] and i["proven"]]
         if late:  # it was asked and did nothing
-            close_items(late)
+            close_items(late, by_itself=True, named=False)
             due = {k: i for k, i in due.items() if i["state"] == "open"}
         if not due:
             return None
@@ -727,7 +845,9 @@ def on_stop(p: dict) -> dict | None:
     lines += [describe(k, i) for k, i in due.items()]
     if any(i["kind"] == "window" for i in due.values()):
         lines.append("Close its windows now: %s close %s   (proven ones; for a NOT PROVEN one that is surely from your test "
-                     "add its id and --sure. If it may be the owner's, leave it: `keep` it with that reason.)" % (cmd, session))
+                     "add its id and --sure. If it may be the owner's or another session's, leave it: `keep` it with that reason.)" % (cmd, session))
+        if any(UNSAVED.search(i["title"]) for i in due.values()):
+            lines.append("One with UNSAVED work closes only when you name its id: do that only for test data you made yourself.")
     if any(i.get("exe") == "msedge" and i["proven"] for i in due.values()):
         lines.append("One of them is Edge. Tests use Chrome, never Edge: change how that program opens its page.")
     if any(i["kind"] != "window" for i in due.values()):
@@ -756,6 +876,9 @@ def publish() -> None:
 
 def agent_process() -> list:
     """[pid, start time] of the program this session runs in, to tell later whether the session is still alive."""
+    pid = int(os.environ[PID_VAR]) if os.environ.get(PID_VAR, "").isdigit() else 0
+    if pid and DESK.born(pid):
+        return [pid, DESK.born(pid)]
     parents, pid = DESK.processes(), os.getpid()
     for _ in range(12):
         pid = parents.get(pid, 0)
@@ -769,7 +892,7 @@ def agent_process() -> list:
 
 def background(*args: str) -> None:
     flags = {"creationflags": 0x08000000 | 0x00000200} if WIN else {"start_new_session": True}
-    env = {k: v for k, v in os.environ.items() if k not in (SESSION_VAR, RUN_VAR)}
+    env = {k: v for k, v in os.environ.items() if k not in (SESSION_VAR, RUN_VAR, PID_VAR)}
     subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *args], stdin=subprocess.DEVNULL, env=env,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **flags)
 
@@ -778,8 +901,7 @@ def on_start(p: dict) -> None:
     if not DESK.ok:
         return
     publish()
-    with Ledger(session_of(p)) as d:
-        d["agent"] = agent_process()
+    with notes(p) as d:
         if not d["known"] and not d["items"]:
             d["known"] = list(DESK.windows())
     background("sweep")
@@ -808,9 +930,9 @@ def finish(session: str) -> list:
     """Close every proven window of the session that nobody asked to keep."""
     with Ledger(session) as d:
         if DESK.ok:
-            look(d, owner_of(d["session"]), None)
+            look(d, owner_of(d), None)
         return close_items([i for i in d["items"].values()
-                            if i["kind"] == "window" and i["state"] == "open" and i["proven"]])
+                            if i["kind"] == "window" and i["state"] == "open" and i["proven"]], by_itself=True, named=False)
 
 
 # ---------- by hand ----------
@@ -818,7 +940,7 @@ def finish(session: str) -> list:
 def cmd_items(a) -> int:
     with Ledger(a.session) as d:
         if DESK.ok:
-            look(d, owner_of(d["session"]), None)
+            look(d, owner_of(d), None)
         items = d["items"]
         ids = list(getattr(a, "id", []) or [])
         bad = [k for k in ids if k not in items]
@@ -837,9 +959,12 @@ def cmd_items(a) -> int:
             unsure = [i for i in chosen if not i["proven"] and not a.sure]
             for i in unsure:
                 print("Not proven to be this session's, left open (add --sure): %s" % i["title"])
-            left = close_items([i for i in chosen if i not in unsure], a.sure)
+            left = close_items([i for i in chosen if i not in unsure], a.sure, named=bool(ids))
             for i in left:
-                print("Did not close (it may be asking to save, or has other tabs now): %s" % i["title"])
+                print(("Not proven and it has unsaved work, left open: only its owner can close it: %s" if not i["proven"] else
+                       "It has unsaved work, left open. Only if that is test data you made: close it by its id: %s")
+                      % i["title"] if UNSAVED.search(i["title"]) and not (ids and i["proven"]) else
+                      "Did not close (it may be asking to save, or has other tabs now): %s" % i["title"])
             print("Closed %d." % (len(chosen) - len(unsure) - len(left)))
             if unsure or left:
                 return 1
@@ -920,8 +1045,10 @@ def cmd_run(a) -> int:
     if flag.exists():
         flag.unlink()
     run = before.get("run") or "%s-%d-%d" % (_safe(a.name), os.getpid(), int(time.time()))
-    owner, me = Owner(RUN_VAR, run), os.getpid()
-    run_file(a.name).write_text(json.dumps({"run": run, "pid": me, "born": DESK.born(me)}), encoding="utf-8")
+    me, since = os.getpid(), before.get("since") or time.time()
+    d = {"items": {}, "new": {}, "agent": [me, DESK.born(me)], "spans": [[since, time.time() + 3700]], "carriers": {}}
+    owner = Owner(RUN_VAR, run, d)
+    run_file(a.name).write_text(json.dumps({"run": run, "pid": me, "born": DESK.born(me), "since": since}), encoding="utf-8")
     env = dict(os.environ, **{RUN_VAR: run})
     env.pop(SESSION_VAR, None)  # this run answers for its windows, not the session's own watch
     env.pop(HIDE_VAR, None)
@@ -935,8 +1062,8 @@ def cmd_run(a) -> int:
     argv = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", a.ps] if a.ps else a.command
     if WIN and not a.ps:
         argv = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    d = {"known": [h for h, w in DESK.windows().items() if not (before and owner.has(w["pid"]))],
-         "items": {}, "ports": [], "new": {}}
+    owner.note_carriers()
+    d["known"] = [h for h, w in DESK.windows().items() if not (before and owner.has(w["pid"]))]
     stop = time.time() + min(max(a.limit, 5), 3600)
     try:
         child = subprocess.Popen(argv, env=env, **({} if WIN else {"start_new_session": True}))

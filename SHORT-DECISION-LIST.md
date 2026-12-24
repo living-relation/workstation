@@ -148,7 +148,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-cursor-worker-plugins: chats on a Cursor worker load the plugins
 - D-2026-12-23-shortcut-owner: another program's setup shortcut no longer stops Workstation setup
 - D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)]
-- D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened [PARTLY REPLACED: part superseded by D-2026-12-23-test-browser-chrome]
+- D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened [PARTLY REPLACED: part superseded by D-2026-12-23-test-browser-chrome; part superseded by D-2026-12-24-window-owner-certain]
 - D-2026-12-23-test-browser-chrome: tests use Chrome, never Edge, and one window for every try
 - D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking [PARTLY REPLACED: part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version); part superseded by D-2026-12-23-board-only-in-artifacts]
 - D-2026-12-23-board-plain-and-optional-parts: the status board template also renders as a plain page, and has optional parts [PARTLY REPLACED: part superseded by D-2026-12-23-board-live-read-et-phone (a plain page can read the project's files when it opens)]
@@ -179,6 +179,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
 - D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 - D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
+- D-2026-12-24-window-owner-certain: a session closes a window only when it is certain that it opened it
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

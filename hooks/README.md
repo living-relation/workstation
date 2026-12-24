@@ -380,7 +380,7 @@ Tests: `scripts/test_keeper_guard.py`.
 
 ## Test window clean-up (`window-cleanup.py`, `run-py.sh`)
 
-D-2026-12-23-window-cleanup. A session closes the windows, tabs and terminals its own tests opened, and nothing else.
+D-2026-12-23-window-cleanup, D-2026-12-24-window-owner-certain. A session closes the windows, tabs and terminals its own tests opened, and nothing else.
 The file's own header says what counts as proof, what is never touched and what is not covered.
 - **start / end** (SessionStart, SessionEnd): notes the windows already open; copies itself to
   `%LOCALAPPDATA%\agent-window-cleanup\window_cleanup.py` (one fixed path a remote session can call); closes what a
@@ -391,14 +391,15 @@ The file's own header says what counts as proof, what is never touched and what 
   refused always, headless too (D-2026-12-23-test-browser-chrome); only `# owner asked for edge` passes.
 - **post** (PostToolUse and PostToolUseFailure): notes new windows, browser tabs and apps.
 - **stop**: holds the turn once with the list and the exact close / keep commands. Unanswered, proven windows are
-  closed at the next stop; anything not proven is asked twice at most and never closed by itself.
+  closed at the next stop; anything not proven, and any window with unsaved work, is asked twice at most and never
+  closed by itself.
 
 By hand: `list`, `close`, `keep`, `done <session>`, and `run <name> [--hold] [--hidden] [--again] [--for SECONDS] -- <command>` /
 `open <address> --run <name>` / `end-run <name>` (one Chrome window per run, kept for the next try). Only Windows desktops are watched; in a cloud session the remote-tool check and the tab list still
 work. Another installed copy of this hook shares the folder and the first one takes each event. Raise `VERSION` in the
 file with every change. Fails open. Off switch for the owner only: `AGENT_WINDOW_CLEANUP=off`.
 Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real one with Chrome and Edge on Windows CI).
-Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real one with Edge on Windows CI).
+
 ## Status board (`status-board.py`, `run-py.sh`)
 
 D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page
