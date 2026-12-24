@@ -23,15 +23,15 @@ knows whether the project's board exists and which template made it, tells the s
 holds the end of the turn once while the board is still owed.
 
 One board per project, not one per chat:
-  - The record is one small file. Where the project has a shared files folder (claude.ai projects:
-    /mnt/project-files/status-board/ws-board-record.json, a name only this hook uses) it lives there, and the first session to be asked claims the job
-    for two hours so parallel threads do not each make a board. Elsewhere it is the `status_board` entry of the
-    repo's repo-profile.json (committed with the session's next commit).
-  - A session on a PC cannot see a project's shared files, so a record kept there also leaves a mark in each
-    repo's repo-profile.json (`status_boards`, a list: a repo attached to several projects holds one mark per
-    project). The mark is a short one-way key of the link, never the link: a repo can be public and the board
-    is the owner's private page. A session that finds a mark treats the board as in place and never asks to
-    make or remake it.
+  - The board lives only in the project's artifacts library (the owner, 2026-12-23). Nothing about it is ever
+    written into a repo: no link, no mark, no record. The record is one small file in the project's shared
+    files (claude.ai projects: /mnt/project-files/status-board/ws-board-record.json, a name only this hook
+    uses), and the first session to be asked claims the job for two hours so parallel threads do not each make
+    a board.
+  - A session with no such shared files (a session on a PC, a plain terminal) cannot see the project's
+    artifacts or its record. There the hook says nothing and writes nothing.
+  - Entries earlier versions wrote into a repo's repo-profile.json (`status_board`, `status_boards`) are taken
+    out by a session that can see the project's record, after the link is safe in that record.
   - The template's version is the hash of the page file itself, so there is no number to forget: any change to
     the template makes every recorded board "behind" on the next session start.
 
@@ -52,6 +52,7 @@ import time
 from pathlib import Path
 
 DECISION = "D-2026-12-23-status-board-everywhere"
+DECISION_ARTIFACTS_ONLY = "D-2026-12-23-board-only-in-artifacts"
 PLUGIN = Path(__file__).resolve().parents[1]
 TEMPLATE = PLUGIN / "skills" / "artifact-keeper" / "assets" / "board-page.html"
 HISTORY = TEMPLATE.with_name("board-page-history.txt")
@@ -66,7 +67,7 @@ def shared_root() -> Path:
 RECORD_NAME = "ws-board-record.json"   # a name only this hook uses; never write into any other file there
 OLD_RECORD_NAME = "board.json"         # the first version's name; a project may keep a file of its own under it
 OWNER = "workstation-core status-board"
-COPIES = "status_boards"              # in repo-profile.json: one mark per attached project that has a board
+OLD_REPO_KEYS = ("status_board", "status_boards")  # what earlier versions wrote into repo-profile.json
 OURS = {"owner", "url", "template", "made", "replaced", "claim", "cannot", "plain", "hold"}
 HOLD_DAYS = 7
 CLAIM_HOURS = 2
@@ -90,13 +91,12 @@ def known_versions() -> list[str]:
 def repos_here(cwd: Path) -> list[Path]:
     """The repos set up with this plugin: the working folder itself, or the folders right under it.
 
-    The folders under it count only where the project has shared files to hold the board record (a claude.ai
-    project). On a PC, a plain folder that merely holds many repos is no project: picking its first repo made a
-    session of one project record its board in another project's repo. There the hook stays quiet.
+    Only where the project has shared files to hold the board record (a claude.ai project). Anywhere else the
+    session cannot see the project's artifacts, so there is no board to check and the hook stays quiet.
     """
-    found = [cwd] if (cwd / "repo-profile.json").is_file() else []
-    if not found and not (os.environ.get("WORKSTATION_BOARD_RECORD") or shared_root().is_dir()):
+    if not (os.environ.get("WORKSTATION_BOARD_RECORD") or shared_root().is_dir()):
         return []
+    found = [cwd] if (cwd / "repo-profile.json").is_file() else []
     try:
         found += sorted(p for p in cwd.iterdir() if p.is_dir() and (p / "repo-profile.json").is_file())
     except OSError:
@@ -105,17 +105,11 @@ def repos_here(cwd: Path) -> list[Path]:
 
 
 def record_place(repos: list[Path]) -> tuple[Path, bool]:
-    """(file, shared). shared is True when it is the project's own file and not a repo's profile."""
+    """(file, True): the project's own record in its shared files. Never a file in a repo."""
     forced = os.environ.get("WORKSTATION_BOARD_RECORD")
-    if forced:
-        place = Path(forced)
-        carry_over(place.with_name(OLD_RECORD_NAME), place)
-        return place, True
-    if shared_root().is_dir():
-        place = shared_root() / "status-board" / RECORD_NAME
-        carry_over(place.with_name(OLD_RECORD_NAME), place)
-        return place, True
-    return repos[0] / "repo-profile.json", False
+    place = Path(forced) if forced else shared_root() / "status-board" / RECORD_NAME
+    carry_over(place.with_name(OLD_RECORD_NAME), place)
+    return place, True
 
 
 def carry_over(old: Path, new: Path) -> None:
@@ -157,88 +151,108 @@ def carry_over(old: Path, new: Path) -> None:
                 pass
 
 
-def read_record(place: Path, shared: bool) -> dict:
+def read_record(place: Path, shared: bool = True) -> dict:
     try:
         data = json.loads(place.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    if not isinstance(data, dict):
-        return {}
-    if shared:
-        return data if data.get("owner") == OWNER else {}
-    entry = data.get("status_board")
-    if isinstance(entry, dict) and entry:
-        return entry
-    # No record of its own: a project that keeps its record in shared files leaves a mark here, because a
-    # session on a PC cannot see those files. The mark says the board is in place. It never holds the link.
-    for item in data.get(COPIES) if isinstance(data.get(COPIES), list) else []:
-        if isinstance(item, dict) and (item.get("board") or item.get("url")):
-            return {"copy": True}
-    return {}
+    return data if isinstance(data, dict) and data.get("owner") == OWNER else {}
 
 
 def write_record(place: Path, shared: bool, entry: dict) -> None:
-    if shared:
-        if place.exists():
-            try:
-                there = json.loads(place.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                there = None
-            if not (isinstance(there, dict) and there.get("owner") == OWNER):
-                raise RuntimeError(f"{place} is not this hook's record; nothing written")
-        place.parent.mkdir(parents=True, exist_ok=True)
-        place.write_text(json.dumps({"owner": OWNER, **entry}, indent=1) + "\n", encoding="utf-8")
-        return
-    profile = json.loads(place.read_text(encoding="utf-8"))
-    profile["status_board"] = entry
-    place.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    if place.exists():
+        try:
+            there = json.loads(place.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            there = None
+        if not (isinstance(there, dict) and there.get("owner") == OWNER):
+            raise RuntimeError(f"{place} is not this hook's record; nothing written")
+    place.parent.mkdir(parents=True, exist_ok=True)
+    place.write_text(json.dumps({"owner": OWNER, **entry}, indent=1) + "\n", encoding="utf-8")
 
 
-def board_key(url: str) -> str:
-    """A short one-way mark for a board link: it tells one project's board from another's and gives no link away."""
-    return hashlib.sha256(url.strip().encode("utf-8")).hexdigest()[:12]
+def clear_repos(repos: list[Path], place: Path, entry: dict) -> tuple[dict, list[Path]]:
+    """Take out of each repo's repo-profile.json what earlier versions wrote there about the board.
 
-
-def write_copies(repos: list[Path], url: str, old_url: str = "") -> list[Path]:
-    """Leave a mark in each repo's repo-profile.json that this project has its board.
-
-    The mark is for sessions that cannot see the record (a session on a PC). It is never the link: a repo can
-    be public, and the board is the owner's private page, so only a short one-way key of the link is written.
-    A repo can be attached to more than one project, so the marks are a list with one per project: this
-    project's is added (or put in the place of the one it replaces) and no other project's is dropped. A link
-    an earlier version wrote there is turned into its key. A profile that needs no change is not written.
-    Returns the profiles that changed.
+    The board lives only in the project's artifacts library, and a repo can be public. A record a repo held
+    as the project's only one (`status_board` with a link) is first saved in the project's own record, and
+    taken out only once that is written; if the project's record already names another board, the repo's
+    entry is left alone and reported, so no board is lost or mixed up. A list of copies or marks
+    (`status_boards`) holds nothing the project needs. Returns (the project's record, the profiles changed).
     """
-    key, old_key = board_key(url), (board_key(old_url) if old_url and old_url != url else "")
     changed = []
     for repo in repos:
-        place = repo / "repo-profile.json"
+        profile_file = repo / "repo-profile.json"
         try:
-            profile = json.loads(place.read_text(encoding="utf-8"))
+            profile = json.loads(profile_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(profile, dict):
+        if not isinstance(profile, dict) or not any(k in profile for k in OLD_REPO_KEYS):
             continue
-        before = profile.get(COPIES) if isinstance(profile.get(COPIES), list) else []
-        after = []
-        for item in before:
-            if isinstance(item, dict) and item.get("url"):  # the first version wrote the link itself: take it out
-                item = {"board": board_key(str(item["url"])), **{k: v for k, v in item.items() if k != "url"}}
-            if isinstance(item, dict) and old_key and item.get("board") == old_key:
-                continue
-            if item not in after:
-                after.append(item)
-        if not any(isinstance(i, dict) and i.get("board") == key for i in after):
-            after.append({"board": key, "made": time.strftime("%Y-%m-%d")})
-        if after == before:
-            continue
-        profile[COPIES] = after
+        old = profile.get("status_board")
+        if isinstance(old, dict) and old.get("url"):
+            if not entry.get("url"):
+                entry = {**{k: v for k, v in old.items() if k in OURS and k != "claim"},
+                         **{k: v for k, v in entry.items() if k == "claim"}}
+                try:
+                    write_record(place, True, entry)
+                except (OSError, RuntimeError):
+                    continue  # not saved: the repo's record stays where it is
+            elif entry.get("url") != old.get("url"):
+                continue  # two different boards on record: leave the repo's entry for a person to sort out
+        copies = profile.get("status_boards") if isinstance(profile.get("status_boards"), list) else []
+        if not entry.get("url") and any(isinstance(i, dict) and i.get("url") for i in copies):
+            continue  # a link here and none in the project's record yet: keep it until the board is recorded
+        for key in OLD_REPO_KEYS:
+            profile.pop(key, None)
         try:
-            place.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+            profile_file.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
         except OSError:
             continue
-        changed.append(place)
-    return changed
+        changed.append(profile_file)
+    return entry, changed
+
+
+def leftovers(cwd: Path) -> list[Path]:
+    """The working folder's own profile, when it still holds what earlier versions wrote about a board.
+
+    Only the repo the session is in: a folder that merely holds many repos is nobody's project.
+    """
+    try:
+        profile = json.loads((cwd / "repo-profile.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    held = isinstance(profile, dict) and any(k in profile for k in OLD_REPO_KEYS)
+    return [cwd / "repo-profile.json"] if held else []
+
+
+def forget_steps(left: list[Path]) -> str:
+    """What a session with no project record is told about an old board entry in a repo. The hook writes nothing."""
+    me = f'python "{Path(__file__).resolve()}"'
+    return (f"Status board: {', '.join(str(p) for p in left)} still holds a status board entry an earlier plugin "
+            f"version wrote. The board lives only in the project's artifacts library ({DECISION_ARTIFACTS_ONLY}). "
+            "Only if this session can list the project's artifacts AND the board named there is in that list: run "
+            f'{me} forget in that repo (it takes the entry out; nothing else changes) and commit it with your next '
+            "normal commit. If you cannot list the project's artifacts (a session on a PC), or the board is not "
+            "found: do nothing and say nothing about it.")
+
+
+def cmd_forget(_args) -> int:
+    """Run by a session that has just seen the board in the project's artifacts: take the old entry out here."""
+    place = Path.cwd() / "repo-profile.json"
+    try:
+        profile = json.loads(place.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print("no repo-profile.json in this folder")
+        return 1
+    if not isinstance(profile, dict) or not any(k in profile for k in OLD_REPO_KEYS):
+        print("nothing about a status board in this repo's profile")
+        return 0
+    for key in OLD_REPO_KEYS:
+        profile.pop(key, None)
+    place.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    print(f"status board entry taken out of {place} (commit it with your next commit)")
+    return 0
 
 
 def owed(entry: dict, version: str) -> str:
@@ -246,8 +260,6 @@ def owed(entry: dict, version: str) -> str:
     hold = entry.get("hold") if isinstance(entry.get("hold"), dict) else {}
     if time.time() - float(hold.get("at") or 0) < HOLD_DAYS * 86400:
         return ""  # the project said why its board waits; asked again when the hold runs out
-    if entry.get("copy"):
-        return ""  # only a mark that the board exists: the project's own record says which template made it
     if not entry.get("url"):
         return "missing"
     recorded = entry.get("template")
@@ -312,9 +324,7 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
         publish = ("3. Publish the page over the same link, as a new version. The data files stay as they are."
                    + (" This board is a plain page: render with --plain and the same --live or --data choice as before."
                       if entry.get("plain") else ""))
-    where = (f"{place} (the project's shared files) and a mark with no link in each repo's repo-profile.json "
-             "(commit it with that repo's next commit, so a session on a PC does not ask for a second board)" if shared
-             else f"the status_board entry of {place} (commit it with your next commit)")
+    where = (f"{place} (the project's shared files; nothing about the board is ever written into a repo)")
     return "\n".join([
         f"{head} ({DECISION})",
         "1. Read the artifact-keeper skill's references/board-data.md (the page template, the data files, the helper).",
@@ -334,24 +344,27 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
 def run_start(payload: dict) -> int:
     cwd = Path(str(payload.get("cwd") or os.getcwd()))
     repos = repos_here(cwd)
-    if not repos or not TEMPLATE.is_file():
+    if not repos:
+        left = leftovers(cwd)
+        if left:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                     "additionalContext": forget_steps(left)}}))
+        return 0
+    if not TEMPLATE.is_file():
         return 0
     place, shared = record_place(repos)
-    entry = read_record(place, shared)
+    entry, cleared = clear_repos(repos, place, read_record(place, shared))
+    cleared_note = ("Status board: the board lives only in the project's artifacts library, so what an earlier "
+                    "version wrote about it was taken out of " + ", ".join(str(c) for c in cleared)
+                    + ". Commit that with the repo's next commit; nothing else to do.") if cleared else ""
     version = template_version()
     why = owed(entry, version)
     session = str(payload.get("session_id") or "")
     if not why:
         mark_session(session, None)
-        if shared and entry.get("url"):
-            copied = write_copies(repos, str(entry["url"]))
-            if copied:
-                note = ("Status board: a mark that this project has its board was written into "
-                        + ", ".join(str(c) for c in copied)
-                        + " so a session on a PC does not ask for a second one. It holds no link (a short "
-                        "one-way key only). Commit it with that repo's next commit; nothing else to do.")
-                print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                                         "additionalContext": note}}))
+        if cleared_note:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                     "additionalContext": cleared_note}}))
         return 0
     claim = entry.get("claim") if isinstance(entry.get("claim"), dict) else {}
     fresh = time.time() - float(claim.get("at") or 0) < CLAIM_HOURS * 3600
@@ -362,7 +375,8 @@ def run_start(payload: dict) -> int:
         write_record(place, shared, entry)
     mark_session(session, {"owed": why, "cwd": str(cwd), "held": False})
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                             "additionalContext": steps(why, entry, place, shared)}}))
+                                             "additionalContext": "\n".join(
+                                                 t for t in (steps(why, entry, place, shared), cleared_note) if t)}}))
     return 0
 
 
@@ -496,14 +510,13 @@ def cmd_render(args) -> int:
 
 def cmd_record(args) -> int:
     repos = repos_here(Path.cwd())
-    if not repos and not os.environ.get("WORKSTATION_BOARD_RECORD"):
-        print("no repo set up with workstation-core in this folder")
+    if not (os.environ.get("WORKSTATION_BOARD_RECORD") or shared_root().is_dir()):
+        print("no project shared files here: nothing recorded. The board lives only in the project's artifacts "
+              "library, and nothing about it is written into a repo.")
         return 1
     place, shared = record_place(repos)
     entry = read_record(place, shared)
     entry.pop("claim", None)
-    entry.pop("copy", None)
-    old_url = str(entry.get("url") or "")
     if args.hold:
         entry["hold"] = {"why": args.hold, "at": time.time()}
     elif args.cannot:
@@ -523,16 +536,13 @@ def cmd_record(args) -> int:
         return 1
     write_record(place, shared, entry)
     print(f"recorded in {place}")
-    if shared and args.url:
-        for copy in write_copies(repos, args.url, old_url):
-            print(f"board mark (no link) written into {copy} (commit it with that repo's next commit)")
     return 0
 
 
 def cmd_check(_args) -> int:
     repos = repos_here(Path.cwd())
     if not repos:
-        print("status board: not a workstation-core project folder")
+        print("status board: nothing to check here (no project shared files, or no repo set up with workstation-core)")
         return 0
     place, shared = record_place(repos)
     entry = read_record(place, shared)
@@ -577,8 +587,9 @@ def main(argv: list[str]) -> int:
     record.add_argument("--cannot")
     record.add_argument("--hold", help="why the board waits; the hook stays quiet for a week")
     sub.add_parser("check")
+    sub.add_parser("forget")
     args = parser.parse_args(argv[1:])
-    return {"render": cmd_render, "record": cmd_record, "check": cmd_check}[args.cmd](args)
+    return {"render": cmd_render, "record": cmd_record, "check": cmd_check, "forget": cmd_forget}[args.cmd](args)
 
 
 if __name__ == "__main__":
