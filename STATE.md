@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 579d85b
-Updated: 2026-12-24 -- Claude (automatic updates: the PC has its own switch, asked once per PC)
+Last_Verified_SHA: 13d844e
+Updated: 2026-12-24 -- Claude (a refused PC update switch gives one line to paste)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-24-pc-update-switch, D-2026-12-24-auto-update-switch, D-2026-12-23-one-update-line)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-24-refused-switch-line, D-2026-12-24-pc-update-switch, D-2026-12-24-auto-update-switch)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-24 -- Claude (automatic updates: the PC has its own switch, ask
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-24-pc-update-switch, D-2026-12-24-auto-update-switch, D-2026-12-23-one-update-line
+- Latest_ADR: D-2026-12-24-refused-switch-line, D-2026-12-24-pc-update-switch, D-2026-12-24-auto-update-switch
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
