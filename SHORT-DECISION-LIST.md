@@ -170,7 +170,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-board-only-in-artifacts: the status board lives only in the project's artifacts library; nothing about it is written into a repo
 - D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
 - D-2026-12-23-refused-setup-said: a refused PC setup re-run is reported, never worked around
-- D-2026-12-23-utf8-output: scripts on Windows no longer lose an answer from GitHub, and a lost answer never counts as "missing"
+- D-2026-12-23-utf8-output: on Windows an answer from GitHub is no longer lost, and a lost answer never counts as "missing"
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

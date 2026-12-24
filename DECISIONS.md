@@ -1694,7 +1694,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** none; adds to D-2026-12-23-auto-pc-setup.
 - **Reopen if:** the owner allows the re-run in auto mode, or picks another way for setup to update itself.
 
-## D-2026-12-23-utf8-output: scripts on Windows no longer lose an answer from GitHub, and a lost answer never counts as "missing"
+## D-2026-12-23-utf8-output: on Windows an answer from GitHub is no longer lost, and a lost answer never counts as "missing"
 - **Status:** accepted, 2026-12-23 (a plugin problem found on the close-out of PR 269; no owner question, a bug fix)
 - **Context:** On Windows the close-out check said a finished PR had no archived state file. GitHub's answer held a letter that Windows' default text setting (cp1252) can't read, so Python dropped the whole answer while the exit code still said 0, and the check took "nothing" for "no such file". About 20 more calls in the hooks and scripts read git or gh the same way.
 - **Decision:**
