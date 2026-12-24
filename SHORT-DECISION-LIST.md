@@ -177,6 +177,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files [REPLACED by D-2026-12-24-one-update-question]
 - D-2026-12-24-no-plugin-overlap: workstation and the CAD plugin share nothing and hold no copy of each other
 - D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
+- D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 - D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
