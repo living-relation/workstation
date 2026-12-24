@@ -261,6 +261,9 @@ class PcCheck(unittest.TestCase):
             self.assertIn("-Unattended", out["systemMessage"])
             self.assertIn("all parts", out["systemMessage"], "no saved parts")
             self.assertNotIn("-WhatIf", out["systemMessage"])
+            for words in ("If auto mode, a permission check or the user refuses", "Do not retry it, reword it",
+                          "do not change a permission or auto mode setting", "nothing changed"):
+                self.assertIn(words, out["systemMessage"], "a refusal is said out loud, never worked around")
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID"), "clone": "C:\\c"}))
             ack_all(folder)
             self.assertIsNone(hook(repo, local))

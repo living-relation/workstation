@@ -262,7 +262,8 @@ Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids 
 behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
 setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
 prints a message. PC setup behind: the agent re-runs it at once with the same parts and no question (`install.ps1
--Unattended`, D-2026-12-23-auto-pc-setup). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
+-Unattended`, D-2026-12-23-auto-pc-setup); a refusal by auto mode or a permission check is reported plainly and not worked around
+(D-2026-12-23-refused-setup-said). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
 in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.
 Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by
 `scripts/test_markers.py`: change a template or setup file, run `python scripts/markers.py write`, commit both.

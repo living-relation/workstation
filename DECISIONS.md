@@ -1660,3 +1660,12 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - A session with no record of its own that finds a mark (or a link not yet turned into one) treats the board as in place, as before.
 - **Supersedes:** the "writes the board's link" part of D-2026-12-23-board-link-copy-in-repo. The list with one entry per project and the quiet PC session stay.
 - **Not covered:** a project with no shared files keeps its whole record, link included, in `repo-profile.json` (`status_board`, D-2026-12-23-status-board-everywhere). That is the only record such a project has; moving it is a separate change.
+
+## D-2026-12-23-refused-setup-said: a refused PC setup re-run is reported, never worked around
+- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project; the coordinator's brief)
+- **Context:** Claude Code's auto mode can refuse a setup command that a session-start notice asks for. On two PCs it refused another plugin's setup re-run in 3 of 5 tries, with only a broad reason, and the PC stayed behind for a day with nobody told. The re-run of D-2026-12-23-auto-pc-setup has the same shape (`powershell -ExecutionPolicy Bypass -File ... -Unattended`). No session had tried it yet on either PC (session logs read 2026-12-23), so a refusal here is likely, not seen.
+- **Decision:** the notice and the pc-setup skill say what to do on a refusal by auto mode, a permission check or the user: it is the answer for that session. No retry, no reworded command, no other tool or script, no change to a permission or auto mode setting. The next reply says plainly what is out of date, what refused it and why, that nothing changed, and gives the same command to paste into PowerShell, which works on every PC (the "Workstation setup" shortcut stops on a PC that runs from a clone).
+- **Tests:** `scripts/test_markers.py` (notice text).
+- **Rejected:** building a way for setup to run without that check, which is the owner's choice to make.
+- **Supersedes:** none; adds to D-2026-12-23-auto-pc-setup.
+- **Reopen if:** the owner allows the re-run in auto mode, or picks another way for setup to update itself.

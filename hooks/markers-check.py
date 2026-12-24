@@ -14,7 +14,8 @@ repo-profile.json (state-init not run), in the workstation repo itself (repo fil
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
 It never installs or edits anything. Repo files: the agent refreshes them itself through a PR, without asking
 (D-2026-12-22-auto-template-refresh). PC setup: the agent re-runs it at once with the same parts, also without asking
-(D-2026-12-23-auto-pc-setup; install.ps1 -Unattended). A PC where setup never ran is never suggested an install.
+(D-2026-12-23-auto-pc-setup; install.ps1 -Unattended). When auto mode or a permission check refuses the command, it
+says so plainly and stops (D-2026-12-23-refused-setup-said). A PC where setup never ran is never suggested an install.
 Off switch for the owner only: WORKSTATION_MARKERS=off.
 """
 from __future__ import annotations
@@ -116,7 +117,12 @@ def findings(cwd: Path) -> list[str]:
                     "background (a few minutes; no dry run; it opens no window, asks nothing, and does nothing when "
                     "another session already runs it). Report the result in one plain line. Exit 2: preflight found a "
                     "CONFLICT and nothing changed; ask the user about each one. Exit 5: this PC's clone could not be "
-                    "updated and was left as it is; say why. Any other failure: say what failed and stop. A change of "
+                    "updated and was left as it is; say why. Any other failure: say what failed and stop. If auto mode, a permission check or the user "
+                    "refuses the command: that is the answer for this session. Do not retry it, reword it or get it done "
+                    "with another tool or script, and do not change a permission or auto mode setting. Say it plainly in "
+                    "your next reply: the Workstation setup on this PC is out of date, you tried to update it, what "
+                    "refused it and the reason it gave, nothing changed, and that pasting the same command into "
+                    "PowerShell does it by hand; give the command in a code block (D-2026-12-23-refused-setup-said). A change of "
                     "parts is still the user's choice (workstation-core:pc-setup skill). It is once per PC, not per "
                     "repo."
                     % (want_s, have_s or "none", parts, PLUGIN / "install.ps1"))
