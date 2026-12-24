@@ -581,9 +581,19 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/markers.py show
+  - id: auto-update-switch
+    script: scripts/auto_update.py
+    helpers: [hooks/markers-check.py, scripts/markers.py, scripts/repo_profile.py, scripts/doctor.py, skills/doctor/SKILL.md, skills/pc-setup/SKILL.md, skills/state-init/SKILL.md, skills/new-repo/SKILL.md, scripts/test_auto_update.py]
+    trigger: manual, the agent on the user's own answer (doctor, state-init, new-repo and pc-setup skills); markers-check and doctor only read the choice
+    reads: ["the repo's repo-profile.json (checkout, else origin's trunk) and its origin URL", "PC stamp: LOCALAPPDATA Workstation workstation.json", "the user's Claude settings.json (autoMode.allow)"]
+    writes: ["auto_update in the repo's repo-profile.json", "LOCALAPPDATA Workstation (or ~/.config/workstation-core) auto-update.json", "on: one sentence under autoMode.allow in each Claude Code profile's settings.json, only on a PC with the Workstation setup; off and remove take only that out"]
+    committed: no
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 -m pytest -q scripts/test_auto_update.py
   - id: markers-check
     script: hooks/markers-check.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, scripts/markers.py, scripts/test_markers.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, scripts/markers.py, scripts/auto_update.py, scripts/test_markers.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh)
     reads: [TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY and PASTE-ID.json in the plugin, repo-profile.json template_id and template_refresh_deferred of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json, paste-ack.json and workstation.json (Windows PC)"]
     writes: [nothing; prints one systemMessage only when an id differs]

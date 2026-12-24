@@ -181,7 +181,7 @@ def write_profile(root, stores):
 
 def _write(path, payload):
     order = ["version", "stores", "branch_mode", "integration_branch", "base_branch", "sweep_trigger",
-             "branch_owners", "autopilot"]
+             "branch_owners", "auto_update", "autopilot"]
     ordered = {k: payload[k] for k in order if k in payload}
     ordered.update({k: v for k, v in payload.items() if k not in ordered})
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
