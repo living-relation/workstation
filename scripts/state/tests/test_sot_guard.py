@@ -1,11 +1,15 @@
 """sot_guard.py: the .claude/sot.json registry, after-edit checks, CSV cell report, commit-time check, lint."""
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from state_test_support import git, make_repo, run_tool
+from state_test_support import TOOLS, VALID_STATE, git, make_repo, run_tool
+
+PACK = TOOLS.parents[1] / "hooks" / "git"
 
 CHECKER = """import csv, sys
 rows = list(csv.reader(open(sys.argv[1], encoding="utf-8")))
@@ -33,7 +37,7 @@ def registry(**overrides):
     return {"entries": [entry]}
 
 
-class SotGuardTest(unittest.TestCase):
+class SotRepoCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = make_repo(self.tmp.name, "sot-repo")
@@ -60,6 +64,8 @@ class SotGuardTest(unittest.TestCase):
     def sot(self, *args):
         return run_tool("sot_guard.py", "--repo", self.repo, *args, cwd=self.repo)
 
+
+class SotGuardTest(SotRepoCase):
     def test_match_names_the_entry_and_its_fast_checks(self):
         r = self.sot("match", self.repo / "data" / "master.csv")
         out = json.loads(r.stdout)
@@ -196,6 +202,175 @@ class SotGuardTest(unittest.TestCase):
         outside = Path(self.tmp.name) / "loose.csv"
         outside.write_text("x\n", encoding="utf-8")
         self.assertIsNone(json.loads(self.sot("match", outside).stdout)["kind"])
+
+
+class CommitTest(SotRepoCase):
+    """check --staged and real commits through the hook pack (D-2026-12-23-sot-check-per-commit). `main` is the trunk,
+    `dev` the integration branch, `feat/x` a branch cut from it."""
+
+    def setUp(self):
+        super().setUp()
+        self.ran = Path(self.tmp.name) / "ran.txt"  # one line per run of the entry's check
+        self.write("tools/count.py", "import sys\nopen(sys.argv[1], 'a').write('x\\n')\n"
+                   "sys.exit('BAD' in open('data/master.csv').read())\n")
+        self.write_registry(registry(checks=[py_command("tools/count.py", '"%s"' % self.ran.as_posix())]))
+        self.commit("count the runs")
+
+    def commit(self, message, *paths):
+        git(self.repo, "add", *(paths or ["-A"]))
+        git(self.repo, "commit", "-q", "-m", message)
+
+    def pack_on(self):
+        git(self.repo, "config", "core.hooksPath", PACK.as_posix())
+        self.write("STATE.md", VALID_STATE)
+
+    def hooked_commit(self, message="work"):
+        env = dict(os.environ, WORKSTATION_GITLEAKS="", WORKSTATION_STATE_TOOLS=str(TOOLS))
+        return subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", message], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", env=env)
+
+    def runs(self):
+        return len(self.ran.read_text().split()) if self.ran.exists() else 0
+
+    def profile(self, mode):
+        data = {"version": 1, "branch_mode": mode}
+        if mode == "integration":
+            data.update(integration_branch="dev", base_branch="main")
+        self.write("repo-profile.json", json.dumps(data))
+        self.commit("profile", "repo-profile.json")
+
+    def branch_after_a_source_change(self, mode):
+        """A branch whose history already holds a source change that the trunk does not have."""
+        self.profile(mode)
+        git(self.repo, "checkout", "-q", "-b", "dev")
+        self.write("data/master.csv", GOOD_CSV + "C3,A3,B3\n")
+        self.commit("source changed earlier")
+        if mode == "integration":
+            git(self.repo, "checkout", "-q", "-b", "feat/x")
+
+    def test_unrelated_commit_is_not_held_up_by_an_earlier_source_change(self):
+        for mode in ("short-lived", "integration"):
+            with self.subTest(mode=mode):
+                self.tearDown()
+                self.setUp()
+                self.branch_after_a_source_change(mode)
+                self.pack_on()
+                self.write("notes.md", "x\n")
+                git(self.repo, "add", "notes.md")
+                p = self.hooked_commit()
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(self.runs(), 0, p.stderr)
+
+    def test_commit_that_touches_a_source_is_checked(self):
+        for mode in ("short-lived", "integration"):
+            with self.subTest(mode=mode):
+                self.tearDown()
+                self.setUp()
+                self.branch_after_a_source_change(mode)
+                self.pack_on()
+                self.write("data/master.csv", GOOD_CSV + "C3,BAD,B3\n")
+                git(self.repo, "add", "data/master.csv")
+                p = self.hooked_commit()
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("a source-of-truth check failed", p.stderr)
+                self.write("data/master.csv", GOOD_CSV + "C3,A3,B4\n")
+                git(self.repo, "add", "data/master.csv")
+                self.assertEqual(self.hooked_commit().returncode, 0)
+                self.assertEqual(self.runs(), 2)
+
+    def test_full_check_still_covers_the_whole_branch(self):
+        for mode in ("short-lived", "integration"):
+            with self.subTest(mode=mode):
+                self.tearDown()
+                self.setUp()
+                self.branch_after_a_source_change(mode)
+                self.assertEqual(self.sot("check").returncode, 0)
+                self.assertEqual(self.sot("check", "--base", "main").returncode, 0)
+                self.assertEqual(self.runs(), 2)
+
+    def test_staged_ignores_a_source_edit_that_is_not_in_the_commit(self):
+        self.write("data/master.csv", GOOD_CSV + "C3,BAD,B3\n")
+        self.write("notes.md", "x\n")
+        git(self.repo, "add", "notes.md")
+        r = self.sot("check", "--staged")
+        self.assertEqual((r.returncode, r.stdout, self.runs()), (0, "", 0))
+
+    def test_staged_sees_a_moved_and_a_deleted_source(self):
+        git(self.repo, "mv", "data/master.csv", "data/old.csv")
+        self.assertIn("SoT 'wirelist' changed", self.sot("check", "--staged").stdout)
+        git(self.repo, "reset", "-q", "--hard")
+        git(self.repo, "rm", "-q", "data/master.csv")
+        self.assertEqual(self.sot("check", "--staged").returncode, 2)
+
+    def test_generated_file_in_a_later_commit_than_its_source(self):
+        """Source first, generated file in the next commit: allowed, and the entry's checks run."""
+        self.branch_after_a_source_change("integration")
+        self.write("generated/list.txt", "hand edit\n")
+        git(self.repo, "add", "generated/list.txt")
+        r = self.sot("check", "--staged")  # the source changed on dev, not on this branch
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("never hand-edited", r.stdout)
+        git(self.repo, "reset", "-q", "--hard")
+        self.write("data/master.csv", GOOD_CSV + "C4,A4,B4\n")
+        self.commit("source")
+        self.write("generated/list.txt", "C1\nC2\nC4\n")
+        git(self.repo, "add", "generated/list.txt")
+        self.assertEqual(self.sot("check", "--staged").returncode, 0)
+        self.assertEqual(self.runs(), 1)
+
+    def test_generated_file_committed_on_the_integration_branch_itself(self):
+        self.branch_after_a_source_change("integration")
+        git(self.repo, "checkout", "-q", "dev")
+        self.write("generated/list.txt", "C1\nC2\nC3\n")
+        git(self.repo, "add", "generated/list.txt")
+        self.assertEqual(self.sot("check", "--staged").returncode, 0)
+
+    def test_merging_the_trunk_in_does_not_recheck_its_sources(self):
+        git(self.repo, "checkout", "-q", "-b", "feat/y")
+        self.write("notes.md", "mine\n")
+        self.commit("mine")
+        git(self.repo, "checkout", "-q", "main")
+        self.write("notes.md", "theirs\n")
+        self.write("data/master.csv", GOOD_CSV + "C3,A3,B3\n")
+        self.write("generated/list.txt", "C1\nC2\nC3\n")
+        self.commit("theirs")
+        git(self.repo, "checkout", "-q", "feat/y")
+        subprocess.run(["git", "-C", str(self.repo), "merge", "-q", "main"], capture_output=True)  # notes.md conflicts
+        self.write("notes.md", "both\n")
+        git(self.repo, "add", "notes.md")
+        self.assertEqual((self.sot("check", "--staged").returncode, self.runs()), (0, 0))
+        self.write("data/master.csv", GOOD_CSV + "C3,A3,B9\n")  # changed while merging: neither side has it
+        git(self.repo, "add", "data/master.csv")
+        self.assertEqual((self.sot("check", "--staged").returncode, self.runs()), (0, 1))
+
+    def test_entry_sets_its_own_time_limit(self):
+        slow = py_command("-c", '"import time; time.sleep(3)"')
+        self.write_registry(registry(checks=[slow], timeout=1))
+        self.write("data/master.csv", GOOD_CSV + "C3,A3,B3\n")
+        r = self.sot("check", "--base", "HEAD")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("timed out after 1s", r.stdout)
+        self.write_registry(registry(checks=[slow], timeout=60))
+        self.assertEqual(self.sot("check", "--base", "HEAD").returncode, 0)
+        for bad in (0, -1, True, "600"):
+            self.write_registry(registry(timeout=bad))
+            self.assertIn("timeout must be", self.sot("lint-registry").stdout)
+
+    def test_pack_works_with_older_state_tools(self):
+        """workstation.stateTools can point at a copy without --staged: the full check runs instead."""
+        old = Path(self.tmp.name) / "old-tools"
+        old.mkdir()
+        for name in ("state_paths.py", "state_lint.py"):
+            (old / name).write_text((TOOLS / name).read_text(encoding="utf-8"), encoding="utf-8")
+        (old / "sot_guard.py").write_text("import sys\nprint('old tool', sys.argv[3:])\n"
+                                          "sys.exit(0 if sys.argv[3:] == ['check'] else 2)\n", encoding="utf-8")
+        self.pack_on()
+        self.write("notes.md", "x\n")
+        git(self.repo, "add", "notes.md")
+        env = dict(os.environ, WORKSTATION_GITLEAKS="", WORKSTATION_STATE_TOOLS=str(old))
+        p = subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "x"], capture_output=True, text=True, env=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("old tool", p.stderr)
 
 
 if __name__ == "__main__":

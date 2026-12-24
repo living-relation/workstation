@@ -3,8 +3,9 @@
 #   - this branch's STATE file at the worktree root breaks STATE schema v1 (state_lint.py);
 #     git config workstation.stateLint warn only prints the problems; the default is block;
 #   - VERIFIED.lock exists and a locked file changed or is missing (deliverable_lock.py verify);
-#   - .claude/sot.json exists and a changed source of truth fails its checks, or a generated (derived)
-#     file changed without its source (sot_guard.py check). This is the hard gate on SoT correctness;
+#   - .claude/sot.json exists and this commit changes a source of truth that fails its checks, or a
+#     generated (derived) file without its source (sot_guard.py check --staged). A source changed earlier
+#     on the branch does not hold up a commit that leaves it alone (D-2026-12-23-sot-check-per-commit);
 #   - gitleaks finds a secret in the staged changes (gitleaks_step). gitleaks missing: the scan is
 #     skipped with a note, never a failure. Runs even when the state checks are skipped;
 #   - the commit adds a backup copy (.bak, .orig, "- Copy") or a HANDOFF file (leftover_files_step).
@@ -39,7 +40,9 @@ if state_ready; then
     fi
   fi
   if [ -f "$ROOT/.claude/sot.json" ] && [ -f "$STATE_TOOLS/sot_guard.py" ]; then
-    sot_out=$(run_py "$STATE_TOOLS/sot_guard.py" --repo "$ROOT" check 2>&1)
+    sot_staged=--staged
+    grep -q -e '"--staged"' "$STATE_TOOLS/sot_guard.py" || sot_staged= # older state tools: the full check
+    sot_out=$(run_py "$STATE_TOOLS/sot_guard.py" --repo "$ROOT" check $sot_staged 2>&1)
     sot_rc=$?
     [ -n "$sot_out" ] && printf '%s\n' "$sot_out" >&2
     if [ $sot_rc -ne 0 ]; then
