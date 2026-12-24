@@ -18,7 +18,7 @@ args = sys.argv[1:]
 terms = None
 if args[:1] == ["--terms"]:
     terms, args = args[1], args[2:]
-tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split("\n"))
+tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.split("\n"))
 bases = {os.path.basename(t) for t in tracked}
 EXT = r"\.(md|py|json|csv|html|yml|yaml|txt|bat|sh|ps1|toml|js|ts|c|h|xml|png|cfg|ini)$"
 tok = re.compile(r"`([^`\n]+)`|\]\(([^)\s]+)\)")

@@ -35,7 +35,8 @@ def current_branch(cwd):
     if not cwd or not os.path.isdir(cwd):
         return ''
     try:
-        r = subprocess.run(['git', '-C', cwd, 'branch', '--show-current'], capture_output=True, text=True, timeout=10)
+        r = subprocess.run(['git', '-C', cwd, 'branch', '--show-current'], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return ''
     return r.stdout.strip() if r.returncode == 0 else ''

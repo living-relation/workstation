@@ -148,7 +148,7 @@ def seed_from_git(history: dict[str, list[str]] | None = None) -> dict[str, list
     for template, _ in TEMPLATES:
         name = template.relative_to(WS).as_posix()
         log = subprocess.run(["git", "-C", str(WS), "log", "--follow", "--format=%H", "--name-only", "--", name],
-                             capture_output=True, text=True, check=True).stdout.split()
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.split()
         pairs = zip(log[0::2], log[1::2])
         for sha, path in pairs:
             blob = subprocess.run(["git", "-C", str(WS), "show", "%s:%s" % (sha, path)], capture_output=True)
