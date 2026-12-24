@@ -1006,6 +1006,27 @@ def test_card_needs_its_question_in_the_backlog_once(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="b2"), tmp_path) is None
 
 
+UPDATE_CARDS = ["V3: The Workstation setup on this PC is out of date. Update it now? No answer in 10 minutes = Yes, it installs.",
+                "V3: The Workstation setup on DansPC is out of date. Update it now?",
+                "V3: The workstation files in this repo are out of date. Update them now?"]
+
+
+@pytest.mark.parametrize("question", UPDATE_CARDS)
+def test_update_question_card_goes_out_the_first_time(repo, tmp_path, question):
+    _profiled(repo)
+    (repo / "DECISIONS.md").write_text("## D-2026-12-24-x: update question\n- PC setup behind: one session asks \"The "
+                                       "Workstation setup on this PC is out of date. Update it now?\" on a card. The "
+                                       "workstation files in a repo get the same question.\n", encoding="utf-8")
+    card = {"question": question, "recommended": 0,
+            "options": [{"label": "a) ⭐ Yes", "consequence": "I update it for you, with the same parts as last time."},
+                        {"label": "b) No", "consequence": "I ask again only when the next version is out."},
+                        {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+    sid = "u%d" % UPDATE_CARDS.index(question)
+    assert run("pre", pre("mcp__hearthbot__request_decision", card, repo, session=sid), tmp_path) is None
+    other = dict(card, question="V4: Which update route for the setup on this PC, now that it is out of date?")
+    assert run("pre", pre("mcp__hearthbot__request_decision", other, repo, session=sid + "x"), tmp_path) is not None
+
+
 def test_backlog_check_finds_clones_one_level_down(repo, tmp_path):
     _profiled(repo)  # tmp_path/proj is a set-up clone; the session starts in tmp_path (a project session)
     out = reason(run("pre", pre("mcp__hearthbot__request_decision", CARD, tmp_path, session="b3"), tmp_path))
