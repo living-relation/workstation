@@ -1763,3 +1763,14 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** one switch for both (the owner's objection); asking about the PC in every repo until answered.
 - **Supersedes:** the PC setup half of D-2026-12-24-auto-update-switch.
 - **Reopen if:** the PC question shows up twice while it is open, or the owner wants one switch again.
+
+## D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
+- **Status:** accepted, 2026-12-24 (plugin-problem report from the Spark Robotic Projects main chat; a bug fix inside D-2026-12-23-direct-project-handoffs and D-2026-12-22-copy-ready-handoffs, no new rule)
+- **Source:** the report: a normal reply that handed nothing over was held as a handoff. Its line: "Fix in the model: start the thread at the face and run it 9 mm deep, in a hole drilled 11 mm deep. Only moving the 6 mm thread up isn't enough".
+- **Context:** the handoff checks look for a passing verb (start, give, send ...) followed by a target word (chat, thread, project, window ...). "Start the thread" on a part matched.
+- **Decision:**
+  - A match that ends on `thread` or `window` does not count when its line has size or machining words (M6, 9 mm, tapped, hole, pitch, drilled, panel, radius ...) and no chat words (chat, project, coordinator, new thread, other thread, thread for ..., a thread link). `hooks/ask-guard.py`: `physical_line`, `relay_ask`.
+  - A verb that speaks to someone (tell, ask, remind, let, paste, forward, relay, post) always counts, whatever else the line says: nobody tells a screw thread anything.
+  - The same test keeps a heading such as `Thread: M6 x 1.0, 9 mm deep` out of the "work still running" section check.
+- **Known limits:** a real handoff worded with a plain verb, size words and no chat word ("give the thread the 6 mm drawing") passes unheld. Other target words with a second meaning (project as a verb, cursor, agent) are not covered: no report of one yet.
+- **Tests:** `scripts/test_ask_guard.py` (the report's text and five more part lines pass; five real handoffs with size words are still held).

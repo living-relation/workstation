@@ -604,6 +604,14 @@ def test_direct_handoff_rule_ships_on_the_page_and_in_the_skills():
     "1. ✅ Done\n- x\n2. ➡️ Next\n- Post the block in the main chat\n3. ⛔ Blockers\n- none",
     "You can ask me in this thread any time.",
     "Let's start a new thread for that.",
+    # a screw thread or a cut-out window is not a project thread or an app window (Spark Robotic Projects, 2026-12-24)
+    "- **Fix in the model:** start the thread at the face and run it 9 mm deep, in a hole drilled 11 mm deep. "
+    "Only moving the 6 mm thread up isn't enough",
+    "Start the thread at the face and run it 9 mm deep.",
+    "You need to start the thread 2 mm lower.",
+    "Give the M6 thread two more turns.",
+    "Send the tapped-thread sample to the shop.",
+    "Please give the window a 2 mm radius in the panel.",
 ])
 def test_lines_that_are_not_relay_asks_pass(tmp_path, text):
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r3"), tmp_path) is None
@@ -618,6 +626,12 @@ def test_lines_that_are_not_relay_asks_pass(tmp_path, text):
     "Could you ask the other chat for its PR link?",
     "**Next**\n- Open the PR\n\nPlease tell the HB chat to rerun the check.",
     "6. Things I must do\n1. Paste the new project instructions into Project settings.",
+    # size words do not hide a real handoff
+    "Start a new thread for the 6 mm hole fix.",
+    "Please tell the fuse box thread the hole is now 11 mm deep.",
+    "Paste the M6 thread depth into the ST185 chat.",
+    "- Pass the drilled hole sizes to the other thread.",
+    "Paste this into the thread for the fuse box.",
 ])
 def test_relay_asks_are_found(tmp_path, text):
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="r4"), tmp_path)

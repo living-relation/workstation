@@ -175,6 +175,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-one-update-line: a reply carries at most one plugin update line, however many updates came in
 - D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default [PARTLY REPLACED: its PC setup half superseded by D-2026-12-24-pc-update-switch (the PC has its own switch; a repo's switch covers only its files)]
 - D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files
+- D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
