@@ -327,20 +327,38 @@ for the owner (D-2026-12-18-sweep-reused-branches). Files in `<git-common-dir>/w
 `python hooks/branch-sweep.py run <repo> --dry-run`. Off switches for the owner only: `WORKSTATION_BRANCH_SWEEP=off`,
 `git config workstation.branchSweep off`, or `"branch_sweep": false` in `repo-profile.json`. Claude Code only.
 
-## Cloud git hooks (`cloud-git-hooks.py`, `run-py.sh`)
+## Git checks on in every clone (`cloud-git-hooks.py`, `run-py.sh`)
 
-Decision D-2026-12-22-cloud-git-hooks: a fresh cloud clone has no `core.hooksPath`, so the git hook pack
-(`hooks/git/`: state lint, source-of-truth check, secret scan) never ran in cloud sessions. At every SessionStart in a
-cloud session (`CLAUDE_CODE_REMOTE=true`; silent on a PC, where setup wires the hooks) this hook takes the session's
-repo, or every repo one folder below the session folder, and sets the clone's local `core.hooksPath` to this plugin
-copy's `hooks/git` when it is empty or points at an older copy of this plugin (a renamed or gone synced folder). Any
-other value, such as a repo's own `.githooks` or another tool's dispatcher, is left alone. When it sets the path and the
-repo has a `.githooks` folder, it also sets `workstation.chainHooksPath .githooks` (when unset), so that folder's guard
-still runs (D-2026-12-08-keep-hooks-path). When no gitleaks is found it downloads the version in `.gitleaks-version` to
-`~/.local/bin/gitleaks`, checked against the sha256 pinned in `scripts/fetch-gitleaks.sh`; a failed download only prints
-a note. It says one line when it changed something. Try it on a folder: `python hooks/cloud-git-hooks.py run <dir>`.
-Off switches for the owner only: `WORKSTATION_CLOUD_HOOKS=off`, or `git config workstation.cloudHooks off` in a repo.
-Claude Code only.
+Decisions D-2026-12-22-cloud-git-hooks and D-2026-12-23-git-checks-on-pcs: a fresh clone has no `core.hooksPath`, so the
+git hook pack (`hooks/git/`: state lint, source-of-truth check, secret scan) never ran there. At every session start
+(Claude Code, and the Cursor desktop app) this hook points each clone's local `core.hooksPath` at the pack:
+
+- **Cloud session** (`CLAUDE_CODE_REMOTE=true`): the session's repo, or every repo one folder below the session folder.
+  The pack is this plugin copy's.
+- **PC set up with this plugin** (`%LOCALAPPDATA%\Workstation` is there): those repos plus every clone in the Projects
+  root and its `active\` folder, only where the repo uses the state template. The pack is the one setup runs from
+  (`clone` in `setup-id.json`), so a plugin update never moves it. A clone that is already right costs one file read.
+
+It sets the path when it is empty or points at another or gone copy of this plugin's pack. In a repo that uses the state
+template it also replaces the repo's own `.githooks` or `.git/hooks`, a `hooks/git` folder that is not there, and
+Cursor's hook dispatcher. Any other value (husky, another tool) is left alone. What ran before still runs, through the
+pack: `workstation.chainHooksPath` gets the repo's `.githooks` (D-2026-12-08-keep-hooks-path) or the folder Cursor had
+replaced, `workstation.toolHooksPath` gets Cursor's dispatcher.
+
+**Cursor's take-over:** a Cursor worker session ("My Machines") points `core.hooksPath` at `~/.cursor/agent-hooks/<id>`
+and leaves it there afterwards. Older versions put only `commit-msg` and `prepare-commit-msg` in it, so until the next
+session start on that PC no other check runs (the repo's CI checks still do). Newer ones (seen 2026-12-23) have every hook
+and call the folder they replaced, so the pack still runs, once. Cursor staff said there is no way to turn it off
+(forum.cursor.com topic 178986, 2026-11-23); the README in Cursor's folder since names `git config cursor.agentHooks
+false` (not tried here). It would also drop Cursor's co-author hook, which the owner keeps, so the take-over is repaired,
+not prevented. Commits from
+Cursor's Source Control panel skipped every git hook from 3.15.6 until the fix announced for 3.22 (topic 167914): use the terminal
+on an older version.
+
+In the cloud only: when no gitleaks is found it downloads the version in `.gitleaks-version` to `~/.local/bin/gitleaks`,
+checked against the sha256 pinned in `scripts/fetch-gitleaks.sh`; a failed download only prints a note. The hook says one
+line when it changed something. Try it on one folder: `python hooks/cloud-git-hooks.py run <dir>`. Off switches for the
+owner only, cloud and PC: `WORKSTATION_CLOUD_HOOKS=off`, or `git config workstation.cloudHooks off` in a repo.
 
 ## Keeper guard (`keeper-guard.py`, `run-py.sh`)
 

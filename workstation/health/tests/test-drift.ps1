@@ -221,7 +221,7 @@ try {
     $readSd = { param($r) if ((Split-Path -Leaf $r) -eq 'subdir') { 'docs/mod' } else { '' } }
     $f = @(Test-DriftHooksPath $hpRoot $readHp $readSd)
     Check 'hookspath: taken-over migrated repos warn (root STATE and stateDir)' $f.Count 2
-    Check 'hookspath: the warning names the repo and the fix' ((@($f | Where-Object { $_.Message -match '^taken: ' -and $_.Message -match 'chainHooksPath' })).Count) 1
+    Check 'hookspath: the warning names the repo and the fix' ((@($f | Where-Object { $_.Message -match '^taken: ' -and $_.Message -match 'cloud-git-hooks.py run' })).Count) 1
     Check 'hookspath: an unmigrated repo is skipped' (@($f | Where-Object { $_.Message -match '^plain: ' }).Count) 0
     Check 'hookspath: no projects root is clean' (@(Test-DriftHooksPath '' $readHp $readSd).Count) 0
 

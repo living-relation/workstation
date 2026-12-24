@@ -23,8 +23,13 @@ $gl = Join-Path $Tools 'gitleaks.exe'
 if (-not (Test-Path $gl) -or ((& $gl version) -replace 'v','') -ne $GlVer) {
   Get-Pinned "https://github.com/gitleaks/gitleaks/releases/download/v$GlVer/gitleaks_${GlVer}_windows_x64.zip" $GlSha "$Tools\gl.zip"
 }
-git config core.hooksPath .githooks
-Write-Host "gitleaks $(& $gl version); hooks path set"
+# This repo holds the git hook pack: point git at the main clone's pack (never a worktree's, which goes away) and
+# keep .githooks running through it (D-2026-12-23-git-checks-on-pcs). Another tool's hooks path is kept.
+$hp = [string](git config --get core.hooksPath)
+$pack = ((Split-Path -Parent ([string](git rev-parse --path-format=absolute --git-common-dir))) -replace '\\', '/') + '/hooks/git'
+if (-not $hp -or $hp -eq '.githooks') { git config core.hooksPath $pack; $hp = $pack }
+if (-not [string](git config --get workstation.chainHooksPath)) { git config workstation.chainHooksPath .githooks }
+Write-Host "gitleaks $(& $gl version); hooks path: $hp; .githooks run through it"
 
 # 2. venv (optional; only the Python helpers such as scripts/gen-inventory.py need it)
 if (-not $NoVenv) {
