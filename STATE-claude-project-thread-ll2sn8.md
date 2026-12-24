@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: claude/project-thread-ll2sn8
-Last_Verified_SHA: 49c7483
+Last_Verified_SHA: ed31cb5
 Updated: 2026-12-23 -- Claude (the close-out check reads GitHub's answer right on Windows)
 
 ## Current Goal
@@ -13,9 +13,9 @@ Updated: 2026-12-23 -- Claude (the close-out check reads GitHub's answer right o
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Merge this branch's PR after PR 271 and PR 272, in that order: merge main in, archive this file, rewrite the trunk STATE.md, wait for green checks, merge, close out, then update both PCs.
+- [NEXT] After PR 272 merges: merge main in, archive this file, rewrite the trunk STATE.md, open the PR (body needs a State: line), merge it on green, close out, then update both PCs (the work PC's CAD setup is done; home PC through Desktop Commander).
 
 ## Pointers
-- Branch_States: handbuilt-cad has the same branch name with its own copy of the fix
+- Branch_States: handbuilt-cad PR 205 (same fix) is merged and closed out
 - Backlog: BACKLOG.md
 - Latest_ADR: D-2026-12-23-utf8-output
