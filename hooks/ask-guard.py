@@ -83,6 +83,8 @@ files of the set-up repos at the session's folder (the repo holding it, or the c
 ID. A repo's open-questions file is the one it names (D-2026-12-23-open-questions-file): the `open_questions` key in
 repo-profile.json (a path or a list of paths, from the repo root), else the paths on the AGENTS.md role-table row whose
 role mentions open questions, else BACKLOG.md (under `## Open questions`). An ID found in BACKLOG.md also counts.
+A card that asks only "... is out of date. Update it now?" (D-2026-12-24-one-update-question) skips this check and the doc
+search; the card shape and one-open-card checks still apply.
 One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call with more than one question counts as
 a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
 close_decision after it in the transcript is held once per new card ID.
@@ -1792,6 +1794,18 @@ def cards_between(text: str, payload: dict, session: str, mode: str = "pre"):
     return step
 
 
+UPDATE_CARD = re.compile(r"\b(?:on|in|of) [^?\n]{1,80} (?:is|are) out of date\. Update (?:it|them) now\?", re.I)
+
+
+def update_card(tool: str, data: dict) -> bool:
+    """True when every question on the card is the plugins' own "... is out of date. Update it now?"
+    (D-2026-12-24-one-update-question). The decisions that prescribe it are no answer to it, and it lives for minutes,
+    so the doc search and the open-questions file check leave it alone."""
+    qs = data.get("questions") if tool == "AskUserQuestion" else [data]
+    texts = [str(q.get("question") or "") for q in qs or [] if isinstance(q, dict)]
+    return bool(texts) and all(UPDATE_CARD.search(t) for t in texts)
+
+
 def card_shape_between(tool: str, data: dict, session: str):
     """The card-shape check as a step for decide(): holds a badly shaped card once per session."""
     def step():
@@ -1839,8 +1853,11 @@ def run_pre(payload: dict) -> int:
     between = None
     if is_card:
         shape = card_shape_between(tool, data, session)
+        update = update_card(tool, data)
+        if update:
+            units = []
         between = lambda: (shape() or open_card_check(tool, data, payload, session)  # noqa: E731
-                           or backlog_record_check(tool, data, payload, session))
+                           or (None if update else backlog_record_check(tool, data, payload, session)))
     if is_text:
         carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
             iter_entries(str(payload.get("transcript_path") or "")))

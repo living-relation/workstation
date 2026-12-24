@@ -1801,7 +1801,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 
 ## D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
 - **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
-- **Source:** the owner, 2026-12-24: "no more switch. I just have to get asked in a pop-up that I can click yes or no and that's it"; on the PC setup question: "if it sits for longer than 10 minutes it automatically accepts and installs", and "I only want it for this one prompt".
+- **Source:** the owner, 2026-12-24: "no more switch. I just have to get asked in a pop-up that I can click yes or no and that's it"; on the PC setup question: "Is it possible to give it a timeout so that if it sits for longer than 10 minutes it automatically accepts and installs?" and "I know there's a setting to do that for all prompts but I only want it for this one prompt".
 - **Context:** turning the switch on added a sentence to Claude's own permission settings. Claude on the owner's PC declined that twice, by its own judgment, even with his yes, so "just say turn it on" did not work.
 - **Decision:**
   - PC setup behind: one session per PC asks "The Workstation setup on this PC is out of date. Update it now?" on a card. Yes: Claude re-runs it with the same parts. No: not asked again until the next version. A repo's files get the same question; a yes goes through that repo's pull request and checks.
@@ -1810,7 +1810,9 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - Nothing adds to Claude's settings any more. A refusal is still the answer (D-2026-12-23-refused-setup-said); the command to paste is given only if the owner asks for it.
   - Leftovers: a saved choice counts for nothing. The next setup deletes it, a repo's goes with its next refresh, and `uninstall.ps1` takes the settings sentence out where it was added.
 - **Checked:** Claude Code's docs (tools-reference, AskUserQuestion; scheduled-tasks). A question card there times out only through `askUserQuestionTimeout`, which covers every question, and scheduled prompts wait while a card is open. So there the card waits.
-- **Tests:** `scripts/test_update_ask.py`, `scripts/test_markers.py`.
+- **Tried for real, 2026-12-24:** card on DansPC's setup, no tap for 10 minutes, card closed, setup run by a Claude session there with the same parts. Neither that session nor auto mode refused. One accepted run, not a promise for every session.
+- **Asking goes out the first time:** `hooks/ask-guard.py` held that card three times (it took this entry for an answer, then wanted the question in BACKLOG.md). A card that asks only "... is out of date. Update it now?" now skips those two checks (`update_card`); the card shape and one-open-card checks stay.
+- **Tests:** `scripts/test_update_ask.py`, `scripts/test_markers.py`, `scripts/test_ask_guard.py`.
 - **Rejected:** a Windows pop-up with a countdown (the owner answers from his phone); changing the timeout setting for all questions (his words above); keeping the switch as an option.
 - **Supersedes:** D-2026-12-24-auto-update-switch, D-2026-12-24-pc-update-switch; "no question" in D-2026-12-22-auto-template-refresh and D-2026-12-23-auto-pc-setup.
 - **Reopen if:** Claude Code gets a time limit for one question, or Claude is refused the setup after a yes.

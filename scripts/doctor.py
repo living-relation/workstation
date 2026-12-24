@@ -78,7 +78,8 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
     if repo == WS.resolve():
         status = "NO-PROFILE"  # the plugin repo is the source of the templates, not a copy of them
     if status == "NO-PROFILE":
-        rows.append(("--", "Repo files", "no repo-profile.json here (state-init not run, or not a repo)"))
+        rows.append(("--", "Repo files", "this repo is the source of these files, so there is nothing to compare"
+                     if repo == WS.resolve() else "no repo-profile.json here (state-init not run, or not a repo)"))
     elif status == "NONE-KEPT":
         rows.append(("OK", "Repo files", "this repo keeps no shared files (its own setting)"))
     elif status == "SAME":

@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 8a860d8
-Updated: 2026-12-24 -- Claude (one yes/no question when a setup or repo files are out of date, no switch)
+Last_Verified_SHA: cd8dfd2
+Updated: 2026-12-24 -- Claude (the update question card goes out the first time; tried on DansPC)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
