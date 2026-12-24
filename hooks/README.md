@@ -261,10 +261,11 @@ Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids 
 `TEMPLATE-ID` (plugin) against `template_id` in the working repo's `repo-profile.json` means "the repo's copied files are
 behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
 setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
-prints a message. What the agent does about it follows the repo's switch (`scripts/auto_update.py`,
-D-2026-12-24-auto-update-switch): on = refresh the repo files through a PR and re-run the PC setup (`install.ps1 -Unattended`) with no question; off = one
-line to the user; not chosen = off, and the user is asked once, also when nothing is behind. The PC setup also needs the switch
-turned on once on that PC, because a repo file allows nothing on a PC. A refusal by auto mode or a permission check is reported plainly and not worked around
+prints a message. What the agent does about it follows two switches (`scripts/auto_update.py`, D-2026-12-24-pc-update-switch):
+the repo's own for its files, the PC's own for the setup, which every repo shares. On = refresh the repo files through a PR, or
+re-run the PC setup (`install.ps1 -Unattended`), with no question; off = one line to the user; not chosen = off, and the user is
+asked, also when nothing is behind: once per repo about its files, once per PC about the setup (one session holds that question,
+`auto-update-asked.txt` next to the stamp). A refusal by auto mode or a permission check is reported plainly and not worked around
 (D-2026-12-23-refused-setup-said). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
 in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.
 Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by

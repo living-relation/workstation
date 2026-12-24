@@ -91,7 +91,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
-| `scripts/auto_update.py` | auto_update: the on/off switch for workstation-core's automatic updates (D-2026-12-24-auto-update-switch). |
+| `scripts/auto_update.py` | auto_update: the two on/off switches for workstation-core's automatic updates (D-2026-12-24-pc-update-switch). |
 | `scripts/automode_entries.py` | Auto mode entries for this PC (D-2026-12-19-automode-entries): show, check or add the owner's autoMode entries. |
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
 | `scripts/check_doc_paths.py` | Doc paths: find file names in a repo's agent docs that point at files that are not there. |

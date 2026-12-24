@@ -1423,7 +1423,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.
 
 ## D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question
-- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch (only where automatic updates are on)
+- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch and D-2026-12-24-pc-update-switch (only where automatic updates are on for the PC)
 - **Source:** the owner, 2026-12-23, when asked whether to run a behind setup: "i thought we made that automatic?", then "it should be automatic on every PC itls installed on". Only the repo files were automatic (D-2026-12-22-auto-template-refresh); the PC setup notice still told the agent to ask and to do a dry run.
 - **Decision:**
   - When the session-start notice says PC setup is behind, the agent tells the user in one line, runs `install.ps1 -Unattended` in the background and reports the result in one line. No question, no dry run. It holds on every PC where setup ran before; no PC is named anywhere.
@@ -1733,7 +1733,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** a reply still carries two WS updated lines.
 
 ## D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default
-- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat); its PC setup half superseded by D-2026-12-24-pc-update-switch (the PC has its own switch; a repo's switch covers only its files)
 - **Source:** the owner, 2026-12-24, asked how the PC setup should update itself: "I want it to be fully automatic but the automatic update can be switchable by the user after it's installed in a repo so they can determine whether or not they want project to update itself regularly or not. So by default it should probably be off but every time and the first time the plug-in gets installed the agent needs to ask the user what their preference is and remind them that it is possible to toggle the automatic update."
 - **Context:** Claude Code's auto mode refused another plugin's setup re-run in 3 of 5 tries, with no person asking for it in that chat (D-2026-12-23-refused-setup-said). The documented way to allow a routine action is a plain sentence under `autoMode.allow` in the user's own settings (code.claude.com/docs/en/auto-mode-config). Claude Code ignores such an entry in a repo's settings.
 - **Decision:**
@@ -1747,3 +1747,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** updating from the session-start hook or a Windows task (it would run where auto mode can't see it); one switch for the whole PC (the owner asked for one per repo).
 - **Supersedes:** "no question" in D-2026-12-22-auto-template-refresh and D-2026-12-23-auto-pc-setup.
 - **Reopen if:** auto mode still refuses the re-run with the sentence in place, or the owner wants another default.
+
+## D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files
+- **Status:** accepted, 2026-12-24 (the owner's objection in the HB and WS Plugins project chat; the shape is the coordinator's reading of it)
+- **Source:** the owner, 2026-12-24, on the automatic updates question as another project asked it: "Every repo can't update the pc at the same time".
+- **Context:** the PC is shared. Under D-2026-12-24-auto-update-switch any repo that was on re-ran the setup for all, a repo that was off still got a changed PC, and every repo asked about the PC again.
+- **Decision:**
+  - This repo: `scripts/auto_update.py on|off`, saved as before in `repo-profile.json`. It covers the files workstation-core put there, nothing on the PC. The question does not mention the PC.
+  - This PC: `scripts/auto_update.py on|off --pc`, saved in `auto-update.json` next to the PC setup stamp, off by default. Only this switch adds the `autoMode.allow` sentence to Claude's settings and takes it out.
+  - The PC question is asked once per PC: the first session that is told to ask holds it, and other sessions stay quiet for a week, so an unanswered question can come back once but not in every repo. Never on a computer without the Workstation setup, so never in a cloud session. Also after every setup done with the user.
+  - Kept from before: an On given on a PC that has the sentence stays On for the PC; only Off answers there stay Off; an On from a computer without the setup, or one that came with a git pull, says nothing about the PC.
+  - Two sessions that both find the setup behind: checked, already safe. `install.ps1 -Unattended` holds a lock, a second run stops at once, and a later one stops when the PC is current (D-2026-12-23-auto-pc-setup).
+- **Known limits:** a setup a person starts by hand takes no lock, so it could overlap an automatic one. Locking it changes a PC setup file and would make every PC read as behind for this alone (BACKLOG 2026-12-24).
+- **Tests:** `scripts/test_auto_update.py`, `scripts/test_markers.py`, `scripts/test_install_unattended.py`.
+- **Rejected:** one switch for both (the owner's objection); asking about the PC in every repo until answered.
+- **Supersedes:** the PC setup half of D-2026-12-24-auto-update-switch.
+- **Reopen if:** the PC question shows up twice while it is open, or the owner wants one switch again.

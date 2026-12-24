@@ -3,18 +3,25 @@
 ## Three words used everywhere
 
 - **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
-- **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), a session tells you; with automatic updates on it re-runs by itself with the same parts. The `doctor` skill shows it.
-- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); with automatic updates on, the agent refreshes them by itself through a pull request.
+- **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), a session tells you; with automatic updates on for this PC it re-runs by itself with the same parts. The `doctor` skill shows it.
+- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); with automatic updates on for that repo, the agent refreshes them by itself through a pull request.
 
 ## Automatic updates: on or off
 
-The plugin itself always updates. For the other two (PC setup and repo files) you choose per repo (D-2026-12-24-auto-update-switch). **Off is the default**, and Claude asks once in each repo workstation-core is set up in, and at every install.
+The plugin itself always updates. The other two each have their own switch (D-2026-12-24-pc-update-switch). **Both are off until you choose**, and neither changes the other.
 
-- **Switch it any time:** tell Claude "turn automatic workstation updates on" or "turn automatic workstation updates off" in that repo. By hand: `python <plugin or clone>/scripts/auto_update.py on` (or `off`, `status`) from the repo folder.
+| | This PC | This repo |
+|---|---|---|
+| Covers | the Workstation setup, which all your projects on the PC share | the files workstation-core put in the repo |
+| Asked | once per PC, and after every setup you do | once per repo workstation-core is set up in |
+| Tell Claude | "turn automatic workstation updates on for this PC" (or "off") | "turn automatic workstation updates on for this repo" (or "off") |
+| By hand | `python <plugin or clone>/scripts/auto_update.py on --pc` (or `off --pc`) | the same without `--pc`, from the repo folder |
+| Saved in | the setup's own folder on that PC | the repo's `repo-profile.json` |
+
 - **Off:** one line tells you when something is out of date. "Refresh the workstation files" or "update the Workstation setup" does it once.
-- **On:** it updates with no question; repo files still go through a pull request and its checks. The choice is saved in the repo's `repo-profile.json`.
-- **What On adds to your PC:** one sentence under `autoMode.allow` in Claude's own settings (`~/.claude/settings.json`, and any other Claude Code profile you have), so Claude's auto mode lets the setup re-run by itself. A repo can't add it for you, so say "turn automatic workstation updates on" once on each PC. Off takes the sentence out again once no repo switched on there is left. Before you run `uninstall.ps1`, run `python scripts/auto_update.py remove`.
-- **Several repos on one PC:** the PC setup updates when you open any repo that is on. A repo that is off never starts it.
+- **On for a repo:** its files are brought up to date with no question, through a pull request and its checks.
+- **On for this PC:** the setup updates with no question at the start of a session. Only one automatic update runs at a time: when two sessions both find it out of date, the second one leaves it.
+- **What On adds to your PC:** one sentence under `autoMode.allow` in Claude's own settings (`~/.claude/settings.json`, and any other Claude Code profile you have), so Claude's auto mode lets the setup re-run by itself. Off takes it out again. Before you run `uninstall.ps1`, run `python scripts/auto_update.py remove`.
 
 ## PC setup (no clone needed)
 
