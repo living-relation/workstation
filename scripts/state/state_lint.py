@@ -151,7 +151,7 @@ def sha_age(folder, text):
         return None
     try:
         out = subprocess.run(["git", "-C", str(folder), "rev-list", "--count", "--first-parent",
-                              "%s..HEAD" % m.group(1)], capture_output=True, text=True, timeout=10)
+                              "%s..HEAD" % m.group(1)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0 or not out.stdout.strip().isdigit():

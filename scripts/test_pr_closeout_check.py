@@ -70,7 +70,9 @@ FAKE_GH = textwrap.dedent('''
     if path not in fixture:
         sys.stderr.write("gh: Not Found (HTTP 404)\\n")
         sys.exit(1)
-    sys.stdout.write(json.dumps(fixture[path]))
+    if path in fixture.get("__empty__", []):  # gh worked, but nothing came out
+        sys.exit(0)
+    sys.stdout.buffer.write(json.dumps(fixture[path], ensure_ascii=False).encode("utf-8"))  # as the real gh does
 ''')
 
 
@@ -86,7 +88,7 @@ class Base(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("WORKSTATION_STATE_", "WORKSTATION_CLOSEOUT"))}
 
     def run_check(self, *args, cwd=None, env=None):
-        p = subprocess.run([sys.executable, str(CHECK), *args], cwd=cwd or self.tmp, capture_output=True, text=True,
+        p = subprocess.run([sys.executable, str(CHECK), *args], cwd=cwd or self.tmp, capture_output=True, text=True, encoding="utf-8",
                            env=dict(self.env, **(env or {})), timeout=60)
         return p.returncode, p.stdout
 
@@ -580,6 +582,28 @@ class RepoMode(Base):
         code, out = self.check()
         self.assertEqual(code, 2, out)
         self.assertIn("close-out: not checked", out)
+
+    def test_text_windows_cannot_read_in_its_own_code_page_is_complete(self):
+        # GitHub answers in UTF-8. "\u0410" has the byte 0x90, which Windows' cp1252 can't read: the output was lost and
+        # the archived state file looked missing (workstation PR 269, 2026-12-23).
+        self.set_fixture(body="State: archived. \u0410 \u2192 \u274f", files=[
+            {"filename": "app.py", "status": "modified", "patch": "+ \u0410 \u274f"},
+            {"filename": "STATE.md", "status": "modified"},
+            {"filename": f"archives/STATE-{SLUG}-20261222.md", "status": "renamed"}])
+        self.env.update(PYTHONIOENCODING="cp1252", PYTHONUTF8="0")  # a plain Windows PC, whatever this machine is set to
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-1], "close-out: complete")
+
+    def test_lost_output_is_not_checked_never_missing(self):
+        self.set_fixture()
+        data = json.loads(self.fixture.read_text(encoding="utf-8"))
+        data["__empty__"] = ["repos/acme/widget/pulls/7/files?per_page=100&page=1"]
+        self.fixture.write_text(json.dumps(data), encoding="utf-8")
+        code, out = self.check()
+        self.assertEqual(code, 2, out)
+        self.assertIn("close-out: not checked", out)
+        self.assertNotIn("MISSING", out)
 
     def test_needs_repo_and_pr(self):
         code, _ = self.run_check("--repo", "acme/widget")

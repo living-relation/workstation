@@ -123,7 +123,8 @@ def gh_api(path: str):
     try:
         proc = subprocess.run(
             cmd + ["api", "-H", "Accept: application/vnd.github+json", path],
-            capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+            stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -137,8 +138,8 @@ def gh_api(path: str):
 
 def git(cwd: Path, *args: str) -> str | None:
     try:
-        proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=10,
-                              stdin=subprocess.DEVNULL)
+        proc = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=10, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
     return proc.stdout.strip() if proc.returncode == 0 else None

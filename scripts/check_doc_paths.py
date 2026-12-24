@@ -84,7 +84,7 @@ def _ignored(repo: Path, paths: list[str]) -> set[str]:
         return set()
     try:
         r = subprocess.run(["git", "-C", str(repo), "check-ignore", "--no-index", "--stdin"], input="\n".join(paths),
-                           capture_output=True, text=True, timeout=20)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
         return {line.strip() for line in r.stdout.splitlines() if line.strip()}
     except (OSError, subprocess.SubprocessError):
         return set()

@@ -74,7 +74,7 @@ def in_git(root):
     """True when root is inside a git work tree."""
     try:
         out = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError:
         return False
     return out.returncode == 0 and out.stdout.strip() == "true"

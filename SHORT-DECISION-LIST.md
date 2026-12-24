@@ -171,6 +171,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
 - D-2026-12-23-refused-setup-said: a refused PC setup re-run is reported, never worked around
 - D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
+- D-2026-12-23-utf8-output: on Windows an answer from GitHub is no longer lost, and a lost answer never counts as "missing"
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
