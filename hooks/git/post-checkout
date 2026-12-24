@@ -6,6 +6,7 @@
 # Then runs the repo's own post-checkout.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$HOOK_DIR/state-hook-lib.sh"
+already_ran post-checkout && exit 0
 if [ "$3" = "1" ] && ROOT=$(git rev-parse --show-toplevel 2>/dev/null) && state_ready; then
   run_py "$STATE_TOOLS/state_manager.py" new-branch --repo "$ROOT" 2>/dev/null
 fi

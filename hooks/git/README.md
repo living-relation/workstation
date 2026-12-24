@@ -29,7 +29,10 @@ is skipped instead of hanging every commit, switch and pull. Then it
 runs the repo's own hook of the same name, so the pack adds to a repo's hooks instead of replacing them:
 from `workstation.chainHooksPath` when set, else from `<git-common-dir>/hooks` (the repo's `.git/hooks`,
 so an existing setup there, such as the pre-commit framework, keeps running). An executable chained
-hook runs directly with its own shebang; any other runs with `sh`.
+hook runs directly with its own shebang; any other runs with `sh`. After that it runs the hook of the same name from
+`workstation.toolHooksPath`, when set: another tool's folder that had taken `core.hooksPath` over (Cursor's dispatcher).
+When such a tool calls the pack back, the pack does not repeat its own steps for that commit.
+A hook that reads its input (`pre-push`) should be in only one of the two folders: the first one reads it all.
 
 ## Secret scan (gitleaks)
 
@@ -52,7 +55,9 @@ repo root, on the owner's yes (D-2026-12-22-leftover-files-step).
 
 ## Install in one repo
 
-Run in the repo. `<workstation>` is your workstation clone.
+In a repo that uses the state template this happens by itself at the next session start, on a PC set up with this plugin
+and in cloud sessions (`hooks/cloud-git-hooks.py`, D-2026-12-23-git-checks-on-pcs). By hand, for any other repo, run in
+the repo. `<workstation>` is your workstation clone.
 
 ```sh
 # Where the state tools are (needed when the hooks are copied, optional when hooksPath points here).

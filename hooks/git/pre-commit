@@ -13,6 +13,7 @@
 # Then runs the repo's own pre-commit (workstation.chainHooksPath). Never bypass with --no-verify.
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$HOOK_DIR/state-hook-lib.sh"
+already_ran pre-commit && exit 0
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 status=0
 if state_ready; then
