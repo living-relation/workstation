@@ -16,9 +16,7 @@ Two things can go out of date, and each has its own switch, off until the user c
 Claude's auto mode can refuse to re-run setup by itself, because nobody asked for it in that chat. The documented way to
 allow a routine action is one plain sentence under `autoMode.allow` in the user's own Claude settings
 (code.claude.com/docs/en/auto-mode-config). `on --pc` adds it in every Claude Code profile of this user, `off --pc` takes
-exactly that out again. `on --pc` changes what Claude may do, so auto mode or Claude itself can refuse it even on the user's
-yes. That is the answer: the agent then gives the user the ready line (paste_line), once, and tries nothing else
-(D-2026-12-24-refused-switch-line). Stdlib only; keeps no backups.
+exactly that out again. Stdlib only; keeps no backups.
 """
 from __future__ import annotations
 
@@ -109,12 +107,6 @@ def pc_choice() -> str:
     """'on', 'off' or '' (never chosen) for the Workstation setup of this PC."""
     got = pc_record()["pc"]
     return got if got in ("on", "off") else ""
-
-
-def paste_line() -> str:
-    """For when Claude may not turn this PC on: the one line the user can paste. Real paths, and the Python that runs this
-    script, because plain `python` can be the Microsoft Store placeholder."""
-    return '%s"%s" "%s" on --pc' % ("& " if os.name == "nt" else "", sys.executable or "python", Path(__file__).resolve())
 
 
 def claim_ask(session: str) -> bool:
@@ -291,6 +283,10 @@ def switch_repo(root: Path, value: str) -> int:
     if not d:
         print("%s is not valid JSON; nothing changed. Fix it, then run this again." % f, file=sys.stderr)
         return 1
+    if repo_profile.shared_files_off(f.parent):
+        print("This repo keeps no workstation files (its own setting), so there is nothing to keep up to date. Nothing changed.",
+              file=sys.stderr)
+        return 2
     if d.get(KEY) != value:
         d[KEY] = value
         repo_profile._write(f, d)
@@ -348,8 +344,6 @@ def pc_line() -> str:
 def status(root: Path | None) -> int:
     print(repo_line(root))
     print(pc_line())
-    if has_setup() and not (pc_choice() == "on" and allowed_here()):
-        print("If Claude is refused the switch, this line turns this PC on when the user pastes it into PowerShell:\n" + paste_line())
     return 0
 
 

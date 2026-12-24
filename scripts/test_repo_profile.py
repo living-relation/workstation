@@ -20,6 +20,30 @@ def run(*args):
     )
 
 
+class SharedFiles(unittest.TestCase):
+    """A repo can keep none of the shared files (D-2026-12-24-repo-keeps-no-shared-files)."""
+
+    def test_on_by_default_then_off_then_on_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "repo-profile.json"
+            self.assertIn("shared files: on", run("shared-files", "--repo", tmp).stdout)
+            self.assertFalse(prof.exists())  # showing it writes nothing
+            prof.write_text(json.dumps({"version": 1, "stores": ["code"], "branch_mode": "short-lived", "auto_update": "on",
+                                        "template_id": "000000000000", "template_refresh_deferred": "1"}))
+            self.assertIn("shared files: off", run("shared-files", "--repo", tmp, "--off").stdout)
+            self.assertEqual(json.loads(prof.read_text()), {"version": 1, "stores": ["code"], "branch_mode": "short-lived",
+                                                            "shared_files": "off"})
+            self.assertIn("shared files: off", run("shared-files", "--repo", tmp).stdout)
+            self.assertIn("shared files: on", run("shared-files", "--repo", tmp, "--on").stdout)
+            self.assertNotIn("shared_files", json.loads(prof.read_text()))
+
+    def test_a_broken_profile_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "repo-profile.json").write_text("{oops")
+            self.assertEqual(run("shared-files", "--repo", tmp, "--off").returncode, 1)
+            self.assertEqual((Path(tmp) / "repo-profile.json").read_text(), "{oops")
+
+
 class Autopilot(unittest.TestCase):
     def test_not_set_then_saved_and_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
