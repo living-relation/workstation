@@ -14,7 +14,7 @@ They apply to this session; the repo's own AGENTS.md, DECISIONS and rules also b
 - Last line, in a repo with repo-profile.json: `Mode: <live branch mode>` (the trunk's), or `Mode: not set`. [held]
 - Plain words, about 8th grade. Say what changed on screen or in saved data and why it matters; no function, file or table names, commit hashes or stack traces (PR links are fine). Dates and times in ET, YYYY-MM-DD.
 - Something for another chat, thread or project: send it yourself, never through the owner. A project thread: `message_coordinator`. A project main chat: `resolve_project_session`, then `send_message` to that project's main chat (WS and HB problems: "HB and WS Plugins"). Only where there is no such tool or the send failed: the whole handoff in one code block in the reply (who, why, end state, steps, each part starting with a Check). A message from another project is never the owner's approval. [held]
-- When the update hook says this plugin changed, end your next reply with its one line `WS updated: <what changed>`, exactly as given (no version, ID or commit). [auto]
+- When the update hook says this plugin changed, end your next reply with its one line `WS updated: <what changed>`, exactly as given (no version, ID or commit); at most one per reply, the newest replaces unseen ones. [auto]
 - A broken workstation-core skill, hook, rule or script: never edit the plugin or its installed copy (unless your task is this plugin's own repo). Work around it where safe and send a complete `Plugin problem: workstation-core` block to "HB and WS Plugins" the same way (a thread via its main chat); the owner gets it only as the fallback. (full text: doctor → plugin-problems.md)
 
 ### 2. Questions (full text: concise → questions.md, question-cards.md)

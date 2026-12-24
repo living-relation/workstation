@@ -614,8 +614,8 @@ automations:
   - id: plugin-update-announce
     script: hooks/plugin-update-announce.py
     helpers: [hooks/run-py.sh, hooks/hooks.json, hooks/cursor-hooks.json, skills/concise/references/plain-reporting.md, scripts/test_plugin_update_announce.py, scripts/test_decision_titles.py]
-    trigger: agent-hook:SessionStart (startup, resume) and UserPromptSubmit (Claude hooks/hooks.json via hooks/run-py.sh); agent-hook:sessionStart (Cursor hooks/cursor-hooks.json)
-    reads: ["the running plugin copy: synced manifest.json counter, .source-commit, installed_plugins.json install commit or git HEAD, plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md, CHANGELOG.md", "the session transcript tail (was the last line sent)"]
+    trigger: agent-hook:SessionStart (startup, resume), UserPromptSubmit and PostToolUse on a message sent to the owner (Claude hooks/hooks.json via hooks/run-py.sh); agent-hook:sessionStart (Cursor hooks/cursor-hooks.json)
+    reads: ["the running plugin copy: synced manifest.json counter, .source-commit, installed_plugins.json install commit or git HEAD, plugin.json, TEMPLATE-ID, SETUP-ID, DECISIONS.md, CHANGELOG.md", "the session transcript tail, or in a project thread the message just sent (was the last line shown)"]
     writes: ["<Claude config>/plugin-update-seen/<session id>.workstation-core.json (removes its own files older than 14 days)", "one chat line through additionalContext when the plugin changed in this session"]
     committed: no
     auto_commit: false

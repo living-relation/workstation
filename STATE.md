@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: bb18eed
-Updated: 2026-12-23 -- Claude (the close-out check reads GitHub's answer right on Windows)
+Last_Verified_SHA: c2ebd06
+Updated: 2026-12-23 -- Claude (one plugin update line per reply, however many updates came in)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-utf8-output, D-2026-12-23-sot-check-per-commit, D-2026-12-23-refused-setup-said)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-one-update-line, D-2026-12-23-utf8-output, D-2026-12-23-sot-check-per-commit)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (the close-out check reads GitHub's answer right o
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-utf8-output, D-2026-12-23-sot-check-per-commit, D-2026-12-23-refused-setup-said
+- Latest_ADR: D-2026-12-23-one-update-line, D-2026-12-23-utf8-output, D-2026-12-23-sot-check-per-commit
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

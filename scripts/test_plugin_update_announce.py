@@ -131,6 +131,38 @@ class Announce(Base):
         self.assertEqual(cut, "sessions in this repo start from a short decision list and open the...")
         self.assertLessEqual(len(cut), pa.MAX_TITLE)
 
+    def test_updates_in_a_project_thread_make_one_line(self):
+        """No transcript on disk: updates pile up while the thread works, then a message shows the line."""
+        prompt = {"session_id": "s1", "hook_event_name": "UserPromptSubmit", "transcript_path": str(self.tmp / "none.jsonl")}
+        kept = ["D-2026-12-18-a: first thing"]
+        self.run_hook(prompt)
+        for number, title in ((1, "second"), (2, "third"), (3, "fourth")):
+            kept.append(f"D-2026-12-19-{number}: {title}")
+            self.make_copy(self.root, f"01{number}0", kept)
+            ctx = json.loads(self.run_hook(prompt))["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("\nWS updated: fourth (+2 more)\n", ctx)
+        self.assertIn("replaces every earlier WS updated line", ctx)
+        sent = {"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "mcp__hearthbot__post_message"}
+        # a message without the line leaves it pending; one that carries it clears it
+        self.assertEqual(self.run_hook(dict(sent, tool_input={"text": "Working on it."})), "")
+        kept.append("D-2026-12-20-e: fifth")
+        self.make_copy(self.root, "0140", kept)
+        self.assertIn("WS updated: fifth (+3 more)", self.run_hook(prompt))
+        self.assertEqual(self.run_hook(dict(sent, tool_input={"text": "Done.\n\nWS updated: fifth (+3 more)"})), "")
+        kept.append("D-2026-12-20-f: sixth")
+        self.make_copy(self.root, "0150", kept)
+        ctx = json.loads(self.run_hook(prompt))["hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(ctx.splitlines()[-1], "WS updated: sixth")
+
+    def test_cursor_chats_never_inherit_an_unseen_line(self):
+        start = {"conversation_id": "c1", "hook_event_name": "sessionStart"}
+        self.run_hook(start)
+        self.make_copy(self.root, "0106", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second"])
+        self.run_hook(start)
+        self.make_copy(self.root, "0107", ["D-2026-12-18-a: first thing", "D-2026-12-19-b: second",
+                                           "D-2026-12-20-c: third"])
+        self.assertEqual(json.loads(self.run_hook(start))["additional_context"].splitlines()[-1], "WS updated: third")
+
     def test_cursor_uses_additional_context(self):
         p = {"conversation_id": "c1", "hook_event_name": "sessionStart"}
         self.assertEqual(self.run_hook(p), "")
@@ -217,7 +249,7 @@ class Labels(Base):
         ctx = json.loads(self.run_hook({"session_id": "s9", "transcript_path": tpath}, r3))[
             "hookSpecificOutput"]["additionalContext"]
         self.assertIn("WS updated: third thing (+1 more)", ctx)
-        self.assertIn("send only this one", ctx)
+        self.assertIn("replaces every earlier WS updated line", ctx)
 
     def test_sent_update_starts_a_new_line(self):
         tpath = self._transcript(["working"])
@@ -234,7 +266,7 @@ class Labels(Base):
             "hookSpecificOutput"]["additionalContext"]
         self.assertIn("WS updated: third thing", ctx)
         self.assertNotIn("more)", ctx)
-        self.assertNotIn("send only this one", ctx)
+        self.assertNotIn("replaces every earlier", ctx)
 
 
 class Wiring(unittest.TestCase):
@@ -245,6 +277,11 @@ class Wiring(unittest.TestCase):
             self.assertEqual(len(groups), 1, event)
             self.assertEqual(groups[0].get("matcher"), matcher)
             self.assertIn("run-py.sh", groups[0]["hooks"][0]["command"])
+
+    def test_a_message_to_the_owner_clears_the_line(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        groups = [g for g in hooks["PostToolUse"] if any("plugin-update-announce.py" in h["command"] for h in g["hooks"])]
+        self.assertEqual([g["matcher"] for g in groups], ["^mcp__hearthbot__(post_message|reply)$"])
 
     def test_cursor_hooks_json(self):
         hooks = json.loads((ROOT / "hooks" / "cursor-hooks.json").read_text(encoding="utf-8"))["hooks"]

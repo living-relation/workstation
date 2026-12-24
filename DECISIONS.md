@@ -1719,3 +1719,15 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Consequences:** A repo with its own copy of the close-out or registry check needs the new copy (`template_drift.py` lists it). handbuilt-cad got it in its own PR.
 - **Supersedes:** none.
 - **Reopen if:** a program these scripts call does not write UTF-8.
+
+## D-2026-12-23-one-update-line: a reply carries at most one plugin update line, however many updates came in
+- **Status:** accepted, 2026-12-23 (the coordinator, from the owner's 2026-12-23 complaint that the trailer is too long; the method is the agent's pick)
+- **Source:** a thread's reply on 2026-12-23 ended with seven update lines. Each was short (D-2026-12-23-short-update-line), but a chat collected one per update until its next reply.
+- **Cause:** D-2026-12-22-plain-update-line already merges lines not sent yet, but it looks in the transcript for what was sent. A claude.ai project thread keeps no transcript on disk, and "no transcript" was read as "already sent", so nothing was ever merged there.
+- **Decision:**
+  - A line stays unseen until something shows it was sent. With a transcript: an assistant message carries it, as before. In a project thread: the same hook also runs after each message to the owner, and a message that carries a `WS updated:` line clears it.
+  - While a line is unseen, the next one covers everything since, the newest change plus "(+N more)", and tells the agent to leave out every earlier one: one line per reply at most.
+  - Cursor keeps one record for all chats and only speaks at a chat's start, so nothing is carried over there.
+- **Rejected:** wording alone ("send only one"), because the "(+N more)" count would leave out the earlier updates; blocking a reply that carries two lines (not needed once they are merged).
+- **Supersedes:** none; it fills the project-thread gap named above.
+- **Reopen if:** a reply still carries two WS updated lines.
