@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 6faa191
-Updated: 2026-12-23 -- Claude (artifact keeper: a repo holds a mark that the board exists, never the board's link)
+Last_Verified_SHA: d4849fe
+Updated: 2026-12-23 -- Claude (a commit is held up only by the sources of truth it changes itself)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-board-mark-not-link, D-2026-12-23-git-checks-on-pcs, D-2026-12-23-short-update-line)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-23-sot-check-per-commit, D-2026-12-23-board-mark-not-link, D-2026-12-23-git-checks-on-pcs)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-23 -- Claude (artifact keeper: a repo holds a mark that the boa
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-23-board-mark-not-link, D-2026-12-23-git-checks-on-pcs, D-2026-12-23-short-update-line
+- Latest_ADR: D-2026-12-23-sot-check-per-commit, D-2026-12-23-board-mark-not-link, D-2026-12-23-git-checks-on-pcs
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

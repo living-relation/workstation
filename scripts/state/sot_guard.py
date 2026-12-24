@@ -5,9 +5,14 @@ Agents write and keep sources of truth, only with the owner's yes; this tool pro
   match <path>          which registry entry a path belongs to (sot, derived or none), as JSON.
   after-edit <path>     run the entry's fast checks; for `report: cells`, list changed CSV cells vs HEAD.
                         A derived (generated) file edited by hand is a warning. Exit 2 on a failure.
-  check [--base REF]    run every check of each SoT entry changed vs the merge-base with REF (default:
-                        origin/HEAD, else main / master / trunk) plus staged and unstaged changes. A
-                        derived file changed without a change to its entry's SoT paths fails. Exit 2.
+  check [--base REF]    the full check, for CI and by hand: run every check of each SoT entry changed vs the
+                        merge-base with REF (default: origin/HEAD, else main / master / trunk) plus staged
+                        and unstaged changes. A derived file changed without a change to its entry's SoT
+                        paths fails. Exit 2.
+  check --staged        the same for one commit (the git pre-commit hook): only entries with a staged SoT or
+                        derived file. A derived file may follow its SoT in a later commit of the same branch.
+                        In a merge, a file taken as it is from either side was checked there and does not count
+                        (D-2026-12-23-sot-check-per-commit).
   lint-registry         warn on entries with no checks, derived globs that overlap SoT paths, paths
                         that match no tracked file; exit 2 when the registry itself is invalid.
 No registry: every command exits 0 (check and lint with a note on stderr).
@@ -23,11 +28,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import state_paths
+
 REGISTRY = Path(".claude") / "sot.json"
-ENTRY_KEYS = {"name", "paths", "checks", "regenerate", "derived", "report"}
+ENTRY_KEYS = {"name", "paths", "checks", "regenerate", "derived", "report", "timeout"}
 REPORTS = {"cells", "lines", "none"}
 TRUNKS = ("main", "master", "trunk")
-CHECK_TIMEOUT = 600
+CHECK_TIMEOUT = 600  # seconds per check; an entry's "timeout" replaces it
 REPORT_LIMIT = 200
 
 
@@ -136,7 +143,11 @@ def load_registry(root):
         report = raw.get("report", "none")
         if report not in REPORTS:
             raise RegistryError("%s: report must be one of %s" % (where, ", ".join(sorted(REPORTS))))
+        timeout = raw.get("timeout", CHECK_TIMEOUT)
+        if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
+            raise RegistryError("%s: timeout must be a whole number of seconds, 1 or more" % where)
         entries.append({
+            "timeout": timeout,
             "name": raw.get("name") or paths[0],
             "paths": paths,
             "checks": _checks(raw, where),
@@ -165,12 +176,13 @@ def classify(entries, rel):
     return None, None
 
 
-def run_check(root, command):
+def run_check(root, command, timeout=CHECK_TIMEOUT):
     try:
         result = subprocess.run(command, shell=True, cwd=str(root), capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=CHECK_TIMEOUT)
+                                encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
-        return False, "timed out after %ds" % CHECK_TIMEOUT
+        return False, ("timed out after %ds (\"timeout\" on the entry in %s sets the limit, in seconds)"
+                       % (timeout, REGISTRY.as_posix()))
     tail = (result.stdout + result.stderr).strip().splitlines()[-5:]
     return result.returncode == 0, "\n".join(tail)
 
@@ -254,7 +266,7 @@ def cmd_after_edit(root, entries, rel):
         print("SOT WARNING: entry '%s' has no checks; nothing proves this edit." % entry["name"])
         failed += 1
     for check in (c for c in entry["checks"] if c["fast"]):
-        ok, tail = run_check(root, check["run"])
+        ok, tail = run_check(root, check["run"], entry["timeout"])
         print("%s: %s" % ("PASS" if ok else "FAIL", check["run"]))
         if not ok:
             failed += 1
@@ -302,8 +314,39 @@ def changed_files(root, base):
     return sorted(names)
 
 
-def cmd_check(root, entries, base):
-    files = changed_files(root, base or default_base(root))
+def staged_files(root):
+    """The files this commit changes, both names of a moved one. In a merge, only those that differ from every
+    parent: a file taken as it is from one side was checked there."""
+    def staged(*rev):
+        result = git(root, "-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--no-renames", *rev)
+        return {line for line in result.stdout.splitlines() if line} if result.returncode == 0 else set()
+
+    names = staged()
+    where = git(root, "rev-parse", "--git-path", "MERGE_HEAD").stdout.strip()
+    if names and where:
+        try:
+            parents = (Path(root) / where).read_text(encoding="utf-8").split()
+        except OSError:
+            parents = []
+        for parent in parents:
+            names &= staged(parent)
+    return sorted(names)
+
+
+def branch_base(root):
+    """Where this branch started: the integration branch for a branch cut from it, else the trunk."""
+    profile = state_paths.live_profile(root)
+    name = profile["profile"].get("integration_branch") if profile["mode"] == "integration" else None
+    current = git(root, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip()
+    if isinstance(name, str) and name and current and current != name:
+        for ref in ("origin/" + name, name):
+            if git(root, "rev-parse", "-q", "--verify", ref).returncode == 0:
+                return ref
+    return default_base(root)
+
+
+def cmd_check(root, entries, base, staged=False):
+    files = staged_files(root) if staged else changed_files(root, base or default_base(root))
     touched, derived_hits = {}, {}
     for rel in files:
         kind, entry = classify(entries, rel)
@@ -311,6 +354,12 @@ def cmd_check(root, entries, base):
             touched.setdefault(entry["name"], (entry, []))[1].append(rel)
         elif kind == "derived":
             derived_hits.setdefault(entry["name"], (entry, []))[1].append(rel)
+    if staged and set(derived_hits) - set(touched):
+        # The source may be in an earlier commit of this branch: then this commit is a change of that entry too.
+        for rel in changed_files(root, base or branch_base(root)):
+            kind, entry = classify(entries, rel)
+            if kind == "sot" and entry["name"] in derived_hits:
+                touched.setdefault(entry["name"], (entry, []))[1].append(rel)
     failed = 0
     for name, (entry, rels) in derived_hits.items():
         if name not in touched:
@@ -323,7 +372,7 @@ def cmd_check(root, entries, base):
             failed += 1
             print("FAIL: entry '%s' has no checks; nothing proves this change" % name)
         for check in entry["checks"]:
-            ok, tail = run_check(root, check["run"])
+            ok, tail = run_check(root, check["run"], entry["timeout"])
             print("%s: %s" % ("PASS" if ok else "FAIL", check["run"]))
             if not ok:
                 failed += 1
@@ -380,7 +429,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("match", "after-edit"):
         sub.add_parser(name).add_argument("path")
-    sub.add_parser("check").add_argument("--base", default=None)
+    check = sub.add_parser("check")
+    check.add_argument("--base", default=None)
+    check.add_argument("--staged", action="store_true", help="only what this commit changes (git pre-commit)")
     sub.add_parser("lint-registry")
     args = parser.parse_args(argv)
     start = args.repo or getattr(args, "path", None) or "."
@@ -402,7 +453,7 @@ def main(argv=None):
         rel = relative(root, args.path)
         return cmd_after_edit(root, entries, rel) if rel else 0
     if args.command == "check":
-        return cmd_check(root, entries, args.base)
+        return cmd_check(root, entries, args.base, args.staged)
     return cmd_lint(root, entries)
 
 

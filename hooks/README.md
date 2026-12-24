@@ -103,7 +103,7 @@ registry itself, asks (Claude) or warns (Cursor) like any protected file, and th
 entry's fast checks and its commit-time checks. `sot-after-edit.ps1` (Claude PostToolUse, Cursor
 postToolUse; Cursor's afterFileEdit has no output fields) runs `sot_guard.py after-edit` and hands the
 result to the agent; a failed check or a hand-edited derived file is loud but never blocks. The git
-pre-commit pack runs `sot_guard.py check`: there a failure blocks the commit.
+pre-commit pack runs `sot_guard.py check --staged`: there a failure blocks a commit that changes the source.
 
 Tests: `powershell -NoProfile -File hooks/tests/test-state-protected-files-guard.ps1`,
 `powershell -NoProfile -File hooks/tests/test-state-sot-hooks.ps1`,
