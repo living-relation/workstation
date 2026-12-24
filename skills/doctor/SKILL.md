@@ -43,7 +43,7 @@ Each is off until the user chooses, and neither changes the other (D-2026-12-24-
 
 1. The words name neither: an answer to a question or a line you just gave means that one. Else take this repo, say so in one line, and say how to switch the PC.
 2. **This PC, On:** the setup updates with no question, one run at a time. It adds one sentence to Claude's settings here (Claude's documented `autoMode.allow` list, in every Claude Code profile). **Off:** takes that sentence out; one line says when the setup is behind. Exit 3: a settings file could not be changed; say which one and why. A second PC has its own switch.
-3. Auto mode or a permission check refuses the switch: give the user the command to paste. Never add the sentence another way.
+3. **Refused** (D-2026-12-24-refused-switch-line): run the switch yourself when the user asks for it, once. Turning a PC on changes Claude's own permission settings, so auto mode, a permission check or you yourself may refuse it even on the user's yes. That is the answer: no second try, no other way to add the sentence. In the same reply say what refused it and why, and give the user the line to paste into PowerShell, in a code block: `status` prints it with this PC's real paths. When they say it ran, run `status` again and say whether it reads ON.
 
 ## Gotchas
 - Updating a command-line plugin copy by hand: `claude plugin update` trusts the local catalog copy and can say "already at the latest version" when it is not. Run `claude plugin marketplace update <catalog>` first, then the update (this plugin's plugin-autoupdate hook does the same).

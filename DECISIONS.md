@@ -1763,3 +1763,16 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** one switch for both (the owner's objection); asking about the PC in every repo until answered.
 - **Supersedes:** the PC setup half of D-2026-12-24-auto-update-switch.
 - **Reopen if:** the PC question shows up twice while it is open, or the owner wants one switch again.
+
+## D-2026-12-24-refused-switch-line: when Claude is refused the PC update switch, the owner gets one ready line to paste
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
+- **Source:** the owner, 2026-12-24, on being handed the line first: "I shouldn't have to do that. Any session working in Claude code should be able to do this for me".
+- **Context:** the question promised that saying "turn it on for this PC" is enough. On the owner's PC the Claude session declined the same kind of switch twice, also with his exact words, because it adds a sentence to Claude's own permission settings.
+- **Decision:**
+  - The agent runs the switch itself, once, when the owner asks for it. The line is only the fallback.
+  - A refusal by auto mode, a permission check or Claude itself is the answer: no second try, no other way to add the sentence. The same reply says what refused it and why, and gives the line.
+  - The line has that PC's real paths and the Python that runs the script, because plain `python` can be the Microsoft Store placeholder. `scripts/auto_update.py status` prints it.
+  - The question, the notice, the skills and INSTALL say that this can happen.
+- **Tests:** `scripts/test_auto_update.py` runs the line as pasted.
+- **Rejected:** giving the line first every time (the owner's words above); any route around a refusal.
+- **Reopen if:** Claude Code gets a documented way for a session to turn this on with the owner's yes.

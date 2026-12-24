@@ -15,13 +15,13 @@ The plugin itself always updates. The other two each have their own switch (D-20
 | Covers | the Workstation setup, which all your projects on the PC share | the files workstation-core put in the repo |
 | Asked | once per PC, and after every setup you do | once per repo workstation-core is set up in |
 | Tell Claude | "turn automatic workstation updates on for this PC" (or "off") | "turn automatic workstation updates on for this repo" (or "off") |
-| By hand | `python <plugin or clone>/scripts/auto_update.py on --pc` (or `off --pc`) | the same without `--pc`, from the repo folder |
+| By hand, or when Claude is refused | the line Claude gives you, or `python <plugin or clone>/scripts/auto_update.py on --pc` (or `off --pc`) | the same without `--pc`, from the repo folder |
 | Saved in | the setup's own folder on that PC | the repo's `repo-profile.json` |
 
 - **Off:** one line tells you when something is out of date. "Refresh the workstation files" or "update the Workstation setup" does it once.
 - **On for a repo:** its files are brought up to date with no question, through a pull request and its checks.
 - **On for this PC:** the setup updates with no question at the start of a session. Only one automatic update runs at a time: when two sessions both find it out of date, the second one leaves it.
-- **What On adds to your PC:** one sentence under `autoMode.allow` in Claude's own settings (`~/.claude/settings.json`, and any other Claude Code profile you have), so Claude's auto mode lets the setup re-run by itself. Off takes it out again. Before you run `uninstall.ps1`, run `python scripts/auto_update.py remove`.
+- **What On adds to your PC:** one sentence under `autoMode.allow` in Claude's own settings (`~/.claude/settings.json`, and any other Claude Code profile you have), so Claude's auto mode lets the setup re-run by itself. Off takes it out again. Claude may be refused that change, because it widens its own permissions; it then gives you one ready line to paste. Before you run `uninstall.ps1`, run `python scripts/auto_update.py remove`.
 
 ## PC setup (no clone needed)
 

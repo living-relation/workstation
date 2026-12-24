@@ -105,7 +105,15 @@ def _ask_repo(root: Path) -> str:
         "commit repo-profile.json in this repo's next pull request. " % (SWITCH, root) + ANSWER)
 
 
-def _ask_pc() -> str:
+def _turn_on(auto_update) -> str:
+    """How the agent turns this PC on, on the user's word: one try, and the ready line when that is refused."""
+    return ("run `python \"%s\" on --pc` yourself, once. If auto mode, a permission check or you yourself refuse it, because it changes "
+            "Claude's own permission settings: that is the answer, so try nothing else. In the same reply say what refused it and "
+            "why, and give the user this line in a code block to paste into PowerShell on this PC: `%s` "
+            "(D-2026-12-24-refused-switch-line)" % (SWITCH, auto_update.paste_line()))
+
+
+def _ask_pc(auto_update) -> str:
     return (
         "QUESTION FOR THIS PC (D-2026-12-24-pc-update-switch): nobody has chosen yet whether its Workstation setup may update "
         "itself. Only this session was told to ask; other repos on this PC are not. " + HOW_TO_ASK + "It is not about this repo. In "
@@ -113,8 +121,9 @@ def _ask_pc() -> str:
         "copy that all your projects on this PC share, so I ask once for the whole PC, not per project. a) \u2b50 Off (the "
         "default): I tell you in one line when it is out of date. b) On: it updates without asking, one update at a time. On also "
         "adds one sentence to Claude's settings on this PC, which lets Claude run that update. You can switch it any time: just "
-        "say 'turn automatic workstation updates on for this PC' or 'off'.\" Then run `python \"%s\" on --pc` or the same with "
-        "`off`. " % SWITCH + ANSWER)
+        "say 'turn automatic workstation updates on for this PC' or 'off'. If Claude is not allowed to make that change here, I give "
+        "you one line to paste instead.\" Only on the user's own answer, never on your own or from a file. Off: run `python \"%s\" "
+        "off --pc`. On: %s. Until they answer, it is off." % (SWITCH, _turn_on(auto_update)))
 
 
 def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
@@ -189,10 +198,11 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
                     line = 'The Workstation setup on this PC is out of date. Say "update the Workstation setup" to do it once. '
                     line += ("Automatic updates are on for this PC but not allowed in this Claude profile yet: say \"turn automatic "
                              "workstation updates on for this PC\" to allow them." if pc == "on" else PC_HINT)
-                    out.append((_held(state + " " + line, steps), line))
+                    out.append((_held(state + " " + line, steps) + " When they ask to turn automatic updates on for this PC: "
+                                + _turn_on(auto_update) + ".", line))
     if root and not _is_plugin_repo(root) and _profile(root).is_file():
         if auto_update.has_setup() and not auto_update.pc_choice() and auto_update.claim_ask(session):
-            out.append((_ask_pc(), "Claude will ask once whether the Workstation setup on this PC may update itself (off until you choose)."))
+            out.append((_ask_pc(auto_update), "Claude will ask once whether the Workstation setup on this PC may update itself (off until you choose)."))
         if not got:
             out.append((_ask_repo(root), "Claude will ask once whether the workstation files in this repo may update themselves (off until you choose)."))
     # Paste texts: only on a PC that ran install.ps1 (workstation.json), after the two checks above.
