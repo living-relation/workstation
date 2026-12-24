@@ -209,19 +209,24 @@ def test_a_hold_keeps_the_hook_quiet(tmp_path):
     assert stop(tmp_path) is None
 
 
-def test_a_plain_folder_that_only_holds_repos_is_no_project(tmp_path):
-    # a PC folder with many repos and no shared project files: never pick the first repo as "this project"
+def test_without_project_shared_files_the_hook_says_and_writes_nothing(tmp_path):
+    # a session on a PC cannot see the project's artifacts: no question about a board, nothing written anywhere
     cwd = project(tmp_path)
-    other = cwd / "repo-b"
-    other.mkdir()
-    (other / "repo-profile.json").write_text('{"version": 1}', encoding="utf-8")
+    profile = cwd / "repo-a" / "repo-profile.json"
+    before = profile.read_text(encoding="utf-8")
     quiet = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
     assert start(tmp_path, cwd, **quiet) is None
-    assert "STATUS BOARD OWED" in start(tmp_path, cwd / "repo-a", session="s2", **quiet)  # inside a repo it still asks
+    assert start(tmp_path, cwd / "repo-a", session="s2", **quiet) is None  # inside a repo too
+    assert stop(tmp_path, session="s2") is None
+    assert call(["check"], tmp_path, cwd=cwd / "repo-a", **quiet).returncode == 0
+    refused = call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd / "repo-a", **quiet)
+    assert refused.returncode == 1 and "nothing recorded" in refused.stdout
+    assert profile.read_text(encoding="utf-8") == before and not (tmp_path / "no-shared-files").exists()
     shared = tmp_path / "shared"
     shared.mkdir()
     asked = start(tmp_path, cwd, session="s3", WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(shared))
     assert "STATUS BOARD OWED" in asked                    # a project with shared files: the repos under it count
+    assert profile.read_text(encoding="utf-8") == before   # and still nothing in the repo
 
 
 def test_the_history_file_ends_with_the_current_template():
@@ -245,49 +250,80 @@ def test_a_board_from_a_newer_plugin_copy_is_never_rolled_back(tmp_path):
     assert "STATUS BOARD BEHIND" in start(tmp_path, cwd, session="s2")
 
 
-def test_each_repo_gets_a_mark_and_never_the_link(tmp_path):
+def test_recording_a_board_writes_nothing_into_a_repo(tmp_path):
     cwd = project(tmp_path)
     profile = cwd / "repo-a" / "repo-profile.json"
-    # another project this repo is attached to left its link here with the first version of this hook
-    profile.write_text(json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/other",
-                                                                      "made": "2026-12-23"}]}), encoding="utf-8")
+    before = profile.read_text(encoding="utf-8")
+    start(tmp_path, cwd)
     assert call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd).returncode == 0
-    text = profile.read_text(encoding="utf-8")
-    marks = json.loads(text)["status_boards"]
-    assert "claude.ai" not in text and "artifact" not in text  # a repo can be public: no link, old ones taken out
-    assert len(marks) == 2 and all(len(m["board"]) == 12 and "url" not in m for m in marks)  # the other one is kept
-    other, mine = marks[0]["board"], marks[1]["board"]
-    assert start(tmp_path, cwd) is None and profile.read_text(encoding="utf-8") == text  # marked: not written again
-    # the project moves its board to a new link: its own old mark is replaced, the other project's stays
-    assert call(["record", "--url", "https://claude.ai/artifact/y"], tmp_path, cwd=cwd).returncode == 0
-    marks = [m["board"] for m in json.loads(profile.read_text(encoding="utf-8"))["status_boards"]]
-    assert marks[0] == other and len(marks) == 2 and marks[1] != mine
-    # a session on a PC, inside the repo, with no shared files: the mark says the board is in place
-    pc = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
-    assert start(tmp_path, cwd / "repo-a", session="pc", **pc) is None
-    assert call(["check"], tmp_path, cwd=cwd / "repo-a", **pc).returncode == 0
-    assert "status_board" not in json.loads(profile.read_text(encoding="utf-8"))  # and it wrote no record of its own
+    assert start(tmp_path, cwd, session="s2") is None
+    assert profile.read_text(encoding="utf-8") == before
 
 
-def test_a_link_left_by_the_first_version_still_keeps_a_pc_session_quiet(tmp_path):
+def test_what_earlier_versions_wrote_into_a_repo_is_taken_out(tmp_path):
     cwd = project(tmp_path)
-    (cwd / "repo-a" / "repo-profile.json").write_text(
-        json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/x"}]}), encoding="utf-8")
-    pc = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
-    assert start(tmp_path, cwd / "repo-a", **pc) is None
-
-
-def test_this_repos_own_profile_holds_no_board_link():
-    assert "claude.ai/artifact" not in (ROOT / "repo-profile.json").read_text(encoding="utf-8")
-
-
-def test_a_board_recorded_before_copies_existed_gets_its_copy_at_the_next_start(tmp_path):
-    cwd = project(tmp_path)
-    assert call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd).returncode == 0
     profile = cwd / "repo-a" / "repo-profile.json"
-    profile.write_text('{"version": 1}', encoding="utf-8")  # as if recorded by an older copy of the plugin
+    assert call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd).returncode == 0
+    profile.write_text(json.dumps({"version": 1, "status_boards": [
+        {"url": "https://claude.ai/artifact/x", "made": "2026-12-23"}, {"board": "6b3302f35d6f"}]}), encoding="utf-8")
     note = start(tmp_path, cwd)
-    assert "written into" in note and "STATUS BOARD" not in note
-    assert "board" in json.loads(profile.read_text(encoding="utf-8"))["status_boards"][0]
-    assert "claude.ai" not in profile.read_text(encoding="utf-8")
-    assert start(tmp_path, cwd, session="s2") is None and stop(tmp_path) is None
+    assert "taken out of" in note and "STATUS BOARD" not in note
+    assert json.loads(profile.read_text(encoding="utf-8")) == {"version": 1}
+    assert start(tmp_path, cwd, session="s2") is None  # nothing left to take out
+
+
+def test_a_record_a_repo_held_alone_is_saved_in_the_projects_record_before_it_is_taken_out(tmp_path):
+    cwd = project(tmp_path)
+    profile = cwd / "repo-a" / "repo-profile.json"
+    version = call(["check"], tmp_path, cwd=cwd).stdout.split("template ")[1].split()[0]
+    profile.write_text(json.dumps({"version": 1, "status_board": {
+        "url": "https://claude.ai/artifact/only", "template": version, "made": "2026-12-23", "plain": True}}),
+        encoding="utf-8")
+    note = start(tmp_path, cwd)
+    assert "taken out of" in note and "STATUS BOARD" not in note  # the board is known: no second one is asked for
+    record = json.loads((tmp_path / "ws-board-record.json").read_text(encoding="utf-8"))
+    assert record["url"].endswith("/only") and record["plain"] is True and record["template"] == version
+    assert json.loads(profile.read_text(encoding="utf-8")) == {"version": 1}
+
+
+def test_a_repo_entry_is_left_alone_when_it_could_lose_or_mix_up_a_board(tmp_path):
+    cwd = project(tmp_path)
+    profile = cwd / "repo-a" / "repo-profile.json"
+    # the project's record names one board, the repo's own record another: a person sorts that out
+    assert call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd).returncode == 0
+    two = json.dumps({"version": 1, "status_board": {"url": "https://claude.ai/artifact/other"}})
+    profile.write_text(two, encoding="utf-8")
+    assert start(tmp_path, cwd) is None and profile.read_text(encoding="utf-8") == two
+    # no board on record yet and only a copied link in the repo: kept until the board is recorded
+    (tmp_path / "ws-board-record.json").unlink()
+    kept = json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/x"}]})
+    profile.write_text(kept, encoding="utf-8")
+    assert "STATUS BOARD OWED" in start(tmp_path, cwd, session="s2")
+    assert profile.read_text(encoding="utf-8") == kept
+    # the project's record is not this hook's file: the repo's only record is not taken out
+    (tmp_path / "ws-board-record.json").write_text('{"someone": "else"}', encoding="utf-8")
+    only = json.dumps({"version": 1, "status_board": {"url": "https://claude.ai/artifact/only"}})
+    profile.write_text(only, encoding="utf-8")
+    start(tmp_path, cwd, session="s3")
+    assert profile.read_text(encoding="utf-8") == only
+
+
+def test_this_repos_own_profile_holds_nothing_about_a_board():
+    text = (ROOT / "repo-profile.json").read_text(encoding="utf-8")
+    assert "status_board" not in text and "claude.ai/artifact" not in text
+
+
+def test_with_no_shared_files_an_old_entry_is_only_pointed_out_and_forget_takes_it_out(tmp_path):
+    cwd = project(tmp_path)
+    profile = cwd / "repo-a" / "repo-profile.json"
+    old = json.dumps({"version": 1, "status_board": {"url": "https://claude.ai/artifact/only"}})
+    profile.write_text(old, encoding="utf-8")
+    pc = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
+    assert start(tmp_path, cwd, **pc) is None  # a folder of repos: nothing said
+    note = start(tmp_path, cwd / "repo-a", session="s2", **pc)
+    assert "Only if this session can list the project's artifacts" in note and "do nothing and say nothing" in note
+    assert profile.read_text(encoding="utf-8") == old  # the hook itself wrote nothing
+    assert stop(tmp_path, session="s2") is None        # and the end of the turn is not held
+    assert call(["forget"], tmp_path, cwd=cwd / "repo-a", **pc).returncode == 0
+    assert json.loads(profile.read_text(encoding="utf-8")) == {"version": 1}
+    assert start(tmp_path, cwd / "repo-a", session="s3", **pc) is None

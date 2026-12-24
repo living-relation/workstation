@@ -53,7 +53,7 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   board in the desktop app it lands on the thread there. Do not turn it into a `claude://` address: the owner
   tested that on Windows and the app said it "can't be opened here".
 - After publishing, `status-board.py record --url <link>` writes the project's board record (the shared files'
-  `status-board/ws-board-record.json`, a name only the hook uses, else the repo's `repo-profile.json`). The status-board hook reads it at each session
+  `status-board/ws-board-record.json`, a name only the hook uses). Nothing about the board is ever written into a repo: the board lives only in the project's artifacts library. The status-board hook reads it at each session
   start: no board, or one made from an older template, and the session is told to make or remake it. `check`
   prints the state.
 - Whenever `board-page.html` changes, add its new version as the last line of `assets/board-page-history.txt`

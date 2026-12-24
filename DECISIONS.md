@@ -1465,7 +1465,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the owner wants another test browser, or a PC cannot have Chrome.
 
 ## D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking
-- **Status:** accepted, 2026-12-23 (the owner: "every project must get a status board if it doesn't have one ... it must be enforced"); part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version)
+- **Status:** accepted, 2026-12-23 (the owner: "every project must get a status board if it doesn't have one ... it must be enforced"); part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version); part superseded by D-2026-12-23-board-only-in-artifacts
 - **Context:** The status board page lived only in the files of the project it was first built in. The owner asked for the template to ship in the plugin, for every project using the plugin to get a board made from it automatically, for a project's older status page of another kind to be replaced by it, and for boards to follow the template when it changes.
 - **Decision:**
   - The page ships in the artifact-keeper skill (`assets/board-page.html`). Its version is the hash of the file, so nothing is hand-numbered.
@@ -1615,7 +1615,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** agents miss a rule because its title did not show that it applied, or the list grows past what one read can hold.
 
 ## D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board
-- **Status:** accepted, 2026-12-23 (follows the owner's rule that every project has one status board, D-2026-12-23-status-board-everywhere, and D-2026-12-23-repo-not-artifacts: nothing a project relies on lives only outside the repo); part superseded by D-2026-12-23-board-mark-not-link
+- **Status:** accepted, 2026-12-23 (follows the owner's rule that every project has one status board, D-2026-12-23-status-board-everywhere, and D-2026-12-23-repo-not-artifacts: nothing a project relies on lives only outside the repo); part superseded by D-2026-12-23-board-mark-not-link; superseded by D-2026-12-23-board-only-in-artifacts
 - **Context:** A claude.ai project keeps its board record in the project's shared files. A session on a PC (Remote Control, a desktop chat in a clone) cannot see those files. Started inside a repo, the hook read "no board on record" and asked that session to make one: a second board for a project that already had one.
 - **Decision:**
   - When a record is kept in shared files, the hook also writes the board's link into each repo's `repo-profile.json` under `status_boards`, when a board is recorded and, for boards recorded earlier, at the next session start. It is committed with that repo's next commit.
@@ -1651,7 +1651,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** Cursor stops taking the path over, or the owner no longer wants Cursor's co-author line (then try the switch).
 
 ## D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link
-- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator's brief: the link is never written into a public repo)
+- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator's brief: the link is never written into a public repo); superseded by D-2026-12-23-board-only-in-artifacts
 - **Context:** D-2026-12-23-board-link-copy-in-repo wrote the board's link into each repo's `repo-profile.json`. Repos can be public (this one is), and the board is the owner's private page. Within the hour the link was on the main branch of two public repos and a session in a third was asked to commit it. The page is set to owner only, so the link opens for nobody else, but a private page's address does not belong in a public file.
 - **Decision:**
   - The hook writes a mark, not the link: `{"board": <first 12 characters of the SHA-256 of the link>, "made": <date>}`. The key tells one project's board from another's and cannot be turned back into the link.
@@ -1660,6 +1660,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - A session with no record of its own that finds a mark (or a link not yet turned into one) treats the board as in place, as before.
 - **Supersedes:** the "writes the board's link" part of D-2026-12-23-board-link-copy-in-repo. The list with one entry per project and the quiet PC session stay.
 - **Not covered:** a project with no shared files keeps its whole record, link included, in `repo-profile.json` (`status_board`, D-2026-12-23-status-board-everywhere). That is the only record such a project has; moving it is a separate change.
+
+## D-2026-12-23-board-only-in-artifacts: the status board lives only in the project's artifacts library; nothing about it is written into a repo
+- **Status:** accepted, 2026-12-23 (the owner: "The board should not be in repo. It should only exist in project artifacts library")
+- **Context:** The status-board hook kept the board's record in `repo-profile.json` for a project without shared files, and for a few hours also wrote a copy of the link, then a one-way mark, into every repo. Repos can be public and the board is the owner's private page.
+- **Decision:**
+  - Nothing about a board goes into any repo: no link, no mark, no record. The hook's record is the one file in the project's shared files, and the board itself is found in the project's artifacts library.
+  - A session with no project shared files (a session on a PC, a plain terminal) cannot see the project's artifacts or its record. There the hook says nothing and writes nothing: no question about a board, no second board.
+  - What earlier versions wrote into a repo's `repo-profile.json` (`status_board`, `status_boards`) is taken out by a session that can see the project's record. A record a repo held alone is saved in the project's record first and taken out only once that is written. An entry is left alone when the project's record names a different board, or when the repo holds a link and the project has no board on record yet.
+  - A project with no shared files: the hook cannot save the link anywhere private and cannot see the library, so it writes nothing. Inside a repo that still holds an entry it tells the session: only if you can list the project's artifacts and the board is there, run `status-board.py forget` in that repo and commit it; otherwise do nothing and say nothing.
+  - The facts a board shows (decisions, backlog, state, open questions) stay in the repo as before (D-2026-12-23-repo-not-artifacts). Only the board and pointers to it leave.
+  - Git history is left as it is.
+- **Supersedes:** D-2026-12-23-board-mark-not-link and D-2026-12-23-board-link-copy-in-repo in full; in D-2026-12-23-status-board-everywhere, the record kept in `repo-profile.json` where a project has no shared files.
+- **Consequences:** A project with no shared files gets no board automation; its board, if it has one, is kept by whoever can see its artifacts. The first session of each project after this update may leave a small `repo-profile.json` change to commit.
 
 ## D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 - **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator left the design to the thread)
