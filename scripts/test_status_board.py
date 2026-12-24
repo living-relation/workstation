@@ -245,26 +245,40 @@ def test_a_board_from_a_newer_plugin_copy_is_never_rolled_back(tmp_path):
     assert "STATUS BOARD BEHIND" in start(tmp_path, cwd, session="s2")
 
 
-def test_the_link_is_copied_into_each_repo_for_sessions_that_cannot_see_the_record(tmp_path):
+def test_each_repo_gets_a_mark_and_never_the_link(tmp_path):
     cwd = project(tmp_path)
     profile = cwd / "repo-a" / "repo-profile.json"
-    # another project this repo is attached to already left its link here
-    profile.write_text(json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/other"}]}),
-                       encoding="utf-8")
+    # another project this repo is attached to left its link here with the first version of this hook
+    profile.write_text(json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/other",
+                                                                      "made": "2026-12-23"}]}), encoding="utf-8")
     assert call(["record", "--url", "https://claude.ai/artifact/x"], tmp_path, cwd=cwd).returncode == 0
-    links = [i["url"] for i in json.loads(profile.read_text(encoding="utf-8"))["status_boards"]]
-    assert links == ["https://claude.ai/artifact/other", "https://claude.ai/artifact/x"]  # the other one is kept
-    before = profile.read_text(encoding="utf-8")
-    assert start(tmp_path, cwd) is None and profile.read_text(encoding="utf-8") == before  # listed: not written again
-    # the project moves its board to a new link: its own old link is replaced, the other project's stays
+    text = profile.read_text(encoding="utf-8")
+    marks = json.loads(text)["status_boards"]
+    assert "claude.ai" not in text and "artifact" not in text  # a repo can be public: no link, old ones taken out
+    assert len(marks) == 2 and all(len(m["board"]) == 12 and "url" not in m for m in marks)  # the other one is kept
+    other, mine = marks[0]["board"], marks[1]["board"]
+    assert start(tmp_path, cwd) is None and profile.read_text(encoding="utf-8") == text  # marked: not written again
+    # the project moves its board to a new link: its own old mark is replaced, the other project's stays
     assert call(["record", "--url", "https://claude.ai/artifact/y"], tmp_path, cwd=cwd).returncode == 0
-    links = [i["url"] for i in json.loads(profile.read_text(encoding="utf-8"))["status_boards"]]
-    assert links == ["https://claude.ai/artifact/other", "https://claude.ai/artifact/y"]
-    # a session on a PC, inside the repo, with no shared files: the copy says the board is in place
+    marks = [m["board"] for m in json.loads(profile.read_text(encoding="utf-8"))["status_boards"]]
+    assert marks[0] == other and len(marks) == 2 and marks[1] != mine
+    # a session on a PC, inside the repo, with no shared files: the mark says the board is in place
     pc = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
     assert start(tmp_path, cwd / "repo-a", session="pc", **pc) is None
     assert call(["check"], tmp_path, cwd=cwd / "repo-a", **pc).returncode == 0
     assert "status_board" not in json.loads(profile.read_text(encoding="utf-8"))  # and it wrote no record of its own
+
+
+def test_a_link_left_by_the_first_version_still_keeps_a_pc_session_quiet(tmp_path):
+    cwd = project(tmp_path)
+    (cwd / "repo-a" / "repo-profile.json").write_text(
+        json.dumps({"version": 1, "status_boards": [{"url": "https://claude.ai/artifact/x"}]}), encoding="utf-8")
+    pc = dict(WORKSTATION_BOARD_RECORD="", WORKSTATION_SHARED_FILES=str(tmp_path / "no-shared-files"))
+    assert start(tmp_path, cwd / "repo-a", **pc) is None
+
+
+def test_this_repos_own_profile_holds_no_board_link():
+    assert "claude.ai/artifact" not in (ROOT / "repo-profile.json").read_text(encoding="utf-8")
 
 
 def test_a_board_recorded_before_copies_existed_gets_its_copy_at_the_next_start(tmp_path):
@@ -273,6 +287,7 @@ def test_a_board_recorded_before_copies_existed_gets_its_copy_at_the_next_start(
     profile = cwd / "repo-a" / "repo-profile.json"
     profile.write_text('{"version": 1}', encoding="utf-8")  # as if recorded by an older copy of the plugin
     note = start(tmp_path, cwd)
-    assert "copied into" in note and "STATUS BOARD" not in note
-    assert json.loads(profile.read_text(encoding="utf-8"))["status_boards"][0]["url"].endswith("/x")
+    assert "written into" in note and "STATUS BOARD" not in note
+    assert "board" in json.loads(profile.read_text(encoding="utf-8"))["status_boards"][0]
+    assert "claude.ai" not in profile.read_text(encoding="utf-8")
     assert start(tmp_path, cwd, session="s2") is None and stop(tmp_path) is None
