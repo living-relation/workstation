@@ -261,11 +261,11 @@ Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids 
 `TEMPLATE-ID` (plugin) against `template_id` in the working repo's `repo-profile.json` means "the repo's copied files are
 behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
 setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
-prints a message. What the agent does about it follows two switches (`scripts/auto_update.py`, D-2026-12-24-pc-update-switch):
-the repo's own for its files, the PC's own for the setup, which every repo shares. On = refresh the repo files through a PR, or
-re-run the PC setup (`install.ps1 -Unattended`), with no question; off = one line to the user; not chosen = off, and the user is
-asked, also when nothing is behind: once per repo about its files, once per PC about the setup (one session holds that question,
-`auto-update-asked.txt` next to the stamp). A refusal by auto mode or a permission check is reported plainly and not worked around
+prints a message. What is behind gets one yes/no question, once per version, and there is no switch (`scripts/update_ask.py`,
+D-2026-12-24-one-update-question): one session per PC asks about the PC setup, one session per PC asks about a repo's files, and
+the others stay quiet. Yes = refresh the repo files through a PR, or re-run the PC setup (`install.ps1 -Unattended`). No = quiet
+until the next version. For the PC setup only, a card that says so counts no answer in 10 minutes as yes, where the session can
+wake itself up. A refusal by auto mode or a permission check is reported plainly and not worked around
 (D-2026-12-23-refused-setup-said). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
 in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.
 Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by

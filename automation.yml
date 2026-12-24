@@ -581,22 +581,22 @@ automations:
     auto_commit: false
     enabled: true
     run_cmd: python3 scripts/markers.py show
-  - id: auto-update-switch
-    script: scripts/auto_update.py
-    helpers: [hooks/markers-check.py, scripts/markers.py, scripts/repo_profile.py, scripts/doctor.py, skills/doctor/SKILL.md, skills/pc-setup/SKILL.md, skills/state-init/SKILL.md, skills/new-repo/SKILL.md, scripts/test_auto_update.py]
-    trigger: manual, the agent on the user's own answer (doctor, state-init, new-repo and pc-setup skills); markers-check and doctor only read the choice
-    reads: ["the repo's repo-profile.json (checkout, else origin's trunk) and its origin URL", "PC stamp: LOCALAPPDATA Workstation workstation.json", "the user's Claude settings.json (autoMode.allow)"]
-    writes: ["auto_update in the repo's repo-profile.json", "LOCALAPPDATA Workstation (or ~/.config/workstation-core) auto-update.json", "on --pc: one sentence under autoMode.allow in each Claude Code profile's settings.json, only on a PC with the Workstation setup; off --pc and remove take only that out"]
+  - id: update-ask
+    script: scripts/update_ask.py
+    helpers: [hooks/markers-check.py, scripts/markers.py, uninstall.ps1, skills/doctor/SKILL.md, skills/pc-setup/SKILL.md, scripts/test_update_ask.py]
+    trigger: markers-check asks it which session asks; manual, the agent on the user's own no (not-now); uninstall.ps1 runs remove
+    reads: ["the repo's repo-profile.json (checkout, else origin's trunk) and its origin URL", "remove only: the user's Claude settings.json (autoMode.allow)"]
+    writes: ["LOCALAPPDATA Workstation (or ~/.config/workstation-core) update-asked-*.json: which session asks, or the user's no", "not-now --repo: template_refresh_deferred in the repo's repo-profile.json", "remove only: takes the sentence of the old on/off switch out of the user's Claude settings.json; nothing ever adds one"]
     committed: no
     auto_commit: false
     enabled: true
-    run_cmd: python3 -m pytest -q scripts/test_auto_update.py
+    run_cmd: python3 -m pytest -q scripts/test_update_ask.py
   - id: markers-check
     script: hooks/markers-check.py
-    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, scripts/markers.py, scripts/auto_update.py, scripts/test_markers.py]
+    helpers: [hooks/run-py.sh, hooks/hooks.json, TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY, PASTE-ID.json, scripts/markers.py, scripts/update_ask.py, scripts/test_markers.py]
     trigger: agent-hook:SessionStart (Claude hooks/hooks.json via hooks/run-py.sh)
     reads: [TEMPLATE-ID, SETUP-ID, SETUP-ID-HISTORY and PASTE-ID.json in the plugin, repo-profile.json template_id and template_refresh_deferred of the repo at the payload cwd, "PC stamp: LOCALAPPDATA Workstation setup-id.json, paste-ack.json and workstation.json (Windows PC)"]
-    writes: ["LOCALAPPDATA Workstation auto-update-asked.txt: which session asks the once-per-PC question", prints one systemMessage when an id differs or a choice is missing]
+    writes: ["through update_ask.py: which session asks about each update", prints one systemMessage when an id differs]
     committed: no
     auto_commit: false
     enabled: true

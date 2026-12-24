@@ -3,25 +3,25 @@
 ## Three words used everywhere
 
 - **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
-- **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), a session tells you; with automatic updates on for this PC it re-runs by itself with the same parts. The `doctor` skill shows it.
-- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). A notice says when they are behind (`TEMPLATE-ID`); with automatic updates on for that repo, the agent refreshes them by itself through a pull request.
+- **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), one session asks you whether to update it, and does it on your yes. The `doctor` skill shows it.
+- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). When they are behind (`TEMPLATE-ID`), one session asks you, and refreshes them through a pull request on your yes.
 
-## Automatic updates: on or off
+## Updates: one yes or no question
 
-The plugin itself always updates. The other two each have their own switch (D-2026-12-24-pc-update-switch). **Both are off until you choose**, and neither changes the other.
+The plugin itself always updates. For the other two, one session asks you once when something is out of date, and there is nothing to switch on or off (D-2026-12-24-one-update-question).
 
 | | This PC | This repo |
 |---|---|---|
 | Covers | the Workstation setup, which all your projects on the PC share | the files workstation-core put in the repo |
-| Asked | once per PC, and after every setup you do | once per repo workstation-core is set up in |
-| Tell Claude | "turn automatic workstation updates on for this PC" (or "off") | "turn automatic workstation updates on for this repo" (or "off") |
-| By hand | `python <plugin or clone>/scripts/auto_update.py on --pc` (or `off --pc`) | the same without `--pc`, from the repo folder |
-| Saved in | the setup's own folder on that PC | the repo's `repo-profile.json` |
+| The question | "The Workstation setup on this PC is out of date. Update it now?" | "The workstation files in this repo are out of date. Update them now?" |
+| Yes | Claude re-runs the setup with the same parts as last time | Claude updates them through a pull request and the repo's own checks |
+| No | not asked again until the next version | not asked again until the next version |
+| No answer | in a claude.ai project thread the card says "No answer in 10 minutes = Yes, it installs."; everywhere else the question waits | the question waits |
 
-- **Off:** one line tells you when something is out of date. "Refresh the workstation files" or "update the Workstation setup" does it once.
-- **On for a repo:** its files are brought up to date with no question, through a pull request and its checks.
-- **On for this PC:** the setup updates with no question at the start of a session. Only one automatic update runs at a time: when two sessions both find it out of date, the second one leaves it.
-- **What On adds to your PC:** one sentence under `autoMode.allow` in Claude's own settings (`~/.claude/settings.json`, and any other Claude Code profile you have), so Claude's auto mode lets the setup re-run by itself. Off takes it out again. Before you run `uninstall.ps1`, run `python scripts/auto_update.py remove`.
+- **One at a time:** one session per PC asks, and only one update runs at a time.
+- **Why the 10 minutes only work in a project thread:** in the Claude Code app or terminal a question card can only time out through a setting that covers every question (`askUserQuestionTimeout`), so the plugin leaves that alone.
+- **If Claude is refused** (auto mode or a permission check), it says so and stops. Nothing changes.
+- **You had the on/off switch of 2026-12-24:** your choice no longer counts, and the next setup removes it. If you had it on, `uninstall.ps1` takes its one sentence out of Claude's settings.
 
 ## PC setup (no clone needed)
 

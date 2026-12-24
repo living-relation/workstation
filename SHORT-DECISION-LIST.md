@@ -113,7 +113,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-22-name-deletes: before asking to delete anything, name each item in plain words [PARTLY REPLACED: part superseded by D-2026-12-23-agent-cleanup (the agents' own leftovers are named after the delete, with no question)]
 - D-2026-12-22-plain-update-line: plugin update lines show one plain item, with no repeats
 - D-2026-12-22-template-refresh-ask: the "repo files are behind" question is asked once and remembered [PARTLY REPLACED: "ask once on a card" part superseded by D-2026-12-22-auto-template-refresh]
-- D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch (only where automatic updates are on)]
+- D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)]
 - D-2026-12-22-python-finder-time-limit: git commits and Claude sessions look for a real Python first and never wait long on one
 - D-2026-12-22-setup-shortcut-always: the Workstation setup shortcut is made on every setup run
 - D-2026-12-22-memory-all-profiles: setup links every Claude Code profile, and Claude Code in WSL, to the one memory store
@@ -147,7 +147,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-cursor-cloud-loads-from-github: a Cursor chat without the plugin reads it from GitHub
 - D-2026-12-23-cursor-worker-plugins: chats on a Cursor worker load the plugins
 - D-2026-12-23-shortcut-owner: another program's setup shortcut no longer stops Workstation setup
-- D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch and D-2026-12-24-pc-update-switch (only where automatic updates are on for the PC)]
+- D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)]
 - D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened [PARTLY REPLACED: part superseded by D-2026-12-23-test-browser-chrome]
 - D-2026-12-23-test-browser-chrome: tests use Chrome, never Edge, and one window for every try
 - D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking [PARTLY REPLACED: part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version); part superseded by D-2026-12-23-board-only-in-artifacts]
@@ -173,10 +173,11 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 - D-2026-12-23-utf8-output: on Windows an answer from GitHub is no longer lost, and a lost answer never counts as "missing"
 - D-2026-12-23-one-update-line: a reply carries at most one plugin update line, however many updates came in
-- D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default [PARTLY REPLACED: its PC setup half superseded by D-2026-12-24-pc-update-switch (the PC has its own switch; a repo's switch covers only its files)]
-- D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files
+- D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default [REPLACED by D-2026-12-24-one-update-question]
+- D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files [REPLACED by D-2026-12-24-one-update-question]
 - D-2026-12-24-no-plugin-overlap: workstation and the CAD plugin share nothing and hold no copy of each other
 - D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
+- D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

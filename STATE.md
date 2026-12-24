@@ -2,11 +2,11 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 8a860d8
-Updated: 2026-12-24 -- Claude (no piece of the CAD plugin here; a repo can keep no shared files)
+Updated: 2026-12-24 -- Claude (one yes/no question when a setup or repo files are out of date, no switch)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-24-pc-update-switch, D-2026-12-24-auto-update-switch, D-2026-12-23-one-update-line)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-24-one-update-question, D-2026-12-24-repo-keeps-no-shared-files, D-2026-12-24-no-plugin-overlap)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-24 -- Claude (no piece of the CAD plugin here; a repo can keep 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-24-repo-keeps-no-shared-files, D-2026-12-24-no-plugin-overlap, D-2026-12-24-pc-update-switch
+- Latest_ADR: D-2026-12-24-one-update-question, D-2026-12-24-repo-keeps-no-shared-files, D-2026-12-24-no-plugin-overlap
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)

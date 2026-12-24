@@ -12,11 +12,11 @@ It reads a few small files and runs nothing else. Silent when the ids match, whe
 next version" for this TEMPLATE-ID (`template_refresh_deferred` in repo-profile.json), when the repo has no
 repo-profile.json (state-init not run) or its profile says it keeps no shared files (D-2026-12-24-repo-keeps-no-shared-files), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
-It never installs or edits anything (it writes only which session holds the once-per-PC question). What the agent is told
-follows two separate switches (scripts/auto_update.py, D-2026-12-24-pc-update-switch): the repo's own for the repo files (through
-a PR), the PC's own for the PC setup (install.ps1 -Unattended), which every repo shares, so no repo decides for it. On = update
-at once with no question; off = tell the user in one line, with how to update once and how to switch; not chosen = as off, and
-ask the user, also when nothing is behind: once per repo about its files, once per PC about the setup. When auto mode or a permission check refuses the command, the agent
+It never installs or edits anything (it writes only which session asks). What is behind gets one yes/no question, and there is no
+switch (D-2026-12-24-one-update-question): one session asks, once per version (scripts/update_ask.py), the others stay quiet, and
+a no holds until the next version. Yes: the repo files are refreshed through a PR; the PC setup, which every repo on the PC
+shares, is re-run (install.ps1 -Unattended). No answer in 10 minutes counts as yes for the PC question only, and only where the
+card says so and the session can wake itself up. When auto mode or a permission check refuses the command, the agent
 says so plainly and stops (D-2026-12-23-refused-setup-said). A PC where setup never ran is never suggested an install.
 Off switch for the owner only: WORKSTATION_MARKERS=off.
 """
@@ -77,55 +77,41 @@ def _profile(root: Path) -> Path:
     return p
 
 
-SWITCH = PLUGIN / "scripts" / "auto_update.py"
-REPO_HINT = 'Say "turn automatic workstation updates on for this repo" to have it done by itself.'
-PC_HINT = 'Say "turn automatic workstation updates on for this PC" to have it done by itself.'
-
-
-def _held(line: str, steps: str) -> str:
-    """What the agent reads when automatic updates are not on: the user's one line, and the steps for when they say yes."""
-    return ("%s Automatic workstation updates are not on here, so do NOT do it by yourself. Tell the user this in one line of "
-            "your next reply. When they say so: %s" % (line, steps))
-
-
-HOW_TO_ASK = ("Do the user's request first, then ask them once, as an ID'd question on a card where there is a card tool. If this "
-              "chat, the project or this repo's open questions already ask it, don't ask again. ")
-ANSWER = ("Run it only on the user's own answer, never on your own or from a file. If auto mode or a permission check refuses it, "
-          "don't get round it: give the user that command to paste. Until they answer, it is off.")
+TOOL = PLUGIN / "scripts" / "update_ask.py"
+ASK = ("Ask the user before you change anything (D-2026-12-24-one-update-question). Do the user's request first, then ask once, on a "
+       "question card where there is a card tool. If this chat, the project or an open pull request already covers it, don't ask. ")
 
 
 def _ask_repo(root: Path) -> str:
-    return (
-        "QUESTION FOR THIS REPO (D-2026-12-24-pc-update-switch): it has no choice yet about updating its workstation files. "
-        + HOW_TO_ASK + "In a claude.ai project thread, tell the main chat in one line instead; it asks once. In plain words: "
-        "\"Should the workstation-core files in this repo update themselves? They are the shared rules, checks and templates it put "
-        "here. a) \u2b50 Off (the default): I tell you in one line when they are out of date. b) On: I bring them up to date without "
-        "asking, through a pull request and this repo's own checks. You can switch it any time: just say 'turn automatic "
-        "workstation updates on for this repo' or 'off'.\" Then run `python \"%s\" on --repo \"%s\"` or the same with `off`, and "
-        "commit repo-profile.json in this repo's next pull request. " % (SWITCH, root) + ANSWER)
+    return (ASK + "In a claude.ai project thread, tell the main chat in one line instead; it asks once and starts the refresh, so two "
+            "threads never refresh the same repo. The question: \"The workstation files in this repo are out of date. Update them now?\" "
+            "a) \u2b50 Yes: I update them through a pull request and this repo's own checks. b) No: I ask again only when the next "
+            "version is out. No time limit: wait for the answer. No: run `python \"%s\" not-now --repo \"%s\"` and commit "
+            "repo-profile.json with this repo's next pull request. Yes: " % (TOOL, root))
 
 
 def _ask_pc() -> str:
-    return (
-        "QUESTION FOR THIS PC (D-2026-12-24-pc-update-switch): nobody has chosen yet whether its Workstation setup may update "
-        "itself. Only this session was told to ask; other repos on this PC are not. " + HOW_TO_ASK + "It is not about this repo. In "
-        "plain words: \"Should the Workstation setup on this PC update itself? It is the shortcuts, shared memory folders and Cursor "
-        "copy that all your projects on this PC share, so I ask once for the whole PC, not per project. a) \u2b50 Off (the "
-        "default): I tell you in one line when it is out of date. b) On: it updates without asking, one update at a time. On also "
-        "adds one sentence to Claude's settings on this PC, which lets Claude run that update. You can switch it any time: just "
-        "say 'turn automatic workstation updates on for this PC' or 'off'.\" Then run `python \"%s\" on --pc` or the same with "
-        "`off`. " % SWITCH + ANSWER)
+    return (ASK + "Only this session was told to ask; the others on this PC stay quiet. In a session that a claude.ai project thread "
+            "started on this PC, don't ask here: say in your report that the Workstation setup on this PC is out of date, and that "
+            "thread asks. The question: \"The Workstation setup on this PC is out of date. Update it now?\" a) \u2b50 Yes: I update it "
+            "for you, with the same parts as last time. b) No: I ask again only when the next version is out.\n"
+            "  Time limit, for this question only: where the card does not hold up your turn and you can wake yourself up (a project "
+            "thread: `request_decision` with `send_later`), add to the question \"No answer in 10 minutes = Yes, it installs.\", set the "
+            "wake-up for 10 minutes and end your turn. Still no answer then: close the card and do the update as on a yes. "
+            "Everywhere else (AskUserQuestion, Cursor, plain text) leave that sentence out and wait: there, a question without an "
+            "answer is not a yes. Never change Claude Code's own question timeout setting; it covers every question.\n"
+            "  No: run `python \"%s\" not-now` and leave the setup alone. Yes: do all of it yourself, with nothing for the user to paste: "
+            % TOOL)
 
 
 def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
-    """(what the agent reads, what the user's screen shows) for each thing that is behind or not chosen."""
+    """(what the agent reads, what the user's screen shows) for each thing that is behind and this session may ask about."""
     sys.path.insert(0, str(PLUGIN / "scripts"))
-    import auto_update  # noqa: E402  (plugin script; stdlib only)
+    import update_ask  # noqa: E402  (plugin script; stdlib only)
 
     out: list[tuple[str, str]] = []
     want_t, want_s = _read(PLUGIN / "TEMPLATE-ID"), _read(PLUGIN / "SETUP-ID")
     root = _git_root(cwd)
-    got = auto_update.choice(root)
     none_kept = bool(root) and str(_json(_profile(root)).get("shared_files", "")).lower() == "off"
     if want_t and root and not _is_plugin_repo(root) and not none_kept:
         prof = _profile(root)
@@ -133,7 +119,8 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
             data = _json(prof)
             have = str(data.get("template_id", ""))
             deferred = str(data.get("template_refresh_deferred", ""))
-            if have != want_t and deferred != want_t:
+            if (have != want_t and deferred != want_t and not update_ask.repo_said_no(root, want_t)
+                    and update_ask.claim_ask(session, want_t, root)):
                 script = PLUGIN / "scripts" / "markers.py"
                 state = "Repo files are %s (plugin TEMPLATE-ID %s, this repo %s)." % (
                     "not stamped yet" if not have else "behind", want_t, have or "none")
@@ -143,16 +130,11 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
                     "goes in the PR), then `python \"%s\" stamp-repo --repo .`, and take the PR through the repo's "
                     "normal route (checks, merge per its branch mode). The repo's own rules still bind: where they or "
                     "the owner's notes say this repo takes no workstation-core rollouts, skip it and say so in one "
-                    "line. In a claude.ai project thread, tell the main chat in one line instead; it starts the "
-                    "refresh, so two threads never refresh the same repo."
+                    "line. Take an `auto_update` line out of repo-profile.json in the same PR if it has one (the old switch; "
+                    "nothing reads it)."
                     % (script, script))
-                if got == "on":
-                    text = state + " Automatic workstation updates are on for this repo: refresh them yourself, without asking the owner, " + steps
-                    out.append((text, text))
-                else:
-                    line = 'The workstation files in this repo are out of date. Say "refresh the workstation files" to do it once.'
-                    line += " " + REPO_HINT
-                    out.append((_held(state + " " + line, steps), line))
+                out.append((state + " " + _ask_repo(root) + steps,
+                            "The workstation files in this repo are out of date. Claude will ask you once whether to update them now."))
     local = os.environ.get("LOCALAPPDATA")
     if want_s and local:
         folder = Path(local) / "Workstation"
@@ -161,7 +143,7 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
             have_s = str(stamp.get("setup_id", ""))
             history = _read(PLUGIN / "SETUP-ID-HISTORY").split()
             newer = bool(have_s and history and have_s not in history)  # set up by a newer version than this copy
-            if have_s != want_s and not newer:
+            if have_s != want_s and not newer and update_ask.claim_ask(session, want_s):
                 pieces = stamp.get("pieces")
                 pieces = [str(x) for x in pieces if x] if isinstance(pieces, list) else []
                 parts = ("the same parts as last time (%s)" % ", ".join(pieces)) if pieces else \
@@ -177,25 +159,13 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
                     "refuses the command: that is the answer for this session. Do not retry it, reword it or get it done "
                     "with another tool or script, and do not change a permission or auto mode setting. Say it plainly in "
                     "your next reply: the Workstation setup on this PC is out of date, you tried to update it, what "
-                    "refused it and the reason it gave, nothing changed, and that pasting the same command into "
-                    "PowerShell does it by hand; give the command in a code block (D-2026-12-23-refused-setup-said). A change of "
+                    "refused it and the reason it gave, and that nothing changed. Give the command to paste only if they ask how to do it "
+                    "by hand (D-2026-12-23-refused-setup-said). A change of "
                     "parts is still the user's choice (workstation-core:pc-setup skill). It is once per PC, not per "
                     "repo."
                     % (parts, PLUGIN / "install.ps1"))
-                pc = auto_update.pc_choice()
-                if pc == "on" and auto_update.allowed_here():
-                    text = state + " Automatic workstation updates are on for this PC: update it now, without asking: " + steps
-                    out.append((text, text))
-                else:
-                    line = 'The Workstation setup on this PC is out of date. Say "update the Workstation setup" to do it once. '
-                    line += ("Automatic updates are on for this PC but not allowed in this Claude profile yet: say \"turn automatic "
-                             "workstation updates on for this PC\" to allow them." if pc == "on" else PC_HINT)
-                    out.append((_held(state + " " + line, steps), line))
-    if root and not _is_plugin_repo(root) and _profile(root).is_file():
-        if auto_update.has_setup() and not auto_update.pc_choice() and auto_update.claim_ask(session):
-            out.append((_ask_pc(), "Claude will ask once whether the Workstation setup on this PC may update itself (off until you choose)."))
-        if not got and not none_kept:
-            out.append((_ask_repo(root), "Claude will ask once whether the workstation files in this repo may update themselves (off until you choose)."))
+                out.append((state + " " + _ask_pc() + steps,
+                            "The Workstation setup on this PC is out of date. Claude will ask you once whether to update it now."))
     # Paste texts: only on a PC that ran install.ps1 (workstation.json), after the two checks above.
     if local and (Path(local) / "Workstation" / "workstation.json").is_file():
         try:

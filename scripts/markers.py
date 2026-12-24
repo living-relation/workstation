@@ -22,7 +22,7 @@ is stale, so a change to a template or setup file cannot merge without its new i
     python scripts/markers.py check                 exit 1 when a committed file is stale
     python scripts/markers.py stamp-repo --repo D   record TEMPLATE-ID as `template_id` in D's repo-profile.json
     python scripts/markers.py defer-repo --repo D   save the owner's "not until the next version" answer for this
-                                                    TEMPLATE-ID (`template_refresh_deferred`; D-2026-12-22-template-refresh-ask)
+                                                    TEMPLATE-ID (`template_refresh_deferred`; D-2026-12-24-one-update-question)
     python scripts/markers.py repo-status --repo D  print SAME / BEHIND / UNSTAMPED / NO-PROFILE for repo D, or NONE-KEPT when its
                                                     profile says it keeps no shared files
     python scripts/markers.py paste-status          print OK / MISSING / CHANGED per paste text on this PC
@@ -204,6 +204,7 @@ def defer_repo(repo: Path) -> Path:
     if not isinstance(data, dict):
         data = {}
     data["template_refresh_deferred"] = template_id()
+    data.pop("auto_update", None)  # the on/off switch of 2026-12-24
     p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
@@ -220,6 +221,7 @@ def stamp_repo(repo: Path) -> Path:
         data = {}
     data["template_id"] = template_id()
     data.pop("template_refresh_deferred", None)
+    data.pop("auto_update", None)  # the on/off switch of 2026-12-24
     p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 

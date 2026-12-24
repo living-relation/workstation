@@ -91,7 +91,6 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 
 | File | What it does |
 |---|---|
-| `scripts/auto_update.py` | auto_update: the two on/off switches for workstation-core's automatic updates (D-2026-12-24-pc-update-switch). |
 | `scripts/automode_entries.py` | Auto mode entries for this PC (D-2026-12-19-automode-entries): show, check or add the owner's autoMode entries. |
 | `scripts/check_cursor_plugin.py` | Check the Cursor plugin manifests. Stdlib only. |
 | `scripts/check_doc_paths.py` | Doc paths: find file names in a repo's agent docs that point at files that are not there. |
@@ -123,6 +122,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/state/state_lint.py` | Lint STATE files against STATE schema v1. Stdlib only. |
 | `scripts/state/state_manager.py` | Create, check and archive the live-state files in the repo. Stdlib only. |
 | `scripts/state/state_paths.py` | Resolve the repo's live-state folder, the per-branch STATE file and the notes store. Stdlib only. |
+| `scripts/update_ask.py` | update_ask: who asks "update it now?", and who already said no (D-2026-12-24-one-update-question). |
 | `scripts/wsl-memory-link.py` | Point Claude Code inside WSL at the one shared memory store (D-2026-12-22-memory-all-profiles). |
 
 ## skills

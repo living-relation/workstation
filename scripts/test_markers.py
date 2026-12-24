@@ -9,7 +9,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import auto_update  # noqa: E402
 import markers  # noqa: E402
 
 HOOK = ROOT / "hooks" / "markers-check.py"
@@ -22,15 +21,21 @@ def git_repo(path: Path, profile: dict | None):
         (path / "repo-profile.json").write_text(json.dumps(profile), encoding="utf-8")
 
 
+HOME = tempfile.TemporaryDirectory()
+
 def hook(cwd: Path, local: Path | None = None, **extra):
     env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_MARKERS")}
     if local is not None:
         env["LOCALAPPDATA"] = str(local)
+    env.update(HOME=HOME.name, USERPROFILE=HOME.name)  # the notes about who asks go here, not in this user's own home
     env.update(extra)
-    r = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(cwd)}), capture_output=True,
+    r = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(cwd), "session_id": "s1"}), capture_output=True,
                        text=True, env=env, timeout=30)
     assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout) if r.stdout.strip() else None
+    out = json.loads(r.stdout) if r.stdout.strip() else None
+    if out:
+        out["agent"] = out["hookSpecificOutput"]["additionalContext"]
+    return out
 
 
 class CommittedIds(unittest.TestCase):
@@ -81,30 +86,30 @@ class RepoCheck(unittest.TestCase):
     def test_unstamped_then_stamped_then_behind(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
-            git_repo(repo, {"version": 1, "stores": ["code"], "auto_update": "on"})
+            git_repo(repo, {"version": 1, "stores": ["code"]})
             out = hook(repo)
-            self.assertIn("not stamped yet", out["systemMessage"])
+            self.assertIn("not stamped yet", out["agent"])
             self.assertIn("hookSpecificOutput", out)
             markers.stamp_repo(repo)
             self.assertIsNone(hook(repo))
-            (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000", "auto_update": "on"}))
-            self.assertIn("behind", hook(repo)["systemMessage"])
+            (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000"}))
+            self.assertIn("behind", hook(repo)["agent"])
 
-    def test_behind_with_updates_on_is_refreshed_without_asking_and_a_deferral_is_remembered(self):
+    def test_behind_is_asked_first_and_a_no_is_remembered(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
-            git_repo(repo, {"version": 1, "template_id": "000000000000", "auto_update": "on"})
-            msg = hook(repo)["systemMessage"]
-            self.assertIn("refresh them yourself, without asking", msg)
+            git_repo(repo, {"version": 1, "template_id": "000000000000"})
+            msg = hook(repo)["agent"]
+            self.assertIn("Ask the user before you change anything", msg)
             self.assertIn("tell the main chat", msg)
-            self.assertNotIn("Ask the", msg)
+            self.assertNotIn("without asking", msg)
             markers.defer_repo(repo)
             data = json.loads((repo / "repo-profile.json").read_text())
             self.assertEqual(data["template_refresh_deferred"], markers.template_id())
             self.assertIsNone(hook(repo))  # quiet for this TEMPLATE-ID
             data["template_refresh_deferred"] = "111111111111"  # an older version's answer
             (repo / "repo-profile.json").write_text(json.dumps(data))
-            self.assertIn("behind", hook(repo)["systemMessage"])
+            self.assertIn("behind", hook(repo)["agent"])
             markers.stamp_repo(repo)
             self.assertNotIn("template_refresh_deferred", json.loads((repo / "repo-profile.json").read_text()))
 
@@ -117,7 +122,7 @@ class RepoCheck(unittest.TestCase):
             self.assertEqual(markers.repo_status(repo)[0], "NONE-KEPT")
             for cmd in ("stamp-repo", "defer-repo"):
                 self.assertEqual(markers.main([cmd, "--repo", str(repo)]), 0)
-            r = subprocess.run([sys.executable, str(ROOT / "scripts" / "auto_update.py"), "on", "--repo", str(repo)],
+            r = subprocess.run([sys.executable, str(ROOT / "scripts" / "update_ask.py"), "not-now", "--repo", str(repo)],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
             self.assertEqual((repo / "repo-profile.json").read_bytes(), before)
@@ -261,35 +266,30 @@ class PcCheck(unittest.TestCase):
     def test_pc_stamp(self):
         with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as r:
             local, repo = Path(t), Path(r)
-            git_repo(repo, {"version": 1, "auto_update": "off", "template_id": markers.committed(ROOT, "TEMPLATE-ID")})
-            config = local / "claude"
-            config.mkdir()
-            (config / "settings.json").write_text(json.dumps({"autoMode": {"allow": ["$defaults", auto_update.ALLOW]}}))
-            hook = lambda r, l: globals()["hook"](r, l, CLAUDE_CONFIG_DIR=str(config))  # updates on, and allowed on this PC
+            git_repo(repo, {"version": 1, "template_id": markers.committed(ROOT, "TEMPLATE-ID")})
             folder = local / "Workstation"
             folder.mkdir()
-            (folder / "auto-update.json").write_text('{"pc": "on"}')
             self.assertIsNone(hook(repo, local), "no workstation.json: not a set-up PC, silent")
             (folder / "workstation.json").write_text(json.dumps({"projectsRoot": "C:\\p"}))
             out = hook(repo, local)
-            self.assertIn("PC setup is behind", out["systemMessage"])
-            self.assertIn("workstation-core:pc-setup", out["systemMessage"])
-            self.assertIn(str(ROOT / "install.ps1"), out["systemMessage"], "runs from this plugin copy, no clone")
-            self.assertNotIn("pull --ff-only", out["systemMessage"])
-            self.assertIn("once per PC", out["systemMessage"])
-            self.assertIn("without asking", out["systemMessage"])
-            self.assertIn("-Unattended", out["systemMessage"])
-            self.assertIn("all parts", out["systemMessage"], "no saved parts")
-            self.assertNotIn("-WhatIf", out["systemMessage"])
+            self.assertIn("PC setup is behind", out["agent"])
+            self.assertIn("workstation-core:pc-setup", out["agent"])
+            self.assertIn(str(ROOT / "install.ps1"), out["agent"], "runs from this plugin copy, no clone")
+            self.assertNotIn("pull --ff-only", out["agent"])
+            self.assertIn("once per PC", out["agent"])
+            self.assertIn("Ask the user before you change anything", out["agent"])
+            self.assertIn("-Unattended", out["agent"])
+            self.assertIn("all parts", out["agent"], "no saved parts")
+            self.assertNotIn("-WhatIf", out["agent"])
             for words in ("If auto mode, a permission check or the user refuses", "Do not retry it, reword it",
                           "do not change a permission or auto mode setting", "nothing changed"):
-                self.assertIn(words, out["systemMessage"], "a refusal is said out loud, never worked around")
+                self.assertIn(words, out["agent"], "a refusal is said out loud, never worked around")
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.committed(ROOT, "SETUP-ID"), "clone": "C:\\c"}))
             ack_all(folder)
             self.assertIsNone(hook(repo, local))
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": markers.setup_history()[0],
                                                               "clone": "C:\\c", "pieces": ["memory", "paste"]}))
-            self.assertIn("last time (memory, paste)", hook(repo, local)["systemMessage"])
+            self.assertIn("last time (memory, paste)", hook(repo, local)["agent"])
             (folder / "setup-id.json").write_text(json.dumps({"setup_id": "feedfeedfeed", "pieces": ["memory"]}))
             self.assertIsNone(hook(repo, local), "a newer version set this PC up: an older copy never rolls it back")
 
@@ -365,7 +365,7 @@ class DoctorFromAnywhere(unittest.TestCase):
             self.assertIn("autopilot --repo docs/module --default", r.stdout)
             self.assertNotIn("no repo-profile.json here", r.stdout)
             h = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(repo)}),
-                               capture_output=True, text=True, env=env, timeout=30)
+                               env=dict(os.environ, HOME=HOME.name, USERPROFILE=HOME.name), capture_output=True, text=True, env=env, timeout=30)
             self.assertIn("Repo files are behind", h.stdout)
             subprocess.run([sys.executable, str(ROOT / "scripts" / "repo_profile.py"), "autopilot", "--repo", str(sub),
                             "--default"], check=True, capture_output=True, timeout=30)

@@ -1045,6 +1045,14 @@ else {
       Add-ManifestJson @{ kind = 'file'; path = $setupStamp; sha256 = (Get-Sha $setupStamp) }
     }
   }
+  # The on/off switch of 2026-12-24 is gone (D-2026-12-24-one-update-question): drop its saved choice, but keep a file that
+  # names a Claude settings file it changed, so uninstall can undo that. Install itself never changes that sentence.
+  foreach ($old in @('auto-update-asked.txt', 'auto-update.json')) {
+    $oldPath = Join-Path $StateDir $old
+    if ((Test-Path -LiteralPath $oldPath) -and -not (Select-String -LiteralPath $oldPath -SimpleMatch 'settings.json' -Quiet)) {
+      Invoke-Change "delete the old automatic-update choice $oldPath" { Remove-Item -LiteralPath $oldPath -Force }
+    }
+  }
 }
 
 # 10. Record the files this run added (uninstall.ps1 removes only files listed here)
