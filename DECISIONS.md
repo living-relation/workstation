@@ -1440,7 +1440,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** an automatic re-run breaks a PC, or the owner wants to be asked again.
 
 ## D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened
-- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-23-test-browser-chrome
+- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-23-test-browser-chrome; part superseded by D-2026-12-24-window-owner-certain
 - **Source:** the owner, 2026-12-23: "any session performing tests of any kind on the desktop or in a browser MUST close it's windows, tabs, and terminals when finished, if they aren't still needed", with a screenshot of a taskbar full of globe icons.
 - **Context (looked at on that PC, nothing closed):** 18 app windows of one local drawing editor, 2 of them already showing only `127.0.0.1`. Each was opened with `msedge --app=http://127.0.0.1:<port>`. All belong to the one Edge process the owner browses with, because a running browser takes over a new window. The test servers were gone. So stopping the server does not close the window, ending the process that started it does nothing, and ending Edge would close the owner's own pages. The windows carry no trace of which session opened them.
 - **Decision:** `hooks/window-cleanup.py`, on in Claude Code and Cursor. A window is closed only on proof: its process carries the session's mark (`CLAUDE_CODE_SESSION_ID`, inherited by every child), or its page comes from a local address served by a process with that mark. Only that window is closed, never a shared program. The turn is held once with the list; a window the owner still needs is kept with a reason; unanswered, the proven ones are closed. Unproven ones are listed and need `--sure`. A dead session's leftovers go at the next session start.
@@ -1816,3 +1816,21 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** a Windows pop-up with a countdown (the owner answers from his phone); changing the timeout setting for all questions (his words above); keeping the switch as an option.
 - **Supersedes:** D-2026-12-24-auto-update-switch, D-2026-12-24-pc-update-switch; "no question" in D-2026-12-22-auto-template-refresh and D-2026-12-23-auto-pc-setup.
 - **Reopen if:** Claude Code gets a time limit for one question, or Claude is refused the setup after a yes.
+
+## D-2026-12-24-window-owner-certain: a session closes a window only when it is certain that it opened it
+- **Status:** accepted, 2026-12-24
+- **Source:** a report from another project's main chat, passed on by the coordinator (not the owner's words). It asked for: two sessions on one PC never claim or close each other's windows; when unsure, the window stays; a session's own windows still get cleaned up.
+- **Context (read on the work PC, nothing closed):** a session restarted Fusion after a crash. Child processes inherit the session's mark, so that Fusion passed it on to everything opened from it later. An hour on, another session's editor with unsaved work and its test Chrome came out of that Fusion, and the clean-up told the first session it had opened both and would close them at the next stop. The local ports it remembered had the same fault. Their first guess (a window is tied to whichever session has a command running) was not it: such a window was already "not proven".
+- **Decision:**
+  - The mark alone is no proof. The window's parent processes must also lead back to this session's own Claude Code program without passing a shared program (Fusion, a browser, Office, an editor) or an app the session keeps open for the owner.
+  - Often the shell that started a program has ended and the parents lead nowhere. Then it is the session's only when the first process of that chain started while one of its commands ran, and no shared program carried its mark by then, still open or not.
+  - A page counts only through a server that runs right now and passes the same test. Remembered ports are gone. Another session's test browser that shows this session's server is not this session's.
+  - The same conversation open in two programs has one mark: each program keeps its own notes, and the mark must name the program too (`CLAUDE_PID`).
+  - Unsaved work (the title says so, or a dialog blocks the window) is never closed by itself. A session can close its own such window only by naming it; an unproven one stays even with `--sure`. Closing by itself never ends a program that ignores the request.
+  - What the older version had noted as proven is no longer.
+- **Cost, accepted:** while a Fusion restarted by a session is up, that session's own test windows whose shell has ended are only listed, not closed by themselves. Tests started through `run` are not affected.
+- **Not covered:** two people or sessions working in one app that a session started and did not mark as kept; a `run` still closes everything it opened, unsaved test data too, because it was asked to.
+- **Tests:** `scripts/test_window_cleanup.py`: two sessions at once, the reported case, a shell that ended, a second program with the same conversation, unsaved titles; on Windows CI the reported case with real programs.
+- **Rejected:** proof only when the parents lead all the way back (most leftovers have a shell that ended, so they would never be cleaned up); taking the mark out of Fusion at start (the hook does not start it, and Fusion can be started in many ways); going by the time a window appeared (that is the guess this replaces).
+- **Supersedes:** in D-2026-12-23-window-cleanup, what counts as proof and the closing of unanswered windows with unsaved work.
+- **Reopen if:** Claude Code gives each command its own mark.

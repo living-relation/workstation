@@ -19,6 +19,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = next(p for p in (ROOT / "hooks" / "window-cleanup.py", ROOT / "hooks" / "window_cleanup.py") if p.is_file())
 ME, OTHER = "sess-me", "sess-other"
+CLAUDE = {ME: 500, OTHER: 600}  # the Claude Code program each session runs in
 
 
 def load():
@@ -28,20 +29,30 @@ def load():
     return m
 
 
+def filetime(seconds):
+    return int((seconds + 11644473600) * 10 ** 7)
+
+
 class Pretend:
     """A desktop with an owner's Edge (pid 10) already open on one page."""
     ok = True
 
     def __init__(self):
-        self.procs = {1: ("explorer", 0, None, ""), 10: ("msedge", 1, None, "msedge.exe")}
+        self.procs = {1: ("explorer", 0, None, ""), 10: ("msedge", 1, None, "msedge.exe"),
+                      500: ("claude", 1, None, ""), 600: ("claude", 1, None, "")}
+        self.start = dict.fromkeys(self.procs, filetime(time.time() - 3600))
         self.wins = {100: (10, "Owner mail", "https://mail.example.com/")}
-        self.ports, self.stubborn, self.ended, self.tabs = {}, set(), [], {}
+        self.ports, self.stubborn, self.ended, self.tabs, self.asks = {}, set(), [], {}, set()
 
     def add(self, hwnd, pid, title, url=""):
         self.wins[hwnd] = (pid, title, url)
 
     def proc(self, pid, exe, mark=None, line="", parent=99, var="CLAUDE_CODE_SESSION_ID"):
-        self.procs[pid] = (exe, parent, {var: mark} if mark else {}, line)
+        """parent 99 does not exist: the shell that started this program has ended, as it does after `Start-Process`."""
+        env = {var: mark} if mark else {}
+        if mark in CLAUDE:
+            env["CLAUDE_PID"] = str(CLAUDE[mark])
+        self.procs[pid], self.start[pid] = (exe, parent, env, line), filetime(time.time())
 
     def windows(self):
         return {h: {"pid": p, "title": t} for h, (p, t, _) in self.wins.items()}
@@ -59,7 +70,7 @@ class Pretend:
         return self.procs[pid][3] if pid in self.procs else ""
 
     def born(self, pid):
-        return pid * 7 if pid in self.procs else 0
+        return self.start[pid] if pid in self.procs else 0
 
     def processes(self):
         return {p: v[1] for p, v in self.procs.items()}
@@ -67,8 +78,11 @@ class Pretend:
     def listeners(self):
         return dict(self.ports)
 
+    def asking(self, h):
+        return h in self.asks
+
     def close_window(self, h):
-        if h not in self.stubborn:
+        if h not in self.stubborn | self.asks:
             self.wins.pop(h, None)
 
     def end_process(self, pid):
@@ -92,6 +106,7 @@ def pc(tmp_path, monkeypatch, capsys):
         n[0] += 1
         body = json.dumps(dict({"session_id": session, "n": n[0]}, **p)).encode()
         monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(body)))
+        monkeypatch.setenv("CLAUDE_PID", str(CLAUDE.get(session, "")))
         capsys.readouterr()
         assert m.main([event]) == 0
         got = capsys.readouterr()
@@ -254,6 +269,180 @@ def test_handle_given_to_another_process_is_not_closed(pc):
     assert 240 in pc.desk.wins
 
 
+# ---------- two sessions at work on one PC ----------
+
+def fusion_restarted_by_me(pc):
+    """The reported case (work PC, 2026-12-24): a session restarts Fusion, so Fusion and all it starts carry its mark."""
+    pc.fire("start"), pc.fire("start", OTHER)
+    pc.command("Start-Process FusionLauncher.exe", lambda: (pc.desk.proc(300, "fusionlauncher", ME),
+                                                            pc.desk.proc(301, "fusion360", ME, parent=300),
+                                                            pc.desk.add(400, 301, "Autodesk Fusion")))
+
+
+def editor_out_of_fusion(pc):
+    """Another session's work: from that Fusion, through a helper that has ended, an editor, its server and a test browser."""
+    pc.desk.proc(310, "sr drawing", ME)
+    pc.desk.add(410, 310, "* PRT-0360.srdrawing - SR Drawing Editor")
+    pc.desk.proc(311, "python", ME)
+    pc.desk.ports.update({8770: 311, 27182: 301})
+    pc.desk.proc(312, "chrome", ME, "chrome.exe --user-data-dir=C:/other", parent=311)
+    pc.desk.add(411, 312, "Internal Apps - Google Chrome", "http://127.0.0.1:8770/")
+    pc.desk.add(412, 10, "Served by the other one", "http://127.0.0.1:8770/x")
+
+
+@pytest.mark.parametrize("when", ["between my commands", "while my command runs"])
+def test_windows_out_of_a_fusion_this_session_restarted_are_not_its_own(pc, when):
+    fusion_restarted_by_me(pc)
+    if when == "between my commands":
+        editor_out_of_fusion(pc)
+        pc.command("sed -i s/a/b/ x.py")
+    else:
+        pc.command("sed -i s/a/b/ x.py", lambda: editor_out_of_fusion(pc))
+    held = [pc.fire("stop") for _ in range(4)]
+    assert "opened by this session" not in json.dumps(held).replace("window-cleanup: this session opened these", "")
+    pc.cli("close", ME)
+    pc.m.finish(ME)
+    pc.desk.procs.pop(500)                                         # that session dies; the next start cleans up after it
+    pc.m.sweep()
+    assert {100, 400, 410, 411, 412} == set(pc.desk.wins) and not pc.desk.ended
+
+
+def test_fusion_that_ended_since_still_counts(pc):
+    fusion_restarted_by_me(pc)
+    pc.command("sed 1", lambda: (editor_out_of_fusion(pc), pc.desk.procs.pop(301), pc.desk.procs.pop(300), pc.desk.wins.pop(400)))
+    pc.fire("stop"), pc.fire("stop"), pc.m.finish(ME)
+    assert {410, 411} <= set(pc.desk.wins)
+
+
+def test_program_started_straight_from_that_fusion_is_not_ours(pc):
+    fusion_restarted_by_me(pc)
+    pc.command("sed 1", lambda: (pc.desk.proc(320, "myapp", ME, parent=301), pc.desk.add(420, 320, "Add-in window")))
+    assert "NOT PROVEN" in pc.fire("stop")["reason"]
+    pc.fire("stop"), pc.m.finish(ME)
+    assert 420 in pc.desk.wins
+
+
+@pytest.mark.parametrize("mine_ran_through", ["a shell that ended", "a shell that still runs"])
+def test_both_sessions_close_their_own_and_only_their_own(pc, mine_ran_through):
+    pc.fire("start"), pc.fire("start", OTHER)
+    parent = 99
+    if mine_ran_through == "a shell that still runs":
+        pc.desk.proc(330, "pwsh", ME, parent=500)
+        parent = 330
+
+    def both():
+        pc.desk.proc(331, "myapp", ME, parent=parent), pc.desk.add(431, 331, "Mine")
+        pc.desk.proc(332, "myapp", OTHER), pc.desk.add(432, 332, "Theirs")
+        pc.desk.proc(333, "python", OTHER), pc.desk.ports.update({8771: 333})
+        pc.desk.add(433, 10, "Their page", "http://127.0.0.1:8771/")
+    pc.command("run my app", lambda: pc.command("run their app", both, OTHER))
+    mine, theirs = pc.fire("stop")["reason"], pc.fire("stop", OTHER)["reason"]
+    assert "Mine" in mine and "Their" not in mine and "NOT PROVEN:" not in mine
+    assert "Theirs" in theirs and "Their page" in theirs and "Mine" not in theirs
+    assert pc.fire("stop") is None and {100, 432, 433} == set(pc.desk.wins)
+    assert pc.fire("stop", OTHER) is None and [100] == list(pc.desk.wins)
+
+
+def test_one_session_id_in_two_programs_is_two_sessions(pc, monkeypatch):
+    """The same conversation opened a second time (resume, or a fork in older versions) has the same mark."""
+    pc.fire("start")
+    monkeypatch.setitem(CLAUDE, ME, 700)
+    pc.desk.proc(700, "claude", parent=1)
+    pc.fire("start")
+    pc.command("app", lambda: (pc.desk.proc(341, "myapp", ME), pc.desk.add(441, 341, "Second one's")))
+    monkeypatch.setitem(CLAUDE, ME, 500)
+    pc.command("sed 1")
+    assert pc.fire("stop") is None and pc.fire("stop") is None and 441 in pc.desk.wins
+    monkeypatch.setitem(CLAUDE, ME, 700)
+    reason = pc.fire("stop")["reason"]
+    assert "Second one's" in reason
+    code, out = pc.cli("close", reason.split(" close ")[1].split()[0])
+    assert code == 0 and 441 not in pc.desk.wins
+
+
+def test_port_of_a_server_that_ended_proves_nothing(pc):
+    pc.fire("start")
+    pc.command("python server.py", lambda: (pc.desk.proc(50, "python", ME), pc.desk.ports.update({8770: 50})))
+    pc.desk.procs.pop(50), pc.desk.ports.clear()
+    pc.command("sed 1", lambda: pc.desk.add(221, 10, "Whose is this", "http://127.0.0.1:8770/"))
+    assert "NOT PROVEN" in pc.fire("stop")["reason"]
+    pc.fire("stop"), pc.m.finish(ME)
+    assert 221 in pc.desk.wins
+
+
+def test_another_sessions_test_browser_on_my_server_is_not_mine(pc):
+    pc.fire("start")
+    pc.command("python server.py", lambda: (pc.desk.proc(50, "python", ME), pc.desk.ports.update({8770: 50})))
+    pc.command("sed 1", lambda: (pc.desk.proc(351, "chrome", OTHER, "chrome.exe --user-data-dir=C:/other"),
+                                 pc.desk.add(451, 351, "Theirs", "http://127.0.0.1:8770/")))
+    assert pc.fire("stop") is None and pc.fire("stop") is None and 451 in pc.desk.wins
+
+
+def test_what_a_kept_app_opens_is_not_ours_any_more(pc):
+    pc.fire("start")
+    pc.command("app", lambda: (pc.desk.proc(80, "myapp", ME), pc.desk.add(240, 80, "My app")))
+    pc.cli("keep", ME, "w240", "--why", "the owner works in it")
+    pc.command("sed 1", lambda: (pc.desk.proc(81, "viewer", ME, parent=80), pc.desk.add(241, 81, "Opened by the owner in it"),
+                                 pc.desk.add(242, 80, "A second window of it")))
+    pc.fire("stop"), pc.fire("stop"), pc.m.finish(ME)
+    assert {240, 241, 242} <= set(pc.desk.wins)
+
+
+def test_a_run_does_not_own_what_others_start_from_a_fusion_it_started(pc):
+    d = {"items": {}, "agent": [500, pc.desk.born(500)], "spans": [[time.time() - 5, time.time() + 60]], "carriers": {}}
+    owner = pc.m.Owner(pc.m.RUN_VAR, "r1", d)
+    pc.desk.proc(360, "testapp", "r1", var=pc.m.RUN_VAR)
+    assert owner.has(360)                                          # its shell has ended, nothing else can have started it
+    pc.desk.proc(361, "fusion360", "r1", parent=500, var=pc.m.RUN_VAR)
+    pc.desk.proc(362, "sr drawing", "r1", var=pc.m.RUN_VAR)
+    pc.desk.proc(363, "testapp", "r1", parent=500, var=pc.m.RUN_VAR)
+    owner.note_carriers()
+    assert not owner.has(362) and owner.via == "fusion360"
+    assert owner.has(363) and owner.has(360)
+
+
+def test_notes_of_the_older_version_prove_nothing(pc):
+    """A session that is open while the plugin updates: what the older version called proven rested on the mark alone."""
+    f = pc.m.home() / "sessions" / (ME + ".json")
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"session": ME, "known": [100], "running": {"x": "sed 1"}, "ports": [8770], "new": {}, "agent": [500, 1],
+                             "items": {"w410": {"kind": "window", "hwnd": 410, "pid": 310, "born": 1, "title": "x", "exe": "sr drawing",
+                                                "state": "open", "asked": 1, "at": 0, "proven": True}}}), encoding="utf-8")
+    pc.desk.proc(310, "sr drawing", ME), pc.desk.add(410, 310, "Editor")
+    pc.desk.start[310] = 1
+    pc.command("sed 2"), pc.fire("stop"), pc.fire("stop"), pc.m.finish(ME)
+    assert 410 in pc.desk.wins
+
+
+# ---------- unsaved work ----------
+
+@pytest.mark.parametrize("title", ["* a.srdrawing - Editor", "\u25cf a.py - Editor", "a.txt* - Editor", "a.txt - Unsaved changes"])
+def test_unsaved_work_is_never_closed_without_naming_the_window(pc, title):
+    pc.fire("start")
+    pc.command("app", lambda: (pc.desk.proc(80, "myapp", ME), pc.desk.add(240, 80, title),
+                               pc.desk.proc(81, "viewer", ME), pc.desk.add(241, 81, "Saved")))
+    assert "UNSAVED" in pc.fire("stop")["reason"]
+    pc.fire("stop"), pc.fire("stop"), pc.m.finish(ME)
+    assert set(pc.desk.wins) == {100, 240} and not pc.desk.ended
+    code, out = pc.cli("close", ME)
+    assert code == 1 and "unsaved" in out and 240 in pc.desk.wins
+    assert pc.cli("close", ME, "w240")[0] == 0 and 240 not in pc.desk.wins
+
+
+def test_an_app_that_asks_to_save_is_not_ended(pc, monkeypatch):
+    pc.fire("start")
+    pc.command("app", lambda: (pc.desk.proc(80, "myapp", ME), pc.desk.add(240, 80, "My app"), pc.desk.asks.add(240)))
+    pc.fire("stop"), pc.fire("stop"), pc.m.finish(ME)
+    assert pc.cli("close", ME)[0] == 1 and not pc.desk.ended and 240 in pc.desk.wins
+
+
+def test_unsaved_window_that_is_not_proven_stays_even_with_sure(pc):
+    fusion_restarted_by_me(pc)
+    pc.command("sed 1", lambda: editor_out_of_fusion(pc))
+    code, out = pc.cli("close", ME, "w410", "--sure")
+    assert code == 1 and 410 in pc.desk.wins
+
+
 # ---------- test apps and terminals of its own ----------
 
 def test_own_app_that_ignores_close_is_ended(pc, monkeypatch):
@@ -282,8 +471,8 @@ def test_dead_session_is_cleaned_up_at_the_next_start(pc):
     with pc.m.Ledger(ME) as d:
         d["agent"] = [555, 1]                                      # that program is gone
     with pc.m.Ledger(OTHER) as d:
-        d["agent"] = [10, 70]                                      # alive
-        d["items"]["w100"] = {"kind": "window", "hwnd": 100, "pid": 10, "born": 70, "state": "open", "proven": True,
+        d["agent"] = [600, pc.desk.born(600)]                      # alive
+        d["items"]["w100"] = {"kind": "window", "hwnd": 100, "pid": 10, "born": pc.desk.born(10), "state": "open", "proven": True,
                               "asked": 0, "at": 0, "title": "x", "exe": "msedge"}
     pc.m.sweep()
     assert list(pc.desk.wins) == [100]
@@ -487,13 +676,15 @@ class TestRealDesktop:
         browser = {"chrome": CHROME, "edge": EDGE}[request.param]
         monkeypatch.setenv("AGENT_WINDOW_CLEANUP_DIR", str(tmp_path / "shared"))
         monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+        monkeypatch.delenv("CLAUDE_PID", raising=False)
         m, started = load(), []
         script = tmp_path / "server.py"
         script.write_text(SERVER, encoding="utf-8")
         profile = tmp_path / "owner-profile"
 
         def env(session):
-            return dict(os.environ, **({"CLAUDE_CODE_SESSION_ID": session} if session else {}))
+            """What Claude Code gives a command or a hook. This test program stands in for Claude Code itself."""
+            return dict(os.environ, **({"CLAUDE_CODE_SESSION_ID": session, "CLAUDE_PID": str(os.getpid())} if session else {}))
 
         def serve(port, title, session=None):
             started.append(subprocess.Popen([sys.executable, str(script), str(port), title], env=env(session)))
@@ -565,6 +756,46 @@ class TestRealDesktop:
         assert real.hook("stop", ME, stop_hook_active=True) is None
         assert real.wait("TEST PAGE", there=False, seconds=5)
         assert any("OWNER PAGE" in t for t in real.titles())
+
+    @pytest.mark.parametrize("real", ["chrome"], indirect=True)
+    def test_window_out_of_a_shared_program_stays_and_my_own_closes(self, real):
+        """The reported case with real programs. A copy of cmd named fusion360.exe is the Fusion this session restarted; a
+        helper that ends at once opens the other session's editor from it."""
+        fusion, app, helper = real.tmp / "fusion360.exe", real.tmp / "app.py", real.tmp / "helper.py"
+        shutil.copyfile(os.environ["COMSPEC"], fusion)
+        app.write_text("import sys,tkinter as t\nr=t.Tk()\nr.title(sys.argv[1])\nr.after(90000,r.destroy)\nr.mainloop()\n", encoding="utf-8")
+        helper.write_text("import os,subprocess,sys,time\n"
+                          "while not os.path.exists(%r): time.sleep(0.1)\n"
+                          "subprocess.Popen([sys.executable,%r,'THEIR EDITOR'])\n" % (str(real.tmp / "go"), str(app)), encoding="utf-8")
+
+        def command(use, act):
+            call = {"tool_name": "Bash", "tool_input": {"command": "python x.py"}, "tool_use_id": use}
+            real.hook("pre", ME, **call)
+            act()
+            real.hook("post", ME, tool_response="ok", **call)
+
+        def restart():
+            real.started.append(subprocess.Popen('"%s" /d /c ""%s" "%s" & ping -n 90 127.0.0.1 >nul"' % (fusion, sys.executable, helper),
+                                                 env=real.env(ME), creationflags=0x08000000))
+            time.sleep(1)
+
+        def both():
+            (real.tmp / "go").write_text("")
+            real.started.append(subprocess.Popen([sys.executable, str(app), "MY APP"], env=real.env(ME)))
+            assert real.wait("THEIR EDITOR") and real.wait("MY APP"), real.titles()
+
+        real.hook("start", ME)
+        command("f1", restart)
+        command("f2", both)
+        reason = real.hook("stop", ME)["reason"]
+        lines = {t: next(x for x in reason.splitlines() if t in x) for t in ("THEIR EDITOR", "MY APP")}
+        assert "NOT PROVEN" in lines["THEIR EDITOR"] and "fusion360" in lines["THEIR EDITOR"], reason
+        assert "opened by this session" in lines["MY APP"], reason
+        real.hook("stop", ME, stop_hook_active=True), real.hook("stop", ME, n=3)
+        assert real.wait("MY APP", there=False, seconds=8) and real.wait("THEIR EDITOR", seconds=1), real.titles()
+        for pid in real.m.DESK.processes():
+            if "THEIR EDITOR" in real.m.DESK.cmdline(pid):
+                real.m.DESK.end_process(pid)
 
     def test_run_closes_a_browser_window_and_an_app_and_stops_the_server(self, real):
         real.serve(8933, "OWNER PAGE")
