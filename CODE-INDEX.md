@@ -55,7 +55,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `hooks/keeper-guard.py` | keeper-guard: the artifact keeper keeps its replies short and keeps teaching its own skill |
 | `hooks/markers-check.py` | markers-check: SessionStart. Compares short ids and speaks only when one differs |
 | `hooks/plugin-autoupdate.py` | plugin-autoupdate: SessionStart. Brings stale Claude Code plugin copies on this PC up to date by itself |
-| `hooks/plugin-update-announce.py` | plugin-update-announce: SessionStart (startup, resume) and UserPromptSubmit. Says in the chat when this plugin |
+| `hooks/plugin-update-announce.py` | plugin-update-announce: SessionStart (startup, resume), UserPromptSubmit, and PostToolUse on a message sent to the |
 | `hooks/pr-ci-guard.py` | pr-ci-guard: an agent owns its open PR until it merges (D-2026-12-08-pr-ci-guard). |
 | `hooks/projects-root-common.ps1` | Shared root detection for the projects-root hooks. |
 | `hooks/projects-root-guard.ps1` | (no description comment) |
