@@ -19,7 +19,3 @@ Upkeep 2026-12-22: three lines older than 14 days were checked live and closed; 
 - [BKLG] 2026-12-23: Moved from STATE Next Single Step, as a fact only. Don't ask the owner (2026-12-23: "Stop asking about the cursor app"): the Cursor worker on the home PC loads plugin changes only after a stop and start, and the Cursor User Rules text there is older than the repo's.
 - [BKLG] 2026-12-23: On a plain Windows PC (no `PYTHONIOENCODING`), a script that prints text from a file or from git stops when it meets a letter cp1252 can't print. The close-out check is fixed (D-2026-12-23-utf8-output); check and fix the others that print such text: `state_manager.py`, `state_lint.py`, `doctor.py`, `check_doc_paths.py`, `template_drift.py`, `refcheck.py`, `registry-check.py`.
 - [BKLG] 2026-12-24 (one switch per PC PR) A Workstation setup started by hand (`install.ps1` without `-Unattended`) should take the same one-at-a-time lock as the automatic one, and release it when it ends. It is a PC setup file too: add it the next time a setup file changes for another reason. Not simple: the script ends in many places, and a PowerShell window left open would keep the lock.
-
-## Open questions
-
-- **V3 Update DansPC (2026-12-24):** the Workstation setup on DansPC is out of date since PR 278 changed it. Update it now? No answer in 10 minutes = Yes, it installs. a) ⭐ Yes: Claude updates it with the same parts · b) No: asked again only when the next version is out
