@@ -1674,6 +1674,17 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** D-2026-12-23-board-mark-not-link and D-2026-12-23-board-link-copy-in-repo in full; in D-2026-12-23-status-board-everywhere, the record kept in `repo-profile.json` where a project has no shared files.
 - **Consequences:** A project with no shared files gets no board automation; its board, if it has one, is kept by whoever can see its artifacts. The first session of each project after this update may leave a small `repo-profile.json` change to commit.
 
+## D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
+- **Status:** accepted, 2026-12-23 (the BACKLOG line of 2026-12-20: first real run on a PC; no owner question, a test-tool fix)
+- **Context:** Each test chat could use the owner's connectors, and only writing tools were off, so a query like "file this revision" could have acted for real. With file tools the chat also spent its turns looking around the PC for "this bracket" before it picked a skill, which read as a miss.
+- **Decision:**
+  - A test chat gets the Skill tool and nothing else, no MCP servers or connectors, an empty folder and 2 turns. A run that fails (sign-in, usage limit) stops the test instead of counting as "did not trigger".
+  - Screen with `--model haiku`. A query that misses there is checked on a larger model before a description is reworded for it: four `grill` queries missed on the small model (it asks the questions itself, without the skill) and all four start the skill on a larger one.
+  - A query names its own subject. "Post the plan we just discussed" has no plan in a new chat, and asking for it is the right answer. Seven such queries (`grill`, `to-spec`) were rewritten.
+- **Consequences:** Six descriptions were reworded after 17 of 126 queries missed: `doctor`, `grill`, `pc-setup`, `session-start`, `state-closeout`, `to-spec`. No skill started when it should not. handbuilt-cad's copy of the test got the same change.
+- **Supersedes:** none.
+- **Reopen if:** a skill that passes here is often missed in real chats, where file tools are on.
+
 ## D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 - **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator left the design to the thread)
 - **Context:** the commit hook ran the checks of every source changed since the trunk. One source change therefore re-ran its checks on every later commit of the branch, and in an integration repo on every branch cut from the integration branch. In the reported repo those checks passed the fixed limit of 600 seconds, so a commit with one new, unrelated file was refused. Shown with real commits in test repos in both branch modes.

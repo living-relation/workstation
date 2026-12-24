@@ -8,19 +8,19 @@
     "should_trigger": true
   },
   {
-    "query": "before you start: which of the two readings of this request do I mean?",
+    "query": "before you start: \"add an archive page\" can be read two ways, ask me which one I mean",
     "should_trigger": true
   },
   {
-    "query": "the request could mean a new screen or a filter on the old one, check with me",
+    "query": "\"show late orders\" could mean a new screen or a filter on the old one, check with me",
     "should_trigger": true
   },
   {
-    "query": "ask the questions only I can answer, then build",
+    "query": "we need reminders in the orders app: ask the questions only I can answer, then build",
     "should_trigger": true
   },
   {
-    "query": "issue 88 is unclear - what forks are there?",
+    "query": "issue 88 only says \"make login better\" - what forks are there?",
     "should_trigger": true
   },
   {
