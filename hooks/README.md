@@ -261,8 +261,10 @@ Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids 
 `TEMPLATE-ID` (plugin) against `template_id` in the working repo's `repo-profile.json` means "the repo's copied files are
 behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
 setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
-prints a message. PC setup behind: the agent re-runs it at once with the same parts and no question (`install.ps1
--Unattended`, D-2026-12-23-auto-pc-setup); a refusal by auto mode or a permission check is reported plainly and not worked around
+prints a message. What the agent does about it follows the repo's switch (`scripts/auto_update.py`,
+D-2026-12-24-auto-update-switch): on = refresh the repo files through a PR and re-run the PC setup (`install.ps1 -Unattended`) with no question; off = one
+line to the user; not chosen = off, and the user is asked once, also when nothing is behind. The PC setup also needs the switch
+turned on once on that PC, because a repo file allows nothing on a PC. A refusal by auto mode or a permission check is reported plainly and not worked around
 (D-2026-12-23-refused-setup-said). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
 in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.
 Off switch for the owner only: `WORKSTATION_MARKERS=off`. The ids are committed files kept honest by

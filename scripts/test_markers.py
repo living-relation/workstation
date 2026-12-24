@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import auto_update  # noqa: E402
 import markers  # noqa: E402
 
 HOOK = ROOT / "hooks" / "markers-check.py"
@@ -21,10 +22,11 @@ def git_repo(path: Path, profile: dict | None):
         (path / "repo-profile.json").write_text(json.dumps(profile), encoding="utf-8")
 
 
-def hook(cwd: Path, local: Path | None = None):
+def hook(cwd: Path, local: Path | None = None, **extra):
     env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "WORKSTATION_MARKERS")}
     if local is not None:
         env["LOCALAPPDATA"] = str(local)
+    env.update(extra)
     r = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(cwd)}), capture_output=True,
                        text=True, env=env, timeout=30)
     assert r.returncode == 0, r.stderr
@@ -79,22 +81,21 @@ class RepoCheck(unittest.TestCase):
     def test_unstamped_then_stamped_then_behind(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
-            git_repo(repo, {"version": 1, "stores": ["code"]})
+            git_repo(repo, {"version": 1, "stores": ["code"], "auto_update": "on"})
             out = hook(repo)
             self.assertIn("not stamped yet", out["systemMessage"])
             self.assertIn("hookSpecificOutput", out)
             markers.stamp_repo(repo)
             self.assertIsNone(hook(repo))
-            (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000"}))
+            (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000", "auto_update": "on"}))
             self.assertIn("behind", hook(repo)["systemMessage"])
 
-    def test_behind_is_refreshed_without_asking_and_a_deferral_is_remembered(self):
+    def test_behind_with_updates_on_is_refreshed_without_asking_and_a_deferral_is_remembered(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
-            git_repo(repo, {"version": 1, "template_id": "000000000000"})
+            git_repo(repo, {"version": 1, "template_id": "000000000000", "auto_update": "on"})
             msg = hook(repo)["systemMessage"]
-            self.assertIn("Refresh them yourself, without asking", msg)
-            self.assertIn("D-2026-12-22-auto-template-refresh", msg)
+            self.assertIn("refresh them yourself, without asking", msg)
             self.assertIn("tell the main chat", msg)
             self.assertNotIn("Ask the", msg)
             markers.defer_repo(repo)
@@ -246,7 +247,11 @@ class PcCheck(unittest.TestCase):
     def test_pc_stamp(self):
         with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as r:
             local, repo = Path(t), Path(r)
-            git_repo(repo, None)
+            git_repo(repo, {"version": 1, "auto_update": "on", "template_id": markers.committed(ROOT, "TEMPLATE-ID")})
+            config = local / "claude"
+            config.mkdir()
+            (config / "settings.json").write_text(json.dumps({"autoMode": {"allow": ["$defaults", auto_update.ALLOW]}}))
+            hook = lambda r, l: globals()["hook"](r, l, CLAUDE_CONFIG_DIR=str(config))  # updates on, and allowed on this PC
             folder = local / "Workstation"
             folder.mkdir()
             self.assertIsNone(hook(repo, local), "no workstation.json: not a set-up PC, silent")

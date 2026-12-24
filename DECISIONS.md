@@ -1106,7 +1106,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.
 
 ## D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch (only where automatic updates are on)
 - **Source:** the owner, 2026-12-22, on the "repo files are behind" question: "It should just do it automatically".
 - **Decision:** when the session-start notice says a repo's template files are behind (or not stamped), the agent refreshes them itself after the current task's first result, with no card and no question: branch, state-init refresh mode (its plan goes in the PR), `markers.py stamp-repo`, and the PR goes through the repo's normal route (checks, merge per its branch mode). The repo's own rules still bind; a repo that the rules or the owner's notes keep out of workstation-core rollouts is skipped with a one-line note. In a claude.ai project thread, the thread tells the main chat and the main chat starts the refresh, so two threads never refresh the same repo. The doctor skill and state-init refresh mode say the same. `markers.py defer-repo` stays as a quiet switch for one TEMPLATE-ID.
 - **Supersedes:** the "ask once on a card" part of D-2026-12-22-template-refresh-ask.
@@ -1423,7 +1423,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.
 
 ## D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question
-- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch (only where automatic updates are on)
 - **Source:** the owner, 2026-12-23, when asked whether to run a behind setup: "i thought we made that automatic?", then "it should be automatic on every PC itls installed on". Only the repo files were automatic (D-2026-12-22-auto-template-refresh); the PC setup notice still told the agent to ask and to do a dry run.
 - **Decision:**
   - When the session-start notice says PC setup is behind, the agent tells the user in one line, runs `install.ps1 -Unattended` in the background and reports the result in one line. No question, no dry run. It holds on every PC where setup ran before; no PC is named anywhere.
@@ -1731,3 +1731,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** wording alone ("send only one"), because the "(+N more)" count would leave out the earlier updates; blocking a reply that carries two lines (not needed once they are merged).
 - **Supersedes:** none; it fills the project-thread gap named above.
 - **Reopen if:** a reply still carries two WS updated lines.
+
+## D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
+- **Source:** the owner, 2026-12-24, asked how the PC setup should update itself: "I want it to be fully automatic but the automatic update can be switchable by the user after it's installed in a repo so they can determine whether or not they want project to update itself regularly or not. So by default it should probably be off but every time and the first time the plug-in gets installed the agent needs to ask the user what their preference is and remind them that it is possible to toggle the automatic update."
+- **Context:** Claude Code's auto mode refused another plugin's setup re-run in 3 of 5 tries, with no person asking for it in that chat (D-2026-12-23-refused-setup-said). The documented way to allow a routine action is a plain sentence under `autoMode.allow` in the user's own settings (code.claude.com/docs/en/auto-mode-config). Claude Code ignores such an entry in a repo's settings.
+- **Decision:**
+  - The choice is `auto_update` (`on` or `off`) in `repo-profile.json`, set by `scripts/auto_update.py on|off`. It covers the repo files and the PC setup. The plugin copies themselves (claude.ai sync, the Cursor copy) still update as before.
+  - Asked at every install: state-init, new-repo and pc-setup, and once by the session-start notice in a repo that has a profile but no choice. The question says it can be switched any time and how. No answer counts as off.
+  - Off: one line says what is behind, how to update once and how to switch on. On: no question; repo files still go through the repo's own PR and checks.
+  - On, on a PC with the Workstation setup, adds one sentence to `autoMode.allow` in each Claude Code profile of that user; off takes exactly that out. A choice that arrives with a git pull allows nothing on a PC, so the user switches it on once per PC. If auto mode refuses the switch itself, the user pastes the command; no way round it.
+  - The PC setup belongs to the PC: it updates when a session opens in any repo that is on, and a repo that is off never starts it, because an update serves every repo and one yes is enough.
+- **Known limits:** `uninstall.ps1` does not take the sentence out; `auto_update.py remove` does (INSTALL.md says so). Changing `uninstall.ps1` would make every PC's setup read as behind for this alone (BACKLOG 2026-12-24).
+- **Tests:** `scripts/test_auto_update.py`, `scripts/test_markers.py`.
+- **Rejected:** updating from the session-start hook or a Windows task (it would run where auto mode can't see it); one switch for the whole PC (the owner asked for one per repo).
+- **Supersedes:** "no question" in D-2026-12-22-auto-template-refresh and D-2026-12-23-auto-pc-setup.
+- **Reopen if:** auto mode still refuses the re-run with the sentence in place, or the owner wants another default.
