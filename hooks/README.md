@@ -410,10 +410,11 @@ template in the artifact-keeper skill and remade when the template changes.
   change to the template marks every recorded board as behind.
 
 The record in a project's shared files is `status-board/ws-board-record.json`, marked as the hook's own; it writes no
-other file there. A session on a PC cannot see those files, so the hook also leaves a copy of the board's link in
-each repo's `repo-profile.json` (`status_boards`, one link per project the repo is attached to; another project's
-link is never touched; committed with the repo's next commit). A session that finds a copy treats the board as in
-place. `record --hold "<why>"` keeps it quiet for 7 days.
+other file there. A session on a PC cannot see those files, so the hook also leaves a mark in each repo's
+`repo-profile.json` (`status_boards`, one mark per project the repo is attached to; committed with the repo's next
+commit). The mark is a short one-way key of the link and never the link itself: a repo can be public and the board
+is the owner's private page. A link the first version wrote there is turned into its key. A session that finds a
+mark treats the board as in place. `record --hold "<why>"` keeps it quiet for 7 days.
 
 A hook cannot publish a page. A session with no tool for that records why (`record --cannot`), and the next
 session that can publish picks it up. The hook never deletes or replaces anything itself. Fails open. Off

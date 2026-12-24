@@ -27,10 +27,11 @@ One board per project, not one per chat:
     /mnt/project-files/status-board/ws-board-record.json, a name only this hook uses) it lives there, and the first session to be asked claims the job
     for two hours so parallel threads do not each make a board. Elsewhere it is the `status_board` entry of the
     repo's repo-profile.json (committed with the session's next commit).
-  - A session on a PC cannot see a project's shared files, so a record kept there also leaves a copy of the
-    board's link in each repo's repo-profile.json (`status_boards`, a list: a repo attached to several projects
-    holds one link per project and no project touches another's). A session that finds a copy treats the board
-    as in place and never asks to make or remake it.
+  - A session on a PC cannot see a project's shared files, so a record kept there also leaves a mark in each
+    repo's repo-profile.json (`status_boards`, a list: a repo attached to several projects holds one mark per
+    project). The mark is a short one-way key of the link, never the link: a repo can be public and the board
+    is the owner's private page. A session that finds a mark treats the board as in place and never asks to
+    make or remake it.
   - The template's version is the hash of the page file itself, so there is no number to forget: any change to
     the template makes every recorded board "behind" on the next session start.
 
@@ -65,7 +66,7 @@ def shared_root() -> Path:
 RECORD_NAME = "ws-board-record.json"   # a name only this hook uses; never write into any other file there
 OLD_RECORD_NAME = "board.json"         # the first version's name; a project may keep a file of its own under it
 OWNER = "workstation-core status-board"
-COPIES = "status_boards"              # in repo-profile.json: a copy of each attached project's board link
+COPIES = "status_boards"              # in repo-profile.json: one mark per attached project that has a board
 OURS = {"owner", "url", "template", "made", "replaced", "claim", "cannot", "plain", "hold"}
 HOLD_DAYS = 7
 CLAIM_HOURS = 2
@@ -168,11 +169,11 @@ def read_record(place: Path, shared: bool) -> dict:
     entry = data.get("status_board")
     if isinstance(entry, dict) and entry:
         return entry
-    # No record of its own: a project that keeps its record in shared files leaves a copy of the board's link
-    # here, because a session on a PC cannot see those files. The copy says the board is in place.
+    # No record of its own: a project that keeps its record in shared files leaves a mark here, because a
+    # session on a PC cannot see those files. The mark says the board is in place. It never holds the link.
     for item in data.get(COPIES) if isinstance(data.get(COPIES), list) else []:
-        if isinstance(item, dict) and item.get("url"):
-            return {"url": item["url"], "copy": True}
+        if isinstance(item, dict) and (item.get("board") or item.get("url")):
+            return {"copy": True}
     return {}
 
 
@@ -193,13 +194,22 @@ def write_record(place: Path, shared: bool, entry: dict) -> None:
     place.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
 
 
-def write_copies(repos: list[Path], url: str, old_url: str = "") -> list[Path]:
-    """Leave the board's link in each repo's repo-profile.json, as a copy for sessions that cannot see the record.
+def board_key(url: str) -> str:
+    """A short one-way mark for a board link: it tells one project's board from another's and gives no link away."""
+    return hashlib.sha256(url.strip().encode("utf-8")).hexdigest()[:12]
 
-    A repo can be attached to more than one project, so the copies are a list with one link per project: this
-    project's link is added (or put in the place of the link it replaces) and no other project's is touched.
-    A profile that already lists the link is not written again. Returns the profiles that changed.
+
+def write_copies(repos: list[Path], url: str, old_url: str = "") -> list[Path]:
+    """Leave a mark in each repo's repo-profile.json that this project has its board.
+
+    The mark is for sessions that cannot see the record (a session on a PC). It is never the link: a repo can
+    be public, and the board is the owner's private page, so only a short one-way key of the link is written.
+    A repo can be attached to more than one project, so the marks are a list with one per project: this
+    project's is added (or put in the place of the one it replaces) and no other project's is dropped. A link
+    an earlier version wrote there is turned into its key. A profile that needs no change is not written.
+    Returns the profiles that changed.
     """
+    key, old_key = board_key(url), (board_key(old_url) if old_url and old_url != url else "")
     changed = []
     for repo in repos:
         place = repo / "repo-profile.json"
@@ -210,9 +220,16 @@ def write_copies(repos: list[Path], url: str, old_url: str = "") -> list[Path]:
         if not isinstance(profile, dict):
             continue
         before = profile.get(COPIES) if isinstance(profile.get(COPIES), list) else []
-        after = [i for i in before if not (isinstance(i, dict) and old_url and old_url != url and i.get("url") == old_url)]
-        if not any(isinstance(i, dict) and i.get("url") == url for i in after):
-            after.append({"url": url, "made": time.strftime("%Y-%m-%d")})
+        after = []
+        for item in before:
+            if isinstance(item, dict) and item.get("url"):  # the first version wrote the link itself: take it out
+                item = {"board": board_key(str(item["url"])), **{k: v for k, v in item.items() if k != "url"}}
+            if isinstance(item, dict) and old_key and item.get("board") == old_key:
+                continue
+            if item not in after:
+                after.append(item)
+        if not any(isinstance(i, dict) and i.get("board") == key for i in after):
+            after.append({"board": key, "made": time.strftime("%Y-%m-%d")})
         if after == before:
             continue
         profile[COPIES] = after
@@ -229,10 +246,10 @@ def owed(entry: dict, version: str) -> str:
     hold = entry.get("hold") if isinstance(entry.get("hold"), dict) else {}
     if time.time() - float(hold.get("at") or 0) < HOLD_DAYS * 86400:
         return ""  # the project said why its board waits; asked again when the hold runs out
+    if entry.get("copy"):
+        return ""  # only a mark that the board exists: the project's own record says which template made it
     if not entry.get("url"):
         return "missing"
-    if entry.get("copy"):
-        return ""  # only a copy of the link: the project's own record says which template made the board
     recorded = entry.get("template")
     if recorded == version:
         return ""
@@ -295,8 +312,8 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
         publish = ("3. Publish the page over the same link, as a new version. The data files stay as they are."
                    + (" This board is a plain page: render with --plain and the same --live or --data choice as before."
                       if entry.get("plain") else ""))
-    where = (f"{place} (the project's shared files) and a copy of the link in each repo's repo-profile.json "
-             "(commit it with that repo's next commit, so a session on a PC finds the board)" if shared
+    where = (f"{place} (the project's shared files) and a mark with no link in each repo's repo-profile.json "
+             "(commit it with that repo's next commit, so a session on a PC does not ask for a second board)" if shared
              else f"the status_board entry of {place} (commit it with your next commit)")
     return "\n".join([
         f"{head} ({DECISION})",
@@ -329,10 +346,10 @@ def run_start(payload: dict) -> int:
         if shared and entry.get("url"):
             copied = write_copies(repos, str(entry["url"]))
             if copied:
-                note = ("Status board: this project's board link was copied into "
+                note = ("Status board: a mark that this project has its board was written into "
                         + ", ".join(str(c) for c in copied)
-                        + " so a session on a PC finds the board. Commit it with that repo's next commit; "
-                        "nothing else to do.")
+                        + " so a session on a PC does not ask for a second one. It holds no link (a short "
+                        "one-way key only). Commit it with that repo's next commit; nothing else to do.")
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                                          "additionalContext": note}}))
         return 0
@@ -508,7 +525,7 @@ def cmd_record(args) -> int:
     print(f"recorded in {place}")
     if shared and args.url:
         for copy in write_copies(repos, args.url, old_url):
-            print(f"link copied into {copy} (commit it with that repo's next commit)")
+            print(f"board mark (no link) written into {copy} (commit it with that repo's next commit)")
     return 0
 
 
