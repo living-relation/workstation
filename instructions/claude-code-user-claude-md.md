@@ -43,6 +43,3 @@ Project rules live in each repo's AGENTS.md. Shared rules and folder layout live
 
 ## End of every turn (skip what doesn't apply)
 ✅ Done (the result) · ❓ Open questions (every one in full) · 📋 For you (things I must do that are not questions) · 🔀 Merge now · then the Mode line in a set-up repo.
-
-## App locks
-Before driving the Fusion Desktop app or the harness.design desktop app, take its lock with handbuilt-cad\tools\app-lock\app-lock.ps1 (Name fusion-desktop or harness-design). Check in every 10 minutes, release when done. Never delete a lock file by hand.

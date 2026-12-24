@@ -428,7 +428,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** an owned item cannot carry a marker or a manifest entry.
 
 ## D-2026-12-09-templates-fit-every-repo: templates are copied word for word
-- **Status:** accepted, 2026-12-09 (the user: every repo has the same "start here" content, and plugin repos stay independent)
+- **Status:** accepted, 2026-12-09 (the user: every repo has the same "start here" content, and plugin repos stay independent); part superseded by D-2026-12-24-no-plugin-overlap (a plugin's own repo holds no copies)
 - **Decision:** the state rule, state-check workflow and other templates read correctly in any repo, so `state-init` copies them unchanged and `template_drift.py` reports SAME. The state-check template now pins `actions/checkout` by SHA, turns off persisted credentials and names the repo for `gh pr comment` (from the copy that had drifted ahead). Plugin repos keep their shipped parts free of any mention of this repo.
 - **Reopen if:** a repo needs a deliberate local change to a template.
 
@@ -1763,6 +1763,30 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** one switch for both (the owner's objection); asking about the PC in every repo until answered.
 - **Supersedes:** the PC setup half of D-2026-12-24-auto-update-switch.
 - **Reopen if:** the PC question shows up twice while it is open, or the owner wants one switch again.
+
+## D-2026-12-24-no-plugin-overlap: workstation and the CAD plugin share nothing and hold no copy of each other
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project)
+- **Source:** the owner, 2026-12-24: "There should be no overlap ever. That would cause drift. And neither one should contain any pieces of the other one. Because that would cause double updating and all kinds of problematic loops"; and "any repo that uses hand built CAD will also include workstation because I install workstation in every project that I work on. However I do not install hand-built CAD on every project. So hand built CAD does not need to contain any workstation contents".
+- **Context:** both plugins were installed with the real command-line tool into a throwaway repo, in both orders, and every hook was run. One script ran twice, at five points of each session: the closer of leftover test windows. The CAD plugin's own repo also held 18 word-for-word copies of this plugin's files, and this repo carried the CAD plugin's app lock rule and its name in its reply and handoff rules.
+- **Decision:**
+  - General habits (test windows, state files, close-out checks, question and reply rules) live here only. CAD rules, tools and locks live in the CAD plugin only. Neither keeps a fallback copy for a repo without the other.
+  - Parts each plugin needs to install, update and test itself (its update line, its update switch, its Cursor refresh, its own secret scan) stay in both. Each acts on its own plugin only and keeps its own files, so nothing is done twice.
+  - What this plugin ships does not name the CAD plugin. "HB and WS Plugins" stays: it is the project that takes this plugin's problems, not a piece of the other plugin. A problem with another plugin goes where that plugin says.
+  - The app lock paragraph leaves the two paste texts; the CAD plugin says it at the start of each session.
+  - A test fails when a CAD piece or name gets in. It reads this repo only.
+- **Tests:** `scripts/test_no_cad_pieces.py`.
+- **Rejected:** one shared package that both plugins use (a third thing to keep up to date, and the owner always has this plugin where the CAD plugin is).
+- **Supersedes:** D-2026-12-09-templates-fit-every-repo, only for a plugin's own repo.
+- **Reopen if:** the CAD plugin is often used where this plugin is not.
+
+## D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
+- **Status:** accepted, 2026-12-24 (agent's shape for the owner's rule in D-2026-12-24-no-plugin-overlap)
+- **Context:** a repo that must hold no copies would still be told at each session start that they are missing or behind, and be asked whether they may update themselves.
+- **Decision:** `"shared_files": "off"` in `repo-profile.json`, set with `python scripts/repo_profile.py shared-files --repo <dir> --off`. Then nothing is copied in, compared, called missing or behind, or asked about; the doctor shows one OK line. Absent means on. The repo's own state files, branch mode, clean-up and autopilot settings work as before, the session hooks still give the rules, and the close-out check is run by hand before the merge because the repo has no copy of it.
+- **Tests:** `scripts/test_repo_profile.py`, `scripts/test_template_drift.py`, `scripts/test_markers.py`.
+- **Rejected:** a list of repo names in this plugin (it would name other repos); saving "not until the next version" each time (it asks again at the next change).
+- **Supersedes:** none
+- **Reopen if:** a repo wants some of the shared files and not others.
 
 ## D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 - **Status:** accepted, 2026-12-24 (plugin-problem report from the Spark Robotic Projects main chat; a bug fix inside D-2026-12-23-direct-project-handoffs and D-2026-12-22-copy-ready-handoffs, no new rule)

@@ -1463,7 +1463,7 @@ def relay_check(text: str, session: str, limit: int | None = None) -> str | None
             "instead and say so. Then send again.")
 
 
-PROBLEM_BLOCK = re.compile(r"^\W*plugin problem:\s*(?:workstation-core|handbuilt-cad)\b", re.I | re.M)
+PROBLEM_BLOCK = re.compile(r"^\W*plugin problem:\s*[a-z][\w-]+", re.I | re.M)
 
 
 def is_project_session(tool: str) -> bool:
@@ -1490,8 +1490,8 @@ def direct_send_check(text: str, session: str, project: bool) -> str | None:
             f"owner something to pass to another chat, thread or project ({shown}), but projects now send to each other "
             "directly and the owner is not the messenger. Send it yourself: a project thread with message_coordinator "
             "(its main chat passes it on; message_thread for a thread whose work depends on yours); a project main chat "
-            "with resolve_project_session, then send_message to that project's main chat (workstation-core and "
-            "handbuilt-cad problems go to \"HB and WS Plugins\"). Then tell the owner in one line that it was sent, or "
+            "with resolve_project_session, then send_message to that project's main chat (problems "
+            "with this plugin go to \"HB and WS Plugins\", another plugin's where that plugin says). Then tell the owner in one line that it was sent, or "
             "leave it out. Only if the send failed or there is no such tool, send this message again unchanged, with "
             "the whole handoff in one code block.")
 

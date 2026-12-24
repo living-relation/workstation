@@ -80,6 +80,8 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
         status = "NO-PROFILE"  # the plugin repo is the source of the templates, not a copy of them
     if status == "NO-PROFILE":
         rows.append(("--", "Repo files", "no repo-profile.json here (state-init not run, or not a repo)"))
+    elif status == "NONE-KEPT":
+        rows.append(("OK", "Repo files", "this repo keeps no shared files (its own setting)"))
     elif status == "SAME":
         rows.append(("OK", "Repo files", "template_id %s matches the plugin" % have))
     else:
@@ -128,7 +130,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
                          "and asks after each whether it was pasted (or `-Ack <names>` if already pasted on another PC or "
                          "account). Every Claude Code project and every cloud environment needs the same text."
                          % (WS / "scripts" / "paste-instructions.ps1", ",".join(st["behind"])))
-    if status != "NO-PROFILE":  # D-2026-12-24-pc-update-switch: report only
+    if status not in ("NO-PROFILE", "NONE-KEPT"):  # D-2026-12-24-pc-update-switch: report only
         rows.append(("--", "Updates", auto_update.repo_line(repo) + " Switch: auto_update.py on|off"))
     rows.append(("--", "Updates", auto_update.pc_line() + " Switch: auto_update.py on|off --pc"))
     am = WS / "scripts" / "automode_entries.py"

@@ -23,7 +23,8 @@ is stale, so a change to a template or setup file cannot merge without its new i
     python scripts/markers.py stamp-repo --repo D   record TEMPLATE-ID as `template_id` in D's repo-profile.json
     python scripts/markers.py defer-repo --repo D   save the owner's "not until the next version" answer for this
                                                     TEMPLATE-ID (`template_refresh_deferred`; D-2026-12-22-template-refresh-ask)
-    python scripts/markers.py repo-status --repo D  print SAME / BEHIND / UNSTAMPED / NO-PROFILE for repo D
+    python scripts/markers.py repo-status --repo D  print SAME / BEHIND / UNSTAMPED / NO-PROFILE for repo D, or NONE-KEPT when its
+                                                    profile says it keeps no shared files
     python scripts/markers.py paste-status          print OK / MISSING / CHANGED per paste text on this PC
 """
 from __future__ import annotations
@@ -40,6 +41,8 @@ from pathlib import Path
 WS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WS / "skills" / "git-checker"))
 sys.path.insert(0, str(WS / "scripts" / "state"))
+sys.path.insert(0, str(WS / "scripts"))
+import repo_profile  # noqa: E402
 import state_paths  # noqa: E402
 import template_drift as td  # noqa: E402
 
@@ -172,7 +175,7 @@ def profile_file(repo: Path) -> Path:
 
 
 def repo_status(repo: Path, plugin_root: Path = WS) -> tuple[str, str, str]:
-    """(status, plugin template id, repo template id). Status: SAME, BEHIND, UNSTAMPED, NO-PROFILE."""
+    """(status, plugin template id, repo template id). Status: SAME, BEHIND, UNSTAMPED, NO-PROFILE, NONE-KEPT."""
     want = committed(plugin_root, TEMPLATE_FILE)
     p = profile_file(repo)
     if not p.is_file():
@@ -181,6 +184,8 @@ def repo_status(repo: Path, plugin_root: Path = WS) -> tuple[str, str, str]:
         data = json.loads(p.read_text(encoding="utf-8"))
     except ValueError:
         return "NO-PROFILE", want, ""
+    if repo_profile.shared_files_off(p.parent):
+        return "NONE-KEPT", want, ""
     have = str(data.get("template_id", "")) if isinstance(data, dict) else ""
     if not have:
         return "UNSTAMPED", want, ""
@@ -262,6 +267,9 @@ def main(argv=None) -> int:
             print("snoozed until %s" % st["snoozed_until"])
         return 0
     repo = Path(a.repo).resolve()
+    if a.cmd in ("stamp-repo", "defer-repo") and repo_status(repo)[0] == "NONE-KEPT":
+        print("this repo keeps no shared files (its own setting); nothing to record")
+        return 0
     if a.cmd == "stamp-repo":
         print("stamped %s template_id %s" % (stamp_repo(repo), t))
         return 0

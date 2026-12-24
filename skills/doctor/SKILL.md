@@ -15,7 +15,7 @@ Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (fo
 
 The layers (D-2026-12-14-two-markers):
 - **Plugin**: the workstation-core copy from claude.ai. It updates itself.
-- **Repo files**: what state-init copied into this repo (CI scripts, rules, AGENTS block). Compared by `TEMPLATE-ID`.
+- **Repo files**: what state-init copied into this repo (CI scripts, rules, AGENTS block). Compared by `TEMPLATE-ID`. A repo can keep none on purpose (`repo_profile.py shared-files --off`; D-2026-12-24-repo-keeps-no-shared-files): then the row is OK and nothing is offered.
 - **Autopilot** (part of the repo files): the `autopilot` block in `repo-profile.json` that the plugin ships (rung 3; D-2026-12-18-merge-without-asking). MISSING when the repo has none.
 - **PC setup**: what the workstation-core:pc-setup skill (or the Workstation setup shortcut) set up on this computer (once per PC, not per repo). Compared by `SETUP-ID`. No clone needed.
 - **Paste texts**: the instruction texts the owner pastes by hand (account Instructions, Project instructions, Code personal instructions, cloud Setup script, Cursor User Rules). Compared by `PASTE-ID.json` against what the owner confirmed pasting on this PC (D-2026-12-17-paste-prompt). OK or BEHIND, with the file list.
