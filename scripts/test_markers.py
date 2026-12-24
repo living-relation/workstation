@@ -356,7 +356,7 @@ class DoctorFromAnywhere(unittest.TestCase):
             sub = repo / "docs" / "module"
             sub.mkdir(parents=True)
             (sub / "repo-profile.json").write_text(json.dumps({"template_id": "old"}), encoding="utf-8")
-            env = dict(os.environ, WORKSTATION_STATE_DIR="docs/module")
+            env = dict(os.environ, WORKSTATION_STATE_DIR="docs/module", HOME=HOME.name, USERPROFILE=HOME.name)
             env.pop("LOCALAPPDATA", None)
             r = subprocess.run([sys.executable, str(DOCTOR), "--repo", str(repo)], capture_output=True, text=True,
                                encoding="utf-8", env=env, timeout=90)
@@ -365,7 +365,7 @@ class DoctorFromAnywhere(unittest.TestCase):
             self.assertIn("autopilot --repo docs/module --default", r.stdout)
             self.assertNotIn("no repo-profile.json here", r.stdout)
             h = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(repo)}),
-                               env=dict(os.environ, HOME=HOME.name, USERPROFILE=HOME.name), capture_output=True, text=True, env=env, timeout=30)
+                               capture_output=True, text=True, env=env, timeout=30)
             self.assertIn("Repo files are behind", h.stdout)
             subprocess.run([sys.executable, str(ROOT / "scripts" / "repo_profile.py"), "autopilot", "--repo", str(sub),
                             "--default"], check=True, capture_output=True, timeout=30)
