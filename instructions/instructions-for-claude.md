@@ -39,6 +39,3 @@ Only the result and what I must act on (D-2026-12-23-owner-action-replies). No "
 
 ## Memory
 Account Memory holds general facts about me only. No project state in it.
-
-## App locks
-Before driving the Fusion Desktop app or the harness.design desktop app, take its lock: handbuilt-cad\tools\app-lock\app-lock.ps1 (Name fusion-desktop or harness-design). Check in every 10 minutes and release when done. Never delete a lock file by hand.

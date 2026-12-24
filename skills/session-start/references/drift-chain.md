@@ -20,6 +20,8 @@ T2 is retired; the other numbers stay the same so older notes still match.
 
 No `Last_Cleanup` pointer at all = treat as drift (first run).
 
+**Shared files off** (the scan's `shared-files` line; D-2026-12-24-repo-keeps-no-shared-files): the repo keeps none of the plugin's files on purpose. Skip d2 and e, and never offer or report its CI checks, state rule or registry check as missing.
+
 Report the findings first, then ask one question per step below, in order, each quoting its trigger. Skip steps with no trigger.
 **b. Full cleanup (T1, T3, T6, T7, or step 5 outside-file / unsigned-index findings).** Add "Cleanup needed, see CLEANUP-PLAN.md" to the note. Ask: "Drift found: <threshold + evidence>. Run **repo-cleanup**?"
 **c. Docs sweep (T5).** Ask: "Docs changed since last cleanup: <files>. Run **iterative-cleaning** (report-only)?"

@@ -176,7 +176,7 @@ def test_owed_reminder_stops_after_three_wakes(tmp_path):
 @pytest.mark.parametrize("brief", [
     GOOD_BRIEF,
     LONG_BRIEF + "Research only, no repo. Use letter Q for questions.",
-    LONG_BRIEF + "Repo: handbuilt-cad (integration). Questions: W1, W2 ...",
+    LONG_BRIEF + "Repo: sample-repo (integration). Questions: W1, W2 ...",
     LONG_BRIEF + "Mode: not set (this project's repo has no saved branch mode); letter: V",
 ])
 def test_brief_shapes_that_pass(tmp_path, brief):

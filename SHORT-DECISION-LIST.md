@@ -42,7 +42,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-08-pr-ci-guard: the agent that opens a PR fixes its CI failures and conflicts, also after a base move [PARTLY REPLACED: the "matched by the checked-out branch" part superseded by D-2026-12-23-guard-own-prs-only]
 - D-2026-12-08-branch-modes: each repo picks integration-branch or short-lived-branch mode once
 - D-2026-12-09-uninstall-owned-only: uninstallers remove only what the repo owns
-- D-2026-12-09-templates-fit-every-repo: templates are copied word for word
+- D-2026-12-09-templates-fit-every-repo: templates are copied word for word [PARTLY REPLACED: part superseded by D-2026-12-24-no-plugin-overlap (a plugin's own repo holds no copies)]
 - D-2026-12-09-agent-cleanup-scope: agents clean what they made that nothing else cleans [PARTLY REPLACED: its merged-branches bullet is replaced by D-2026-12-12-branch-delete-by-mode; part superseded by D-2026-12-23-agent-cleanup (agent-made leftovers in the repo and the project too, checked first and named afterwards); see D-2026-12-18-branch-sweep]
 - D-2026-12-09-app-locks-moved-out: the app locks are not part of this package
 - D-2026-12-08-no-backups: no backups anywhere; git history is the backup [PARTLY REPLACED: part superseded by D-2026-12-23-agent-cleanup (the agents' own leftovers need no yes to delete)]
@@ -175,6 +175,8 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-one-update-line: a reply carries at most one plugin update line, however many updates came in
 - D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default [PARTLY REPLACED: its PC setup half superseded by D-2026-12-24-pc-update-switch (the PC has its own switch; a repo's switch covers only its files)]
 - D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files
+- D-2026-12-24-no-plugin-overlap: workstation and the CAD plugin share nothing and hold no copy of each other
+- D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
