@@ -112,7 +112,7 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             rows.append(("OK", "PC setup", "setup_id %s is newer than this plugin copy (%s)" % (have_s, want_s)))
         else:
             rows.append(("BEHIND", "PC setup", "plugin %s, this PC %s" % (want_s, have_s or "none")))
-            fixes.append("PC setup: re-run it with the same parts (install.ps1 -Unattended, workstation-core:pc-setup skill step 0; by itself where automatic updates are on, else on the user's word), or double-click the Workstation setup shortcut. No clone needed. Once per PC.")
+            fixes.append("PC setup: re-run it with the same parts (install.ps1 -Unattended, workstation-core:pc-setup skill step 0; by itself where automatic updates are on for this PC, else on the user's word), or double-click the Workstation setup shortcut. No clone needed. Once per PC.")
     else:
         rows.append(("--", "PC setup", "not a Windows PC with a Workstation folder (cloud session, or install never run)"))
     if local and (Path(local) / "Workstation" / "workstation.json").is_file():
@@ -128,11 +128,9 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
                          "and asks after each whether it was pasted (or `-Ack <names>` if already pasted on another PC or "
                          "account). Every Claude Code project and every cloud environment needs the same text."
                          % (WS / "scripts" / "paste-instructions.ps1", ",".join(st["behind"])))
-    if status != "NO-PROFILE":  # D-2026-12-24-auto-update-switch: report only
-        got = auto_update.choice(repo)
-        rows.append(("--", "Updates", "automatic workstation updates are %s for this repo%s%s; switch with auto_update.py on|off" % (
-            "on" if got == "on" else "off", "" if got else " (not chosen yet)",
-            ", but not allowed on this PC yet" if got == "on" and auto_update.has_setup() and not auto_update.allowed_here() else "")))
+    if status != "NO-PROFILE":  # D-2026-12-24-pc-update-switch: report only
+        rows.append(("--", "Updates", auto_update.repo_line(repo) + " Switch: auto_update.py on|off"))
+    rows.append(("--", "Updates", auto_update.pc_line() + " Switch: auto_update.py on|off --pc"))
     am = WS / "scripts" / "automode_entries.py"
     if am.is_file():  # D-2026-12-19-automode-entries: report only; written only on the owner's yes
         r = subprocess.run([sys.executable, "-X", "utf8", str(am), "check"], capture_output=True, text=True,

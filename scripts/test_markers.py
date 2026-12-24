@@ -247,13 +247,14 @@ class PcCheck(unittest.TestCase):
     def test_pc_stamp(self):
         with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as r:
             local, repo = Path(t), Path(r)
-            git_repo(repo, {"version": 1, "auto_update": "on", "template_id": markers.committed(ROOT, "TEMPLATE-ID")})
+            git_repo(repo, {"version": 1, "auto_update": "off", "template_id": markers.committed(ROOT, "TEMPLATE-ID")})
             config = local / "claude"
             config.mkdir()
             (config / "settings.json").write_text(json.dumps({"autoMode": {"allow": ["$defaults", auto_update.ALLOW]}}))
             hook = lambda r, l: globals()["hook"](r, l, CLAUDE_CONFIG_DIR=str(config))  # updates on, and allowed on this PC
             folder = local / "Workstation"
             folder.mkdir()
+            (folder / "auto-update.json").write_text('{"pc": "on"}')
             self.assertIsNone(hook(repo, local), "no workstation.json: not a set-up PC, silent")
             (folder / "workstation.json").write_text(json.dumps({"projectsRoot": "C:\\p"}))
             out = hook(repo, local)

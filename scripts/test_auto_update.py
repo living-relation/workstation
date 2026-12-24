@@ -1,5 +1,5 @@
-"""scripts/auto_update.py (D-2026-12-24-auto-update-switch): off by default, asked once per repo, on adds one sentence to
-the user's Claude settings on a PC with the Workstation setup, off takes exactly that away again."""
+"""scripts/auto_update.py (D-2026-12-24-pc-update-switch): a repo's files and the PC's Workstation setup have a switch each, both
+off by default and asked once; only the PC's own switch touches the user's Claude settings."""
 from __future__ import annotations
 
 import json
@@ -48,12 +48,14 @@ class Pc:
         return r
 
     def switch(self, cmd, repo="."):
-        return subprocess.run([sys.executable, str(SWITCH), cmd, "--repo", str(repo)], capture_output=True, text=True,
+        """repo: a folder, or "--pc" for the PC's own switch."""
+        where = [repo] if repo == "--pc" else ["--repo", str(repo)]
+        return subprocess.run([sys.executable, str(SWITCH), cmd, *where], capture_output=True, text=True,
                               encoding="utf-8", env=self.env, timeout=60)
 
-    def start(self, cwd):
+    def start(self, cwd, session="s1"):
         """(the user's screen, what the agent reads) at session start."""
-        p = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(cwd)}), capture_output=True, text=True,
+        p = subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"cwd": str(cwd), "session_id": session}), capture_output=True, text=True,
                            encoding="utf-8", env=self.env, timeout=60)
         assert p.returncode == 0, p.stderr
         out = json.loads(p.stdout) if p.stdout.strip() else {}
@@ -74,36 +76,72 @@ def saved(repo):
     return json.loads((repo / "repo-profile.json").read_text(encoding="utf-8"))
 
 
-def test_on_off_on_again(pc):
+ASK_PC, ASK_REPO = "QUESTION FOR THIS PC", "QUESTION FOR THIS REPO"
+
+
+def test_pc_on_off_on_again(pc):
     r, before = pc.repo(), pc.settings_file.read_bytes()
     for _ in range(2):
-        p = pc.switch("on", r)
+        p = pc.switch("on", "--pc")
         assert p.returncode == 0, p.stderr
-        assert saved(r) == {**PROFILE, "auto_update": "on"}
         assert pc.allow() == pc.allow(".claude-personal") == ["$defaults", auto_update.ALLOW], "every profile, once"
-        text = pc.start(r)[1]
-        assert "refresh them yourself, without asking" in text and "update it now, without asking" in text
-        assert "do NOT" not in text and "AUTOMATIC UPDATES" not in text
-        p = pc.switch("off", r)
+        assert "update it now, without asking" in pc.start(r)[1]
+        p = pc.switch("off", "--pc")
         assert p.returncode == 0, p.stderr
-        assert saved(r) == {**PROFILE, "auto_update": "off"}
         assert pc.settings_file.read_bytes() == before, "the user's own settings are as they were"
         shown, text = pc.start(r)
-        assert text.count("do NOT do it by yourself") == 2 and "without asking" not in text
-        assert "refresh the workstation files" in shown and "update the Workstation setup" in shown
-        assert "turn automatic workstation updates on" in shown and "TEMPLATE-ID" not in shown, "one plain line each"
-    assert pc.switch("on", r).returncode == pc.switch("on", r).returncode == 0
+        assert "update it now" not in text and "do NOT do it by yourself" in text and ASK_PC not in text
+        assert "update the Workstation setup" in shown and "turn automatic workstation updates on for this PC" in shown
+    assert pc.switch("on", "--pc").returncode == pc.switch("on", "--pc").returncode == 0
     assert pc.allow().count(auto_update.ALLOW) == 1, "on twice adds it once"
+    assert saved(r) == PROFILE, "the PC switch writes nothing in a repo"
 
 
-def test_never_chosen_counts_as_off_and_is_asked_even_when_nothing_is_behind(pc):
+def test_a_repo_switch_covers_its_files_and_never_touches_the_pc(pc):
+    a, b = pc.repo("a"), pc.repo("b")
+    p = pc.switch("on", a)
+    assert p.returncode == 0 and "ON" in p.stdout and "tok" not in p.stdout, p.stderr
+    assert saved(a) == {**PROFILE, "auto_update": "on"} and pc.allow() is None
+    text = pc.start(a)[1]
+    assert "refresh them yourself, without asking" in text and "update it now" not in text and ASK_REPO not in text
+    assert pc.switch("off", a).returncode == 0
+    assert saved(a) == {**PROFILE, "auto_update": "off"}
+    shown, text = pc.start(a)
+    assert "refresh them yourself" not in text and "refresh the workstation files" in shown and "TEMPLATE-ID" not in shown
+    assert "turn automatic workstation updates on for this repo" in shown
+    pc.switch("on", "--pc")
+    pc.switch("off", b)
+    for r in (a, b, pc.repo("c")):
+        assert "update it now, without asking" in pc.start(r)[1], "every repo sees the same PC"
+    assert auto_update.ALLOW in pc.allow()
+
+
+def test_the_pc_question_is_asked_by_one_session_only(pc):
+    a, b = pc.repo("a"), pc.repo("b")
+    text = pc.start(a, "s1")[1]
+    for words in ("ask them once", "not per project", "a) \u2b50 Off (the default)", "b) On", "one sentence to Claude's settings",
+                  "'turn automatic workstation updates on for this PC' or 'off'", "on --pc"):
+        assert words in text, words
+    assert ASK_PC not in pc.start(b, "s2")[1], "another repo does not ask it too"
+    assert ASK_PC in pc.start(a, "s1")[1], "the same session after a resume"
+    asked = pc.local / "Workstation" / "auto-update-asked.txt"
+    os.utime(asked, (1, 1))
+    assert ASK_PC in pc.start(b, "s3")[1] and ASK_PC not in pc.start(a, "s1")[1], "nobody answered for a week: once more"
+    os.utime(asked, (1, 1))
+    assert pc.switch("off", "--pc").returncode == 0
+    assert ASK_PC not in pc.start(a, "s4")[1], "answered"
+
+
+def test_the_repo_question_does_not_mention_the_pc_and_needs_nothing_behind(pc):
     r = pc.repo(profile={**PROFILE, "template_id": markers.template_id()})
     (pc.local / "Workstation" / "setup-id.json").write_text(json.dumps({"setup_id": markers.setup_id()}))
+    pc.switch("off", "--pc")
     text = pc.start(r)[1]
-    for words in ("ask them once", "tell the main chat", "a) \u2b50 Off (the default)", "b) On",
-                  "'turn automatic workstation updates on' or 'off'", "adds one sentence to Claude's settings"):
-        assert words in text, words
-    assert pc.allow() is None
+    question = text[text.index('"Should the'):text.index("Then run")]
+    for words in ("a) \u2b50 Off (the default)", "b) On", "'turn automatic workstation updates on for this repo' or 'off'"):
+        assert words in question, words
+    assert "PC" not in question and "setup" not in question and "settings" not in question
+    assert "tell the main chat" in text and ASK_PC not in text
     assert pc.switch("off", r).returncode == 0 and pc.start(r) == ("", "")
 
 
@@ -111,34 +149,41 @@ def test_not_asked_where_the_plugin_is_not_set_up_or_in_its_own_repo(pc):
     bare = pc.repo("bare", profile=None)
     for where in (bare, ROOT, pc.tmp):
         shown, text = pc.start(where)
-        assert "AUTOMATIC UPDATES" not in text and "out of date" in shown
+        assert "QUESTION FOR" not in text and "out of date" in shown
     p = pc.switch("on", bare)
     assert p.returncode == 2 and not (bare / "repo-profile.json").exists() and pc.allow() is None
 
 
-def test_one_repo_on_is_enough_and_the_last_off_takes_the_permission_away(pc):
-    a, b, c = pc.repo("a"), pc.repo("b"), pc.repo("c")
-    pc.switch("on", a), pc.switch("on", b), pc.switch("off", c)
-    assert "update it now" not in pc.start(c)[1], "a repo that is off never starts it"
-    p = pc.switch("off", a)
-    assert "github.com/me/b" in p.stdout and "tok" not in p.stdout and auto_update.ALLOW in pc.allow()
-    pc.switch("off", b)
-    assert pc.allow() is None
-
-
-def test_a_choice_that_came_with_a_pull_allows_nothing_on_this_pc(pc):
-    r = pc.repo(profile={**PROFILE, "auto_update": "on"})
-    shown, text = pc.start(r)
-    assert "refresh them yourself, without asking" in text, "repo files need nothing from the PC"
-    assert "update it now" not in text and "not allowed on this PC yet" in shown and "ask them once" not in text
-    assert pc.allow() is None
-
-
-def test_a_computer_without_the_setup_gets_no_permission(pc):
+def test_a_computer_without_the_setup_is_not_asked_and_gets_no_permission(pc):
     r = pc.repo()
     (pc.local / "Workstation" / "workstation.json").unlink()
-    p = pc.switch("on", r)
-    assert p.returncode == 0 and "no Workstation setup" in p.stdout and pc.allow() is None
+    text = pc.start(r)[1]
+    assert ASK_PC not in text and ASK_REPO in text, "a cloud session asks about the repo only"
+    p = pc.switch("on", "--pc")
+    assert p.returncode == 2 and "no Workstation setup" in p.stderr and pc.allow() is None
+
+
+@pytest.mark.parametrize("old, want", [
+    ({"repos": {"x": "on", "y": "off"}, "settings": {"p": "autoMode"}}, "on"),
+    ({"repos": {"x": "off"}, "settings": {}}, "off"),
+    ({"repos": {"x": "on"}, "settings": {}}, ""),
+    ({}, "")])
+def test_an_answer_from_before_the_pc_had_its_own_switch_is_kept(pc, old, want):
+    record = pc.local / "Workstation" / "auto-update.json"
+    record.write_text(json.dumps(old))
+    r = pc.repo()
+    assert (ASK_PC in pc.start(r)[1]) == (want == "")
+    pc.switch("on", r)  # writes the record in its new shape: a repo's answer no longer counts for the PC
+    assert json.loads(record.read_text())["pc"] == want
+
+
+def test_on_but_not_allowed_in_this_profile(pc):
+    r = pc.repo()
+    pc.switch("on", "--pc")
+    pc.settings_file.write_text("{}")
+    shown, text = pc.start(r)
+    assert "update it now" not in text and "not allowed in this Claude profile yet" in shown and ASK_PC not in text
+    assert "not allowed in this Claude profile yet" in pc.switch("status").stdout
 
 
 def test_choice_is_found_on_the_trunk_and_from_another_branch(pc):
@@ -148,29 +193,28 @@ def test_choice_is_found_on_the_trunk_and_from_another_branch(pc):
     subprocess.run(git + ["commit", "-q", "-m", "start"], check=True)
     pc.switch("off", r)
     subprocess.run(git + ["checkout", "-q", "--", "."], check=True)
-    assert "AUTOMATIC UPDATES" not in pc.start(r)[1], "answered on this PC, pull request not merged yet"
+    assert ASK_REPO not in pc.start(r)[1], "answered on this PC, pull request not merged yet"
     (pc.local / "Workstation" / "auto-update.json").unlink()
-    assert "AUTOMATIC UPDATES" in pc.start(r)[1]
+    assert ASK_REPO in pc.start(r)[1]
     (r / "repo-profile.json").write_text(json.dumps({**PROFILE, "auto_update": "off"}))
     subprocess.run(git + ["commit", "-q", "-am", "choice"], check=True)
     subprocess.run(git + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
     subprocess.run(git + ["reset", "-q", "--hard", "HEAD~1"], check=True)
-    assert "AUTOMATIC UPDATES" not in pc.start(r)[1], "an older branch reads the trunk"
+    assert ASK_REPO not in pc.start(r)[1], "an older branch reads the trunk"
 
 
 def test_the_users_own_allow_list_stays_as_written(pc):
-    r = pc.repo()
     pc.settings_file.write_text(json.dumps({"autoMode": {"allow": ["Deploys are fine"]}}))
-    pc.switch("on", r)
+    pc.switch("on", "--pc")
     assert pc.allow() == ["Deploys are fine", auto_update.ALLOW]
-    pc.switch("off", r)
+    pc.switch("off", "--pc")
     assert pc.allow() == ["Deploys are fine"]
 
 
 def test_broken_files_are_left_alone_and_said(pc):
     r = pc.repo()
     pc.settings_file.write_text('{"model": ')
-    p = pc.switch("on", r)
+    p = pc.switch("on", "--pc")
     assert p.returncode == 3 and "PROBLEM" in p.stderr and pc.settings_file.read_text() == '{"model": '
     (r / "repo-profile.json").write_text('{"x"')
     assert pc.switch("off", r).returncode == 1 and (r / "repo-profile.json").read_text() == '{"x"'
@@ -178,11 +222,12 @@ def test_broken_files_are_left_alone_and_said(pc):
 
 def test_remove_and_status(pc):
     r = pc.repo()
-    pc.switch("on", r)
+    pc.start(r)
+    pc.switch("on", r), pc.switch("on", "--pc")
     out = pc.switch("status", r).stdout
-    assert "updates are ON" in out and "is allowed" in out
+    assert "This repo: automatic workstation updates are ON" in out and "Workstation setup are ON." in out
     assert pc.switch("remove").returncode == 0
-    assert pc.allow() is None and not (pc.local / "Workstation" / "auto-update.json").exists()
+    assert pc.allow() is None and not list((pc.local / "Workstation").glob("auto-update*"))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="links need rights on Windows")
@@ -190,5 +235,5 @@ def test_a_linked_settings_file_stays_a_link(pc):
     real = pc.tmp / "dotfiles.json"
     pc.settings_file.replace(real)
     pc.settings_file.symlink_to(real)
-    pc.switch("on", pc.repo())
+    pc.switch("on", "--pc")
     assert pc.settings_file.is_symlink() and auto_update.TAG in real.read_text(encoding="utf-8")
