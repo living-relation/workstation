@@ -38,7 +38,7 @@ REMOTE = "https://github.com/living-relation/workstation"
 
 def latest_main() -> str:
     try:
-        out = subprocess.run(["git", "ls-remote", REMOTE, "refs/heads/main"], capture_output=True, text=True,
+        out = subprocess.run(["git", "ls-remote", REMOTE, "refs/heads/main"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                              timeout=15).stdout.split()
         return out[0] if out else ""
     except Exception:
@@ -50,7 +50,7 @@ def plugin_copy() -> str:
     head = WS / ".git"
     if head.exists():
         try:
-            return subprocess.run(["git", "-C", str(WS), "rev-parse", "HEAD"], capture_output=True, text=True,
+            return subprocess.run(["git", "-C", str(WS), "rev-parse", "HEAD"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   timeout=10).stdout.strip()
         except Exception:
             pass
@@ -129,14 +129,16 @@ def run(repo: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
                          % (WS / "scripts" / "paste-instructions.ps1", ",".join(st["behind"])))
     am = WS / "scripts" / "automode_entries.py"
     if am.is_file():  # D-2026-12-19-automode-entries: report only; written only on the owner's yes
-        r = subprocess.run([sys.executable, str(am), "check"], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([sys.executable, "-X", "utf8", str(am), "check"], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=30)
         if r.returncode == 0:
             rows.append(("OK", "Auto mode", "entries present in this PC's Claude settings"))
         elif r.returncode == 1:
             rows.append(("--", "Auto mode", r.stdout.strip() + " (optional; pc-setup offers them, owner's yes only)"))
     lint = WS / "scripts" / "state" / "state_lint.py"
     if lint.is_file() and state_paths.repo_migrated(state_paths.state_dir(repo)):
-        r = subprocess.run([sys.executable, str(lint), "--repo", str(repo)], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-X", "utf8", str(lint), "--repo", str(repo)], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=60)
         rows.append(("OK" if r.returncode == 0 else "FAIL", "State", "state_lint " + ("passes" if r.returncode == 0 else "reports problems; run it for details")))
         if r.returncode != 0:
             fixes.append("State: run `python \"%s\" --repo .` and fix what it prints." % lint)

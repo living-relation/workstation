@@ -1684,3 +1684,13 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Consequences:** Six descriptions were reworded after 17 of 126 queries missed: `doctor`, `grill`, `pc-setup`, `session-start`, `state-closeout`, `to-spec`. No skill started when it should not. handbuilt-cad's copy of the test got the same change.
 - **Supersedes:** none.
 - **Reopen if:** a skill that passes here is often missed in real chats, where file tools are on.
+
+## D-2026-12-23-utf8-output: scripts read other programs' output as UTF-8, and lost output is never "missing"
+- **Status:** accepted, 2026-12-23 (a plugin problem found on the close-out of PR 269; no owner question, a bug fix)
+- **Context:** On Windows the close-out check said a finished PR had no archived state file. GitHub's answer held a letter that Windows' default text setting (cp1252) can't read, so Python dropped the whole answer while the exit code still said 0, and the check took "nothing" for "no such file". About 20 more calls in the hooks and scripts read git or gh the same way.
+- **Decision:**
+  - A script that reads another program's output as text names the encoding: `text=True, encoding="utf-8", errors="replace"`. `scripts/test_subprocess_encoding.py` finds a call that does not, on any OS. The one exception is Windows' own `where`, which does not write UTF-8.
+  - The close-out check treats empty output from gh, or a diff it could not read, as "could not read" (`close-out: not checked`, exit 2), never as a missing mark.
+- **Consequences:** A repo with its own copy of the close-out or registry check needs the new copy (`template_drift.py` lists it). handbuilt-cad got it in its own PR.
+- **Supersedes:** none.
+- **Reopen if:** a program these scripts call does not write UTF-8.

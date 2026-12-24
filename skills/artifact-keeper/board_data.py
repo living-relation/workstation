@@ -229,7 +229,7 @@ def gh(path, jq=None, raw=False):
     cmd = ["gh", "api", path] + (["--jq", jq] if jq else [])
     if raw:
         cmd += ["-H", "Accept: application/vnd.github.raw"]
-    return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
 
 
 def gh_file(repo, name):

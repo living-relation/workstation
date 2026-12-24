@@ -164,7 +164,7 @@ def is_worktree_path(p: str) -> bool:
 
 def remote_head(url: str) -> str:
     try:
-        r = subprocess.run(["git", "ls-remote", url, "HEAD"], capture_output=True, text=True,
+        r = subprocess.run(["git", "ls-remote", url, "HEAD"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=LS_REMOTE_TIMEOUT_S, creationflags=_no_window())
         out = r.stdout.split()
         return out[0] if r.returncode == 0 and out else ""

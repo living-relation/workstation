@@ -38,7 +38,7 @@ def to_wsl(p: str) -> str:
     if p.startswith("/"):
         return p.rstrip("/")
     try:
-        out = subprocess.run(["wslpath", "-u", p], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["wslpath", "-u", p], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
         if out.returncode == 0 and out.stdout.strip():
             return out.stdout.strip().rstrip("/")
     except (OSError, subprocess.SubprocessError):
