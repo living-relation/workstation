@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".claude", ".venv", "archives", "node_modules", "__pycache__", "tests"}
 LEFT_ALONE = {
     ("scripts/find_git_bash.py", "where"),  # Windows' own where.exe does not write UTF-8
-    ("scripts/retire-cli-copy.py", "exe"),  # a PC setup file: changing it re-runs setup on every PC (BACKLOG 2026-12-23)
 }
 
 

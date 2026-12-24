@@ -1106,7 +1106,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.
 
 ## D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch (only where automatic updates are on)
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)
 - **Source:** the owner, 2026-12-22, on the "repo files are behind" question: "It should just do it automatically".
 - **Decision:** when the session-start notice says a repo's template files are behind (or not stamped), the agent refreshes them itself after the current task's first result, with no card and no question: branch, state-init refresh mode (its plan goes in the PR), `markers.py stamp-repo`, and the PR goes through the repo's normal route (checks, merge per its branch mode). The repo's own rules still bind; a repo that the rules or the owner's notes keep out of workstation-core rollouts is skipped with a one-line note. In a claude.ai project thread, the thread tells the main chat and the main chat starts the refresh, so two threads never refresh the same repo. The doctor skill and state-init refresh mode say the same. `markers.py defer-repo` stays as a quiet switch for one TEMPLATE-ID.
 - **Supersedes:** the "ask once on a card" part of D-2026-12-22-template-refresh-ask.
@@ -1423,7 +1423,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** another product ships a `toolkit.psd1` next to a script with one of our names.
 
 ## D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question
-- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch and D-2026-12-24-pc-update-switch (only where automatic updates are on for the PC)
+- **Status:** accepted, 2026-12-23 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)
 - **Source:** the owner, 2026-12-23, when asked whether to run a behind setup: "i thought we made that automatic?", then "it should be automatic on every PC itls installed on". Only the repo files were automatic (D-2026-12-22-auto-template-refresh); the PC setup notice still told the agent to ask and to do a dry run.
 - **Decision:**
   - When the session-start notice says PC setup is behind, the agent tells the user in one line, runs `install.ps1 -Unattended` in the background and reports the result in one line. No question, no dry run. It holds on every PC where setup ran before; no PC is named anywhere.
@@ -1733,7 +1733,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** a reply still carries two WS updated lines.
 
 ## D-2026-12-24-auto-update-switch: automatic updates have an on/off switch per repo, off by default
-- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat); its PC setup half superseded by D-2026-12-24-pc-update-switch (the PC has its own switch; a repo's switch covers only its files)
+- **Status:** superseded by D-2026-12-24-one-update-question, 2026-12-24 (no switch); before that its PC setup half superseded by D-2026-12-24-pc-update-switch
 - **Source:** the owner, 2026-12-24, asked how the PC setup should update itself: "I want it to be fully automatic but the automatic update can be switchable by the user after it's installed in a repo so they can determine whether or not they want project to update itself regularly or not. So by default it should probably be off but every time and the first time the plug-in gets installed the agent needs to ask the user what their preference is and remind them that it is possible to toggle the automatic update."
 - **Context:** Claude Code's auto mode refused another plugin's setup re-run in 3 of 5 tries, with no person asking for it in that chat (D-2026-12-23-refused-setup-said). The documented way to allow a routine action is a plain sentence under `autoMode.allow` in the user's own settings (code.claude.com/docs/en/auto-mode-config). Claude Code ignores such an entry in a repo's settings.
 - **Decision:**
@@ -1749,7 +1749,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** auto mode still refuses the re-run with the sentence in place, or the owner wants another default.
 
 ## D-2026-12-24-pc-update-switch: the PC setup has its own update switch, one per PC, and a repo's switch covers only that repo's files
-- **Status:** accepted, 2026-12-24 (the owner's objection in the HB and WS Plugins project chat; the shape is the coordinator's reading of it)
+- **Status:** superseded by D-2026-12-24-one-update-question, 2026-12-24 (no switch)
 - **Source:** the owner, 2026-12-24, on the automatic updates question as another project asked it: "Every repo can't update the pc at the same time".
 - **Context:** the PC is shared. Under D-2026-12-24-auto-update-switch any repo that was on re-ran the setup for all, a repo that was off still got a changed PC, and every repo asked about the PC again.
 - **Decision:**
@@ -1798,3 +1798,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - The same test keeps a heading such as `Thread: M6 x 1.0, 9 mm deep` out of the "work still running" section check.
 - **Known limits:** a real handoff worded with a plain verb, size words and no chat word ("give the thread the 6 mm drawing") passes unheld. Other target words with a second meaning (project as a verb, cursor, agent) are not covered: no report of one yet.
 - **Tests:** `scripts/test_ask_guard.py` (the report's text and five more part lines pass; five real handoffs with size words are still held).
+
+## D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
+- **Source:** the owner, 2026-12-24: "no more switch. I just have to get asked in a pop-up that I can click yes or no and that's it"; on the PC setup question: "if it sits for longer than 10 minutes it automatically accepts and installs", and "I only want it for this one prompt".
+- **Context:** turning the switch on added a sentence to Claude's own permission settings. Claude on the owner's PC declined that twice, by its own judgment, even with his yes, so "just say turn it on" did not work.
+- **Decision:**
+  - PC setup behind: one session per PC asks "The Workstation setup on this PC is out of date. Update it now?" on a card. Yes: Claude re-runs it with the same parts. No: not asked again until the next version. A repo's files get the same question; a yes goes through that repo's pull request and checks.
+  - One session asks per version (`scripts/update_ask.py`). If nobody answers for a day, another session may ask.
+  - No answer in 10 minutes counts as yes, for the PC setup question only. The card must say so, and it works only where the session can wake itself while the card is open: today a claude.ai project thread.
+  - Nothing adds to Claude's settings any more. A refusal is still the answer (D-2026-12-23-refused-setup-said); the command to paste is given only if the owner asks for it.
+  - Leftovers: a saved choice counts for nothing. The next setup deletes it, a repo's goes with its next refresh, and `uninstall.ps1` takes the settings sentence out where it was added.
+- **Checked:** Claude Code's docs (tools-reference, AskUserQuestion; scheduled-tasks). A question card there times out only through `askUserQuestionTimeout`, which covers every question, and scheduled prompts wait while a card is open. So there the card waits.
+- **Tests:** `scripts/test_update_ask.py`, `scripts/test_markers.py`.
+- **Rejected:** a Windows pop-up with a countdown (the owner answers from his phone); changing the timeout setting for all questions (his words above); keeping the switch as an option.
+- **Supersedes:** D-2026-12-24-auto-update-switch, D-2026-12-24-pc-update-switch; "no question" in D-2026-12-22-auto-template-refresh and D-2026-12-23-auto-pc-setup.
+- **Reopen if:** Claude Code gets a time limit for one question, or Claude is refused the setup after a yes.

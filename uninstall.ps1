@@ -536,6 +536,19 @@ elseif (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
   } else { Note 'OK' "scheduled task $PruneTask is not registered" }
 } else { Note 'INFO' "scheduled tasks cannot be read in this PowerShell; $PruneTask not checked" }
 
+# 6b2. The update questions' notes and what the on/off switch of 2026-12-24 left (its one sentence in Claude's settings).
+#      Before 6c, because the script may live in the package home. Test mode keeps to its own home.
+$py = @('py', 'python', 'python3') | ForEach-Object { Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue } | Select-Object -First 1
+$ask = Join-Path $PkgRoot 'scripts\update_ask.py'
+if ($testMode) { Note 'SKIP' 'test mode (-UserHome): update question notes not checked' }
+elseif (-not $py -or -not (Test-Path -LiteralPath $ask)) { Note 'WARN' "update question notes not checked. If autoMode.allow in ~\.claude\settings.json has a line starting 'workstation-core automatic updates:', take it out by hand." }
+else {
+  $askArgs = @($ask, 'remove'); if ($WhatIf) { $askArgs += '--preview' }
+  & $py.Source $askArgs
+  if ($LASTEXITCODE -ne 0) { Note 'WARN' "a Claude settings file could not be read. If its autoMode.allow has a line starting 'workstation-core automatic updates:', take it out by hand." }
+  else { Note 'OK' 'update question notes and the old automatic-update sentence: checked' }
+}
+
 # 6c. Package home (D-2026-12-18-no-clone-setup): the copy of this package install made in
 #     %LOCALAPPDATA%\Workstation\package when it ran from a plugin copy or a download. Owned by this package, so it
 #     goes as a whole, but only while it still looks like this package (install.ps1 and toolkit.psd1 inside).
