@@ -168,6 +168,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-git-checks-on-pcs: commit checks switch on by themselves on PCs too, and come back after Cursor takes them over
 - D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link [REPLACED by D-2026-12-23-board-only-in-artifacts]
 - D-2026-12-23-board-only-in-artifacts: the status board lives only in the project's artifacts library; nothing about it is written into a repo
+- D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
