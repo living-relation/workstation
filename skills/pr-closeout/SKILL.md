@@ -60,6 +60,7 @@ Full text of the two PR rules behind this skill (the one-page rules printed each
    `State: STATE-<slug>.md -> 1 ADR (<id>), 1 RULE (<file>), 2 BKLG; NEXT updated` or
    `State: no change`. A router line that names another PR-body field stays. A line that puts a handoff file or a `CLAUDE.md` in the repo does not.
    The `closeout` CI check fails the PR until the line is there, and re-runs when you edit the body (D-2026-12-22-closeout-check).
+   A repo that keeps no shared files (D-2026-12-24-repo-keeps-no-shared-files) has none of the CI checks named here: before the merge, run step 8's command yourself and merge only when it says complete.
 4. **Memory (notes only).** Find the store with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_paths.py` (`notes_dir`).
    - **Where you run decides how you reach it.** On the PC (Claude Code, Cursor): write
      the files directly. In a cloud session or the Grok Bot: use Desktop Commander or Remote

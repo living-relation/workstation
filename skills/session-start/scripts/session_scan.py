@@ -9,7 +9,8 @@ Checks (session-start steps 1.4, 1.6 and 1.7, step 2, step 3):
             STATE-<slug>.md, else falls back to STATE.md); its Updated: date and Last_Verified_SHA; the notes store
   branches  state_manager.py branches --show (every branch's STATE-<slug>.md) with each '(carried 2)'+ line,
             and state_manager.py verify (flags a top-level STATE-*.md on the trunk)
-  profile   repo_profile.py branch-mode / cleanup / autopilot exit codes (2 = not set up yet; rung 1 = raise to 3)
+  profile   repo_profile.py branch-mode / cleanup / autopilot exit codes (2 = not set up yet; rung 1 = raise to 3), shared-files (off = the
+            repo keeps no shared files: offer it none)
   stop      signs the last session stopped early: lock files left in the repo (and git's own *.lock files);
             changed files and commits newer than the STATE file; the newest Claude Code transcript's last entry
             (final reply, tool call, tool result, plan, synthetic message, usage-limit stop); plans in the Claude
@@ -207,8 +208,9 @@ def check_profile(state_dir: str | None, root: Path) -> dict:
         "branch-mode": {0: "set", 2: "not chosen yet: ask the owner once (state-init step 1c), save it in a PR"},
         "cleanup": {0: "set", 2: "no branch clean-up options yet: add them (--default) in the next PR"},
         "autopilot": {0: "set", 2: "no autopilot block yet: add the shipped default (--default) in the next PR"},
+        "shared-files": {0: "set"},
     }
-    for sub in ("branch-mode", "cleanup", "autopilot"):
+    for sub in ("branch-mode", "cleanup", "autopilot", "shared-files"):
         code, out, err = run([sys.executable, str(script), sub, "--repo", state_dir])
         if code is None:
             res[sub] = not_checked(err)
@@ -661,7 +663,7 @@ def human(r: dict) -> str:
     if nc(p):
         out.append("  " + nc(p))
     else:
-        for sub in ("branch-mode", "cleanup", "autopilot"):
+        for sub in ("branch-mode", "cleanup", "autopilot", "shared-files"):
             e = p.get(sub, {})
             if "exit" in e:
                 out.append("  %s: exit %s, %s | %s" % (sub, e["exit"], e["meaning"], e["text"]))

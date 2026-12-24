@@ -131,3 +131,14 @@ def test_shared_repo_workflow_at_the_root_is_still_found(tmp_path, monkeypatch):
     flows.mkdir(parents=True)
     (flows / "state-fresh.yml").write_text("name: ours, with the folder passed in\n")
     assert ("EDITED", "skills/git-checker/hooks/state-fresh.yml", ".github/workflows/state-fresh.yml") in td.drift(repo)
+
+
+def test_a_repo_that_keeps_no_shared_files_is_never_compared_or_copied_into(tmp_path, capsys):
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github" / "state-files-gate.sh").write_bytes(OLD)
+    (tmp_path / "repo-profile.json").write_text('{"version": 1, "shared_files": "off"}\n')
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert td.drift(tmp_path, _history()) == [] and td.apply(tmp_path, _history()) == []
+    assert td.main([str(tmp_path), "--strict"]) == 0 and td.main([str(tmp_path), "--apply"]) == 0
+    assert "MISSING" not in capsys.readouterr().out
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before

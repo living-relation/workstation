@@ -16,6 +16,9 @@ A shared repo keeps its state in a sub-folder (env WORKSTATION_STATE_DIR, else g
 for in <state folder>/ci/, then under the state folder at its usual path, then at its usual path from the root, and the
 ones the repo does not keep are counted but not listed as missing (D-2026-12-23-drift-shared-repo).
 
+A repo whose repo-profile.json says "shared_files": "off" keeps no copies on purpose (D-2026-12-24-repo-keeps-no-shared-files):
+nothing is compared, listed or copied there.
+
     python template_drift.py [<repo>] [--strict]   read-only; --strict exits 1 on BEHIND or EDITED
     python template_drift.py [<repo>] --apply      copy the template over every BEHIND copy; EDITED copies are kept
     python template_drift.py --record              (plugin repo) add each template's current fingerprint to the history
@@ -34,6 +37,8 @@ WS = Path(__file__).resolve().parents[2]
 HOOKS = WS / "skills" / "git-checker" / "hooks"
 HISTORY = Path(__file__).resolve().parent / "template-history.json"
 sys.path.insert(0, str(WS / "scripts" / "state"))
+sys.path.insert(0, str(WS / "scripts"))
+import repo_profile  # noqa: E402
 import state_paths  # noqa: E402
 
 TEMPLATES = [
@@ -96,10 +101,18 @@ def places(candidates: list[str], sub: str) -> list[str]:
     return near + candidates
 
 
+def keeps_none(repo: Path, sub: str = "") -> bool:
+    """The repo's own profile (root, else its state folder) says it keeps no shared files."""
+    home = repo if (repo / repo_profile.PROFILE_NAME).is_file() or not sub else repo / sub
+    return repo_profile.shared_files_off(home)
+
+
 def drift(repo, history: dict[str, list[str]] | None = None, sub: str | None = None):
     """[(status, template relative to the workstation clone, repo path or '')]"""
     repo = Path(repo)
     sub = state_dir(repo) if sub is None else sub
+    if keeps_none(repo, sub):
+        return []
     history = load_history() if history is None else history
     rows = []
     for template, candidates in TEMPLATES:
@@ -177,6 +190,9 @@ def main(argv=None):
     sub = state_dir(a.repo, a.state_dir)
     if a.state_dir and not sub:
         ap.error("--state-dir must be a folder inside the repo, as a relative path")
+    if keeps_none(Path(a.repo), sub):
+        print("template drift: this repo keeps no shared files (its own setting); nothing to compare or copy")
+        return 0
     rows = apply(a.repo, sub=sub) if a.apply else drift(a.repo, sub=sub)
     for status, name, found in rows:
         if sub and status == "MISSING":

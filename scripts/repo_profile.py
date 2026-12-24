@@ -15,6 +15,8 @@ suggestion works from any repo.
   python <workstation>/scripts/repo_profile.py cleanup --repo <dir>            (show; exit 2 when not set up yet)
   python <workstation>/scripts/repo_profile.py cleanup --repo <dir> --default  (add the per-mode branch clean-up options)
   python <workstation>/scripts/repo_profile.py cleanup --repo <dir> --owners a,b --trigger 2
+  python <workstation>/scripts/repo_profile.py shared-files --repo <dir>       (show: does this repo keep copies of the shared files?)
+  python <workstation>/scripts/repo_profile.py shared-files --repo <dir> --off (it keeps none; --on goes back)
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir>          (show; exit 2 when not set up yet)
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --default   (add the shipped default block; keeps a saved one)
   python <workstation>/scripts/repo_profile.py autopilot --repo <dir> --rung 1 --test "<cmd>" [--typecheck "<cmd>"] [--ui "<cmd>"]
@@ -38,6 +40,11 @@ gh is signed in as). It never changes saved values. Branches opened by anyone el
 - short-lived: the branch-sweep hook and the agents delete merged branches of the owners' accounts.
 - integration: the integration branch is never deleted; merged side branches and old worktrees are swept the same way.
 - no-git: nothing to clean.
+
+Shared files (D-2026-12-24-repo-keeps-no-shared-files): "shared_files": "off" means the repo keeps no copy of the files
+state-init and new-repo put into repos (state checks, state rule, their workflows and scripts). Nothing copies them in, calls
+them missing or behind, or asks about updating them. Absent = on. The repo's own state files, branch mode and the rest
+of the profile work as before, and the session hooks still give the rules.
 """
 import argparse
 import json
@@ -181,7 +188,7 @@ def write_profile(root, stores):
 
 def _write(path, payload):
     order = ["version", "stores", "branch_mode", "integration_branch", "base_branch", "sweep_trigger",
-             "branch_owners", "auto_update", "autopilot"]
+             "branch_owners", "shared_files", "auto_update", "autopilot"]
     ordered = {k: payload[k] for k in order if k in payload}
     ordered.update({k: v for k, v in payload.items() if k not in ordered})
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
@@ -420,6 +427,35 @@ def read_autopilot(root):
     return block if isinstance(block, dict) else None
 
 
+def shared_files_off(root):
+    """True when this repo's profile says it keeps no copies of the shared files. root = the folder of its profile."""
+    return str(read_raw(root).get("shared_files", "")).lower() == "off"
+
+
+def cmd_shared_files(root, args):
+    if args.on and args.off:
+        print("choose --on or --off", file=sys.stderr)
+        return 2
+    if args.on or args.off:
+        data = read_raw(root)
+        if not data and profile_path(root).is_file():
+            print("%s is not valid JSON; nothing changed" % PROFILE_NAME, file=sys.stderr)
+            return 1
+        data.setdefault("version", 1)
+        if args.off:
+            data["shared_files"] = "off"
+            for key in ("template_id", "template_refresh_deferred", "auto_update"):  # they describe copies it no longer keeps
+                data.pop(key, None)
+        else:
+            data.pop("shared_files", None)
+        _write(profile_path(root), data)
+    if shared_files_off(root):
+        print("shared files: off; this repo keeps none, so none are copied in, reported missing or updated")
+    else:
+        print("shared files: on; this repo keeps copies of the shared files (state-init)")
+    return 0
+
+
 def cmd_autopilot(root, args):
     saved = read_autopilot(root)
     fields = {"test": args.test, "typecheck": args.typecheck, "ui": args.ui}
@@ -462,7 +498,7 @@ def cmd_autopilot(root, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Propose and save what a repo stores.")
-    parser.add_argument("command", choices=("scan", "save", "branch-mode", "autopilot", "cleanup"))
+    parser.add_argument("command", choices=("scan", "save", "branch-mode", "autopilot", "cleanup", "shared-files"))
     parser.add_argument("--repo", default=".", help="repo root (default: the current directory)")
     parser.add_argument("--stores", help="comma list: code,cad,docs,harness")
     parser.add_argument("--replace", action="store_true", help="overwrite a saved profile")
@@ -478,6 +514,8 @@ def main(argv=None):
     parser.add_argument("--owners", help="cleanup: comma list of GitHub accounts whose merged branches may be deleted")
     parser.add_argument("--trigger", type=int,
                         help="cleanup: delete merged branches once more than this many are waiting (default 2)")
+    parser.add_argument("--off", action="store_true", help="shared-files: this repo keeps no copies of the shared files")
+    parser.add_argument("--on", action="store_true", help="shared-files: this repo keeps copies again")
     args = parser.parse_args(argv)
     root = Path(args.repo)
     if not root.is_dir():
@@ -489,6 +527,8 @@ def main(argv=None):
         return cmd_autopilot(root, args)
     if args.command == "cleanup":
         return cmd_cleanup(root, args)
+    if args.command == "shared-files":
+        return cmd_shared_files(root, args)
     if args.command == "branch-mode":
         return cmd_branch_mode(root, args.mode, args.branch, args.base, args.replace)
     if not args.stores and args.stores != "":

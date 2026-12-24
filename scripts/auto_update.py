@@ -283,6 +283,10 @@ def switch_repo(root: Path, value: str) -> int:
     if not d:
         print("%s is not valid JSON; nothing changed. Fix it, then run this again." % f, file=sys.stderr)
         return 1
+    if repo_profile.shared_files_off(f.parent):
+        print("This repo keeps no workstation files (its own setting), so there is nothing to keep up to date. Nothing changed.",
+              file=sys.stderr)
+        return 2
     if d.get(KEY) != value:
         d[KEY] = value
         repo_profile._write(f, d)

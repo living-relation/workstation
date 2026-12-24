@@ -108,6 +108,20 @@ class RepoCheck(unittest.TestCase):
             markers.stamp_repo(repo)
             self.assertNotIn("template_refresh_deferred", json.loads((repo / "repo-profile.json").read_text()))
 
+    def test_a_repo_that_keeps_no_shared_files_is_never_told_or_asked(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t)
+            git_repo(repo, {"version": 1, "branch_mode": "short-lived", "shared_files": "off"})
+            before = (repo / "repo-profile.json").read_bytes()
+            self.assertIsNone(hook(repo))
+            self.assertEqual(markers.repo_status(repo)[0], "NONE-KEPT")
+            for cmd in ("stamp-repo", "defer-repo"):
+                self.assertEqual(markers.main([cmd, "--repo", str(repo)]), 0)
+            r = subprocess.run([sys.executable, str(ROOT / "scripts" / "auto_update.py"), "on", "--repo", str(repo)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertEqual((repo / "repo-profile.json").read_bytes(), before)
+
     def test_no_profile_is_silent(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
