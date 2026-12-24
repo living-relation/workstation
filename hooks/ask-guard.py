@@ -1366,6 +1366,39 @@ RELAY_ASK = re.compile(
     r"|\bplease\s+)"
     + RELAY_VERB + r"\b(?!\s+(?:me|us)\b)(?!'s)[^.!?\n]{0,120}?\b" + RELAY_TARGET + r"\b",
     re.I | re.M)
+# "thread" and "window" are also things on a part: a screw thread, a window cut in a panel. A line that talks about
+# one with size or machining words and no chat words is not a handoff ("start the thread at the face and run it
+# 9 mm deep"; plugin-problem report from Spark Robotic Projects, 2026-12-24).
+PHYSICAL_WORDS = re.compile(
+    r"\b(?-i:M)\d|\d\s*(?:mm|cm|in|inch(?:es)?|tpi)\b|\d\s*\""
+    r"|\b(?:tap(?:s|ped|ping)?|screws?|bolts?|nuts?|studs?|bores?|holes?|drill(?:s|ed|ing)?|pitch|helicoil|inserts?"
+    r"|countersunk|countersinks?|counterbores?|fasteners?|unc|unf|npt|bspp?|turns|engagement|chamfers?|deep|depth"
+    r"|diameter|coarse|fine|male|female|internal|external|left-hand|right-hand|cutouts?|panels?|glass|radius|slots?"
+    r"|machined?|milled|printed|flange|wall)\b", re.I)
+CHAT_WORDS = re.compile(
+    r"\b(?:chats?|projects?|coordinator|sessions?|agents?|messages?|repl(?:y|ies)|handoffs?|claude|cursor"
+    r"|pull\s+requests?|PRs?|cards?|new\s+(?:thread|window)|(?:other|another|that|separate|same|this)\s+(?:thread|window)"
+    r"|threads?\s+(?:for|about|called|named|titled|know|knows))\b|\]\(#", re.I)
+PHYSICAL_TARGET = re.compile(r"(?:thread|window)s?$", re.I)
+ADDRESS_VERB = re.compile(r"\b(?:tell|ask|remind|let|paste|forward|relay|post)\b", re.I)  # said to a chat, never to a part
+
+
+def physical_line(line: str) -> bool:
+    """True when a line is about a thread or window on a part, not a chat thread or an app window."""
+    return bool(PHYSICAL_WORDS.search(line)) and not CHAT_WORDS.search(line)
+
+
+def relay_ask(line: str) -> bool:
+    """True when a line asks the owner to pass something to another chat, thread, project or agent. A match that
+    ends on a screw thread or a cut-out window (physical_line) does not count, unless its verb speaks to someone
+    (tell, ask, paste ...)."""
+    for m in RELAY_ASK.finditer(line):
+        if PHYSICAL_TARGET.search(m.group(0)) and physical_line(line) and not ADDRESS_VERB.search(m.group(0)):
+            continue
+        return True
+    return False
+
+
 SELF_SECTION = re.compile(r"\b(next|done|found|doing|did|progress|status|plan|working\s+on|i'?ll|i\s+will)\b", re.I)
 OWNER_WORDS = re.compile(r"\b(you|your|owner)\b", re.I)
 SECTION_LINE = re.compile(r"^\s*(?:#{1,6}\s+.+|(?:\d+[.)]\s*)?\*\*[^*\n]+\*\*\s*:?|[^\s\-*•].{0,50}:"
@@ -1387,14 +1420,14 @@ def relay_lines(text: str) -> list[str]:
             blank = True
             continue
         after_blank, blank = blank, False
-        if SECTION_LINE.match(line) and not RELAY_ASK.search(line):
+        if SECTION_LINE.match(line) and not relay_ask(line):
             section = line
             continue
         if after_blank and not LIST_ITEM.match(line):
             section = ""  # a new paragraph after a list is no longer part of that section
         if SELF_SECTION.search(section) and not OWNER_WORDS.search(section):
             continue
-        if RELAY_ASK.search(line):
+        if relay_ask(line):
             out.append(line.strip())
     return out
 
@@ -1560,7 +1593,10 @@ def wait_sections(text: str) -> list[str]:
     out = []
     for line in visible_lines(text):
         stripped = line.strip()
-        if stripped and not ID_LINE.match(stripped) and WAIT_SECTION.match(stripped):
+        m = WAIT_SECTION.match(stripped) if stripped and not ID_LINE.match(stripped) else None
+        if m and m.group(1).lower().startswith("thread") and physical_line(stripped):
+            continue  # "Thread: M6 x 1.0, 9 mm deep" is about a screw thread, not a list of project threads
+        if m:
             out.append(stripped)
     return out
 
