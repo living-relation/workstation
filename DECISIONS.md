@@ -1685,6 +1685,15 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** none.
 - **Reopen if:** a skill that passes here is often missed in real chats, where file tools are on.
 
+## D-2026-12-23-refused-setup-said: a refused PC setup re-run is reported, never worked around
+- **Status:** accepted, 2026-12-23 (a plugin problem reported by another project; the coordinator's brief)
+- **Context:** Claude Code's auto mode can refuse a setup command that a session-start notice asks for. On two PCs it refused another plugin's setup re-run in 3 of 5 tries, with only a broad reason, and the PC stayed behind for a day with nobody told. The re-run of D-2026-12-23-auto-pc-setup has the same shape (`powershell -ExecutionPolicy Bypass -File ... -Unattended`). No session had tried it yet on either PC (session logs read 2026-12-23), so a refusal here is likely, not seen.
+- **Decision:** the notice and the pc-setup skill say what to do on a refusal by auto mode, a permission check or the user: it is the answer for that session. No retry, no reworded command, no other tool or script, no change to a permission or auto mode setting. The next reply says plainly what is out of date, what refused it and why, that nothing changed, and gives the same command to paste into PowerShell, which works on every PC (the "Workstation setup" shortcut stops on a PC that runs from a clone).
+- **Tests:** `scripts/test_markers.py` (notice text).
+- **Rejected:** building a way for setup to run without that check, which is the owner's choice to make.
+- **Supersedes:** none; adds to D-2026-12-23-auto-pc-setup.
+- **Reopen if:** the owner allows the re-run in auto mode, or picks another way for setup to update itself.
+
 ## D-2026-12-23-sot-check-per-commit: a commit is held up only by the source-of-truth files it changes itself
 - **Status:** accepted, 2026-12-23 (a plugin problem reported by another project the same evening; the coordinator left the design to the thread)
 - **Context:** the commit hook ran the checks of every source changed since the trunk. One source change therefore re-ran its checks on every later commit of the branch, and in an integration repo on every branch cut from the integration branch. In the reported repo those checks passed the fixed limit of 600 seconds, so a commit with one new, unrelated file was refused. Shown with real commits in test repos in both branch modes.
