@@ -400,7 +400,7 @@ Tests: `scripts/test_window_cleanup.py` (a pretend desktop everywhere, a real on
 
 D-2026-12-23-status-board-everywhere. Every project that uses this plugin has one status board, made from the page
 template in the artifact-keeper skill and remade when the template changes.
-- **start** (SessionStart): in a folder with a `repo-profile.json` (or, where the project has shared files, with repos right under it; a plain PC folder that only holds repos is left alone), reads the
+- **start** (SessionStart): only where the project has shared files (a claude.ai project), in a folder with a `repo-profile.json` or with repos right under it; reads the
   project's board record. No board on record, or one made from an older template: tells the session the exact
   steps (render the page, publish it over an older status page's link, as the plain version when that page is a plain page (`render --plain --live <folder>`: the page reads the project's files when opened; or `--plain --data <folder>`: data built in), record the link). Where
   the project has a shared files folder, the first session asked claims the job for two hours, so parallel chats
@@ -411,11 +411,14 @@ template in the artifact-keeper skill and remade when the template changes.
   change to the template marks every recorded board as behind.
 
 The record in a project's shared files is `status-board/ws-board-record.json`, marked as the hook's own; it writes no
-other file there. A session on a PC cannot see those files, so the hook also leaves a mark in each repo's
-`repo-profile.json` (`status_boards`, one mark per project the repo is attached to; committed with the repo's next
-commit). The mark is a short one-way key of the link and never the link itself: a repo can be public and the board
-is the owner's private page. A link the first version wrote there is turned into its key. A session that finds a
-mark treats the board as in place. `record --hold "<why>"` keeps it quiet for 7 days.
+other file there. The board lives only in the project's artifacts library (the owner, 2026-12-23): nothing about it
+is written into a repo, no link, mark or record. A session with no project shared files (a session on a PC) cannot
+see the project's artifacts, so there the hook says nothing and writes nothing. What earlier versions wrote into a
+repo's `repo-profile.json` (`status_board`, `status_boards`) is taken out by a session that can see the project's
+record, after the link is safe in that record; an entry that could lose or mix up a board is left alone.
+Where a project has no shared files, the hook only points the entry out: a session that can list the project's
+artifacts and sees the board there runs `forget` in that repo and commits it; any other session does nothing.
+`record --hold "<why>"` keeps it quiet for 7 days.
 
 A hook cannot publish a page. A session with no tool for that records why (`record --cannot`), and the next
 session that can publish picks it up. The hook never deletes or replaces anything itself. Fails open. Off

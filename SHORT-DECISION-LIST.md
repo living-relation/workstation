@@ -150,7 +150,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question
 - D-2026-12-23-window-cleanup: tests close the windows, tabs and terminals they opened [PARTLY REPLACED: part superseded by D-2026-12-23-test-browser-chrome]
 - D-2026-12-23-test-browser-chrome: tests use Chrome, never Edge, and one window for every try
-- D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking [PARTLY REPLACED: part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version)]
+- D-2026-12-23-status-board-everywhere: every project that uses the plugin gets one status board from the template, without asking [PARTLY REPLACED: part superseded by D-2026-12-23-board-plain-and-optional-parts (a plain page now gets the plain version); part superseded by D-2026-12-23-board-only-in-artifacts]
 - D-2026-12-23-board-plain-and-optional-parts: the status board template also renders as a plain page, and has optional parts [PARTLY REPLACED: part superseded by D-2026-12-23-board-live-read-et-phone (a plain page can read the project's files when it opens)]
 - D-2026-12-23-board-live-read-et-phone: the plain status board reads the project's files when opened, shows Eastern Time and fits a phone
 - D-2026-12-23-context-guard-python-first: the 80% context check runs in Python first, PowerShell only without it
@@ -163,10 +163,11 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-keeper-changed-only: an artifact keeper's reply names only the artifacts that changed, thread links are plain, and every item passes a scope test
 - D-2026-12-23-decision-archive: replaced and finished decisions move out of the decision log into the archive
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
-- D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board [PARTLY REPLACED: part superseded by D-2026-12-23-board-mark-not-link]
+- D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board [REPLACED by D-2026-12-23-board-only-in-artifacts]
 - D-2026-12-23-short-update-line: the plugin update line is short, with no version or ID, and a new session gets none
 - D-2026-12-23-git-checks-on-pcs: commit checks switch on by themselves on PCs too, and come back after Cursor takes them over
-- D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link
+- D-2026-12-23-board-mark-not-link: a repo holds a mark that the board exists, never the board's link [REPLACED by D-2026-12-23-board-only-in-artifacts]
+- D-2026-12-23-board-only-in-artifacts: the status board lives only in the project's artifacts library; nothing about it is written into a repo
 - D-2026-12-23-refused-setup-said: a refused PC setup re-run is reported, never worked around
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
