@@ -10,7 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".claude", ".venv", "archives", "node_modules", "__pycache__", "tests"}
-OWN_CODE_PAGE = {("scripts/find_git_bash.py", "where")}  # Windows' own where.exe does not write UTF-8
+LEFT_ALONE = {
+    ("scripts/find_git_bash.py", "where"),  # Windows' own where.exe does not write UTF-8
+    ("scripts/retire-cli-copy.py", "exe"),  # a PC setup file: changing it re-runs setup on every PC (BACKLOG 2026-12-23)
+}
 
 
 def text_calls_without_encoding(source: str) -> list[tuple[int, str]]:
@@ -37,6 +40,6 @@ def test_every_script_names_the_encoding():
         if SKIP & set(rel.parts) or path.name.startswith("test_"):
             continue
         for line, call in text_calls_without_encoding(path.read_text(encoding="utf-8-sig")):
-            if not any(rel.as_posix() == f and f"[{word}," in call for f, word in OWN_CODE_PAGE):
+            if not any(rel.as_posix() == f and f"[{word}," in call for f, word in LEFT_ALONE):
                 bad.append(f"{rel.as_posix()}:{line}")
     assert not bad, 'add encoding="utf-8", errors="replace" to: ' + ", ".join(bad)
