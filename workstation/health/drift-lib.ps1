@@ -436,7 +436,8 @@ function Get-DriftRepoHooksPath([string]$Repo) {
 # 7. A migrated project repo (STATE.md at its root, or a workstation.stateDir setting) whose core.hooksPath was taken
 # over by another tool's dispatcher (Cursor's agent-hooks folder), so the workstation state git hooks no longer run.
 # Repos are the folders directly under <ProjectsRoot>\active that hold .git. Report only (D-2026-12-12-state-fresh-gate):
-# the fix is to chain the dispatcher and point git back at the pack (hooks/git/README.md "Install in one repo").
+# the session-start hook hooks/cloud-git-hooks.py repairs it (D-2026-12-23-git-checks-on-pcs), so a warning here means a
+# Cursor worker took it over since the last session, or that hook did not run.
 function Test-DriftHooksPath([string]$ProjectsRoot, [scriptblock]$ReadHooksPath = { param($r) Get-DriftRepoHooksPath $r }, [scriptblock]$ReadStateDir = { param($r) try { [string](& git -C $r config --local --get workstation.stateDir 2>$null) } catch { '' } }) {
     $findings = New-Object System.Collections.Generic.List[object]
     if (-not $ProjectsRoot) { return $findings.ToArray() }
@@ -458,7 +459,7 @@ function Test-DriftHooksPath([string]$ProjectsRoot, [scriptblock]$ReadHooksPath 
             try { if (Test-Path -LiteralPath $marker -PathType Leaf) { $dispatcher = $true } } catch { }
         }
         if (-not $dispatcher) { continue }
-        [void]$findings.Add((New-DriftFinding 'hookspath' 'WARN' "$($d.Name): core.hooksPath is another tool's hook dispatcher ($hp), so the workstation state hooks do not run. Fix in that repo: git config workstation.chainHooksPath `"$hp`" then git config core.hooksPath `"<workstation>/hooks/git`""))
+        [void]$findings.Add((New-DriftFinding 'hookspath' 'WARN' "$($d.Name): core.hooksPath is another tool's hook dispatcher ($hp), so the workstation state hooks do not run. The next Claude Code or Cursor session on this PC puts it back by itself; to do it now, run python hooks/cloud-git-hooks.py run `"$($d.FullName)`" in the workstation folder."))
     }
     return $findings.ToArray()
 }

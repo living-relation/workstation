@@ -37,7 +37,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-08-wt-semicolon: Windows Terminal arguments escape semicolons
 - D-2026-12-08-plugin-auto-update: installed plugin copies update by themselves; no manual "update plugins" step [PARTLY REPLACED: hook rejection superseded by D-2026-12-16-plugin-autoupdate-hook]
 - D-2026-12-08-cloud-git-guard: a Python git-safety guard for sessions with no PowerShell
-- D-2026-12-08-keep-hooks-path: setup keeps an existing core.hooksPath
+- D-2026-12-08-keep-hooks-path: setup keeps an existing core.hooksPath [PARTLY REPLACED: "setup sets `.githooks` when the path is empty" part superseded by D-2026-12-23-git-checks-on-pcs]
 - D-2026-12-08-template-drift: template copies stay; git-checker reports drift
 - D-2026-12-08-pr-ci-guard: the agent that opens a PR fixes its CI failures and conflicts, also after a base move [PARTLY REPLACED: the "matched by the checked-out branch" part superseded by D-2026-12-23-guard-own-prs-only]
 - D-2026-12-08-branch-modes: each repo picks integration-branch or short-lived-branch mode once
@@ -100,7 +100,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on [PARTLY REPLACED: part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through)]
 - D-2026-12-21-mit-license: the plugin is MIT licensed
 - D-2026-12-21-session-start-rules-stay: session-start keeps its working-session rules in SKILL.md
-- D-2026-12-22-cloud-git-hooks: a SessionStart hook switches the git hook pack on in cloud clones
+- D-2026-12-22-cloud-git-hooks: a SessionStart hook switches the git hook pack on in cloud clones [PARTLY REPLACED: cloud-only limit and "any other value is left alone" part superseded by D-2026-12-23-git-checks-on-pcs]
 - D-2026-12-22-question-id-per-repo: question IDs are unique per repo, "not yet" is an answer, plugin problems reach the main chat [PARTLY REPLACED: letter habit superseded by D-2026-12-22-thread-letters; three-part printing superseded by D-2026-12-23-one-page-rules (one page); main chat posting every plugin-problem block for the owner superseded by D-2026-12-23-direct-project-handoffs]
 - D-2026-12-22-thread-letters: each thread asks with its own question letter, and a clash is re-IDed
 - D-2026-12-22-state-lint-short: the state check flags long lines, extra next steps and an old verified commit
@@ -165,6 +165,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-short-decision-list: sessions in this repo start from a short decision list and open the full entry when they need it
 - D-2026-12-23-board-link-copy-in-repo: a copy of the board's link lives in each repo, so a session on a PC finds the board
 - D-2026-12-23-short-update-line: the plugin update line is short, with no version or ID, and a new session gets none
+- D-2026-12-23-git-checks-on-pcs: commit checks switch on by themselves on PCs too, and come back after Cursor takes them over
 - D-2026-12-23-trigger-test-skill-only: the skill trigger test measures only the skill choice
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)

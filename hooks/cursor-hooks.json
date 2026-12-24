@@ -20,6 +20,10 @@
         "timeout": 10
       },
       {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/cloud-git-hooks.py\"",
+        "timeout": 45
+      },
+      {
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" start",
         "timeout": 15
       }
