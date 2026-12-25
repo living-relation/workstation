@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "hooks" / "status-board.py"
@@ -151,6 +154,64 @@ def test_live_plain_render_builds_no_data_in_and_reads_the_projects_files(tmp_pa
     both = call(["render", "--project", "D", "--repos", "A", "--out", str(out), "--plain", "--live", "x",
                  "--data", str(tmp_path)], tmp_path)
     assert both.returncode == 1
+
+
+def test_a_page_with_built_in_data_carries_no_code_that_reads_files(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "summary.json").write_text('{"rows": []}', encoding="utf-8")
+    out = tmp_path / "plain.html"
+    assert call(["render", "--project", "Demo", "--repos", "AA", "--out", str(out), "--plain", "--data", str(data)],
+                tmp_path).returncode == 0
+    page = out.read_text(encoding="utf-8")
+    for word in ("window.claude", "files.read", "LIVE", "loadFiles"):
+        assert word not in page, word  # publishing such a page warned about files it never reads
+    assert "document.addEventListener('DOMContentLoaded'" in page and "{live" not in page and "{no_data" not in page
+
+
+def test_the_title_can_be_set_and_the_next_remake_keeps_it(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    title = "Where <PDU & PDM> stands"
+    for i, kind in enumerate(([], ["--plain", "--data", str(data)], ["--plain", "--live", "status-board/data"])):
+        out = tmp_path / f"{i}.html"
+        assert call(["render", "--project", "Demo", "--repos", "AA", "--title", title, "--out", str(out), *kind],
+                    tmp_path).returncode == 0
+        page = out.read_text(encoding="utf-8")
+        shown = "Where &lt;PDU &amp; PDM&gt; stands"
+        assert f'<h1 class="kb-title">{shown}</h1>' in page and "Demo status board" not in page
+        assert not kind or f"<title>{shown}</title>" in page
+    cwd = project(tmp_path)
+    record = tmp_path / "ws-board-record.json"
+    assert call(["record", "--url", "https://claude.ai/artifact/p", "--title", title], tmp_path, cwd=cwd).returncode == 0
+    entry = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**entry, "template": "3a42e8fb724a"}), encoding="utf-8")
+    assert f'--title "{title}"' in start(tmp_path, cwd)
+    assert call(["record", "--url", "https://claude.ai/artifact/p"], tmp_path, cwd=cwd).returncode == 0
+    assert "title" not in json.loads(record.read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node to run the page's script")
+def test_the_headline_says_one_thing_waits_and_two_things_wait(tmp_path):
+    """Runs the page's own script with a stand-in for the board, and reads what it writes in the headline."""
+    page = (ROOT / "skills" / "artifact-keeper" / "assets" / "board-page.html").read_text(encoding="utf-8")
+    script = page.split("<script>")[1].split("</script>")[0]
+    stub = ("const draws = {}, el = {textContent: ''};\n"
+            "globalThis.MutationObserver = class { observe(){} };\n"
+            "globalThis.matchMedia = () => ({matches: false});\n"
+            "globalThis.document = {querySelectorAll: () => [], getElementById: () => null, querySelector: () => null};\n"
+            "let n = 0;\n"
+            "globalThis.dash = {draw: (k, f) => { if (f) draws[k] = f; }, meta: () => [], data: () => ({status: 'ok', data: [\n"
+            "  {blockers: n, waiting_on_you: n, stale_score: 2, artifacts_need_action: n, left_to_finish: n}]})};\n")
+    run = "for (n of [0, 1, 2]) { draws.lede(el); console.log(el.textContent); }\n"
+    js = tmp_path / "page.js"
+    js.write_text(stub + script + run, encoding="utf-8")
+    proc = subprocess.run(["node", str(js)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert proc.stdout.splitlines() == [
+        "No blockers, stale meter at 2, 0 things wait on you, 0 files or pages need tidying, 0 backlog lines left to finish.",
+        "1 blocker, stale meter at 2, 1 thing waits on you, 1 file or page needs tidying, 1 backlog line left to finish.",
+        "2 blockers, stale meter at 2, 2 things wait on you, 2 files or pages need tidying, 2 backlog lines left to finish.",
+    ], proc.stderr
 
 
 def test_the_page_shows_eastern_time_a_phone_layout_and_a_line_for_an_empty_list():
