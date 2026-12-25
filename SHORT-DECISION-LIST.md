@@ -95,7 +95,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-19-automode-entries: PC setup offers the owner's auto mode entries, written only on his yes
 - D-2026-12-19-announce-plugin-updates: every plugin update is announced in the chat [PARTLY REPLACED: line wording superseded by D-2026-12-23-short-update-line (no version or ID in the line)]
 - D-2026-12-20-ask-visibility: every new repo asks private or public; no default
-- D-2026-12-20-merge-list: PRs waiting for the owner's merge are listed under the open questions, every reply, read live [PARTLY REPLACED: part superseded by D-2026-12-23-merge-now-list (only PRs ready to merge now are listed, as links at the end of the reply); printing part superseded by D-2026-12-23-one-page-rules (full text now in the pr-closeout skill)]
+- D-2026-12-20-merge-list: PRs waiting for the owner's merge are listed under the open questions, every reply, read live [PARTLY REPLACED: part superseded by D-2026-12-23-merge-now-list (only PRs ready to merge now are listed, as links at the end of the reply); repeating part superseded by D-2026-12-25-merge-list-read-live (listed again only when a fresh read shows it still open and ready); printing part superseded by D-2026-12-23-one-page-rules (full text now in the pr-closeout skill)]
 - D-2026-12-20-skills-spec: skills follow the Agent Skills spec, checked in CI
 - D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on [PARTLY REPLACED: part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through)]
 - D-2026-12-21-mit-license: the plugin is MIT licensed
@@ -135,7 +135,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-keeper-reads-every-layout: the artifact keeper's board reads other repos' backlog and decision layouts, and says when it could not
 - D-2026-12-23-questions-in-full: every reply ends with every open question written out in full, and each question carries a line of context [PARTLY REPLACED: part superseded by D-2026-12-23-questions-open-elsewhere (a question another chat asked needs no card; a thread lists those too)]
 - D-2026-12-23-owner-action-replies: replies hold only what the owner must act on, and the coordinator posts only when something is done or needs him
-- D-2026-12-23-merge-now-list: the merge list shows only pull requests the owner should merge right now
+- D-2026-12-23-merge-now-list: the merge list shows only pull requests the owner should merge right now [PARTLY REPLACED: live-read part superseded by D-2026-12-25-merge-list-read-live (a hook does the read)]
 - D-2026-12-23-repo-not-artifacts: project information lives in the repo; artifacts are copies the owner may delete [PARTLY REPLACED: open-questions file part superseded by D-2026-12-23-open-questions-file (a repo may name its own file)]
 - D-2026-12-23-agent-cleanup: agents decide the clean-up of their own leftovers, check first and name them afterwards
 - D-2026-12-22-guard-own-record: the end-of-turn holds for a session's own pull request also work in claude.ai project threads
@@ -183,6 +183,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-split-decision-log: a repo can keep a short decision log and open its archive one entry at a time
 - D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 - D-2026-12-24-one-hold-per-question: the question check holds a question once, and only for lines about it
+- D-2026-12-25-merge-list-read-live: a pull request given to the owner to merge is read on GitHub before the reply goes out
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

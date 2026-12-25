@@ -159,6 +159,10 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   reply with no `Open questions` line are each held once per session. A reply saying a PR waits on the owner's merge
   needs a `Merge now` section, and a merge section that calls a PR not ready (checks failing or running, conflicts,
   draft, keep open) is held.
+- **Merge list read live (D-2026-12-25-merge-list-read-live):** each PR linked under `Merge now`, or in a line asking the owner to
+  merge it, is read on GitHub (`gh api`, through `pr-ci-guard.py`) before the reply goes out. Merged, closed or not ready:
+  held every time until the link is out. Not readable: it passes only when this turn's `list_prs` answer, noted by the
+  PostToolUse hook from the tool's own output, shows it open with passed checks. All reads together get 9 seconds.
 - **Direct handoffs (D-2026-12-23-direct-project-handoffs):** in a claude.ai project session, a message that asks the
   owner to pass something to another chat, thread or project, or hands him a `Plugin problem:` block, is held once
   per message text: the session sends it itself (a thread with `message_coordinator`, a main chat with

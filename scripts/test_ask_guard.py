@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -41,8 +43,48 @@ def owner(text, stamp="2026-12-18T10:00:00Z"):
     return {"type": "user", "timestamp": stamp, "message": {"role": "user", "content": text}}
 
 
+# A stand-in for `gh`: FAKE_PRS says how each PR number stands on GitHub (default "open", ready to merge).
+FAKE_GH = '''
+import json, os, re, sys, time
+path = sys.argv[-1]
+prs = json.loads(os.environ.get("FAKE_PRS") or "{}")
+if os.environ.get("FAKE_GH_LOG"):
+    open(os.environ["FAKE_GH_LOG"], "a").write(path + "\\n")
+m = re.search(r"/pulls/(\\d+)$|commits/sha(\\d+)/|\\.\\.\\.sha(\\d+)$|head_sha=sha(\\d+)", path)
+n = next((g for g in m.groups() if g), "") if m else ""
+how = prs.get(n) or prs.get("*") or "open"
+if how == "slow":
+    time.sleep(30)
+if how == "unreadable" or (how == "checks-unreadable" and "/pulls/" not in path):
+    sys.stderr.write("gh: Not Found (HTTP 404)")
+    sys.exit(1)
+if "/pulls/" in path:
+    out = {"number": int(n), "state": "closed" if how in ("merged", "closed") else "open", "draft": how == "draft",
+           "merged_at": "2026-12-24T10:00:00Z" if how == "merged" else None, "mergeable": how != "conflict",
+           "mergeable_state": "dirty" if how == "conflict" else "clean", "title": "x",
+           "labels": [{"name": "do not merge"}] if how == "parked" else [],
+           "head": {"sha": "sha" + n, "ref": "f"}, "base": {"ref": "main"}}
+elif "/check-runs" in path:
+    runs = [{"name": "tests", "status": "in_progress" if how == "running" else "completed",
+             "conclusion": None if how == "running" else "failure" if how == "failing" else "success"}]
+    runs = [] if how in ("no-ci", "not-started") and n or prs.get("*base") == "no-ci" and not n else runs
+    out = {"check_runs": runs, "total_count": len(runs)}
+elif "/compare/" in path:
+    out = {"behind_by": 2 if how == "behind" else 0}
+elif "/actions/runs" in path:
+    out = {"workflow_runs": []}
+else:
+    out = {"statuses": []}
+print(json.dumps(out))
+'''
+
+
 def run(mode, payload, tmp_path, *args, **env):
     full = dict(os.environ, TMPDIR=str(tmp_path / "tmp"), TEMP=str(tmp_path / "tmp"), TMP=str(tmp_path / "tmp"))
+    fake = tmp_path / "fake_gh.py"
+    if not fake.is_file():
+        fake.write_text(FAKE_GH, encoding="utf-8")
+    full.update(WORKSTATION_PR_GUARD_GH=str(fake), WORKSTATION_PR_GUARD_RETRY_SECONDS="0")
     full.pop("CLAUDE_CODE_PROJECTS_SESSION", None)  # a test that means a project session sets it itself
     full.update(env)
     (tmp_path / "tmp").mkdir(exist_ok=True)
@@ -1358,3 +1400,115 @@ def test_of_equal_matches_the_newest_decision_is_shown(repo, tmp_path):
         encoding="utf-8")
     text = reason(run("pre", pre("mcp__hearthbot__request_decision", U1, repo), tmp_path))
     assert "depth of 106 mm" in text and "depth of 101 mm" not in text
+
+
+# ---------- the merge list is read live (D-2026-12-25-merge-list-read-live) ----------
+
+def _merge_now(*numbers, head="🔀 **Merge now**"):
+    return "**Done**\n- The fix is ready\n\nOpen questions: none\n\n" + head + "\n" + "\n".join(
+        f"- [app #{n}](https://github.com/o/app/pull/{n}) adds search" for n in numbers)
+
+
+def _send(text, tmp_path, session, **prs):
+    return run("pre", pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session=session), tmp_path,
+               FAKE_PRS=json.dumps({k.lstrip("n").replace("_all", "*").replace("_base", "*base"): v for k, v in prs.items()}))
+
+
+def test_an_open_ready_pr_passes(tmp_path):
+    assert _send(_merge_now(12), tmp_path, "l1") is None
+
+
+@pytest.mark.parametrize("how,says", [
+    ("merged", "already merged"), ("closed", "already closed"), ("draft", "draft"), ("conflict", "merge conflict"),
+    ("failing", "a check failed: tests"), ("running", "have not finished: tests"), ("behind", "moved on"),
+    ("parked", "do not merge"), ("not-started", "no check has started")])
+def test_a_pr_that_is_not_for_merging_now_is_held_every_time(tmp_path, how, says):
+    for _ in range(4):  # never let through by asking often enough
+        out = reason(_send(_merge_now(12, 13), tmp_path, "l2", n12=how))
+        assert "o/app#12" in out and says in out and "o/app#13" not in out
+    assert _send(_merge_now(13), tmp_path, "l2", n12=how) is None  # the link is out: goes at once
+
+
+def test_a_repo_without_checks_passes(tmp_path):
+    assert _send(_merge_now(12), tmp_path, "l3", n12="no-ci", _base="no-ci") is None
+
+
+@pytest.mark.parametrize("how", ["unreadable", "checks-unreadable"])
+def test_a_pr_that_cannot_be_read_comes_out(tmp_path, how):
+    for _ in range(3):
+        out = reason(_send(_merge_now(12), tmp_path, "l4", _all=how))
+        assert "No live read this turn" in out and "o/app#12" in out and "take the link out" in out
+    plain = "**Done**\n- The fix is ready\n- I can't see the state of the search change from here\n\nOpen questions: none"
+    assert _send(plain, tmp_path, "l4", _all=how) is None  # an outage never blocks the reply itself
+
+
+def test_no_gh_and_a_hanging_github_count_as_not_read(tmp_path):
+    msg = pre("mcp__hearthbot__post_message", {"text": _merge_now(12)}, tmp_path, session="l5")
+    (tmp_path / "tmp").mkdir()
+    start = time.monotonic()
+    assert "No live read" in reason(run("pre", msg, tmp_path, FAKE_PRS=json.dumps({"*": "slow"})))
+    assert time.monotonic() - start < 20
+
+
+LISTED = ("Untrusted content follows.\n<out nonce=\"1\">\n    " + json.dumps({"pull_requests": [
+    {"repo": "o/app", "number": 12, "title": "x {\"pull_requests\": [", "state": "open", "ci_rollup_state": "SUCCESS"},
+    {"repo": "O/App", "number": 13, "title": "y", "state": "merged", "ci_rollup_state": "SUCCESS"},
+    {"repo": "o/app", "number": 14, "title": "z", "state": "open", "ci_rollup_state": "PENDING"}], "truncated": False})
+    + "\n</out>")
+
+
+@pytest.mark.parametrize("shape", [lambda t: t, lambda t: [{"type": "text", "text": t}],
+                                   lambda t: {"content": [{"type": "text", "text": t}]}])
+def test_list_prs_answers_for_a_chat_that_cannot_read_github(tmp_path, shape):
+    post = {"session_id": "l6", "cwd": str(tmp_path), "tool_name": "mcp__hearthbot__list_prs", "tool_input": {},
+            "tool_response": shape(LISTED)}
+    assert run("post", post, tmp_path) is None
+    assert _send(_merge_now(12), tmp_path, "l6", _all="unreadable") is None
+    out = reason(_send(_merge_now(12, 13, 14, 15), tmp_path, "l6", _all="unreadable"))
+    assert "o/app#13: already merged" in out and "o/app#14: not ready, its checks are pending" in out
+    assert "- o/app#15" in out and "o/app#12" not in out
+    assert "o/app#12: already merged" in reason(_send(_merge_now(12), tmp_path, "l6", n12="merged"))  # GitHub wins
+    assert run("prompt", {"session_id": "l6", "cwd": str(tmp_path), "prompt": "and now?"}, tmp_path) is None
+    assert "No live read" in reason(_send(_merge_now(12), tmp_path, "l6", _all="unreadable"))  # a new turn: read again
+
+
+def test_saying_it_was_read_does_not_count(tmp_path):
+    text = _merge_now(12) + " · live: open, checks passed\n\nChecked: list_prs, GitHub - open"
+    assert "No live read" in reason(_send(text, tmp_path, "l7", _all="unreadable"))
+
+
+@pytest.mark.parametrize("text", [
+    "Done.\n\n🔀 Merge now: [app #12](https://github.com/o/app/pull/12)",
+    "Done.\n\n🔀 **Merge now**\n[app #12](https://github.com/o/app/pull/12) adds search",
+    "Done.\n\n🔀 **Merge now**\n1. https://github.com/o/app/pull/12/files",
+    _merge_now(12, head="🔀 Waiting for your merge")])
+def test_every_way_of_listing_a_link_is_read(tmp_path, text):
+    assert "o/app#12: already merged" in reason(_send(text, tmp_path, "l8", n12="merged"))
+
+
+def test_a_pr_named_without_a_link_cannot_be_read(tmp_path):
+    out = reason(_send("Done.\n\n🔀 **Merge now**\n- app #12 adds search", tmp_path, "l9"))
+    assert "No live read" in out and "app #12 adds search" in out
+
+
+def test_links_that_are_not_for_merging_are_not_read(tmp_path):
+    log = tmp_path / "gh.log"
+    text = "**Done**\n- [app #12](https://github.com/o/app/pull/12) is merged\n\nOpen questions: none"
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="l10")
+    assert run("pre", msg, tmp_path, FAKE_GH_LOG=str(log), FAKE_PRS='{"*": "merged"}') is None and not log.exists()
+
+
+def test_stop_asks_for_the_correction_once(tmp_path):
+    payload = {"session_id": "l11", "cwd": str(tmp_path), "last_assistant_message": _merge_now(12)}
+    out = run("stop", payload, tmp_path, FAKE_PRS='{"12": "merged"}')
+    assert out["decision"] == "block" and "already merged" in out["reason"] and "already reached the owner" in out["reason"]
+    assert run("stop", payload, tmp_path, FAKE_PRS='{"12": "merged"}') is None
+
+
+def test_merge_list_rule_says_what_is_checked():
+    for p in ("skills/pr-closeout/references/pr-merges.md", "skills/concise/SKILL.md", "memory/templates/rules-page.md",
+              "instructions/instructions-for-claude.md", "instructions/cursor-user-rules.md"):
+        text = (ROOT / p).read_text(encoding="utf-8")
+        assert not re.search(r"repeat(?:ed)?\b[^.\n]{0,30}\bevery reply until", text, re.I), p
+    full = (ROOT / "skills/pr-closeout/references/pr-merges.md").read_text(encoding="utf-8")
+    assert "D-2026-12-25-merge-list-read-live" in full and "Not checked by the hook" in full and "list_prs" in full

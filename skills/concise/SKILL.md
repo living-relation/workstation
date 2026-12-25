@@ -36,7 +36,7 @@ One reply per turn, sent only once the information is in hand: never several rep
   - None open: `Open questions: none`.
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <files you read> - no answer`.
 - **📋 For you**: what the owner must do, delete or paste that is not a question, as a short list. Nothing about work still running or waiting: no Next, In progress or thread-status lists.
-- **🔀 Merge now**: last, just above the Mode line: only PRs the owner should merge right now (every check passed, no conflicts), a bulleted list of links in merge order, repeated every reply until merged or closed (full text: the pr-closeout skill's [pr-merges.md](../pr-closeout/references/pr-merges.md), D-2026-12-23-merge-now-list). Shape: `- [<repo> #<n>](<url>) <what it does>`. A PR that is not ready, must stay open or that Claude merges itself is never linked.
+- **🔀 Merge now**: last, just above the Mode line: only PRs the owner should merge right now (every check passed, no conflicts), a bulleted list of links in merge order, built anew for each reply from a live read, never copied from an earlier one (full text: the pr-closeout skill's [pr-merges.md](../pr-closeout/references/pr-merges.md), D-2026-12-23-merge-now-list, D-2026-12-25-merge-list-read-live). Shape: `- [<repo> #<n>](<url>) <what it does>`. A PR that is not ready, must stay open or that Claude merges itself is never linked.
 
 A project summary only when the owner asks for one, as a short bulleted list at the end.
 
