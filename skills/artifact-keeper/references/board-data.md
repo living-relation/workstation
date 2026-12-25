@@ -38,6 +38,8 @@ meter, the artifact list, decisions and pull requests. It loads the data files a
   --repos "<short names>" --out <working folder>/index.html`. It fills in the names and stamps the template's
   version. Publish it as the page of a data-board artifact (on claude.ai: the Data artifact
   type, one dataset per data file, same names). Never edit the copy inside the plugin.
+- `--title "<title>"` sets the page's title and heading; the default is "<name> status board". Give `record` the same
+  `--title`, so the next remake keeps it.
 - `--phases top` puts the apps-by-phase table at the very top; the default is below the count tiles.
 - A plain page's link (a page that is not a data board): add `--plain` and one of two ways to give it data.
   `--live <folder inside the project's shared files>` (for example `status-board/data`): the page reads the data

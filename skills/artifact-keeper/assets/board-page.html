@@ -188,16 +188,17 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
   tile('t_you','waiting_on_you'); tile('t_q','open_questions'); 
   tile('t_blk','blockers'); tile('t_stale','stale_score'); tile('t_work','threads_working', true); tile('t_art','artifacts_need_action');
 
+  function count(n, one, many){ return n + ' ' + (+n === 1 ? one : many); }
   dash.draw('lede', (el) => {
     const s = dash.data('summary');
     if (s.status !== 'ok' || !s.data.length){ el.textContent = '—'; return; }
     const r = s.data[0];
     const parts = [];
-    parts.push(r.blockers ? r.blockers + ' blocker' + (r.blockers>1?'s':'') : 'No blockers');
+    parts.push(r.blockers ? count(r.blockers, 'blocker', 'blockers') : 'No blockers');
     parts.push('stale meter at ' + r.stale_score);
-    parts.push(r.waiting_on_you + ' thing' + (r.waiting_on_you===1?'':'s') + ' wait on you');
-    parts.push(r.artifacts_need_action + ' files or pages need tidying');
-    if (r.left_to_finish != null) parts.push(r.left_to_finish + ' backlog lines left to finish');
+    parts.push(count(r.waiting_on_you, 'thing waits', 'things wait') + ' on you');
+    parts.push(count(r.artifacts_need_action, 'file or page needs', 'files or pages need') + ' tidying');
+    if (r.left_to_finish != null) parts.push(count(r.left_to_finish, 'backlog line', 'backlog lines') + ' left to finish');
     el.textContent = parts.join(', ') + '.';
   });
 
@@ -304,7 +305,7 @@ a.kb-tile:hover,a.kb-tile:focus-visible{border-color:var(--color-fg)}
   dash.draw('itemsnote', (el) => {
     const s = dash.data('summary');
     if (ifilt !== 'blk' || s.status !== 'ok' || !s.data.length){ el.textContent = ''; return; }
-    el.textContent = s.data[0].blockers ? s.data[0].blockers + ' blocker(s) are listed below.' : 'No blockers: both repos report none. All open items are shown.';
+    el.textContent = s.data[0].blockers ? count(s.data[0].blockers, 'blocker is', 'blockers are') + ' listed below.' : 'No blockers: both repos report none. All open items are shown.';
   });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('a.kb-tile[data-go]').forEach((t) => t.addEventListener('click', (e) => {

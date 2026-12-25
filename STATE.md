@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 87aa0a8
-Updated: 2026-12-24 -- Claude (the window clean-up claims only windows it is certain of; a new decision)
+Last_Verified_SHA: 2f582ce
+Updated: 2026-12-24 -- Claude (status board: the title can be set, headline grammar, no file-reading code in built-in-data pages)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
