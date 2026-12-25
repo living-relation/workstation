@@ -6,7 +6,8 @@ Claude Code runs it through hooks/run-py.sh; Cursor runs it with python directly
     python hooks/ask-guard.py pre    < PreToolUse payload  (Claude: AskUserQuestion and the hearthbot
                                                               reply, post_message, this_task and
                                                               request_decision tools)
-    python hooks/ask-guard.py post   < PostToolUse payload (request_decision, ask_decision: note the card's message id)
+    python hooks/ask-guard.py post   < PostToolUse payload (request_decision, ask_decision: note the card's message id;
+                                                              list_prs: note the live PR states it answered)
     python hooks/ask-guard.py prompt < UserPromptSubmit payload (a tapped card counts as answered)
     python hooks/ask-guard.py stop   < Stop payload        (Claude Stop, Cursor stop)
     python hooks/ask-guard.py lookup "<question text>" [--repo DIR]   (the agent runs this itself, any time)
@@ -79,6 +80,11 @@ WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row); in a set-up repo, a reply with
 waiting (Next, In progress, Still working, Waiting on ...) is held once per session, and so is a reply of 60 words or
 more with no `Open questions` line.
 
+Merge list read live (D-2026-12-25-merge-list-read-live): each PR linked under `Merge now`, or in a line that asks the
+owner to merge it, is read on GitHub before the reply goes out (through pr-ci-guard.py, at most READ_BUDGET seconds).
+Merged, closed or not ready: held, every time, until the link is out. Not readable from here: the link passes only when
+this turn's list_prs answer shows the PR open with passed checks; else it is held the same way.
+
 Open questions in full (D-2026-12-23-questions-in-full), on a hearthbot reply or post (pre) and a finished reply
 (stop): a listed open question (an ID'd item in an Open questions section, or one with a star pick or a card pointer)
 that points to a card, a link or an earlier message instead of being written out, has no lettered choices, or has
@@ -123,6 +129,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import importlib.util
 import json
 import math
 import os
@@ -131,6 +138,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TOP_DOCS = ("AGENTS.md", "DECISIONS.md", "STATE.md", "BACKLOG.md", "GLOSSARY.md", "TASK.md", "CONTRIBUTING.md",
@@ -973,11 +981,13 @@ def tapped_cards(prompt: str) -> list[tuple[str, list[str]]]:
 def run_prompt(payload: dict) -> int:
     """Clear a tapped card from the session's open cards: by message id, or by question ID for a card whose message id
     was never noted (it went out before this version)."""
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
+    if state.pop("listed_prs", None) is not None:  # a new turn: PR states read in the last one no longer count
+        save_state(session, state)
     taps = tapped_cards(str(payload.get("prompt") or ""))
     if not taps:
         return 0
-    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
-    state = load_state(session)
     noted = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
     done: set[str] = set()
     for message_id, ids in taps:
@@ -999,6 +1009,9 @@ def run_prompt(payload: dict) -> int:
 def run_post(payload: dict) -> int:
     """Note the message id a posted card got, so the owner's tap on it can be matched."""
     tool = str(payload.get("tool_name") or "")
+    if tool.endswith("__list_prs"):
+        note_listed_prs(payload)
+        return 0
     data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     ids = card_ids(tool, data) if ASYNC_CARD.search(tool) else []
     answer = json.dumps(payload.get("tool_response"), ensure_ascii=False)
@@ -1692,6 +1705,188 @@ def merge_section_lines(text: str) -> list[str]:
     return out
 
 
+PR_LINK = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)", re.I)
+READ_BUDGET = 9.0  # seconds for all live reads of one reply, inside the hook's time limit
+READ_AGE = 600  # a list_prs answer counts for this turn only, and for ten minutes at most
+_PR_GUARD: list = []
+
+
+def pr_guard_module():
+    """hooks/pr-ci-guard.py, which already reads a PR's live state, imported once; None when it can't be."""
+    if not _PR_GUARD:
+        module = None
+        try:
+            spec = importlib.util.spec_from_file_location("pr_ci_guard", Path(__file__).resolve().parent / "pr-ci-guard.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        except Exception:  # noqa: BLE001 - no reader: the PR counts as not read
+            module = None
+        _PR_GUARD.append(module)
+    return _PR_GUARD[0]
+
+
+def live_pr(guard, owner: str, repo: str, number: int) -> tuple[str, str]:
+    """(state, why) read from GitHub now: 'merged', 'closed', 'not ready' (why says what), 'ready' or 'unread'."""
+    try:
+        pr = guard.gh_api(f"repos/{owner}/{repo}/pulls/{number}")
+        if not isinstance(pr, dict) or not pr.get("state"):
+            return "unread", ""
+        if pr.get("merged_at") or pr.get("merged"):
+            return "merged", ""
+        if pr["state"] != "open":
+            return "closed", ""
+        info = guard.inspect_pr(owner, repo, number)
+        if not info:
+            return "unread", ""
+        why = []
+        if info["draft"]:
+            why.append("it is a draft")
+        elif info["parked"]:
+            why.append("it is marked do not merge")
+        if info["conflict"]:
+            why.append("it has a merge conflict")
+        if info["failing"]:
+            why.append("a check failed: " + ", ".join(info["failing"][:3]))
+        if info["pending"]:
+            why.append("checks have not finished: " + ", ".join(info["pending"][:3]))
+        if info["behind"] and info["total"]:
+            why.append(f"{info['base']} moved on since its checks ran")
+        if why:
+            return "not ready", "; ".join(why)
+        if not info["total"]:  # no check seen: none exist, none started, or they can't be read
+            runs = guard.gh_api(f"repos/{owner}/{repo}/commits/{info['head_sha']}/check-runs?per_page=1")
+            if not isinstance(runs, dict):
+                return "unread", ""
+            if guard.base_has_checks(owner, repo, info["base"]):
+                return "not ready", "no check has started on it"
+        return "ready", ""
+    except Exception:  # noqa: BLE001
+        return "unread", ""
+
+
+def listed_pr(state: dict, key: str) -> tuple[str, str]:
+    """The same, from this turn's list_prs answer (noted by the post hook, never by the chat)."""
+    noted = state.get("listed_prs") if isinstance(state.get("listed_prs"), dict) else {}
+    if time.time() - float(noted.get("at") or 0) > READ_AGE:
+        return "unread", ""
+    row = (noted.get("prs") or {}).get(key)
+    if not row:
+        return "unread", ""
+    if row[0] in ("merged", "closed"):
+        return row[0], ""
+    if row[0] != "open":
+        return "not ready", f"it is {row[0]}"
+    if row[1] not in ("", "NONE", "SUCCESS"):
+        return "not ready", f"its checks are {row[1].lower()}"
+    return "ready", ""
+
+
+def note_listed_prs(payload: dict) -> None:
+    """Keep what list_prs answered: the app's own live state of the project's PRs, for a chat that can't read GitHub."""
+    texts: list[str] = []
+
+    def walk(node):
+        if isinstance(node, str):
+            texts.append(node)
+        elif isinstance(node, dict):
+            if isinstance(node.get("pull_requests"), list):
+                texts.append(json.dumps(node))
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(payload.get("tool_response"))
+    prs = {}
+    for text in texts:
+        m = re.search(r"\{\s*\"pull_requests\"\s*:", text)
+        if not m:
+            continue
+        try:
+            data, _ = json.JSONDecoder().raw_decode(text[m.start():])
+        except ValueError:
+            continue
+        for row in data.get("pull_requests") or []:
+            if isinstance(row, dict) and row.get("repo") and row.get("number"):
+                prs[f"{row['repo']}#{row['number']}".lower()] = [str(row.get("state") or "").lower(),
+                                                                str(row.get("ci_rollup_state") or "").upper()]
+        break
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    state = load_state(session)
+    state["listed_prs"] = {"at": time.time(), "prs": prs}
+    save_state(session, state)
+
+
+def merge_links(text: str) -> tuple[list[tuple[str, str, int]], list[str]]:
+    """(PRs linked for the owner to merge, merge-section items that name a PR without a full link): everything from the
+    merge heading to the next section, and any other line that asks the owner to merge."""
+    links: list[tuple[str, str, int]] = []
+    bare: list[str] = []
+    inside = False
+    for line in visible_lines(text):
+        stripped = line.strip()
+        if MERGE_HEADING.match(stripped):
+            inside = True
+        elif inside and SECTION_HEAD.match(stripped) and not PR_LINK.search(stripped):
+            inside = False
+        if not inside and not MERGE_ASK.search(stripped):
+            continue
+        found = [(o, r, int(n)) for o, r, n in PR_LINK.findall(stripped)]
+        links += [f for f in found if f not in links]
+        if inside and not found and re.search(r"#\d+\b|\bPRs?\s*\d+", re.sub(r"\]\([^)]*\)", "]", stripped)):
+            bare.append(stripped)
+    return links, bare
+
+
+def live_merge_check(text: str, session: str, limit: int | None = None) -> str | None:
+    """The hold reason when a PR the reply gives the owner to merge is merged, closed, not ready, or could not be read
+    live just now (D-2026-12-25-merge-list-read-live), else None. Held each time: taking the link out always ends it, so a
+    GitHub outage never blocks a reply. limit=1 (stop): the reply is already out, one correction is enough."""
+    links, bare = merge_links(text)
+    if not links and not bare:
+        return None
+    state = load_state(session)
+    if limit is not None and int(state.get("live_merge_held") or 0) >= limit:
+        state["live_merge_held"] = 0
+        save_state(session, state)
+        return None
+    guard = pr_guard_module()
+    found: dict = {}
+    if guard and links:
+        guard._deadline = time.monotonic() + READ_BUDGET
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for link, got in zip(links, pool.map(lambda x: live_pr(guard, *x), links)):
+                found[link] = got
+    bad, unread = [], []
+    for link in links:
+        name = f"{link[0]}/{link[1]}#{link[2]}"
+        got = found.get(link) or ("unread", "")
+        if got[0] == "unread":
+            got = listed_pr(state, name.lower())
+        if got[0] == "unread":
+            unread.append(name)
+        elif got[0] != "ready":
+            bad.append(f"- {name}: " + (f"not ready, {got[1]}" if got[0] == "not ready" else f"already {got[0]}"))
+    unread += [b if len(b) <= 120 else b[:117] + "..." for b in bare]
+    if not bad and not unread:
+        return None
+    if limit is not None:
+        state["live_merge_held"] = int(state.get("live_merge_held") or 0) + 1
+        save_state(session, state)
+    msg = ("ask-guard (merge-now list, D-2026-12-25-merge-list-read-live): message held (not sent). The owner clicks "
+           "every PR link he sees, so each PR he is given to merge is read live before the reply goes out.\n")
+    if bad:
+        msg += ("Read just now, not for the list:\n" + "\n".join(bad) + "\nTake each one out, and don't bring it back from "
+                "memory or an earlier reply. ")
+    if unread:
+        msg += ("No live read this turn:\n" + "\n".join(f"- {u}" for u in unread) + "\nThis session could not read "
+                "it on GitHub (no access, an outage, or no full PR link). In a claude.ai project, call list_prs "
+                "(limit 100) and send again: a PR it lists as open with passed checks goes through. Otherwise take the "
+                "link out, and say in one plain line, without a link, that you can't see its state from here. ")
+    return msg + "With nothing left to merge, leave the section out. Then send again."
+
+
 def merge_list_check(text: str, session: str, limit: int | None = None) -> str | None:
     """The hold reason when a reply says a pull request waits on the owner's merge but has no `Merge now` section
     (D-2026-12-20-merge-list), or its merge section lists a PR it calls not ready (D-2026-12-23-merge-now-list),
@@ -2050,7 +2245,7 @@ def run_pre(payload: dict) -> int:
         reason = direct_send_check(text, session, is_project_session(tool)) or relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
         reason = (full_questions_check(text, session) or merge_list_check(text, session)
-                  or turn_block_check(text, payload, session) or mode_check(text, payload, session))
+                  or live_merge_check(text, session) or turn_block_check(text, payload, session) or mode_check(text, payload, session))
     if reason:
         deny(reason)
     else:
@@ -2089,6 +2284,12 @@ def run_stop(payload: dict) -> int:
                 if held:
                     held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                         "Then send again.", "Send the section now in one short follow-up reply.")
+            if not held:
+                held = live_merge_check(text, session, limit=1)
+                if held:
+                    held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
+                        "Then send again.", "Say so now in one short follow-up reply, without the link.").replace(
+                        "and send again: a PR", "first: a PR")
             if not held:
                 held = turn_block_check(text, payload, session)
                 if held:

@@ -50,7 +50,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" pre",
-            "timeout": 20
+            "timeout": 35
           }
         ]
       },
@@ -87,7 +87,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^mcp__hearthbot__(request_decision|ask_decision)$",
+        "matcher": "^mcp__hearthbot__(request_decision|ask_decision|list_prs)$",
         "hooks": [
           {
             "type": "command",
@@ -160,7 +160,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" stop",
-            "timeout": 20
+            "timeout": 35
           },
           {
             "type": "command",
