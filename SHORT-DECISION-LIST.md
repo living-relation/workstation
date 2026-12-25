@@ -83,7 +83,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-18-merge-after-all-checks: merge only after every check has finished and passed
 - D-2026-12-18-sweep-owners-trigger: the branch sweep deletes only the owner's branches, once more than two are waiting
 - D-2026-12-18-mode-footer: every session gets the repo's branch mode, and every reply ends with it
-- D-2026-12-18-sweep-reused-branches: a branch that several merged pull requests came from is never swept
+- D-2026-12-18-sweep-reused-branches: a branch that several merged pull requests came from is never swept [PARTLY REPLACED: part superseded by D-2026-12-25-sweep-reused-by-mode (repos saved as short-lived delete such a branch after its merge)]
 - D-2026-12-18-cloud-full-capability: cloud sessions try everything first, and reach the owner's PC through Remote Desktop Commander
 - D-2026-12-18-merge-without-asking: agents merge their own PRs once every check passes, without waiting for the owner
 - D-2026-12-17-paste-prompt: a third marker says which paste texts changed since the owner pasted them
@@ -184,6 +184,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 - D-2026-12-24-one-hold-per-question: the question check holds a question once, and only for lines about it
 - D-2026-12-25-merge-list-read-live: a pull request given to the owner to merge is read on GitHub before the reply goes out
+- D-2026-12-25-sweep-reused-by-mode: in a short-lived repo a merged branch is cleaned up even when several pull requests came from it
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
