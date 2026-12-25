@@ -1,6 +1,7 @@
 """ask-guard: questions to the owner are looked up in the repo docs first (D-2026-12-18-read-before-asking)."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -1470,6 +1471,91 @@ def test_list_prs_answers_for_a_chat_that_cannot_read_github(tmp_path, shape):
     assert "o/app#12: already merged" in reason(_send(_merge_now(12), tmp_path, "l6", n12="merged"))  # GitHub wins
     assert run("prompt", {"session_id": "l6", "cwd": str(tmp_path), "prompt": "and now?"}, tmp_path) is None
     assert "No live read" in reason(_send(_merge_now(12), tmp_path, "l6", _all="unreadable"))  # a new turn: read again
+
+
+THREADS = ("Untrusted content follows.\n<child-session-output nonce=\"1\">\nA {notice}.\n" + json.dumps({
+    "next_cursor": None, "total": 2, "sessions": [
+        {"title": "a {\"b\": 1", "state": "working", "pull_requests": [
+            {"repo": "o/app", "number": 12, "url": "https://github.com/o/app/pull/12", "state": "open"},
+            {"repo": "o/app", "number": 13, "url": "https://github.com/o/app/pull/13", "state": "merged"}]},
+        {"title": "b", "pull_requests": [{"repo": "o/app", "number": 14, "state": "closed"}]}]}) + "\n</child-session-output>")
+
+
+def test_list_threads_can_rule_a_pr_out_but_never_in(tmp_path):
+    def listed(tool, text):
+        run("post", {"session_id": "t1", "cwd": str(tmp_path), "tool_name": "mcp__hearthbot__" + tool, "tool_input": {},
+                     "tool_response": [{"type": "text", "text": text}]}, tmp_path)
+    listed("list_threads", THREADS)
+    out = reason(_send(_merge_now(12, 13, 14), tmp_path, "t1", _all="unreadable"))
+    assert "o/app#13: already merged" in out and "o/app#14: already closed" in out
+    assert "No live read this turn:\n- o/app#12" in out  # open, but the list shows no checks
+    listed("list_prs", LISTED)
+    listed("list_threads", THREADS)
+    assert _send(_merge_now(12), tmp_path, "t1", _all="unreadable") is None  # what list_prs said still counts
+
+
+def _load_guard():
+    spec = importlib.util.spec_from_file_location("ask_guard_reads", GUARD)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _read_pr(tmp_path, *args, **prs):
+    fake = tmp_path / "fake_gh.py"
+    fake.write_text(FAKE_GH, encoding="utf-8")
+    (tmp_path / "tmp").mkdir(exist_ok=True)
+    env = dict(os.environ, WORKSTATION_PR_GUARD_GH=str(fake), WORKSTATION_PR_GUARD_RETRY_SECONDS="0",
+               FAKE_PRS=json.dumps({k.lstrip("n").replace("_all", "*"): v for k, v in prs.items()}),
+               **{k: str(tmp_path / "tmp") for k in ("TMPDIR", "TEMP", "TMP")})
+    return subprocess.run([sys.executable, str(GUARD), "read-pr", *args], capture_output=True, text=True,
+                          encoding="utf-8", env=env, timeout=60)
+
+
+APP12 = "https://github.com/o/app/pull/12"
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_a_live_read_passed_on_by_another_session_counts(tmp_path, by_hand):
+    line = _read_pr(tmp_path, APP12).stdout.strip()
+    assert line.startswith("PR-READ o/app#12 ready ")
+    assert "No live read" in reason(_send(_merge_now(12), tmp_path, "r1", _all="unreadable"))  # not taken yet
+    if by_hand:
+        assert "counts for ten minutes" in _read_pr(tmp_path, line).stdout
+    else:
+        run("prompt", {"session_id": "r1", "cwd": str(tmp_path), "prompt": f"<note>\nRead it: {line}\n</note>"}, tmp_path)
+    assert _send(_merge_now(12), tmp_path, "r1", _all="unreadable") is None
+    assert "- o/app#13" in reason(_send(_merge_now(12, 13), tmp_path, "r1", _all="unreadable"))  # only that PR
+    assert "already merged" in reason(_send(_merge_now(12), tmp_path, "r1", n12="merged"))  # GitHub itself wins
+
+
+@pytest.mark.parametrize("how,says", [("merged", "already merged"), ("closed", "already closed"), ("draft", "not ready"),
+                                      ("failing", "not ready"), ("running", "not ready"), ("conflict", "not ready")])
+def test_a_passed_on_read_that_says_no_holds(tmp_path, how, says):
+    old = _read_pr(tmp_path, APP12).stdout.strip()
+    time.sleep(1.1)
+    new = _read_pr(tmp_path, APP12, n12=how).stdout.splitlines()[0]
+    for order in ((old, new), (new, old)):  # the newest read counts, whichever arrived last
+        for line in order:
+            _read_pr(tmp_path, line)
+        assert says in reason(_send(_merge_now(12), tmp_path, "r2", _all="unreadable"))
+
+
+def test_an_edited_typed_or_old_read_line_does_not_count(tmp_path):
+    line = _read_pr(tmp_path, APP12, n12="merged").stdout.strip()
+    g = _load_guard()
+    old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 700))
+    for bad in (line.replace(" merged ", " ready "), line.replace("#12", "#13"), "PR-READ o/app#12 ready",
+                f"PR-READ o/app#12 ready {old} {g.read_stamp('o/app#12', 'ready', old)}"):
+        out = _read_pr(tmp_path, bad)
+        assert out.returncode == 1 and "nothing taken" in out.stderr, bad
+        run("prompt", {"session_id": "r3", "cwd": str(tmp_path), "prompt": bad}, tmp_path)
+        assert "No live read" in reason(_send(_merge_now(12, 13), tmp_path, "r3", _all="unreadable"))
+
+
+def test_a_pr_that_cannot_be_read_gives_no_line(tmp_path):
+    out = _read_pr(tmp_path, APP12, _all="unreadable")
+    assert out.returncode == 1 and "PR-READ" not in out.stdout and "could not be read" in out.stderr
 
 
 def test_saying_it_was_read_does_not_count(tmp_path):
