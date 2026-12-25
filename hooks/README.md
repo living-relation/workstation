@@ -123,6 +123,10 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   `CONTRIBUTING.md`, `README.md`, `.claude/rules/`, `decisions/`, `docs/`, `adr/`, `archives/`, the store notes for that
   repo on a PC, and the owner's earlier messages in the transcript. A section that holds most of the question's rarer
   words is a possible answer.
+  A question only listed as open is not (D-2026-12-24-open-question-not-an-answer): "Open questions" sections, and the ID'd
+  entries of the repo's open-questions file, are left out unless the entry carries its answer.
+- **What it searches for (D-2026-12-24-one-hold-per-question):** the question, its title and its choices; not the `Checked:` line, the
+  Other choice or the text under a choice. The words must stand close together in the doc.
 - **PreToolUse (`pre`):** denies the call, with the lines, while there are possible answers this session was not shown
   yet; and denies an ID'd text question with no `Checked:` line (at most twice in a row). The owner sees nothing.
 - **Stop (`stop`):** the reply already reached the owner, so it blocks once and has the agent correct itself in one line
@@ -134,7 +138,9 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   key words must match. What it cannot see is held once, and the same text sent again goes through.
 - **`lookup`:** `python hooks/ask-guard.py lookup "<question>" [--repo DIR]` prints the same hits; running it in a
   turn counts as having seen them.
-- Each hit blocks once per session (`<temp>/workstation-ask-guard/<session>.json`); questions with fewer than three key
+- One hold per question: after it, a `Checked:` line that names what was read lets it through, unless a line not shown
+  yet covers most of the question.
+- Each hit blocks once per session, wherever the line moves to (`<temp>/workstation-ask-guard/<session>.json`); questions with fewer than three key
   words are not searched; fails open (no output) on any error. Owner-only off switch: `WORKSTATION_ASK_GUARD=off`.
 - **Question cards (D-2026-12-21-question-cards):** the guard notes the IDs of every card the session posts
   (from the card call and the transcript). A text message (pre) or finished reply (Stop) with an ID'd question that
