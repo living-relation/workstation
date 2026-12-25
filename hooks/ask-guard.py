@@ -23,6 +23,12 @@ A question that is only listed as open is not an answer (D-2026-12-24-open-quest
 sections, and the question entries in the repo's own open-questions file, are left out of that search. An entry that
 carries its answer, and an answer anywhere else, still counts.
 
+What a question is about (D-2026-12-24-one-hold-per-question): its text, title and choices, without the `Checked:` line, the
+"Other (type your answer)" choice and the text under each choice. A line is a possible answer only when those words stand
+close together (WINDOW_WORDS), not spread over a long section. A shown line is remembered by what it says, not by where
+it stands. After one hold, a Checked: line that names what was read lets the question through; only a line not shown yet
+that covers most of the question (STRONG_COVERAGE), or an owner's message, holds it once more.
+
 pre: denies the call (the agent sees the reason, the owner sees nothing) when
   - possible answers were found that this session has not been shown yet: the reason lists them (file:line and
     the line itself) and says to act on the answer and cite it, or re-send with a Checked: line;
@@ -140,6 +146,8 @@ MIN_KEYWORDS = 3
 MIN_MATCHED = 3
 MIN_COVERAGE = 0.5
 CHUNK_LINES = 30
+WINDOW_WORDS = 40  # an answer has the question's words this close together, not spread over a long section
+STRONG_COVERAGE = 0.65  # after one hold and a Checked: line, only a new line that covers this much holds again
 ITEM_LINES = 6  # a long section is cut into pieces of about this many lines, at item starts
 TRANSCRIPT_TAIL = 8 * 1024 * 1024
 TIME_BUDGET = 8.0  # seconds; hooks.json gives 20
@@ -168,6 +176,8 @@ CHECKED = re.compile(r"(?im)^[\s>*_-]*(?:\*\*)?\s*checked\s*(?:\*\*)?\s*[:\-]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 WORD = re.compile(r"[a-z0-9]+")
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s+\S")
+DECISION_ID = re.compile(r"\b(?:D-\d{4}-\d\d-\d\d-[\w-]+|(?:D|ADR)-\d+(?:-[\w-]+)?)\b")
+DATED = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 PATHISH = re.compile(r"(?:(?<=\s)|^|(?<=[\"'=]))((?:[A-Za-z]:[\\/]|/)[^\s\"'`;|&<>()]+)")
 
 
@@ -235,7 +245,7 @@ def text_questions(text: str) -> tuple[list[str], bool]:
         if not stripped:
             continue
         if ID_LINE.match(stripped) and (CHOICES.search(stripped) or "⭐" in stripped or stripped.rstrip("*_ )").endswith("?")):
-            units.append(stripped)
+            units.append(subject(stripped))
             has_id = True
             continue
         bare = stripped.rstrip("*_)` ")
@@ -246,8 +256,25 @@ def text_questions(text: str) -> tuple[list[str], bool]:
                     if lines[back].strip():
                         unit = lines[back].strip() + " " + stripped
                         break
-            units.append(unit)
+            units.append(subject(unit))
     return units, has_id
+
+
+CHECKED_PART = re.compile(r"(?m)(?:^[\s>*_-]*[Cc]hecked|(?<=\s)[*_]*Checked)\s*[*_]*\s*:[^\n]*")
+OTHER_CHOICE = re.compile(r"[\s·|;,]*\b[a-h]\)\s*[*_⭐ ]*other\b\s*(?=[(:,.·|;—-]|$)[^·|\n]*", re.I)
+OTHER_LABEL = re.compile(r"^\W*(?:[a-h]\)\W*)?other\s*(?:[(:,.;—-]|$)", re.I)
+
+
+def subject(text) -> str:
+    """The part of a question that says what it is about: no `Checked:` line and no "Other (type your answer)" choice,
+    whose words are the same on every card (D-2026-12-24-one-hold-per-question)."""
+    return OTHER_CHOICE.sub(" ", CHECKED_PART.sub(" ", str(text or "")))
+
+
+def option_labels(options) -> str:
+    """The card's choices without the Other choice, and without what follows from each: that is about its effects."""
+    labels = [str(o.get("label") or "") for o in options or [] if isinstance(o, dict)]
+    return " ".join(x for x in labels if not OTHER_LABEL.match(x))
 
 
 def tool_questions(tool: str, data: dict) -> tuple[list[str], bool, bool]:
@@ -258,18 +285,15 @@ def tool_questions(tool: str, data: dict) -> tuple[list[str], bool, bool]:
         for q in data.get("questions") or []:
             if not isinstance(q, dict):
                 continue
-            opts = " ".join(str((o or {}).get("label") or "") for o in q.get("options") or [] if isinstance(o, dict))
-            units.append(" ".join(str(q.get(k) or "") for k in ("header", "question")) + " " + opts)
+            units.append(" ".join(subject(q.get(k)) for k in ("header", "question")) + " " + option_labels(q.get("options")))
         return [u for u in units if u.strip()], False, False
     if name in ("request_decision", "ask_decision"):
-        opts = " ".join(str((o or {}).get("label") or "") + " " + str((o or {}).get("consequence") or "")
-                        for o in data.get("options") or [] if isinstance(o, dict))
-        unit = (str(data.get("question") or "") + " " + opts).strip()
+        unit = (subject(data.get("question")) + " " + option_labels(data.get("options"))).strip()
         return ([unit] if unit else []), False, False
     if name == "this_task":
         if not data.get("needs_you") or not str(data.get("question") or "").strip():
             return [], False, False
-        unit = " ".join(str(data.get(k) or "") for k in ("question", "options", "facts"))
+        unit = " ".join(subject(data.get(k)) for k in ("question", "options", "facts"))
         return [unit], False, False
     if name in ("reply", "post_message"):
         units, has_id = text_questions(str(data.get("text") or ""))
@@ -573,15 +597,60 @@ def gather(roots: list[Path], owner_msgs: list[tuple[str, str]]) -> tuple[list[d
                 label = path.relative_to(root).as_posix()
             except ValueError:
                 label = "notes/" + path.name
-            if len(roots) > 1:
-                label = f"{root.name}/{label}"
-            secs.extend(sections(path, label, path in own))
+            key = f"{root.name}/{label}"
+            for sec in sections(path, key if len(roots) > 1 else label, path in own):
+                secs.append(sec | {"key": key})
     for stamp, text in owner_msgs:
         secs.append({"label": "this chat, your message" + (f" of {stamp[:16].replace('T', ' ')}" if stamp else ""),
                      "line": 0, "heading": "", "lines": text[:6000].splitlines(), "chat": True})
     for sec in secs:
         sec["words"] = set(words("\n".join([sec["heading"], *sec["lines"]])))
     return secs, nfiles
+
+
+def placed_words(sec: dict) -> list[tuple[str, int, int]]:
+    """(word, line index, column) for each counted word of a section, in order; kept on the section."""
+    if "placed" not in sec:
+        sec["placed"] = [(w, i, m.start()) for i, line in enumerate(sec["lines"]) for m in WORD.finditer(line.lower())
+                         for w in words(m.group(0))]
+    return sec["placed"]
+
+
+def best_window(sec: dict, weight: dict[str, float], head: set[str]) -> tuple[float, set[str], int, int]:
+    """(weight, matched words, line index, column) of the WINDOW_WORDS stretch of a section that holds most of the
+    question's words; the words of its heading count for each stretch."""
+    seq = placed_words(sec)
+    top = (sum(weight[k] for k in head), set(head), 0, 0)
+    for n, (word, _, _) in enumerate(seq):
+        if word not in weight:
+            continue
+        stretch = [x for x in seq[n:n + WINDOW_WORDS] if x[0] in weight]
+        found = head | {x[0] for x in stretch}
+        total = sum(weight[k] for k in found)
+        if total > top[0] + 1e-9:
+            by_line: dict[int, set[str]] = {}
+            for w, i, _ in stretch:
+                by_line.setdefault(i, set()).add(w)
+            line = max(by_line, key=lambda i: (len(by_line[i]), -i))
+            top = (total, found, line, next(c for _, i, c in stretch if i == line))
+    return top
+
+
+def excerpt(line: str, column: int, size: int = 220) -> str:
+    """The line, or for a long one the part around the match."""
+    if len(line) > size:
+        start = max(0, column - 30)
+        start = line.rfind(" ", 0, start) + 1 if start else 0
+        line = ("..." if start else "") + line[start:start + size - 6] + ("..." if start + size - 6 < len(line) else "")
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def hit_id(sec: dict, line: str) -> str:
+    """What a shown hit is remembered by: its doc and decision, else its doc, heading and line text. Never a line
+    number or a label that changes with the number of repos, so a merge or an edit above it does not make it new."""
+    where = DECISION_ID.search(sec["heading"])
+    what = where.group(0) if where else sec["heading"] + "|" + re.sub(r"\s+", " ", line).strip()
+    return hashlib.sha1(f"{sec.get('key') or sec['label']}|{what}".encode()).hexdigest()[:16]
 
 
 def search(question: str, secs: list[dict]) -> list[dict]:
@@ -598,29 +667,26 @@ def search(question: str, secs: list[dict]) -> list[dict]:
     for k in keys:
         if weight[k] == 0.0:
             total += math.log(1 + n)
+    need = min(MIN_MATCHED, len(keys))
     hits = []
     for sec in secs:
         if sec.get("open"):
             continue  # only listed as an open question: never an answer
         matched = [k for k in keys if k in sec["words"]]
-        if len(matched) < min(MIN_MATCHED, len(keys)):
+        if len(matched) < need or sum(weight[k] for k in matched) / total < MIN_COVERAGE:
             continue
-        cov = sum(weight[k] for k in matched) / total
-        if cov < MIN_COVERAGE:
+        found_weight, found, best_i, column = best_window(sec, weight, set(words(sec["heading"])) & set(keys))
+        cov = found_weight / total
+        if len(found) < need or cov < MIN_COVERAGE:
             continue
-        rank = cov * source_weight(sec["label"], bool(sec.get("chat")))
-        best_i, best = 0, -1
-        for i, line in enumerate(sec["lines"]):
-            score = len(set(words(line)) & set(matched))
-            if score > best:
-                best_i, best = i, score
-        snippet = re.sub(r"\s+", " ", sec["lines"][best_i]).strip() if sec["lines"] else ""
-        if len(snippet) > 220:
-            snippet = snippet[:217] + "..."
-        line_no = sec["line"] + best_i if sec["line"] else 0
-        hits.append({"label": sec["label"], "line": line_no, "heading": sec["heading"][:90], "snippet": snippet,
-                     "cov": rank, "matched": matched, "chat": bool(sec.get("chat")),
-                     "id": hashlib.sha1(f"{sec['label']}|{sec['heading']}|{snippet}".encode()).hexdigest()[:16]})
+        line = sec["lines"][best_i] if sec["lines"] else ""
+        hits.append({"label": sec["label"], "line": sec["line"] + best_i if sec["line"] else 0,
+                     "heading": sec["heading"][:90], "snippet": excerpt(line, column), "cover": cov,
+                     "cov": cov * source_weight(sec["label"], bool(sec.get("chat"))),
+                     "matched": [k for k in keys if k in found], "chat": bool(sec.get("chat")),
+                     "id": hit_id(sec, line)})
+    # equal matches: the newest dated one first, since it is the one that holds
+    hits.sort(key=lambda h: max(DATED.findall(h["heading"]) or DATED.findall(h["snippet"]) or [""]), reverse=True)
     hits.sort(key=lambda h: (-h["cov"], -len(h["matched"])))
     return hits
 
@@ -643,12 +709,16 @@ def source_weight(label: str, chat: bool) -> float:
 
 def find_hits(units: list[str], secs: list[dict], deadline: float) -> list[dict]:
     out: list[dict] = []
-    for unit in units[:8]:
+    for n, unit in enumerate(units[:8]):
         if time.monotonic() > deadline:
             break
-        for hit in search(unit, secs)[:3]:
-            if hit["id"] not in {h["id"] for h in out}:
-                out.append(hit)
+        top: list[dict] = []
+        for hit in search(unit, secs):
+            if hit["id"] not in {h["id"] for h in top}:
+                top.append(hit | {"unit": n})
+            if len(top) == 3:
+                break
+        out += [h for h in top if h["id"] not in {o["id"] for o in out}]
     out.sort(key=lambda h: (-h["cov"], -len(h["matched"])))
     return out[:MAX_HITS]
 
@@ -1747,10 +1817,26 @@ def context(payload: dict):
     return roots, owner, uses
 
 
+def question_key(unit: str) -> str:
+    """What a question is remembered by: its ID, else its key words."""
+    m = CARD_ID.match(unit)
+    return m.group(1) if m else hashlib.sha1(" ".join(sorted(keywords(unit))).encode()).hexdigest()[:16]
+
+
+def card_text(data: dict) -> str:
+    """Every text on a card, one per line, to find its Checked: line."""
+    out = []
+    for q in [data, *(data.get("questions") if isinstance(data.get("questions"), list) else [])]:
+        if isinstance(q, dict):
+            out += [str(v) for v in q.values() if isinstance(v, str)]
+            out += [str(v) for o in q.get("options") or [] if isinstance(o, dict) for v in o.values()]
+    return "\n".join(re.sub(r"(?<=\s)(?=[*_]*Checked\s*[*_]*\s*:)", "\n", t) for t in out)
+
+
 def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: dict, mode: str,
-           between=None) -> str | None:
+           between=None, checked_text: str = "") -> str | None:
     """The block reason, or None to let the question through. between() runs after the doc search and before the
-    Checked: check (the question-card check), and its reason wins when it has one."""
+    Checked: check (the question-card check), and its reason wins when it has one. checked_text: where a card's Checked: line may be."""
     if not units:
         return between() if between else None
     deadline = time.monotonic() + TIME_BUDGET
@@ -1765,6 +1851,13 @@ def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: di
     if looked_up(uses):
         seen.update(h["id"] for h in hits)
     fresh = [h for h in hits if h["id"] not in seen]
+    # one hold per question is enough: once held, a Checked: line that names what was read lets it through, unless a
+    # line the session was never shown covers most of the question (D-2026-12-24-one-hold-per-question)
+    held = set(state.get("doc_held") or [])
+    names = [question_key(u) for u in units]
+    if checked_problem(checked_text or text, []) is None:
+        fresh = [h for h in fresh if h["chat"] or h["cover"] >= STRONG_COVERAGE or names[h["unit"]] not in held]
+    state["doc_held"] = sorted(held | {names[h["unit"]] for h in fresh})
     state["seen"] = list(seen | {h["id"] for h in hits})
     script = Path(__file__).resolve()
     where = ", ".join(r.name for r in roots) or "this chat"
@@ -1952,7 +2045,7 @@ def run_pre(payload: dict) -> int:
         carded |= note_elsewhere(text, payload, carded, session)
         units, has_id = drop_carded(units, has_id, carded)
         between = cards_between(text, payload, session)
-    reason = decide(units, has_id, is_text, text, payload, "pre", between)
+    reason = decide(units, has_id, is_text, text, payload, "pre", between, card_text(data) if is_card else "")
     if not reason and is_text:
         reason = direct_send_check(text, session, is_project_session(tool)) or relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):

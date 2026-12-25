@@ -893,7 +893,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** hooks become able to read the pasted places, or the prompt nags after a confirmed paste.
 
 ## D-2026-12-18-read-before-asking: a hook makes agents look up every question in the repo docs first
-- **Status:** accepted, 2026-12-18 (the owner); what counts as an answer narrowed by D-2026-12-24-open-question-not-an-answer
+- **Status:** accepted, 2026-12-18 (the owner); what counts as an answer narrowed by D-2026-12-24-open-question-not-an-answer and D-2026-12-24-one-hold-per-question
 - **Source:** the owner, 2026-12-18: "Add a new rule to Workstation automatically forces the agent to go back and read the repo documents and decisions before it asks me any questions. All too often I get re-asked questions that have been answered over and over again ... This must be enforced ... Make it work make it reliable."
 - **Context:** the rule was already written in AGENTS.md, `projects-AGENTS.md`, grill and coordinator-kit ("never ask what the rules already answer"), and agents still re-asked settled questions. Nothing checked it.
 - **Decision:**
@@ -1864,3 +1864,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Cost, accepted:** the guard no longer points out that a question is already open under another ID; the check for questions open elsewhere (D-2026-12-23-questions-open-elsewhere) goes by ID.
 - **Supersedes:** in D-2026-12-18-read-before-asking, that any matching section of the repo docs is a possible answer.
 - **Reopen if:** a repo lists its open questions without IDs and without an "Open questions" heading.
+
+## D-2026-12-24-one-hold-per-question: the question check holds a question once, and only for lines about it
+- **Status:** accepted, 2026-12-24
+- **Source:** a second report from the same project's main chat, passed on by the coordinator (not the owner's words): a card with a correct `Checked:` line was held seven times, each time for other, unrelated lines (part prices, plugin updates, fuse ratings).
+- **Found, each reproduced in a test:** the words of the `Checked:` line were searched too, so a new wording found new lines. The required "Other (type your answer)" choice and the text under each choice were searched too; their words are on nearly every card. A long section counted when it held the words anywhere, spread over 30 lines. A shown line was remembered by its line number, and by a name that changed when the session opened a second repo.
+- **Decision (`hooks/ask-guard.py`):**
+  - Searched: the question, its title and its choices. Not the `Checked:` line, the Other choice or the text under a choice.
+  - A line counts only when at least half the weight of those words stands within 40 counted words, its heading included. Of equal matches the newest dated one comes first. A long line is quoted around the match.
+  - A shown line is remembered by its document and decision ID, else by its text.
+  - A question is held for such lines once. After that a `Checked:` line that names what was read lets it through. The exception: a line this session was never shown, covering at least 65 percent or from the owner's own messages, holds it once more.
+- **Measured** on this repo's and handbuilt-cad's documents: 12 made-up card questions that neither repo answers were held 5 of 24 times before, 0 of 24 now. For 11 questions they do answer, the right entry was among the lines shown for 4 before, 10 now.
+- **Tests:** `scripts/test_ask_guard.py`.
+- **Rejected:** letting any question with a `Checked:` line through unsearched (the line is easy to write without looking); only raising the match level (it drops real answers and keeps the noise from shared words).
+- **Cost, accepted:** a weak match first found after the hold is not shown. A decision edited after the session saw it does not hold again.
+- **Supersedes:** in D-2026-12-18-read-before-asking, how a possible answer is matched and remembered.
+- **Reopen if:** an answered question gets through, or a card is held twice for lines that are not about it.

@@ -18,4 +18,4 @@ Updated: 2026-12-24 -- Claude (add on/off switch thread: ask-guard loop)
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-24-open-question-not-an-answer
+- Latest_ADR: D-2026-12-24-one-hold-per-question, D-2026-12-24-open-question-not-an-answer

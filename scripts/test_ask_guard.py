@@ -1247,3 +1247,114 @@ def test_lookup_keeps_line_numbers_right_below_the_open_questions(repo):
     proc = subprocess.run([sys.executable, str(GUARD), "lookup", "paint colour for the lobby wall", "--repo", str(repo)],
                           capture_output=True, text=True, encoding="utf-8")
     assert "BACKLOG.md:8 " in proc.stdout and "BACKLOG.md:4" not in proc.stdout, proc.stdout
+
+
+# ---------- one hold per question, and only for lines about it (D-2026-12-24-one-hold-per-question) ----------
+
+U1 = {"question": "U1: Which depth should the PDU enclosure have, 120 mm or 160 mm?", "recommended": 0, "options": [
+    {"label": "a) ⭐ 160 mm", "consequence": "Room for the relay board and the main fuse; costs 12 dollars more."},
+    {"label": "b) 120 mm", "consequence": "Fits under the dash, but the wires bend tightly behind the connectors."},
+    {"label": "c) Other (type your answer)", "consequence": "Tell me in your own words what you want instead."}]}
+NOISE = ("# Backlog\n\n- 2026-12-01: part prices: the relay board costs 38 dollars, the main fuse 4 dollars, the connectors 12.\n"
+         "- 2026-12-02: plugin update: type the new words into the file instead of the page.\n"
+         "- 2026-12-03: fuse ratings: 25 amps on the fuel pump wires, tell the owner when a fuse is under that.\n"
+         "- 2026-12-04: the enclosure photos are in the shared folder.\n\n## Open questions\n"
+         "- **U1 PDU enclosure:** which depth, 120 mm or 160 mm? a) ⭐ 160 mm · b) 120 mm\n")
+CHECKS = ["Checked: AGENTS.md, DECISIONS.md, BACKLOG.md (part prices, only this question) - no answer",
+          "Checked: DECISIONS.md, BACKLOG.md (fuse ratings are for the fuel pump) - no answer",
+          "Checked: BACKLOG.md (enclosure photos, plugin update to the page) - no answer"]
+
+
+def _with_check(card, line, field="question"):
+    return dict(card, **{field: (str(card.get(field) or "") + "\n" + line).strip()})
+
+
+@pytest.mark.parametrize("field", ["question", "context", "reason"])
+def test_unrelated_lines_and_the_checked_line_never_hold_a_card(repo, tmp_path, field):
+    _profiled(repo)
+    for n, line in enumerate(["", *CHECKS]):
+        (repo / "BACKLOG.md").write_text("# Backlog\n" + "\n" * n + NOISE, encoding="utf-8")  # a merge moves the lines
+        card = _with_check(U1, line, field)
+        assert run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="n1"), tmp_path) is None, line
+
+
+def test_other_choice_and_consequences_are_not_what_the_question_is_about(repo, tmp_path):
+    _profiled(repo)
+    (repo / "DECISIONS.md").write_text("# Decisions\n\n## D-9-words: answers\n- Tell the owner in your own words what you "
+                                       "want instead; type the answer, reply, and give costs in dollars.\n", encoding="utf-8")
+    (repo / "BACKLOG.md").write_text(NOISE, encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", U1, repo), tmp_path) is None
+    text = ("- **U1 PDU enclosure:** which depth, 120 mm or 160 mm? a) ⭐ 160 mm · b) 120 mm · "
+            "c) Other (type your answer in your own words)\n" + CHECKS[0])
+    out = run("pre", pre("mcp__hearthbot__post_message", {"text": text}, repo, session="n2"), tmp_path)
+    assert out is None or "may already answer it" not in reason(out)
+
+
+def test_words_scattered_over_a_long_section_are_not_an_answer(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE, encoding="utf-8")
+    filler = " ".join("lorem%s" % c * 2 for c in "abcdefghijklmnopqrstuvwxyz") + " "
+    (repo / "DECISIONS.md").write_text("# Decisions\n\n- the PDU ships in May. " + filler * 2 + "\n- the enclosure is black. "
+                                       + filler * 2 + "\n- a depth gauge is in the drawer. " + filler * 2 + "\n", encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", U1, repo), tmp_path) is None
+
+
+ANSWER = "\n## D-7-pdu: PDU enclosure\n- The PDU enclosure has a depth of 160 mm.\n"
+
+
+def test_after_one_hold_a_checked_line_lets_the_question_through(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE + "\n## Notes\n- 2026-12-05: the PDU enclosure depth is still open.\n",
+                                     encoding="utf-8")
+    call = lambda card: run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="h1"), tmp_path)  # noqa: E731
+    assert "still open" in reason(call(U1))
+    reworded = dict(U1, question="U1: How deep should the PDU box be, what depth of enclosure, 120 mm or 160 mm?")
+    for line in CHECKS:
+        assert call(_with_check(reworded, line)) is None, line
+
+
+def test_a_new_real_answer_still_holds_once_after_that(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE + "\n## Notes\n- 2026-12-05: the PDU enclosure depth is still open.\n",
+                                     encoding="utf-8")
+    call = lambda card: run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="h2"), tmp_path)  # noqa: E731
+    assert call(U1) and call(_with_check(U1, CHECKS[0])) is None
+    old = (repo / "DECISIONS.md").read_text(encoding="utf-8")
+    (repo / "DECISIONS.md").write_text(old + ANSWER, encoding="utf-8")  # the answer lands with a merge
+    text = reason(call(_with_check(U1, CHECKS[1])))
+    assert "depth of 160 mm" in text and "BACKLOG.md:" not in text
+    (repo / "DECISIONS.md").write_text("# Decisions\n\nIntro.\n" + old[len("# Decisions\n"):] + ANSWER, encoding="utf-8")
+    assert call(_with_check(U1, CHECKS[2])) is None  # shown once is enough, wherever the line moved to
+
+
+def test_a_second_repo_in_the_session_does_not_make_shown_lines_new(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE, encoding="utf-8")
+    (repo / "DECISIONS.md").write_text("# Decisions\n" + ANSWER, encoding="utf-8")
+    assert reason(run("pre", pre("mcp__hearthbot__request_decision", U1, repo, session="m1"), tmp_path))
+    other = tmp_path / "other"
+    (other / ".git").mkdir(parents=True)
+    (other / "AGENTS.md").write_text("# Agent guide\n", encoding="utf-8")
+    tpath = transcript(tmp_path, [owner("go"), {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "1", "name": "Bash", "input": {"command": f"cat {other}/AGENTS.md"}}]}}])
+    assert run("pre", pre("mcp__hearthbot__request_decision", U1, repo, session="m1", tpath=tpath), tmp_path) is None
+
+
+def test_a_hit_in_a_very_long_line_shows_the_part_that_matched(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE, encoding="utf-8")
+    (repo / "DECISIONS.md").write_text("# Decisions\n\n- " + "Something else entirely. " * 40
+                                       + "The PDU enclosure has a depth of 160 mm. " + "More of that. " * 40 + "\n",
+                                       encoding="utf-8")
+    text = reason(run("pre", pre("mcp__hearthbot__request_decision", U1, repo), tmp_path))
+    assert "The PDU enclosure has a depth of 160 mm" in text
+
+
+def test_of_equal_matches_the_newest_decision_is_shown(repo, tmp_path):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(NOISE, encoding="utf-8")
+    (repo / "DECISIONS.md").write_text("# Decisions\n" + "".join(
+        f"\n## D-2026-12-0{n}-pdu: PDU enclosure\n- The PDU enclosure has a depth of {100 + n} mm.\n" for n in range(1, 7)),
+        encoding="utf-8")
+    text = reason(run("pre", pre("mcp__hearthbot__request_decision", U1, repo), tmp_path))
+    assert "depth of 106 mm" in text and "depth of 101 mm" not in text
