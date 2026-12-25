@@ -180,6 +180,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 - D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
 - D-2026-12-24-window-owner-certain: a session closes a window only when it is certain that it opened it
+- D-2026-12-24-split-decision-log: a repo can keep a short decision log and open its archive one entry at a time
 - D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)

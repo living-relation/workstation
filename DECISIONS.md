@@ -1835,6 +1835,23 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Supersedes:** in D-2026-12-23-window-cleanup, what counts as proof and the closing of unanswered windows with unsaved work.
 - **Reopen if:** Claude Code gives each command its own mark.
 
+## D-2026-12-24-split-decision-log: a repo can keep a short decision log and open its archive one entry at a time
+- **Status:** accepted, 2026-12-24
+- **Source:** a request from the Spark Robotic Projects main chat, passed on by the coordinator (not the owner's words). The owner approved the split for that project's own repo; its log would be about 83 KB plus an archive of about 450 KB that still binds.
+- **Context:** the start-here table could already say "open only the entry you change", but session-start read every named document in full, its clean-up check called a second decisions file a duplicate, and repo-cleanup would have merged it back. This repo's own short list (D-2026-12-23-short-decision-list) had the same gap.
+- **Decision:**
+  - The "Read when" column of the role table decides, for this repo's layout and for a log with an archive: a decisions row for `every session` is read in full; one that speaks of entries, and not of every session, is opened by entry. No setting, no file format of its own. An unclear row is read in full.
+  - An entry in a by-entry file binds like any other. It is opened before what it covers is changed, not only when the rule itself is edited.
+  - Nothing goes unmentioned: each such entry needs a line starting with its ID in the file read in full. The session-start scan names any without one, and the session reads those too. If no decisions file is marked for every session, all are read in full.
+  - The parts are one role. Session-start does not call them duplicates; repo-cleanup keeps each part where it is, word for word; state-init keeps a repo's own "Read when" wording. New decisions go in the log, never the archive.
+  - The archive row is optional and stands in state-init's role table, not in the new-repo template: a new repo has no archive.
+  - The question guard looks at decision files before other documents, so its size limit cannot cut the archive off in a repo with many documents.
+- **Known limits:** the scan knows IDs that begin with D- or ADR- and a number or date, at the start of a heading or list item. An archive without them gets "not checked, look by hand". It checks that a line exists, not that the line says the rule well.
+- **Tests:** `scripts/test_session_scan.py`, `scripts/test_ask_guard.py`.
+- **Rejected:** a setting in the repo profile (a second place that could disagree with the table); "only when it changes that rule" as the wording (work can break a rule without editing it).
+- **Supersedes:** none; widens D-2026-12-23-short-decision-list to any repo that chooses it.
+- **Reopen if:** a session misses a rule that stood only in an archive.
+
 ## D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 - **Status:** accepted, 2026-12-24
 - **Source:** a problem report from another project's main chat, passed on by the coordinator (not the owner's words). A card was held until its question was in BACKLOG.md; once it was there, the same card was held again, because that new entry "may already answer it". Reproduced on main (4807b0c) with both card tools, `AskUserQuestion` and written questions.
