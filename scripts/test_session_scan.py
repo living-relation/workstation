@@ -309,3 +309,70 @@ def test_trunk_mode_saved_after_the_branch_started_is_reported(tmp_path):
     entry = scan(repo, tmp_path / "home")["profile"]["branch-mode"]
     assert entry["exit"] == 0 and "short-lived (live, from origin/main)" in entry["text"]
     assert "trunk" in entry["meaning"]
+
+
+# ---------------------------------------------------------------- split decision log (D-2026-12-24-split-decision-log)
+
+TABLE = "# Guide\n\n| Role | Location | Read when |\n|---|---|---|\n| Router | `AGENTS.md` | every session, first |\n"
+LOG_ROW = "| Decisions (why) | `docs/DECISIONS.md` | every session (session-start), and before changing behavior |\n"
+ARCHIVE_ROW = ("| Decisions archive | `docs/DECISIONS-ARCHIVE.md` (full text, still binding) | only the entries your work "
+               "touches: open each before changing what it covers, never the whole file |\n")
+
+
+def split_repo(tmp_path, rows, **docs):
+    repo = make_repo(tmp_path)
+    (repo / "docs").mkdir()
+    (repo / "AGENTS.md").write_text(TABLE + rows, encoding="utf-8")
+    for name, text in docs.items():
+        (repo / "docs" / (name.replace("_", "-") + ".md")).write_text(text, encoding="utf-8")
+    return repo
+
+
+def test_split_log_reads_the_archive_by_entry(tmp_path):
+    repo = split_repo(tmp_path, LOG_ROW + ARCHIVE_ROW,
+                      DECISIONS="# Log\n- D-2026-01-01-paint: walls are green (full text: archive)\n"
+                                "| D-012 | bolts are zinc |\n\n## D-2026-02-02-new: x\n- **Supersedes:** D-013\n",
+                      DECISIONS_ARCHIVE="# Archive\n## D-2026-01-01-paint: walls\ntext\n## D-012: bolts\ntext\n"
+                                        "## D-013: nuts\ntext\n")
+    r = scan(repo, tmp_path / "home")
+    d = r["decisions"]
+    assert d["split"] and d["read_in_full"] == ["docs/DECISIONS.md"]
+    assert d["by_entry"][0]["file"] == "docs/DECISIONS-ARCHIVE.md" and d["by_entry"][0]["entries"] == 3
+    # D-013 is only mentioned inside another entry: no line of its own, so it must be named
+    assert d["by_entry"][0]["unlisted"]["items"] == ["D-013"]
+    text = session_scan.human(r)
+    assert "by entry: docs/DECISIONS-ARCHIVE.md (3 entries" in text and "D-013" in text
+
+
+def test_one_decisions_file_changes_nothing(tmp_path):
+    repo = split_repo(tmp_path, LOG_ROW, DECISIONS="# Log\n## D-012: bolts\n")
+    r = scan(repo, tmp_path / "home")
+    assert r["decisions"]["split"] is False and r["decisions"]["read_in_full"] == ["docs/DECISIONS.md"]
+    assert "Decisions" not in session_scan.human(r)
+    bare = scan(make_repo(tmp_path, name="bare"), tmp_path / "home")  # no AGENTS.md at all
+    assert "Decisions" not in session_scan.human(bare)
+
+
+def test_split_log_never_leaves_every_decisions_file_unread(tmp_path):
+    repo = split_repo(tmp_path, ARCHIVE_ROW, DECISIONS_ARCHIVE="# Archive\n## D-012: bolts\n")
+    r = scan(repo, tmp_path / "home")
+    assert r["decisions"]["read_in_full"] == ["docs/DECISIONS-ARCHIVE.md"] and r["decisions"]["by_entry"] == []
+    assert "read these in full" in session_scan.human(r)
+
+
+def test_split_log_says_when_it_cannot_check_or_find_the_archive(tmp_path):
+    repo = split_repo(tmp_path, LOG_ROW + ARCHIVE_ROW, DECISIONS="# Log\n", DECISIONS_ARCHIVE="# Archive\n## Paint\n")
+    assert "no decision IDs found" in session_scan.human(scan(repo, tmp_path / "home"))
+    (repo / "docs" / "DECISIONS-ARCHIVE.md").unlink()
+    assert "missing: docs/DECISIONS-ARCHIVE.md" in session_scan.human(scan(repo, tmp_path / "home"))
+
+
+def test_this_repo_and_the_template_rows_are_read_as_written():
+    """The wording the plugin itself ships must work: this repo's own split log, and the optional template row."""
+    d = session_scan.check_decisions(ROOT, 8)
+    assert d["read_in_full"] == ["SHORT-DECISION-LIST.md"]
+    assert "DECISIONS.md" in [f["file"] for f in d["by_entry"]]
+    assert all(f["entries"] and not f["unlisted"]["total"] for f in d["by_entry"]), d
+    table = (ROOT / "skills" / "state-init" / "references" / "role-table.md").read_text(encoding="utf-8")
+    rows = dict(zip(["log", "archive"], session_scan.decision_rows(table.replace("`<path>`", "`docs/X.md`"))))
+    assert rows == {"log": (["docs/X.md"], False), "archive": (["docs/X.md"], True)}

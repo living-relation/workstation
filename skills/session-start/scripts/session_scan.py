@@ -4,9 +4,12 @@
 It reports; it never edits, commits, pushes, deletes, releases a lock or starts a sign-in, and never prints
 secrets. Each check runs on its own: a check that cannot run says "not checked: <why>" and the rest go on.
 
-Checks (session-start steps 1.4, 1.6 and 1.7, step 2, step 3):
+Checks (session-start steps 1.2, 1.4, 1.6 and 1.7, step 2, step 3):
   state     state folder and which STATE file applies (state_paths.py: trunk -> STATE.md, branch ->
             STATE-<slug>.md, else falls back to STATE.md); its Updated: date and Last_Verified_SHA; the notes store
+  decisions which decisions file to read in full and which only by entry, from the "Read when" column of AGENTS.md's
+            role table (a split log, D-2026-12-24-split-decision-log), and each entry of a by-entry file with no
+            line that starts with its ID in the file read in full. Nothing is printed for a repo with one decisions file
   branches  state_manager.py branches --show (every branch's STATE-<slug>.md) with each '(carried 2)'+ line,
             and state_manager.py verify (flags a top-level STATE-*.md on the trunk)
   profile   repo_profile.py branch-mode / cleanup / autopilot exit codes (2 = not set up yet; rung 1 = raise to 3), shared-files (off = the
@@ -159,6 +162,57 @@ def check_state(repo: Path, root: Path, branch_override: str | None) -> dict:
         carried = [ln.strip() for ln in text.splitlines() if (c := CARRIED.search(ln)) and int(c.group(1)) >= 2]
         out["carried"] = carried
     return out
+
+
+DECISION_ID = r"(?:D|ADR)-?\d[\w-]*\w|(?:D|ADR)-?\d"
+ID_HEADING = re.compile(r"^#{1,6}\s+(?:\*\*|`)?(?:\d{4}-\d{2}-\d{2}[:\s]+)?(%s)" % DECISION_ID, re.M)
+ID_BULLET = re.compile(r"^[-*]\s+(?:\*\*|`)?(?:\d{4}-\d{2}-\d{2}[:\s]+)?(%s)" % DECISION_ID, re.M)
+
+ID_LINE = re.compile(r"^[\W_]*(?:\d{4}-\d{2}-\d{2}[:|\s]+)?(%s)" % DECISION_ID, re.M)  # a mention elsewhere is not a line of its own
+
+
+def decision_rows(agents_text: str) -> list[tuple[list[str], bool]]:
+    """(paths, by entry) of each decisions row of the role table. Only a "Read when" that speaks of entries and not
+    of every session makes a file by-entry, so an unclear row is read in full."""
+    rows = []
+    for line in agents_text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.lstrip().startswith("|") or len(cells) < 3 or not re.match(r"\W*decisions?\b", cells[0], re.I):
+            continue
+        paths = [re.sub(r"<[^>]*>", "*", p) for p in re.findall(r"`([^`]+\.md)`", cells[1])]
+        when = cells[2].lower()
+        by_entry = bool(re.search(r"\bentr(?:y|ies)\b", when)) and "every session" not in when
+        if paths:
+            rows.append((paths, by_entry))
+    return rows
+
+
+def check_decisions(base: Path, limit: int) -> dict:
+    agents = base / "AGENTS.md"
+    if not agents.is_file():
+        return not_checked("no AGENTS.md")
+    rows = decision_rows(agents.read_text(encoding="utf-8", errors="replace"))
+    full, by_entry, missing = [], [], []
+    for paths, entry_only in rows:
+        for name in paths:
+            found = sorted(base.glob(name)) if not name.startswith(("/", "~")) else []
+            if not found and "*" not in name:
+                missing.append(name)
+            (by_entry if entry_only else full).extend(p for p in found if p not in full + by_entry)
+    res = {"checked": True, "split": bool(by_entry or (missing and any(e for _, e in rows))),
+           "read_in_full": [norm(p.relative_to(base)) for p in full],
+           "by_entry": [], "missing": missing}
+    if by_entry and not full:  # never skip every decisions file
+        res["read_in_full"] = [norm(p.relative_to(base)) for p in by_entry]
+        res["note"] = "no decisions file is marked 'every session' in the role table: read these in full"
+        return res
+    lines = {i for p in full for i in ID_LINE.findall(p.read_text(encoding="utf-8", errors="replace"))}
+    for p in by_entry:
+        text = p.read_text(encoding="utf-8", errors="replace")
+        ids = list(dict.fromkeys(ID_HEADING.findall(text) or ID_BULLET.findall(text)))
+        lost = [i for i in ids if i not in lines]
+        res["by_entry"].append({"file": norm(p.relative_to(base)), "entries": len(ids), "unlisted": cap(lost, limit)})
+    return res
 
 
 def check_branches(repo: Path, root: Path, fetch: bool, limit: int) -> dict:
@@ -561,6 +615,7 @@ def scan(repo: Path, fetch: bool = False, use_gh: bool = True, limit: int = 8, h
     report: dict = {"repo": norm(top or repo.resolve()), "plugin_root": norm(root)}
     state = safe("state", check_state, repo, root, None)
     report["state"] = state
+    report["decisions"] = safe("decisions", check_decisions, Path(state.get("state_dir") or repo), limit)
     report["branches"] = safe("branches", check_branches, repo, root, fetch, limit)
     report["profile"] = safe("profile", check_profile, state.get("state_dir") or str(repo), root)
     since, since_what = _state_time_safe(repo, state)
@@ -625,6 +680,26 @@ def nc(block: dict) -> str | None:
     return None if block.get("checked") else "not checked: " + str(block.get("why"))
 
 
+def human_decisions(d: dict) -> list[str]:
+    if not d.get("split"):
+        return []
+    out = ["Decisions (split log)", "  read in full: " + (", ".join(d["read_in_full"]) or "none")]
+    if d.get("note"):
+        out.append("  " + d["note"])
+    for f in d["by_entry"]:
+        if not f["entries"]:
+            out.append("  by entry: %s (no decision IDs found, so not checked: look by hand that the file read in "
+                       "full mentions each entry)" % f["file"])
+            continue
+        out.append("  by entry: %s (%d entries, open those your work touches)" % (f["file"], f["entries"]))
+        if f["unlisted"]["total"]:
+            out.append("  no line in the file read in full, so read these too and add the line: %d"
+                       % f["unlisted"]["total"])
+            out += fmt_list(f["unlisted"])
+    out += ["  missing: " + m for m in d["missing"]]
+    return out
+
+
 def human(r: dict) -> str:
     out = ["session-scan: %s" % r["repo"]]
     s = r["state"]
@@ -640,6 +715,7 @@ def human(r: dict) -> str:
             out += ["  carried 2+: " + ln[:140] for ln in s.get("carried", [])[:3]]
         out.append("  notes store: %s (%s)" % ("reachable" if s.get("store_reachable") else "unreachable",
                                                s.get("notes_index") or s.get("store")))
+    out += human_decisions(r["decisions"])
     b = r["branches"]
     out.append("Branch states")
     if nc(b):

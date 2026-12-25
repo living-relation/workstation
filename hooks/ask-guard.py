@@ -421,7 +421,9 @@ def doc_files(root: Path) -> list[Path]:
     for sub, pattern in DIR_GLOBS:
         base = root / sub
         if base.is_dir():
-            found = sorted(base.glob(pattern), key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
+            # decision files first, so the size and file limits never cut them off (a split log's archive is in docs/)
+            found = sorted(base.glob(pattern), key=lambda p: ("decision" in p.name.lower(),
+                                                              p.stat().st_mtime if p.exists() else 0), reverse=True)
             for p in found:
                 if "node_modules" not in p.parts:
                     add(p)

@@ -130,6 +130,6 @@ Live state is in the repo, so close out as usual on the branch. Only notes are m
 ## Hard rules
 - STATE: 30 lines max, the headers above, only `[NEXT]` tags, overwritten each time. Each line under 300 characters; Next Single Step at most 2 entries; Latest_ADR at most 3 ids; Last_Verified_SHA re-verified when it is more than 10 trunk commits old. Open or waiting items go to BACKLOG.md or the owner's question list, never under Next Single Step (`state_lint.py` warns; `--strict` fails; D-2026-12-22-state-lint-short).
 - BACKLOG is append only. Close an item with a new `[closed <date>] <item>` line.
-- DECISIONS is append only. A change is a new entry that names the one it supersedes.
+- DECISIONS is append only. A change is a new entry that names the one it supersedes. Split log (the role table has a by-entry decisions file): the new entry goes in the log, never in the archive, and the line of an archived entry it replaces says so.
 - SPEC and data change only after the owner's yes.
 - No secrets in any of these files.

@@ -197,6 +197,26 @@ def test_lookup_finds_an_archived_decision(repo):
         assert "archives/DECISIONS-20261223.md" in proc.stdout.replace("\\", "/"), proc.stdout
 
 
+def test_a_docs_archive_is_searched_before_the_other_docs(repo, monkeypatch):
+    """D-2026-12-24-split-decision-log: a big docs folder never pushes the archive past the size limit."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ask_guard_split", GUARD)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    (repo / "docs").mkdir(exist_ok=True)
+    archive = repo / "docs" / "DECISIONS-ARCHIVE.md"
+    archive.write_text("# Archive\n\n## D-2026-01-05-lobby-wall-paint: lobby wall colour\n"
+                       "- **Decision:** paint the lobby wall green.\n", encoding="utf-8")
+    os.utime(archive, (1, 1))  # the oldest file in docs/
+    for i in range(5):
+        (repo / "docs" / f"guide-{i}.md").write_text("# Guide\n" + "filler words here\n" * 200, encoding="utf-8")
+    monkeypatch.setattr(guard, "MAX_FILES", len(guard.doc_files(repo)) - 5)
+    assert archive in guard.doc_files(repo)
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "paint colour for the lobby wall", "--repo", str(repo)],
+                          capture_output=True, text=True, encoding="utf-8")
+    assert "docs/DECISIONS-ARCHIVE.md" in proc.stdout.replace("\\", "/"), proc.stdout
+
+
 def test_lookup_cli(repo):
     proc = subprocess.run([sys.executable, str(GUARD), "lookup", "make backup copies before moving files",
                            "--repo", str(repo)], capture_output=True, text=True, encoding="utf-8")
