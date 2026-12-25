@@ -153,6 +153,101 @@ class Branches(Base):
         self.assertIn("feat/long", self.local_branches())
         self.assertTrue(any("feat/long" in a and "long-lived" in a for a in state["ask"]))
 
+    def reused(self, name="feat/long"):
+        """Two merged pull requests from one branch; returns its tip (not in main yet)."""
+        self.pr(name, self.branch(name))
+        run(self.repo, "checkout", "-q", name)
+        tip = self.commit("second-" + name.replace("/", "-"))
+        run(self.repo, "push", "-q", "origin", name)
+        run(self.repo, "checkout", "-q", "main")
+        self.pr(name, tip)
+        return tip
+
+    def save_profile(self, **values):
+        (self.repo / "repo-profile.json").write_text(json.dumps({"version": 1, **values}), encoding="utf-8")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "-m", "profile")
+        run(self.repo, "push", "-q", "origin", "main")
+
+    def land(self, name):
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "merge " + name, name)
+        run(self.repo, "push", "-q", "origin", "main")
+
+    def test_reused_branch_goes_in_short_lived_mode(self):
+        self.save_profile(branch_mode="short-lived", base_branch="main")
+        self.reused()
+        self.land("feat/long")
+        state = self.sweep()
+        self.assertNotIn("feat/long", self.remote_branches())
+        self.assertNotIn("feat/long", self.local_branches())
+        self.assertEqual(state["ask"], [])
+
+    def test_reused_branch_stays_in_other_modes(self):
+        for mode in ({"branch_mode": "integration", "integration_branch": "feat/hub"}, {"stores": ["code"]}):
+            self.prs.clear()
+            name = "feat/" + ("a" if "branch_mode" in mode else "b")
+            self.save_profile(base_branch="main", **mode)
+            self.reused(name)
+            self.land(name)
+            state = self.sweep()
+            self.assertIn(name, self.remote_branches())
+            self.assertIn(name, self.local_branches())
+            self.assertTrue(any(name in a and "long-lived" in a for a in state["ask"]))
+
+    def test_reused_short_lived_keeps_every_other_safeguard(self):
+        self.save_profile(branch_mode="short-lived", base_branch="main", keep_branches=["feat/kept"])
+        for name in ("feat/kept", "feat/open", "feat/theirs", "feat/new", "feat/squash"):
+            self.reused(name)
+            if name != "feat/squash":
+                self.land(name)
+        self.pr("feat/open", "0" * 40, state="open", merged=False)
+        self.pr("feat/theirs", "1" * 40, user="someone-else")
+        run(self.repo, "checkout", "-q", "feat/new")
+        self.commit("pushed-after")
+        run(self.repo, "push", "-q", "origin", "feat/new")
+        run(self.repo, "checkout", "-q", "main")
+        state = self.sweep()
+        every = {"feat/kept", "feat/open", "feat/theirs", "feat/new", "feat/squash"}
+        self.assertLessEqual(every, self.remote_branches())
+        self.assertLessEqual(every, self.local_branches())
+        self.assertEqual(len(state["ask"]), 2)
+        self.assertTrue(any("feat/new" in a and "pushed to it after" in a for a in state["ask"]))
+        self.assertTrue(any("feat/squash" in a and "not inside the base" in a for a in state["ask"]))
+
+    def test_mode_and_kept_branches_come_from_the_trunk(self):
+        self.save_profile(branch_mode="integration", integration_branch="feat/hub", base_branch="main")
+        old = run(self.repo, "rev-parse", "HEAD")
+        self.save_profile(branch_mode="short-lived", base_branch="main", keep_branches=["feat/kept"])
+        for name in ("feat/long", "feat/kept"):
+            self.reused(name)
+            self.land(name)
+        run(self.repo, "checkout", "-q", "-B", "work", old)  # an old working copy
+        self.sweep()
+        self.assertNotIn("feat/long", self.remote_branches())
+        self.assertIn("feat/kept", self.remote_branches())
+        # and the other way round: a copy that says short-lived does not count when the trunk says otherwise
+        run(self.repo, "checkout", "-q", "main")
+        self.save_profile(branch_mode="integration", integration_branch="feat/hub", base_branch="main")
+        self.reused("feat/two")
+        self.land("feat/two")
+        run(self.repo, "checkout", "-q", "-B", "work", "main~2")
+        (self.repo / "repo-profile.json").write_text(json.dumps({"branch_mode": "short-lived"}), encoding="utf-8")
+        self.sweep()
+        self.assertIn("feat/two", self.remote_branches())
+
+    def test_push_between_plan_and_delete_is_kept(self):
+        self.save_profile(branch_mode="short-lived", base_branch="main")
+        self.reused()
+        self.land("feat/long")
+        self.data.write_text(json.dumps({"prs": self.prs, "bare": str(self.bare)}), encoding="utf-8")
+        run(self.repo, "fetch", "-q", "--prune", "origin")
+        planned = bs.plan(self.repo)
+        self.assertEqual([b["branch"] for b in planned["delete_remote"]], ["feat/long"])
+        run(self.bare, "update-ref", "refs/heads/feat/long", run(self.repo, "rev-parse", "main"))
+        done = bs.apply(self.repo, planned)
+        self.assertIn("feat/long", self.remote_branches())
+        self.assertTrue(any("left GitHub branch feat/long" in d for d in done))
+
     def test_open_pr_and_no_pr_are_left_alone(self):
         sha = self.branch("feat/open")
         self.pr("feat/open", sha, state="open", merged=False)

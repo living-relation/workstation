@@ -35,8 +35,13 @@ A worktree (never the main one, a locked one, or the one this session runs in) i
 `git status` shows nothing to commit (untracked files count), it holds no non-empty TASK.md, and nothing in it
 changed for WORKSTATION_BRANCH_SWEEP_IDLE_HOURS (default 24) hours. Worktrees whose folder is gone are pruned.
 
+A branch that two or more merged pull requests came from (D-2026-12-25-sweep-reused-by-mode): in a repo whose trunk
+saves branch mode short-lived it is done like any other when its tip is a merged pull request's head AND inside the
+base. In every other repo (integration, or no saved mode) it counts as long-lived and is only listed.
+Right before a GitHub branch is deleted its tip is read again; a push since the plan leaves it alone.
+
 Never deleted, only listed for the agent to raise with the owner: a branch with commits pushed after its pull
-request merged, a branch that two or more merged pull requests came from (a reused, long-lived branch), an old worktree of a done branch that still holds uncommitted work or a TASK.md.
+request merged, a reused branch as above, an old worktree of a done branch that still holds uncommitted work or a TASK.md.
 A branch with no merged pull request, or with an open one, is left alone without a note.
 
 Without gh (or gh not signed in) only the local inside-the-base test runs. Cloud sessions run it too
@@ -207,6 +212,24 @@ def profile(repo: Path) -> dict:
     return {}
 
 
+def trunk_profile(repo: Path, base: str | None) -> dict:
+    """repo-profile.json as the trunk on GitHub has it (an older working copy may miss a saved mode or a kept branch)."""
+    if not base or not base.startswith("refs/remotes/origin/"):
+        return {}
+    places = ["repo-profile.json"]
+    sub = os.environ.get("WORKSTATION_STATE_DIR") or gout(repo, "config", "--get", "workstation.stateDir")
+    if sub and not Path(sub).is_absolute() and ".." not in Path(sub).parts:
+        places.insert(0, Path(sub).as_posix().rstrip("/") + "/repo-profile.json")
+    for place in places:
+        try:
+            d = json.loads(gout(repo, "show", "%s:%s" % (base, place)) or "")
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d:
+            return d
+    return {}
+
+
 def disabled(repo: Path | None = None) -> bool:
     if os.environ.get("WORKSTATION_BRANCH_SWEEP", "").lower() == "off":
         return True
@@ -330,15 +353,20 @@ def pull_requests(owner: str, name: str) -> dict[str, list[dict]] | None:
     return out
 
 
-def pr_verdict(prs: dict[str, list[dict]] | None, branch: str, sha: str) -> str:
-    """done | later (commits after its merge) | reused (two or more merged pull requests) | open | none."""
+def pr_verdict(prs: dict[str, list[dict]] | None, branch: str, sha: str, short_lived: bool = False,
+               in_base: bool = False) -> str:
+    """done | later (commits after its merge) | reused (two or more merged pull requests) | open | none.
+
+    short_lived: the trunk saves that mode, where a reused name is still a branch to delete after its merge; it then
+    needs its tip inside the base too (in_base)."""
     rows = (prs or {}).get(branch) or []
     if any(r["state"] == "open" for r in rows):
         return "open"
     merged = [r for r in rows if r["merged"]]
-    if len(merged) >= 2:
-        return "reused"  # a branch that keeps landing work is a long-lived one: never deleted without a yes
-    if any(r["sha"] == sha for r in merged):
+    at_head = any(r["sha"] == sha for r in merged)
+    if len(merged) >= 2 and (not short_lived or (at_head and not in_base)):
+        return "reused"  # outside short-lived mode a branch that keeps landing work is a long-lived one
+    if at_head:
         return "done"
     return "later" if merged else "none"
 
@@ -423,6 +451,9 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
     prof = profile(repo)
     keep = keep_patterns(repo, prof)
     base = base_ref(repo, prof)
+    trunk = trunk_profile(repo, base)
+    keep += [k for k in keep_patterns(repo, trunk) if k not in keep]
+    short = trunk.get("branch_mode") == "short-lived"
     slug = parse_slug(gout(repo, "remote", "get-url", "origin"))
     notes: list[str] = []
     if prs == "auto":
@@ -439,22 +470,27 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
     res = {"delete_remote": [], "delete_local": [], "remove_worktrees": [], "prune": False, "ask": [],
            "notes": notes}
 
+    def verdict(branch: str, sha: str) -> str:
+        return pr_verdict(prs, branch, sha, short, short and inside(repo, sha, base))
+
     done_local: set[str] = set()
     for b, sha in sorted(remote.items()):
         if is_kept(b, keep) or others_pr(prs, b, mine):
             continue
-        v = pr_verdict(prs, b, sha)
+        v = verdict(b, sha)
         if v == "done":
             res["delete_remote"].append({"branch": b, "sha": sha})
         elif v == "later":
             res["ask"].append("branch %s: its pull request merged, but commits were pushed to it after" % b)
         elif v == "reused":
-            res["ask"].append("branch %s: several pull requests merged from it, so it looks long-lived; add it to "
-                              "keep_branches in repo-profile.json, or delete it on the owner's yes" % b)
+            why = ("several pull requests merged from it, but its last commit is not inside the base (a squash "
+                   "merge?)" if short else "several pull requests merged from it, so it looks long-lived")
+            res["ask"].append("branch %s: %s; add it to keep_branches in repo-profile.json, or delete it on the "
+                              "owner's yes" % (b, why))
     for b, sha in sorted(local.items()):
         if is_kept(b, keep) or others_pr(prs, b, mine):
             continue
-        v = pr_verdict(prs, b, sha)
+        v = verdict(b, sha)
         if v in ("open", "reused"):
             continue
         # "later" here is only the local copy: an older tip already in the base has nothing to lose.
@@ -474,7 +510,7 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
         if b:
             if is_kept(b, keep) or others_pr(prs, b, mine):
                 continue
-            v = pr_verdict(prs, b, w.get("sha", ""))
+            v = verdict(b, w.get("sha", ""))
             branch_done = b in done_local or v == "done" or (
                 v not in ("open", "reused") and inside(repo, w.get("sha", ""), base))
         else:
@@ -536,6 +572,11 @@ def apply(repo: Path, p: dict) -> list[str]:
     for b in p["delete_remote"]:
         if not slug:
             break
+        rc, now = git(repo, "ls-remote", "origin", "refs/heads/" + b["branch"])
+        if rc == 0 and now.split("\t")[0] != b["sha"]:
+            done.append("left GitHub branch %s: %s" % (b["branch"], "new commits were just pushed to it" if now else
+                                                       "it is already gone"))
+            continue
         ok = gh_api("repos/%s/%s/git/refs/heads/%s" % (slug[0], slug[1], b["branch"]), method="DELETE")
         if not ok:  # another route: git's own credentials (a cloud network may refuse both)
             ok = git(repo, "push", "--quiet", "origin", "--delete", b["branch"], timeout=60)[0] == 0

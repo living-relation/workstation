@@ -851,7 +851,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the footer clutters short replies, or a surface ignores SessionStart output.
 
 ## D-2026-12-18-sweep-reused-branches: a branch that several merged pull requests came from is never swept
-- **Status:** accepted, 2026-12-18 (fix after the first owner-filtered run)
+- **Status:** accepted, 2026-12-18 (fix after the first owner-filtered run); part superseded by D-2026-12-25-sweep-reused-by-mode (repos saved as short-lived delete such a branch after its merge)
 - **Context:** the first run after D-2026-12-18-sweep-owners-trigger, on the work PC, deleted a company repo's long-lived feature branch (its tip was its last merged PR's head, and that repo had no saved branch mode or `keep_branches`). It was restored at the same commit within minutes. The same run failed to delete six local branches already inside the remote base, because `git branch -d` compares with the local HEAD.
 - **Decision:** a branch with two or more merged pull requests is "reused": the sweep never deletes it (remote, local or its worktree) and lists it for the owner, suggesting `keep_branches`. Local deletes use `git branch -D` once the plan has proved the branch done.
 - **Rejected:** keeping every branch in a repo with no saved mode (merged agent branches would pile up again); keeping `feat/*` by name (names differ per repo).
@@ -1894,3 +1894,18 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** a note in the project's shared files by a thread that can see the repo (any chat could write that file, and `list_prs` gives the same state); letting an unreadable link through after two holds (that is how the old link kept coming back); trying the other GitHub sign-ins on the machine (a hook should not pick an account).
 - **Supersedes:** in D-2026-12-20-merge-list, how the list is repeated (still in every reply, as the owner asked, but only what a fresh read shows open and ready); in D-2026-12-23-merge-now-list, a live read that nothing checked.
 - **Reopen if:** a merged or closed pull request still reaches the owner in a merge list, or a ready one is held.
+
+## D-2026-12-25-sweep-reused-by-mode: in a short-lived repo a merged branch is cleaned up even when several pull requests came from it
+- **Status:** accepted, 2026-12-25
+- **Source:** the owner, 2026-12-12: "if using the short lived mode, branches delete after merge. If using the integration mode, they don't so the branch gets reused." And 2026-12-22: "delete merged branch or keep open depending on branch mode ... There's no good reason to keep them, so you need to decide this kind of thing on your own." The coordinator asked for this fix, 2026-12-25.
+- **Context:** a project thread keeps one branch name for its whole life, so its second pull request made the sweep take the branch for a long-lived one and ask the owner. Four such branches were waiting in two repos. The rule came from a repo with no saved mode.
+- **Decision:**
+  - The trunk on GitHub saves mode `short-lived`: a branch with two or more merged pull requests is deleted when its last commit is a merged pull request's head and is inside the base. Not inside the base (a squash merge): still listed for the owner.
+  - Integration mode or no saved mode: as before, never deleted, listed for the owner.
+  - Mode and kept branches are read from the trunk, so an older working copy can't bring back an old mode or miss a kept branch.
+  - Just before a GitHub delete the branch is read again; a push in between leaves it alone.
+  - Unchanged: kept branches, no open pull request, only the owners' accounts, nothing pushed after the merge, more than `sweep_trigger` waiting.
+- **Tests:** `scripts/test_branch_sweep.py` (reused branch in each mode, every safeguard on a reused branch, an old working copy both ways, a push between plan and delete).
+- **Rejected:** a new branch name for each pull request of a thread (the thread's branch is set from outside); trusting a squash merge for reused names (earlier commits can't be proved to be in the base).
+- **Supersedes:** D-2026-12-18-sweep-reused-branches for repos saved as short-lived; the rest stands.
+- **Reopen if:** the sweep deletes a reused branch that held work.
