@@ -38,14 +38,14 @@ Works the same in Grok, Claude Code and Cursor. It runs when the user calls it (
 ## Steps
 
 ### 0. Scan
-Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). It answers steps 1.4, 1.6 and 1.7, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
+Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). It answers steps 1.4, 1.6 and 1.7, the split-log part of 1.2, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
 
 ### 1. Read in this order (stop when you have the answer)
 1. **Router:** root `AGENTS.md`, then the nearest nested `AGENTS.md` above the folder you'll work in (closest wins). If a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` is in the repo, follow the fold-and-delete rule above before other work.
-2. **DECISIONS**, where the router's role table says. Never skipped.
+2. **DECISIONS**, where the router's role table says, in full. Never skipped. **Split log** (the scan prints `Decisions (split log)`, D-2026-12-24-split-decision-log): read in full only the file it names for that. From its lines pick the entries your work touches and open each one in the by-entry file before you change what it covers; they bind like the rest. Also read every entry the scan lists as having no line.
 3. **SPEC**, if the repo has one (Full profile).
 4. **STATE** in the repo (decision 2026-11-22): the file the scan names (main: `STATE.md`; a branch or worktree: `STATE-<slug>.md`, else `STATE.md`). Then the store's notes, `<project>/INDEX.md` (notes only); store unreachable (PC offline, cloud session): say so; live state is still in the repo.
-5. Every other doc the router names as source of truth, read in full; `README.md`; `.cursor/rules/*.mdc` with `alwaysApply: true`. List each in the note with its last-changed date. Any named doc you couldn't read, or read only partly, goes in the note as a gap.
+5. Every other doc the router names as source of truth, read in full (a by-entry decisions file is not: list it as `by entry`, it is no gap); `README.md`; `.cursor/rules/*.mdc` with `alwaysApply: true`. List each in the note with its last-changed date. Any named doc you couldn't read, or read only partly, goes in the note as a gap.
 6. **Every branch's `STATE-<slug>.md`**: the scan lists them (read one in full with `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py branches --show`). Flag any line with `(carried 2)` or more (it must graduate), and any top-level `STATE-*.md` on the trunk (`verify` flags it): archive the state file in a PR, on a yes.
 
 Skip: `node_modules`, build output, caches, archive/`old` folders, other worktrees' copies, other modules' agent files.

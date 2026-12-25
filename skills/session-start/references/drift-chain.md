@@ -7,7 +7,7 @@ Read by the session-start skill at step 8. Every check here is read-only; every 
 
 | # | Threshold | How to check |
 |---|---|---|
-| T1 | More than one file of the same role (decisions, spec, plan) beyond the one the role table names; a handoff, open-items or progress file inside the repo other than the template's `STATE.md`, `STATE-<slug>.md`, `BACKLOG.md` and `archives/` | case-insensitive file names (`state*`, `decisions*`, `*plan*`, `open-items*`, `handoff*`); the one named file per role is not a duplicate; part specs and CAD pages that only contain "plan" in the name count only if they hold status or decisions |
+| T1 | More than one file of the same role (decisions, spec, plan) beyond the one the role table names; a handoff, open-items or progress file inside the repo other than the template's `STATE.md`, `STATE-<slug>.md`, `BACKLOG.md` and `archives/` | case-insensitive file names (`state*`, `decisions*`, `*plan*`, `open-items*`, `handoff*`); the one named file per role is not a duplicate, nor is any part of a split decision log the table names (short list, log, archive); part specs and CAD pages that only contain "plan" in the name count only if they hold status or decisions |
 | T3 | Any non-main branch or worktree (merged, unmerged or prunable) not marked keep at the last cleanup | git-checker notes, `git branch -a`, `git worktree list`, `Kept_Branches` in STATE Pointers |
 | T4 | Any `STALE-OUTPUT`, `ORPHAN-SCRIPT`, `UNDECLARED-OUTPUT` or `DUPLICATE-OUTPUT`, or scripts/workflows but no `automation.yml` | git-checker Generated outputs / registry check |
 | T5 | Docs changed since last cleanup commit | `git diff --name-only <last-cleanup>..HEAD -- '*.md' docs/` non-empty |
