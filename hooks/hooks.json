@@ -87,7 +87,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^mcp__hearthbot__(request_decision|ask_decision|list_prs)$",
+        "matcher": "^mcp__hearthbot__(request_decision|ask_decision|list_prs|list_threads)$",
         "hooks": [
           {
             "type": "command",

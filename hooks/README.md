@@ -162,7 +162,10 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
 - **Merge list read live (D-2026-12-25-merge-list-read-live):** each PR linked under `Merge now`, or in a line asking the owner to
   merge it, is read on GitHub (`gh api`, through `pr-ci-guard.py`) before the reply goes out. Merged, closed or not ready:
   held every time until the link is out. Not readable: it passes only when this turn's `list_prs` answer, noted by the
-  PostToolUse hook from the tool's own output, shows it open with passed checks. All reads together get 9 seconds.
+  PostToolUse hook from the tool's own output, shows it open with passed checks, or with a stamped live read passed on by
+  a session that can see the repo (D-2026-12-25-passed-on-pr-read): `python hooks/ask-guard.py read-pr <PR link>` there
+  prints one `PR-READ` line; the prompt hook takes it from an incoming message, `read-pr "<line>"` takes it by hand, for
+  ten minutes. `list_threads` shows no checks, so it can only rule a PR out (merged, closed). All reads together get 9 seconds.
 - **Direct handoffs (D-2026-12-23-direct-project-handoffs):** in a claude.ai project session, a message that asks the
   owner to pass something to another chat, thread or project, or hands him a `Plugin problem:` block, is held once
   per message text: the session sends it itself (a thread with `message_coordinator`, a main chat with

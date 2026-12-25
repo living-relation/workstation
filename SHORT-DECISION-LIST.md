@@ -183,8 +183,9 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-split-decision-log: a repo can keep a short decision log and open its archive one entry at a time
 - D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 - D-2026-12-24-one-hold-per-question: the question check holds a question once, and only for lines about it
-- D-2026-12-25-merge-list-read-live: a pull request given to the owner to merge is read on GitHub before the reply goes out
+- D-2026-12-25-merge-list-read-live: a pull request given to the owner to merge is read on GitHub before the reply goes out [PARTLY REPLACED: part superseded by D-2026-12-25-passed-on-pr-read (a live read passed on by a session that can see the repo counts too)]
 - D-2026-12-25-sweep-reused-by-mode: in a short-lived repo a merged branch is cleaned up even when several pull requests came from it
+- D-2026-12-25-passed-on-pr-read: a chat that can't see a repo may link a PR that another session just read as ready
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

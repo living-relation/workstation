@@ -1882,7 +1882,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** an answered question gets through, or a card is held twice for lines that are not about it.
 
 ## D-2026-12-25-merge-list-read-live: a pull request given to the owner to merge is read on GitHub before the reply goes out
-- **Status:** accepted, 2026-12-25
+- **Status:** accepted, 2026-12-25; part superseded by D-2026-12-25-passed-on-pr-read (a live read passed on by a session that can see the repo counts too)
 - **Source:** the owner, 2026-12-24, in another of his projects: "You keep repeating that PR but it's been merged already you aren't checking like you supposed to". And 2026-12-25: "This pr merge repetition was supposed to be addressed in WS earlier. Was it?" (both passed on by the coordinator). It was not: the rule asked for a live read, but `ask-guard` read only the words of the reply. Tried on real pull requests: a merged one and one with a conflict both passed.
 - **Decision:**
   - Before a reply goes out, the hook reads each pull request linked under `Merge now`, or in a line that asks the owner to merge it. Merged, closed, a draft, marked do not merge, in conflict, a failed or unfinished check, or a base that moved on since the checks ran: held every time, until the link is out.
@@ -1909,3 +1909,17 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** a new branch name for each pull request of a thread (the thread's branch is set from outside); trusting a squash merge for reused names (earlier commits can't be proved to be in the base).
 - **Supersedes:** D-2026-12-18-sweep-reused-branches for repos saved as short-lived; the rest stands.
 - **Reopen if:** the sweep deletes a reused branch that held work.
+
+## D-2026-12-25-passed-on-pr-read: a chat that can't see a repo may link a PR that another session just read as ready
+- **Status:** accepted, 2026-12-25
+- **Source:** plugin problem from the Spark Robotic Projects main chat, 2026-12-25, confirmed in the code: a PC session had read a pull request live (open, checks passed, no conflict), but the thread had to send the owner the message without the link. It was in the one repo where only he can merge. GitHub refuses that repo to their cloud chats, `list_prs` doesn't list it, and a main chat has no `list_prs` at all.
+- **Decision:**
+  - `ask-guard.py read-pr <PR link>`, run by a session that can see the repo, reads the PR the same way as the reply check and prints one line: `PR-READ <repo>#<n> ready|not-ready|merged|closed <time> <stamp>`. No access or an outage: no line.
+  - The chat that gets the line takes it with `read-pr "<line>"`; the prompt hook also takes it from an incoming message. The reply check then counts it for ten minutes from the read. The stamp fails when a word, the number or the time was changed.
+  - The newest read of a PR counts. GitHub itself wins when it can be read, and any "merged", "closed" or "not ready" wins over a "ready".
+  - `list_threads` shows only open, merged or closed, no checks (seen in a real answer, 2026-12-25). So the check uses it to rule a PR out, never to let one in.
+- **Limits, said plainly:** a merge or a push within the ten minutes is not seen. The plugin is public, so the stamp stops a typed, edited or old line, not a chat that sets out to forge one.
+- **Tests:** `scripts/test_ask_guard.py` (taken both ways, every "no" state in both orders, an edited, typed, re-dated and old line, no access, `list_threads` in its real shape).
+- **Rejected:** a secret key on each machine (one more thing to set up per PC and cloud, for a chat that only has to be kept from guessing); counting what another chat writes in words (that is a claim); letting `list_threads` "open" pass (a failing PR would reach the owner).
+- **Supersedes:** in D-2026-12-25-merge-list-read-live, that only `list_prs` counts where the repo can't be read.
+- **Reopen if:** a merged or closed PR reaches the owner through a passed-on read, or a ready one is still held.
