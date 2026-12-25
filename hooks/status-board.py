@@ -10,8 +10,8 @@ Claude Code runs it through hooks/run-py.sh (hooks/hooks.json):
 The session runs the other three itself:
 
     python hooks/status-board.py render --project "<name>" --repos "<short names>" --out <folder>/index.html
-                                        [--phases top|below] [--plain --live <folder in the project's files> | --plain --data <folder>]
-    python hooks/status-board.py record --url <the board's link> [--plain] [--replaced "<what it replaced>"]
+                                        [--title "<title>"] [--phases top|below] [--plain --live <folder in the project's files> | --plain --data <folder>]
+    python hooks/status-board.py record --url <the board's link> [--plain] [--title "<title>"] [--replaced "<what it replaced>"]
     python hooks/status-board.py record --cannot "<why this session cannot publish a page>"
     python hooks/status-board.py record --hold "<why the board waits>"    (quiet for a week, then asked again)
     python hooks/status-board.py check                           (prints the state; exit 1 when a board is owed)
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import sys
@@ -68,7 +69,7 @@ RECORD_NAME = "ws-board-record.json"   # a name only this hook uses; never write
 OLD_RECORD_NAME = "board.json"         # the first version's name; a project may keep a file of its own under it
 OWNER = "workstation-core status-board"
 OLD_REPO_KEYS = ("status_board", "status_boards")  # what earlier versions wrote into repo-profile.json
-OURS = {"owner", "url", "template", "made", "replaced", "claim", "cannot", "plain", "hold"}
+OURS = {"owner", "url", "template", "made", "replaced", "claim", "cannot", "plain", "hold", "title"}
 HOLD_DAYS = 7
 CLAIM_HOURS = 2
 KEEP_DAYS = 14
@@ -323,7 +324,9 @@ def steps(why: str, entry: dict, place: Path, shared: bool) -> str:
                 f"({entry.get('url')}). Remake the page from the new template in this session, without asking.")
         publish = ("3. Publish the page over the same link, as a new version. The data files stay as they are."
                    + (" This board is a plain page: render with --plain and the same --live or --data choice as before."
-                      if entry.get("plain") else ""))
+                      if entry.get("plain") else "")
+                   + (f" Its title was chosen: give render and record --title {json.dumps(entry['title'], ensure_ascii=False)}."
+                      if entry.get("title") else ""))
     where = (f"{place} (the project's shared files; nothing about the board is ever written into a repo)")
     return "\n".join([
         f"{head} ({DECISION})",
@@ -424,12 +427,12 @@ body{{margin:0;padding:20px;background:var(--color-bg);color:var(--color-fg);fon
 <script>
 window.BOARD_DATA = {data};
 (function(){{
-  var draws = {{}}, ready = false, loaded = false, LIVE = {live}, lastRead = 0;
+  var draws = {{}}, ready = false{live_vars};
   function run(name){{ var el = document.querySelector('[data-draw="' + name + '"]'); if (el && draws[name]) draws[name](el); }}
   window.dash = {{
     draw: function(name, fn){{ if (fn){{ draws[name] = fn; if (ready) run(name); }} else run(name); }},
     data: function(name){{ var d = window.BOARD_DATA[name]; if (d) return {{status: 'ok', data: d.rows || []}};
-      return {{status: (LIVE && !loaded) ? 'loading' : 'error', data: []}}; }},
+      return {{status: {no_data}, data: []}}; }},
     meta: function(name){{ var d = window.BOARD_DATA[name]; return d ? (d.meta || []) : []; }},
     setLink: function(id){{ try {{ history.replaceState(null, '', '#' + id); }} catch (e) {{}} }}
   }};
@@ -438,43 +441,46 @@ window.BOARD_DATA = {data};
     format: function(spec){{ var n = parseInt(String(spec).replace(/[^0-9]/g, ''), 10) || 0; return function(v){{ return Number(v).toFixed(n); }}; }}
   }};
   function drawAll(){{ Object.keys(draws).forEach(run); }}
-  // live page: nothing is built in; the page reads the project's data files as the person looking at it
+{live_read}  document.addEventListener('DOMContentLoaded', function(){{
+    ready = true; drawAll();
+{live_start}  }});
+}})();
+</script>
+</head><body>
+"""
+# Only in a page that reads the project's files (--live). A page with its data built in must not carry this: it asks for
+# the files capability, which such a page never declares (a project reported a warning about files when publishing one).
+LIVE_READ = """  // live page: nothing is built in; the page reads the project's data files as the person looking at it
   var NAMES = ['summary', 'open_items', 'finish', 'drift', 'artifacts', 'decisions', 'prs', 'phases'];
-  function problem(msg){{ var el = document.getElementById('live-problem'); if (el) el.textContent = msg || ''; }}
-  async function readOne(files, name){{
+  function problem(msg){ var el = document.getElementById('live-problem'); if (el) el.textContent = msg || ''; }
+  async function readOne(files, name){
     var last = null, paths = [LIVE + '/' + name + '.json', '/' + LIVE + '/' + name + '.json'];
-    for (var i = 0; i < paths.length; i++){{
-      try {{ return JSON.parse(new TextDecoder().decode((await files.read(paths[i])).bytes)); }}
-      catch (e) {{ last = e; if (e && e.code === 'not_granted') break; }}
-    }}
+    for (var i = 0; i < paths.length; i++){
+      try { return JSON.parse(new TextDecoder().decode((await files.read(paths[i])).bytes)); }
+      catch (e) { last = e; if (e && e.code === 'not_granted') break; }
+    }
     throw last;
-  }}
-  async function loadFiles(){{
+  }
+  async function loadFiles(){
     var bar = document.getElementById('live'), btn = document.getElementById('live-read');
-    if (bar){{ bar.dataset.live = '1'; bar.hidden = false; }} if (btn) btn.hidden = false;
-    var files = null; try {{ files = await window.claude.use('files'); }} catch (e) {{}}
+    if (bar){ bar.dataset.live = '1'; bar.hidden = false; } if (btn) btn.hidden = false;
+    var files = null; try { files = await window.claude.use('files'); } catch (e) {}
     lastRead = Date.now();
-    if (!files){{ loaded = true; problem("Open this page on claude.ai while signed in; it reads the project's files."); return drawAll(); }}
-    var next = {{}}, fail = null;
-    for (var i = 0; i < NAMES.length; i++){{
-      try {{ next[NAMES[i]] = await readOne(files, NAMES[i]); }}
-      catch (e) {{ if (NAMES[i] !== 'phases' && !fail) fail = e; if (e && e.code === 'not_granted') break; }}
-    }}
+    if (!files){ loaded = true; problem("Open this page on claude.ai while signed in; it reads the project's files."); return drawAll(); }
+    var next = {}, fail = null;
+    for (var i = 0; i < NAMES.length; i++){
+      try { next[NAMES[i]] = await readOne(files, NAMES[i]); }
+      catch (e) { if (NAMES[i] !== 'phases' && !fail) fail = e; if (e && e.code === 'not_granted') break; }
+    }
     window.BOARD_DATA = next; loaded = true;
     problem(!fail ? '' : fail.code === 'not_granted' ? 'You chose not to let this page read project files.'
       : 'The project files could not be read (' + ((fail && fail.code) || 'error') + '). Press Read again.');
     drawAll();
-  }}
-  document.addEventListener('DOMContentLoaded', function(){{
-    ready = true; drawAll();
-    if (!LIVE) return;
-    var btn = document.getElementById('live-read'); if (btn) btn.addEventListener('click', loadFiles);
-    document.addEventListener('visibilitychange', function(){{ if (!document.hidden && Date.now() - lastRead > 15 * 60000) loadFiles(); }});
+  }
+"""
+LIVE_START = """    var btn = document.getElementById('live-read'); if (btn) btn.addEventListener('click', loadFiles);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - lastRead > 15 * 60000) loadFiles(); });
     loadFiles();
-  }});
-}})();
-</script>
-</head><body>
 """
 PLAIN_TAIL = "\n</body></html>\n"
 
@@ -486,7 +492,8 @@ def board_data(folder: Path) -> dict:
 
 def cmd_render(args) -> int:
     page = TEMPLATE.read_text(encoding="utf-8")
-    page = page.replace("{{PROJECT}}", args.project).replace("{{REPOS}}", args.repos)
+    title = html.escape(args.title or f"{args.project} status board", quote=False)
+    page = page.replace("{{PROJECT}} status board", title).replace("{{REPOS}}", args.repos)
     page = page.replace("{{BOARD_CLASS}}", "phases-top" if args.phases == "top" else "")
     stamp = STAMP.format(version=template_version())
     if args.plain:
@@ -495,8 +502,11 @@ def cmd_render(args) -> int:
                   "--live <folder inside the project's shared files> (the page reads the files when it opens)")
             return 1
         data = json.dumps(board_data(Path(args.data)) if args.data else {}, ensure_ascii=False).replace("</", "<\\/")
-        live = json.dumps(args.live.strip("/")).replace("</", "<\\/") if args.live else "null"
-        page = PLAIN_HEAD.format(title=f"{args.project} status board", data=data, live=live) + stamp + page + PLAIN_TAIL
+        folder = json.dumps(args.live.strip("/")).replace("</", "<\\/") if args.live else ""
+        live = {"live_vars": f", loaded = false, LIVE = {folder}, lastRead = 0", "no_data": "loaded ? 'error' : 'loading'",
+                "live_read": LIVE_READ, "live_start": LIVE_START} if args.live else {
+                "live_vars": "", "no_data": "'error'", "live_read": "", "live_start": ""}
+        page = PLAIN_HEAD.format(title=title, data=data, **live) + stamp + page + PLAIN_TAIL
     else:
         page = stamp + page
     out = Path(args.out)
@@ -529,6 +539,10 @@ def cmd_record(args) -> int:
             entry["plain"] = True
         else:
             entry.pop("plain", None)
+        if args.title:
+            entry["title"] = args.title
+        else:
+            entry.pop("title", None)
         if args.replaced:
             entry["replaced"] = [*entry.get("replaced", []), args.replaced]
     else:
@@ -573,6 +587,7 @@ def main(argv: list[str]) -> int:
     render.add_argument("--project", required=True)
     render.add_argument("--repos", required=True)
     render.add_argument("--out", required=True)
+    render.add_argument("--title", help='the page\'s title and heading; default "<project> status board"')
     render.add_argument("--phases", choices=("below", "top"), default="below",
                         help="where the optional apps-by-phase table sits: below the count tiles, or at the very top")
     render.add_argument("--plain", action="store_true",
@@ -583,6 +598,7 @@ def main(argv: list[str]) -> int:
     record = sub.add_parser("record")
     record.add_argument("--url")
     record.add_argument("--replaced")
+    record.add_argument("--title", help="the title the board was rendered with, so the next remake keeps it")
     record.add_argument("--plain", action="store_true", help="the board is a plain page with its data built in")
     record.add_argument("--cannot")
     record.add_argument("--hold", help="why the board waits; the hook stays quiet for a week")

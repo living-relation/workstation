@@ -6,3 +6,4 @@
 d5cb19432f4a 2026-12-23 optional parts, plain-page version
 c47a38989d12 2026-12-23 Eastern Time, phone layout, live file read
 0f06c90d08df 2026-12-23 one normal link per thread
+0d8cf040d97d 2026-12-24 one thing waits, two things wait

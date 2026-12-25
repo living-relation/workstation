@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 2f582ce
+Last_Verified_SHA: 4807b0c
 Updated: 2026-12-24 -- Claude (a repo can keep a short decision log and open its archive one entry at a time)
 
 ## Current Goal

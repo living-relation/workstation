@@ -412,7 +412,9 @@ template in the artifact-keeper skill and remade when the template changes.
   "Behind" means the recorded template version is a listed older one (`skills/artifact-keeper/assets/board-page-history.txt`); a version this copy does not know was made by a newer copy and is left alone.
 - **stop** (Stop): holds the end of the turn once while the board this session was asked for is still owed.
 - **render / record / check**: run by the session. The template's version is the hash of the page file, so any
-  change to the template marks every recorded board as behind.
+  change to the template marks every recorded board as behind. `--title` sets the page's title and heading
+  (default "<project> status board"); `record --title` keeps it for the next remake. A page with its data built in
+  holds no code that reads project files, so it needs no files capability.
 
 The record in a project's shared files is `status-board/ws-board-record.json`, marked as the hook's own; it writes no
 other file there. The board lives only in the project's artifacts library (the owner, 2026-12-23): nothing about it
