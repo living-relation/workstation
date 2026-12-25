@@ -19,6 +19,10 @@ BACKLOG.md, GLOSSARY.md, SPEC*.md, TASK.md, CONTRIBUTING.md, README.md, .claude/
 the memory store notes for that repo when the PC has a projects root, and the owner's own earlier messages in
 this chat (from the transcript). Sections that share most of the question's rarer words are "possible answers".
 
+A question that is only listed as open is not an answer (D-2026-12-24-open-question-not-an-answer): "Open questions"
+sections, and the question entries in the repo's own open-questions file, are left out of that search. An entry that
+carries its answer, and an answer anywhere else, still counts.
+
 pre: denies the call (the agent sees the reason, the owner sees nothing) when
   - possible answers were found that this session has not been shown yet: the reason lists them (file:line and
     the line itself) and says to act on the answer and cite it, or re-send with a Checked: line;
@@ -436,13 +440,90 @@ def doc_files(root: Path) -> list[Path]:
 
 # ---------- search ----------
 
-def sections(path: Path, label: str) -> list[dict]:
+OPEN_Q_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(?:[^\w#]*)(?:\d+[.)]\s*)?open[ -]questions?"
+                            r"(?:\s+(?:for|from|to)\s+[\w ]+)?\s*(?:\(.*\))?\W*$", re.I)
+ANSWERED_HEADING = re.compile(r"^\s{0,3}#{1,6}\s.*\b(?:answered|decided|closed|resolved|done)\b", re.I)
+ENTRY_ID = re.compile(r"^\s*(?:#{1,6}\s+|[-*>|]\s*|\d+[.)]\s+)?(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\b(?!\.\d)")
+ENTRY_CHOICE = re.compile(r"^\W*(?:[a-h]\)|checked:)", re.I)
+# "Answered 2026-12-24: b", "**Answer:** green"; not "until answered:", "no answer:", "type your answer:"
+ANSWER_MARK = re.compile(r"(?<!\bno )(?<!\buntil )(?<!\byour )(?<!\bnot )\b(?:answer|answered|decided)\b"
+                         r"(?:[\s,]+(?:by\s+\w+|on|\(?\d{4}-\d\d-\d\d\)?)){0,3}\s*[*_]*\s*:", re.I)
+
+
+PICKED = re.compile(r"^\W*(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\s*[=:]?\s*\(?[a-h]\)?[*_]*\s*(?:[:(.,=]|$)")  # "- A1 b (2026-12-24): ..."
+
+
+def _heading_level(line: str) -> int:
+    return len(line) - len(line.lstrip("#")) if HEADING.match(line := line.lstrip()) else 0
+
+
+def _entry_end(lines: list[str], i: int, end: int) -> int:
+    """The line after the question entry that starts at line i: a heading entry runs to the next heading of its level,
+    a list, table or text entry to the next heading, entry or item that is not one of its lettered choices."""
+    level = _heading_level(lines[i])
+    indent = len(lines[i]) - len(lines[i].lstrip())
+    for j in range(i + 1, end):
+        line = lines[j]
+        if not line.strip():
+            continue
+        if ENTRY_ID.match(line) and (level or len(line) - len(line.lstrip()) <= indent) and _heading_level(line) == level:
+            return j
+        if _heading_level(line):
+            if not level or _heading_level(line) <= level:
+                return j
+        elif not level and len(line) - len(line.lstrip()) <= indent and not ENTRY_CHOICE.match(line) \
+                and (not lines[j - 1].strip() or re.match(r"\s*(?:[-*|]|\d+[.)])\s", line)):
+            return j
+    return end
+
+
+def open_question_lines(lines: list[str], own_file: bool) -> set[int]:
+    """The lines (0-based) that only list a question as open, so they can never answer it
+    (D-2026-12-24-open-question-not-an-answer): every "Open questions" section, and, in the repo's open-questions file
+    when it has no such section, every entry that starts with a question ID, except under an "Answered" heading. An entry
+    that carries its own answer ("Answered 2026-12-24: b") stays searchable."""
+    out: set[int] = set()
+    n = len(lines)
+    i = 0
+    found = False
+    while i < n:
+        m = OPEN_Q_HEADING.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        found = True
+        level = len(m.group(1))
+        end = next((j for j in range(i + 1, n) if 0 < _heading_level(lines[j]) <= level), n)
+        out.update(range(i, end))
+        i = end
+    if own_file and not found:
+        answered = 0  # the level of the "Answered" heading we are under
+        for i, line in enumerate(lines):
+            level = _heading_level(line)
+            if level and (not answered or level <= answered):
+                answered = level if ANSWERED_HEADING.match(line) else 0
+            if not answered and ENTRY_ID.match(line):
+                out.update(range(i, _entry_end(lines, i, n)))
+    for i in sorted(out):
+        if ENTRY_ID.match(lines[i]):
+            entry = range(i, _entry_end(lines, i, n))
+            if PICKED.match(lines[i]) or ANSWER_MARK.search("\n".join(lines[j] for j in entry)):
+                out.difference_update(entry)
+    return out
+
+
+def sections(path: Path, label: str, own_file: bool = False) -> list[dict]:
+    """The searchable pieces of one doc; own_file: the repo's open-questions file. Open questions are blanked in them, so
+    line numbers stay right, and go in one piece marked "open": its words count for how rare a word is, it is never a hit."""
     try:
         if path.stat().st_size > MAX_FILE_BYTES:
             return []
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
+    opened = open_question_lines(lines, own_file)
+    open_text = [lines[i] for i in sorted(opened)]
+    lines = ["" if i in opened else line for i, line in enumerate(lines)]
     out, start, heading = [], 0, ""
 
     def close(end: int):
@@ -467,6 +548,8 @@ def sections(path: Path, label: str) -> list[dict]:
             close(i)
             start, heading = i, line.strip()
     close(len(lines))
+    if any(t.strip() for t in open_text):
+        out.append({"label": label, "line": 1, "heading": "", "lines": open_text, "open": True})
     return out
 
 
@@ -475,6 +558,7 @@ def gather(roots: list[Path], owner_msgs: list[tuple[str, str]]) -> tuple[list[d
     total = 0
     nfiles = 0
     for root in roots:
+        own = {root / name for name in [*open_question_files(root)[0], DEFAULT_OPEN_Q]}
         for path in doc_files(root):
             try:
                 total += path.stat().st_size
@@ -489,7 +573,7 @@ def gather(roots: list[Path], owner_msgs: list[tuple[str, str]]) -> tuple[list[d
                 label = "notes/" + path.name
             if len(roots) > 1:
                 label = f"{root.name}/{label}"
-            secs.extend(sections(path, label))
+            secs.extend(sections(path, label, path in own))
     for stamp, text in owner_msgs:
         secs.append({"label": "this chat, your message" + (f" of {stamp[:16].replace('T', ' ')}" if stamp else ""),
                      "line": 0, "heading": "", "lines": text[:6000].splitlines(), "chat": True})
@@ -514,6 +598,8 @@ def search(question: str, secs: list[dict]) -> list[dict]:
             total += math.log(1 + n)
     hits = []
     for sec in secs:
+        if sec.get("open"):
+            continue  # only listed as an open question: never an answer
         matched = [k for k in keys if k in sec["words"]]
         if len(matched) < min(MIN_MATCHED, len(keys)):
             continue
@@ -532,7 +618,7 @@ def search(question: str, secs: list[dict]) -> list[dict]:
         line_no = sec["line"] + best_i if sec["line"] else 0
         hits.append({"label": sec["label"], "line": line_no, "heading": sec["heading"][:90], "snippet": snippet,
                      "cov": rank, "matched": matched, "chat": bool(sec.get("chat")),
-                     "id": hashlib.sha1(f"{sec['label']}|{sec['heading']}|{sec['line']}|{snippet}".encode()).hexdigest()[:16]})
+                     "id": hashlib.sha1(f"{sec['label']}|{sec['heading']}|{snippet}".encode()).hexdigest()[:16]})
     hits.sort(key=lambda h: (-h["cov"], -len(h["matched"])))
     return hits
 

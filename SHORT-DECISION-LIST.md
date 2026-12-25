@@ -87,7 +87,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-18-cloud-full-capability: cloud sessions try everything first, and reach the owner's PC through Remote Desktop Commander
 - D-2026-12-18-merge-without-asking: agents merge their own PRs once every check passes, without waiting for the owner
 - D-2026-12-17-paste-prompt: a third marker says which paste texts changed since the owner pasted them
-- D-2026-12-18-read-before-asking: a hook makes agents look up every question in the repo docs first
+- D-2026-12-18-read-before-asking: a hook makes agents look up every question in the repo docs first [PARTLY REPLACED: see D-2026-12-24-open-question-not-an-answer]
 - D-2026-12-19-new-repo-path: every new repo is born with the full template and a front page [PARTLY REPLACED: see D-2026-12-20-ask-visibility]
 - D-2026-12-20-new-repo-checks: new repos also get the secret scan and the no-CLAUDE.md check
 - D-2026-12-19-default-integration: integration is the default branch mode
@@ -180,6 +180,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
 - D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
 - D-2026-12-24-window-owner-certain: a session closes a window only when it is certain that it opened it
+- D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

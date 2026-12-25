@@ -1117,3 +1117,113 @@ def test_new_rules_ship_in_the_rule_blocks():
     shared = (ROOT / "skills" / "state-closeout" / "references" / "memory-store.md").read_text(encoding="utf-8")
     assert "D-2026-12-23-agent-cleanup" in shared
     assert "D-2026-12-23-repo-not-artifacts" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")
+
+
+# ---------- a listed open question is not an answer (D-2026-12-24-open-question-not-an-answer) ----------
+
+PAINT = {"question": "V1: Which paint colour goes on the bare lobby wall, blue or green?", "recommended": 0,
+         "options": [{"label": "a) ⭐ Blue paint", "consequence": "The lobby wall is painted blue."},
+                     {"label": "b) Green paint", "consequence": "The lobby wall is painted green."},
+                     {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+PAINT_ASK = {"questions": [{"question": PAINT["question"], "header": "V1 Paint",
+                            "options": [{"label": "a) ⭐ Blue paint"}, {"label": "b) Green paint"}]}]}
+ENTRY = ("- **V1 Lobby paint:** the lobby wall is bare; which paint colour goes on it, blue or green?\n"
+         "  a) ⭐ blue paint · b) green paint. Blocks the lobby wall until answered. (2026-12-24)\n")
+WRITTEN = "❓ Open questions\n" + ENTRY + "Checked: STATE.md - no answer"
+CARD_CALLS = [("mcp__hearthbot__request_decision", PAINT), ("mcp__hearthbot__ask_decision", PAINT),
+              ("AskUserQuestion", PAINT_ASK)]
+HOMES = {  # where the repo keeps its open questions: file, repo-profile.json key, AGENTS.md, the text around the entry
+    "backlog": ("BACKLOG.md", None, None, "# Backlog\n\n## Open questions\n\n%s\n## Later\n- 2026-12-01: tidy up\n"),
+    "backlog-no-heading": ("BACKLOG.md", None, None, "# Backlog\n\n- 2026-12-01: tidy up\n%s"),
+    "role-table": ("docs/NEEDS-DAN.md", None, "ROLE", "# Needs Dan\n\n%s"),
+    "profile-key": ("docs/QUESTIONS.md", "docs/QUESTIONS.md", None, "# Questions\n\n## Waiting for Dan\n%s"),
+}
+
+
+def _write_home(repo, home, entry):
+    name, key, agents, text = HOMES[home]
+    _profiled(repo)
+    if key:
+        (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "branch_mode": "short-lived",
+                                                            "open_questions": key}), encoding="utf-8")
+    if agents:
+        (repo / "AGENTS.md").write_text(ROLE_ROW, encoding="utf-8")
+    (repo / name).parent.mkdir(exist_ok=True)
+    (repo / name).write_text(text % entry, encoding="utf-8")
+    return name
+
+
+@pytest.mark.parametrize("home", HOMES)
+@pytest.mark.parametrize("tool,data", CARD_CALLS, ids=[t for t, _ in CARD_CALLS])
+def test_card_passes_once_it_is_written_in_the_open_questions_file(repo, tmp_path, tool, data, home):
+    name = _write_home(repo, home, "")
+    first = reason(run("pre", pre(tool, data, repo, session="v1"), tmp_path))
+    assert "V1 is not in the repo's open-questions file" in first and name in first
+    _write_home(repo, home, ENTRY)  # does what the hold says
+    assert run("pre", pre(tool, data, repo, session="v1"), tmp_path) is None
+    assert run("pre", pre(tool, data, repo, session="v2"), tmp_path) is None  # a new session that finds it there
+
+
+@pytest.mark.parametrize("home", HOMES)
+def test_written_question_is_not_held_by_its_own_open_entry(repo, tmp_path, home):
+    _write_home(repo, home, ENTRY)
+    out = run("pre", pre("mcp__hearthbot__post_message", {"text": WRITTEN}, repo, session="w1"), tmp_path)
+    assert out is None or "may already answer it" not in reason(out)
+    out = run("stop", {"session_id": "w2", "cwd": str(repo), "last_assistant_message": WRITTEN}, tmp_path)
+    assert out is None or "may already answer it" not in out["reason"]
+
+
+@pytest.mark.parametrize("home", HOMES)
+def test_a_real_answer_still_holds_a_listed_question(repo, tmp_path, home):
+    _write_home(repo, home, ENTRY)
+    old = (repo / "DECISIONS.md").read_text(encoding="utf-8")
+    (repo / "DECISIONS.md").write_text(old + "\n## D-3-lobby: lobby wall colour\n- The bare lobby wall gets green paint, not blue: that colour goes on in May.\n",
+                                       encoding="utf-8")
+    for tool, data in [*CARD_CALLS, ("mcp__hearthbot__post_message", {"text": WRITTEN})]:
+        text = reason(run("pre", pre(tool, data, repo, session="r" + tool), tmp_path))
+        assert "DECISIONS.md" in text and "green paint" in text and HOMES[home][0] + ":" not in text
+
+
+def test_the_owners_own_message_still_holds_a_listed_question(repo, tmp_path):
+    _write_home(repo, "backlog", ENTRY)
+    tpath = transcript(tmp_path, [owner("The bare lobby wall gets green paint, not blue: that colour goes on in May."),
+                                  owner("now add the shelf", "2026-12-18T11:00:00Z")])
+    for n, (tool, data) in enumerate(CARD_CALLS):
+        text = reason(run("pre", pre(tool, data, repo, session=f"o{n}", tpath=tpath), tmp_path))
+        assert "this chat" in text and "green paint" in text and "BACKLOG.md:" not in text
+
+
+@pytest.mark.parametrize("text", [
+    "# Backlog\n\n## Open questions\n" + ENTRY.rstrip() + " **Answered 2026-12-24:** green paint.\n",
+    "# Backlog\n\n## Open questions\n\n## Notes\n- 2026-12-20: the bare lobby wall gets green paint, not blue; that colour goes on in May.\n",
+    "# Backlog\n\n## Answered questions\n" + ENTRY,
+    "# Backlog\n\n- V1 b (2026-12-24): the bare lobby wall gets green paint, not blue; that colour goes on in May.\n"])
+def test_an_answer_kept_in_the_same_file_still_holds(repo, tmp_path, text):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(text, encoding="utf-8")
+    assert "BACKLOG.md:" in reason(run("pre", pre("mcp__hearthbot__request_decision", PAINT, repo), tmp_path))
+
+
+def test_an_open_questions_section_in_any_doc_is_not_an_answer(repo, tmp_path):
+    _write_home(repo, "backlog", ENTRY)
+    (repo / "archives").mkdir()
+    (repo / "archives" / "STATE-old-20261224.md").write_text("# STATE\n\n## Open questions\n" + ENTRY, encoding="utf-8")
+    assert run("pre", pre("mcp__hearthbot__request_decision", PAINT, repo), tmp_path) is None
+
+
+def test_a_line_already_shown_does_not_hold_again_when_the_file_grows(repo, tmp_path):
+    _profiled(repo)
+    note = "## Notes\n- 2026-12-20: which paint colour goes on the bare lobby wall, blue or green, is up to the painter.\n"
+    (repo / "BACKLOG.md").write_text("# Backlog\n\n" + note, encoding="utf-8")
+    call = pre("mcp__hearthbot__request_decision", PAINT, repo, session="g1")
+    assert "up to the painter" in reason(run("pre", call, tmp_path))
+    (repo / "BACKLOG.md").write_text("# Backlog\n\n## Open questions\n" + ENTRY + "\n" + note, encoding="utf-8")
+    assert run("pre", call, tmp_path) is None
+
+
+def test_lookup_keeps_line_numbers_right_below_the_open_questions(repo):
+    (repo / "BACKLOG.md").write_text("# Backlog\n\n## Open questions\n" + ENTRY + "\n## Notes\n"
+                                     "- the lobby wall gets green paint\n", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(GUARD), "lookup", "paint colour for the lobby wall", "--repo", str(repo)],
+                          capture_output=True, text=True, encoding="utf-8")
+    assert "BACKLOG.md:8 " in proc.stdout and "BACKLOG.md:4" not in proc.stdout, proc.stdout

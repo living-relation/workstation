@@ -123,6 +123,8 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   `CONTRIBUTING.md`, `README.md`, `.claude/rules/`, `decisions/`, `docs/`, `adr/`, `archives/`, the store notes for that
   repo on a PC, and the owner's earlier messages in the transcript. A section that holds most of the question's rarer
   words is a possible answer.
+  A question only listed as open is not (D-2026-12-24-open-question-not-an-answer): "Open questions" sections, and the ID'd
+  entries of the repo's open-questions file, are left out unless the entry carries its answer.
 - **PreToolUse (`pre`):** denies the call, with the lines, while there are possible answers this session was not shown
   yet; and denies an ID'd text question with no `Checked:` line (at most twice in a row). The owner sees nothing.
 - **Stop (`stop`):** the reply already reached the owner, so it blocks once and has the agent correct itself in one line

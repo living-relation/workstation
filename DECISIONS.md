@@ -893,7 +893,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** hooks become able to read the pasted places, or the prompt nags after a confirmed paste.
 
 ## D-2026-12-18-read-before-asking: a hook makes agents look up every question in the repo docs first
-- **Status:** accepted, 2026-12-18 (the owner)
+- **Status:** accepted, 2026-12-18 (the owner); what counts as an answer narrowed by D-2026-12-24-open-question-not-an-answer
 - **Source:** the owner, 2026-12-18: "Add a new rule to Workstation automatically forces the agent to go back and read the repo documents and decisions before it asks me any questions. All too often I get re-asked questions that have been answered over and over again ... This must be enforced ... Make it work make it reliable."
 - **Context:** the rule was already written in AGENTS.md, `projects-AGENTS.md`, grill and coordinator-kit ("never ask what the rules already answer"), and agents still re-asked settled questions. Nothing checked it.
 - **Decision:**
@@ -1834,3 +1834,16 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** proof only when the parents lead all the way back (most leftovers have a shell that ended, so they would never be cleaned up); taking the mark out of Fusion at start (the hook does not start it, and Fusion can be started in many ways); going by the time a window appeared (that is the guess this replaces).
 - **Supersedes:** in D-2026-12-23-window-cleanup, what counts as proof and the closing of unanswered windows with unsaved work.
 - **Reopen if:** Claude Code gives each command its own mark.
+
+## D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
+- **Status:** accepted, 2026-12-24
+- **Source:** a problem report from another project's main chat, passed on by the coordinator (not the owner's words). A card was held until its question was in BACKLOG.md; once it was there, the same card was held again, because that new entry "may already answer it". Reproduced on main (4807b0c) with both card tools, `AskUserQuestion` and written questions.
+- **Decision:**
+  - The search for answers in `hooks/ask-guard.py` leaves out every "Open questions" section, in any doc it reads. In the repo's own open-questions file (D-2026-12-23-open-questions-file) with no such heading, it leaves out each entry that starts with a question ID.
+  - Still an answer: an entry that carries one ("Answered 2026-12-24: b", "A1 b (2026-12-24): ..."), anything under an "Answered" or "Done" heading, other notes in the same file, and every answer in another doc or in the owner's messages. How well those match does not change.
+  - A line already shown to the session does not hold the card again when text is added above it (its line number was part of its mark).
+- **Tests:** `scripts/test_ask_guard.py` (four ways a repo keeps its open questions, with each card tool and written questions; an answer in DECISIONS, in the owner's message and in the same file still holds).
+- **Rejected:** leaving out only the entry with the same ID (the same question listed under another ID, or in an old state file, is no answer either).
+- **Cost, accepted:** the guard no longer points out that a question is already open under another ID; the check for questions open elsewhere (D-2026-12-23-questions-open-elsewhere) goes by ID.
+- **Supersedes:** in D-2026-12-18-read-before-asking, that any matching section of the repo docs is a possible answer.
+- **Reopen if:** a repo lists its open questions without IDs and without an "Open questions" heading.
