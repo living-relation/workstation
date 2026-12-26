@@ -75,7 +75,9 @@ Full text of the two PR rules behind this skill (the one-page rules printed each
    - If a memory note holds project progress, tag it and move it with state-closeout. Tell the
      user the memory copy is stale. Do not delete it without a yes.
 5. **Hygiene.** Run the repo's gates from `AGENTS.md` "Commands" (example: `python tools/check_all.py`),
-   plus its warn-only doc checks if it has them. Report new warnings only, not old ones.
+   plus its warn-only doc checks if it has them. Report new warnings only, not old ones. A PR that touches DECISIONS,
+   `AGENTS.md` or `.claude/rules/`: also `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/hooks/pr-closeout-check.py --rules origin/<trunk>`
+   (a new decision names its test or why none can hold it, no rule twice, no rule file too long; D-2026-12-26-new-rules-name-their-test).
 6. **Archive the state file (last commit before merge).** When the PR is ready to merge (gates
    green, no more work planned on it), run `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/state_manager.py archive-branch`
    on the branch. It runs `git mv STATE-<slug>.md archives/STATE-<slug>-<YYYYMMDD>.md`. Commit it

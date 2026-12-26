@@ -6,8 +6,8 @@ Each text goes in ONE place, because each place is for something different:
 
 | File | Paste into | Applies to |
 |---|---|---|
-| `instructions-for-claude.md` | Claude (claude.ai or desktop) > Settings > Your Claude > **Instructions**. Do it on each account (personal and work). | every chat on that account: how to talk, honesty, decisions, end of turn |
-| `claude-project-instructions.md` | A Project > Settings > General > **Project instructions** (16,000 characters). Every new thread reads it. | that project only: repo rules, state, git |
+| `instructions-for-claude.md` | Claude (claude.ai or desktop) > Settings > Your Claude > **Instructions**. Do it on each account (personal and work). | every chat on that account: how to talk, honesty, and where the working rules are |
+| `claude-project-instructions.md` | A Project > Settings > General > **Project instructions** (16,000 characters). Every new thread reads it. | that project only: where the working rules are, then that project's own rules |
 | `claude-project-memory.md` | A Project > Settings > Memory > **Initial goal** (8,000 characters). Fill in the `<>` parts. | that project only: its goal, repos, key decisions. Auto memory below it fills itself while you work. |
 | `claude-code-user-claude-md.md` | Claude desktop > Settings > Code > **Personal instructions** (local to the PC, so do it on each PC). It is the file `~/.claude/CLAUDE.md`. | Claude Code on that PC, all projects |
 | `claude-cloud-environment-setup-script.sh` | A cloud environment > **Setup script** (your own environment, not a shared one) | Claude Code cloud sessions: the script writes `~/.claude/CLAUDE.md` there |
@@ -20,14 +20,27 @@ What goes in Project memory and what does not:
 
 All the texts hold no personal names or PC paths (the plugin name, workstation-core, is allowed), so they work on any computer and both accounts. The Projects folder is found by the plugin, not written into the texts.
 
-Every text except the Project memory one tells Claude to use workstation-core (D-2026-12-17-paste-texts-name-the-plugin). Where hooks may not run (project threads, cloud sessions, Cursor workers), the project, cloud and Cursor texts also carry the PR-watch rule, and the project and cloud texts carry the plain-reporting and plugin-problem rules. The Claude Code text leaves those out: its SessionStart hook injects them.
+**The working rules are not in these texts (D-2026-12-26-owner-texts-one-home).** They live once, on the plugin's one page (`memory/templates/rules-page.md`), so a changed rule reaches every chat with the next plugin update and nothing has to be pasted again. Each text only says: use workstation-core, and if its page of rules is not in this chat, read it from the concise skill, else from GitHub. What stays in a text is what the plugin can't do: how to talk in a chat that loads no page, and lines about one PC, one account or one project. A new working rule goes on the page or in a skill, never in a text; `scripts/test_paste_texts.py` fails when a text grows or repeats one.
+
+Where the page loads by itself (checked 2026-12-26):
+
+| Where | Skills | Hooks, so the page | What the text is for |
+|---|---|---|---|
+| Claude Code on a PC, cloud sessions | yes | yes | nothing more than a fallback |
+| claude.ai project main chat and threads | yes | yes (seen in both) | the same |
+| Plain claude.ai chat: web, phone, desktop Chat | yes | **no** (claude.com/docs/plugins/platform-support: hooks are ignored in chat) | sends Claude to the copy in the concise skill |
+| Cursor editor | yes | wired, not proven | sends the agent to the page |
+| Cursor command line, Cursor worker | yes | **no** | the same |
+| Cursor cloud, web, phone | **no** | **no** | loads the plugin from GitHub first |
+
+An owner's private lines (account names, tokens' variable names, another tool's lock) are added to the pasted copy only: this repo is public.
 
 Why this split (Claude docs, checked 2026-12-10):
 - Account Instructions apply to all chats; Project instructions apply only inside that Project (help center, "personalization features").
 - Claude Code reads CLAUDE.md files. `~/.claude/CLAUDE.md` is your personal file for every project; a repo's `CLAUDE.md` or `AGENTS.md` is that repo's shared rules (code.claude.com, "How Claude remembers your project"). Keep each file under about 200 lines.
 - The docs do not say that account Instructions reach Claude Code, so the Claude Code text stands on its own.
 - A cloud environment has no instructions box. It holds network access, environment variables and a setup script. A cloud session does not load your PC's `~/.claude/CLAUDE.md`, so the setup script writes a short one (code.claude.com, "Configure cloud environments").
-- Memory rules and the question format reach Claude Code through the plugin's SessionStart hook, and repo rules come from each repo's `AGENTS.md`, so those are not repeated in the Claude Code text.
+- Memory rules and the question format reach Claude Code through the plugin's SessionStart hook, and repo rules come from each repo's `AGENTS.md`, so those are not repeated in any text.
 
 How:
 1. Open the file in a text editor (Notepad is fine), select all, copy.

@@ -1162,8 +1162,7 @@ def test_rule_texts_name_the_repos_own_open_questions_file():
         "skills/state-init/references/role-table.md")}
     for p, t in texts.items():
         assert "open_questions" in t, p
-    for p in ("instructions/claude-project-instructions.md", "instructions/cursor-user-rules.md",
-              "instructions/claude-cloud-environment-setup-script.sh", "skills/coordinator-kit/SKILL.md",
+    for p in ("skills/concise/references/rules-page.md", "skills/coordinator-kit/SKILL.md",
               "skills/concise/references/plain-reporting.md"):
         t = (ROOT / p).read_text(encoding="utf-8")
         assert "open-questions file" in t and "names its own" in t, p

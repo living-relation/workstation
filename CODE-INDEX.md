@@ -102,6 +102,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/gen-code-index.py` | Generate CODE-INDEX.md: one line per tracked script with its first comment line (run from anywhere). |
 | `scripts/gen-decision-list.py` | Generate SHORT-DECISION-LIST.md: one line per decision, with what later decisions replaced (run from anywhere). |
 | `scripts/gen-inventory.py` | Generate INVENTORY.md from workstation.lock.yaml (run from the repo root). |
+| `scripts/gen-rules-copy.py` | Generate the concise skill's copy of the one-page rules, for chats that run no hooks (run from anywhere). |
 | `scripts/guard-staged.sh` | Pre-commit guard: blocks part/model files, archives, files over 1 MB, and .env files. |
 | `scripts/markers.py` | Two short markers that say "is this copy behind the plugin?" (D-2026-12-14-two-markers). |
 | `scripts/new_repo.py` | New-repo path: create a GitHub repo and give it the full workstation-core layout in one starter commit |

@@ -1,6 +1,6 @@
 # automation.yml: every script, hook and job in this repo, grouped by tool (format: skills/git-checker).
 # Check it (read-only): python skills/git-checker/hooks/registry-check.py
-# state-check only posts a PR comment. Only gen-inventory, gen-code-index and gen-decision-list write a tracked file by hand.
+# state-check only posts a PR comment. Only gen-inventory, gen-code-index, gen-decision-list and gen-rules-copy write a tracked file by hand.
 # trigger: manual | git-hook:<name> | agent-hook:<event> | called-by:<id>. "(inferred)" = read from the code, not run.
 # STALE-OUTPUT compares content: an entry whose reads/script were committed after its writes gets its run_cmd
 # re-run in a temp copy, and is flagged only if a declared output changes. slow: true (optional, default false)
@@ -113,6 +113,17 @@ automations:
     enabled: true
     run_cmd: python3 scripts/gen-decision-list.py
     check_cmd: python3 scripts/gen-decision-list.py --check
+  - id: gen-rules-copy
+    script: scripts/gen-rules-copy.py
+    helpers: [scripts/test_paste_texts.py]
+    trigger: manual
+    reads: [memory/templates/rules-page.md]
+    writes: [skills/concise/references/rules-page.md]
+    committed: yes
+    auto_commit: false
+    enabled: true
+    run_cmd: python3 scripts/gen-rules-copy.py
+    check_cmd: python3 scripts/gen-rules-copy.py --check
   - id: code-index
     script: .github/workflows/code-index.yml
     trigger: pr-check
