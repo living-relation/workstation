@@ -32,8 +32,10 @@ env WORKSTATION_BRANCH_SWEEP_TRIGGER) done branches are waiting; then all of the
 Done remote branches are deleted on GitHub (gh api DELETE git/refs). Done local branches are deleted with git.
 A worktree (never the main one, a locked one, or the one this session runs in) is removed with
 `git worktree remove` (no --force) when its branch is done (or its detached HEAD is inside the base or is a merged pull request's head),
-`git status` shows nothing to commit (untracked files count), it holds no non-empty TASK.md, and nothing in it
-changed for WORKSTATION_BRANCH_SWEEP_IDLE_HOURS (default 24) hours. Worktrees whose folder is gone are pruned.
+`git status` shows nothing to commit (untracked files count), it holds no non-empty TASK.md and no local file that git
+ignores (D-2026-12-25-sweep-keeps-ignored-files), and nothing in it changed for WORKSTATION_BRANCH_SWEEP_IDLE_HOURS
+(default 24) hours. An ignored file does not count when it can be rebuilt (REBUILDABLE), is empty, or has an identical
+copy at the same place in the main worktree. Worktrees whose folder is gone are pruned.
 
 A branch that two or more merged pull requests came from (D-2026-12-25-sweep-reused-by-mode): in a repo whose trunk
 saves branch mode short-lived it is done like any other when its tip is a merged pull request's head AND inside the
@@ -41,7 +43,8 @@ base. In every other repo (integration, or no saved mode) it counts as long-live
 Right before a GitHub branch is deleted its tip is read again; a push since the plan leaves it alone.
 
 Never deleted, only listed for the agent to raise with the owner: a branch with commits pushed after its pull
-request merged, a reused branch as above, an old worktree of a done branch that still holds uncommitted work or a TASK.md.
+request merged, a reused branch as above, an old worktree of a done branch that still holds uncommitted
+work, a TASK.md or local files git ignores.
 A branch with no merged pull request, or with an open one, is left alone without a note.
 
 Without gh (or gh not signed in) only the local inside-the-base test runs. Cloud sessions run it too
@@ -55,6 +58,7 @@ Off switch for the owner only: WORKSTATION_BRANCH_SWEEP=off, or `git config work
 """
 from __future__ import annotations
 
+import filecmp
 import fnmatch
 import json
 import os
@@ -75,6 +79,13 @@ GH_TIMEOUT = 30
 MAX_PR_PAGES = 20
 ALWAYS_KEEP = ["main", "master", "dev", "develop", "development", "trunk", "staging", "production",
                "release/*", "hotfix/*"]
+# Ignored names a tool makes again by itself. Only names that mean nothing else: `out`, `bin` and logs are not here.
+REBUILDABLE = ["node_modules", "__pycache__", "*.pyc", "*.pyo", ".venv", "venv", ".pytest_cache", ".mypy_cache",
+               ".ruff_cache", ".tox", ".nox", ".eggs", "*.egg-info", ".ipynb_checkpoints", "build", "dist", "target", "obj",
+               ".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", ".cache", ".gradle", "coverage", "htmlcov",
+               ".coverage", ".nyc_output", ".eslintcache", "*.tsbuildinfo", "next-env.d.ts", ".DS_Store", "Thumbs.db",
+               "desktop.ini"]
+IGNORED_WALK = 500  # files looked at inside one ignored folder; more than that counts as holding something
 
 
 # ---------- small helpers ----------
@@ -439,6 +450,68 @@ def newest_change(path: Path, limit: int = 4000) -> float:
     return best
 
 
+def rebuildable(name: str) -> bool:
+    return any(fnmatch.fnmatchcase(name, k) for k in REBUILDABLE)
+
+
+def only_copy(path: Path, twin: Path) -> bool:
+    """True when removing this ignored file would lose something: not empty, and no identical copy at twin."""
+    try:
+        if path.is_symlink():
+            return not (twin.is_symlink() and os.readlink(path) == os.readlink(twin))
+        if path.stat().st_size == 0:
+            return False
+        return not (twin.is_file() and filecmp.cmp(path, twin, shallow=False))
+    except OSError:
+        return True  # can't tell: keep it
+
+
+def ignored_only_here(path: Path, main: Path) -> list[str] | None:
+    """Files and folders git ignores in this worktree that exist nowhere else and that no tool makes again; None when git
+    can't say."""
+    # matching: an ignored folder is named once and not walked by git, so node_modules costs nothing.
+    out = gout(path, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching")
+    if out is None:
+        return None
+    held = []
+
+    def made_by_a_tool(rel: str) -> bool:
+        """The entry itself has a rebuildable name, or it lies in such a folder and git tracks nothing in there (a .venv
+        that ignores its own content). A tracked source folder that happens to be called build does not count."""
+        parts = rel.split("/")
+        return rebuildable(parts[-1]) or any(
+            rebuildable(part) and gout(path, "ls-files", "--", ":(literal)" + "/".join(parts[:i + 1])) == ""
+            for i, part in enumerate(parts[:-1]))
+
+    for row in out.split("\0"):
+        if not row.startswith("!! "):
+            continue
+        rel = row[3:].rstrip("/")
+        if made_by_a_tool(rel):
+            continue
+        here = path / rel
+        if here.is_symlink() or not here.is_dir():
+            if only_copy(here, main / rel):
+                held.append(rel)
+            continue
+        seen, lost = 0, False
+        errors: list = []
+        for root, dirs, files in os.walk(here, onerror=errors.append):
+            links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+            dirs[:] = [d for d in dirs if d not in links and not rebuildable(d)]
+            for f in files + links:
+                seen += 1
+                if seen > IGNORED_WALK or (not rebuildable(f) and only_copy(
+                        Path(root) / f, main / Path(root).relative_to(path) / f)):
+                    lost = True
+                    break
+            if lost:
+                break
+        if lost or errors:
+            held.append(rel + "/")
+    return held
+
+
 def same_path(a: Path, b: Path) -> bool:
     try:
         return os.path.normcase(str(a.resolve())) == os.path.normcase(str(b.resolve()))
@@ -521,7 +594,8 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
             continue
         if _now() - newest_change(path) < idle_hours * 3600:
             continue
-        dirty = gout(path, "status", "--porcelain")
+        # normal is git's default, but a repo or PC can turn untracked files off (status.showUntrackedFiles)
+        dirty = gout(path, "status", "--porcelain", "--untracked-files=normal")
         task = path / "TASK.md"
         has_task = task.is_file() and task.stat().st_size > 0
         if dirty is None:
@@ -529,6 +603,14 @@ def plan(repo: Path, session_cwd: Path | None = None, prs="auto") -> dict:
         if dirty or has_task:
             why = "uncommitted work" if dirty else "a TASK.md"
             res["ask"].append("worktree %s (branch %s, merged) still holds %s" % (path, b or "detached", why))
+            continue
+        local_files = ignored_only_here(path, Path(wts[0].get("path", "")))
+        if local_files is None:
+            continue
+        if local_files:
+            more = " (+%d more)" % (len(local_files) - 5) if len(local_files) > 5 else ""
+            res["ask"].append("worktree %s (branch %s, merged) still holds local files that git ignores and that are "
+                              "nowhere else: %s%s" % (path, b or "detached", ", ".join(local_files[:5]), more))
             continue
         res["remove_worktrees"].append({"path": str(path), "branch": b or ""})
         w["removing"] = True

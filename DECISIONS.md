@@ -751,7 +751,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** Cursor adds update channels for personal marketplaces or local plugins, or the copy layout changes.
 
 ## D-2026-12-18-branch-sweep: a SessionStart hook deletes merged branches and old clean worktrees by itself
-- **Status:** accepted, 2026-12-18 (the user); extended by D-2026-12-18-sweep-owners-trigger; "silent in cloud sessions" part superseded by D-2026-12-18-cloud-full-capability
+- **Status:** accepted, 2026-12-18 (the user); extended by D-2026-12-18-sweep-owners-trigger and D-2026-12-25-sweep-keeps-ignored-files; "silent in cloud sessions" part superseded by D-2026-12-18-cloud-full-capability
 - **Source:** the user, project "HB and WS Plugins", 2026-12-18: "Auto cleanup of old worktrees and merged branches ... I don't turn on GitHub auto delete because that would hurt repos using integration mode. So it's got to be part of WS", and "I want that to be an automatic thing or hook that prompts you, built into ws". A project repo had two old worktrees, and merged agent branches had piled up on GitHub.
 - **Context:** D-2026-12-12-branch-delete-by-mode left deleting to the agent that opened or merged the PR (pr-closeout step 7). Agents end before the merge, or forget, so merged branches and worktrees stayed. The 2026-12-09 reason for not deleting after merge (long-lived branches get reused) still holds, so the sweep must never touch them.
 - **Decision:**
@@ -1923,3 +1923,16 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Rejected:** a secret key on each machine (one more thing to set up per PC and cloud, for a chat that only has to be kept from guessing); counting what another chat writes in words (that is a claim); letting `list_threads` "open" pass (a failing PR would reach the owner).
 - **Supersedes:** in D-2026-12-25-merge-list-read-live, that only `list_prs` counts where the repo can't be read.
 - **Reopen if:** a merged or closed PR reaches the owner through a passed-on read, or a ready one is still held.
+
+## D-2026-12-25-sweep-keeps-ignored-files: the branch sweep keeps a work folder that holds local files git ignores
+- **Status:** accepted, 2026-12-25
+- **Source:** plugin problem from the Spark Robotic Projects main chat, 2026-12-25, found by reading the code; no loss was seen there. Confirmed here in a throwaway repo: a merged, idle work folder (git worktree) with an ignored `.env`, a local config and a notes file was removed with all three. `git worktree remove` refuses for changed and untracked files, but not for ignored ones.
+- **Decision:**
+  - Before removing a work folder the sweep asks git for its ignored files. Any that exist nowhere else: the folder stays, and it is listed for the owner with the names.
+  - Not counted: names a tool makes again (`REBUILDABLE` in `hooks/branch-sweep.py`: `node_modules`, virtual environments, caches, `build`, `dist` and the like), empty files, and a file with an identical copy at the same place in the main folder (a copied `.env`). `out`, `bin` and logs do count, because those names can hold an owner's own output. A tool name counts as rebuildable only where git tracks nothing in that folder.
+  - git can't answer, a file can't be read, or an ignored folder holds more than 500 files to look at: the folder stays.
+  - Untracked files count even where git is set to hide them (`status.showUntrackedFiles`).
+- **Read-only sessions:** a hook can't tell at session start. Tried with Claude Code 2.1.358 in plan mode: the SessionStart input has no permission mode (the prompt hook's does), and a session that was only told in words to read carries no mark at all. So the sweep still runs then; it is a background job of the PC, not of the session.
+- **Tests:** `scripts/test_branch_sweep.py` (ignored file, config and folder; rebuildable and empty; same, changed and extra copy; a tracked `build` folder; a large folder; hidden untracked files).
+- **Rejected:** keeping every folder with any ignored file (each has caches, so none would ever go); moving the sweep to the prompt hook to see plan mode (runs on every prompt, and still misses a session told in words to only read).
+- **Reopen if:** a removed folder held a file someone needed, or the list fills with files nobody needs.
