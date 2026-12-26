@@ -732,7 +732,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the owner wants new questions to use two digits too; then the questions:v1 rule changes with it.
 
 ## D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core
-- **Status:** accepted, 2026-12-18 (owner's plugin-problem report); widened by D-2026-12-17-paste-texts-name-the-plugin
+- **Status:** accepted, 2026-12-18 (owner's plugin-problem report); widened by D-2026-12-17-paste-texts-name-the-plugin; part superseded by D-2026-12-26-owner-texts-one-home (the four-line block is now one that also leads to the page of rules)
 - **Context:** the chat, project, cloud and Cursor paste texts never told Claude to use workstation-core, so a session with no hook (claude.ai chat, cloud, Cursor worker) found the skills only by matching. hooks/README.md said "chat runs no hooks"; the plugin platform page (claude.com/docs/plugins/platform-support, checked 2026-12-18) says chat ignores plugin hooks and Cowork loads them, and chat and Cowork are merging into one app.
 - **Decision:** `instructions-for-claude.md`, `claude-project-instructions.md`, `claude-cloud-environment-setup-script.sh` and `cursor-user-rules.md` open with the same four-line `## workstation-core` block (use the plugin, concise from the first reply, session-start in a repo, say so in one line when it is missing). hooks/README.md marks hooks in the unified chat experience "unverified". The block names only workstation-core (HB and WS stay independent).
 - **Rejected:** relying on skill matching alone; claiming chat hooks work before it is tested.
@@ -765,7 +765,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the sweep deletes a branch or worktree that held work, or GitHub can auto-delete head branches except named ones.
 
 ## D-2026-12-17-paste-texts-name-the-plugin: paste texts carry the plugin rules where hooks may not run, and install prints a setup checklist
-- **Status:** accepted, 2026-12-18 (owner's handoff "put workstation-core into every paste text that setup and install hand out", written 2026-12-17 against d6c96b1).
+- **Status:** accepted, 2026-12-18 (owner's handoff "put workstation-core into every paste text that setup and install hand out", written 2026-12-17 against d6c96b1); part superseded by D-2026-12-26-owner-texts-one-home (the texts no longer carry PR-watch, plain-reporting or plugin-problem lines)
 - **Context:** the rule "use workstation-core in every chat and task, without being asked" lived only in the owner's own `~/.claude/CLAUDE.md`. None of the shipped paste texts named the plugin, so a new account, project, cloud environment or Cursor install never got it. Where hooks may not run (project threads, cloud, Cursor workers) the PR-watch, plain-reporting and plugin-problem rules never arrived either.
 - **Decision:**
   - Snippet 1 (`## workstation-core`, four lines) opens the account, project, Claude Code and Cursor texts; in the Claude Code text it replaces the "Follow the concise skill" line.
@@ -1390,7 +1390,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** a repo keeps open questions in a form the check cannot find by ID (an issue tracker, a table without IDs), or a role-table row names a file that is not where its questions live.
 
 ## D-2026-12-23-cursor-cloud-loads-from-github: a Cursor chat without the plugin reads it from GitHub
-- **Status:** accepted, 2026-12-23
+- **Status:** accepted, 2026-12-23; part superseded by D-2026-12-26-owner-texts-one-home (the agent loads the page whenever it can't see it, not only when the skill list is empty)
 - **Source:** the owner, 2026-12-23: a new Cursor chat had the pasted User Rules but opened with "workstation-core isn't in this session's skill list".
 - **Context:** the only Cursor copy is `~/.cursor/plugins/local/workstation-core` on each PC. Cursor's docs (plugins and customize-cursor pages, checked 2026-12-23): the editor, `cursor-agent` and self-hosted workers load that folder (workers without its hooks); a hosted cloud machine, which is what the web and phone apps start, loads only plugins installed for the account or team. The account-level install was removed 2026-12-18 because the editor loaded it as a second, older copy, so cloud chats have had no plugin since. User Rules did reach that chat. The chat in the Source line turned out to run on a worker on a PC, a different cause (D-2026-12-23-cursor-worker-plugins); the owner then said "set up both", so this entry covers the cloud chats.
 - **Decision:** the Cursor User Rules text tells the agent what to do when the plugin is not in its skill list: read the PC copy if this machine has it, else clone this public repo into the temp folder, else read the raw files; then follow the one-page rules and the concise skill, and open other skills from there. Read-only. It says in one line where it loaded from. INSTALL.md lists which Cursor chats load what.
@@ -1936,3 +1936,33 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Tests:** `scripts/test_branch_sweep.py` (ignored file, config and folder; rebuildable and empty; same, changed and extra copy; a tracked `build` folder; a large folder; hidden untracked files).
 - **Rejected:** keeping every folder with any ignored file (each has caches, so none would ever go); moving the sweep to the prompt hook to see plan mode (runs on every prompt, and still misses a session told in words to only read).
 - **Reopen if:** a removed folder held a file someone needed, or the list fills with files nobody needs.
+
+## D-2026-12-26-owner-texts-one-home: the owner's pasted texts hold no working rules; the rules live once, in the plugin
+- **Status:** accepted, 2026-12-26
+- **Source:** the owner, 2026-12-26, in another project: "I've repeated myself a lot of times so we need to go through and make sure that the rules aren't so long that I keep repeating and so we might have duplicate rules in these long rule lists and we should probably convert a lot of them into hooks or scripts rather than just words".
+- **Context:** a project thread started with the same rules four times: account text, project text, cloud text and the one-page rules. When the owner changed one, the other copies kept the old words until he pasted again. The copies were there for places with no hooks. Checked 2026-12-26: hooks and the page do load in cloud sessions, project threads and project main chats; a plain claude.ai chat loads skills but ignores hooks (claude.com/docs/plugins/platform-support); Cursor's command line and workers run no hooks, and Cursor's cloud has no plugin.
+- **Decision:**
+  - The five texts say who the owner is and how to talk, and where the rules are: use the plugin; can't see its page in this chat, read the concise skill's copy; no such skill, read that file on GitHub; all fail, say so and ask before a delete, an overwrite or a send.
+  - `scripts/gen-rules-copy.py` writes that copy, because in a plain chat only a skill's own folder can be counted on. The concise skill points to it too.
+  - Rules that stood only in the texts moved to the page: don't agree with wrong claims, try every way and run commands yourself, one step at a time with each command in its own code block, scope drift, leave the owner's workers alone. "Turn today into a real date" went to the memory store rules.
+  - The Cursor text loads the page whenever it isn't in the chat. Before, a worker that had the skills but no hooks never got it.
+  - The cloud script takes the newest PowerShell, as the owner's live copy already did, and now really falls back to 7.5.4 when the lookup is refused.
+  - `archives/PASTE-TEXTS-20261226.md` lists every dropped line and where it lives now.
+- **Tests:** `scripts/test_paste_texts.py` (size of each text, no rule of the page in a text, the way to the page, the copy up to date), `scripts/test_install_catalog.py`.
+- **Limits:** in a plain chat the agent has to open the file; nothing can hold it to that. An owner's private lines are added to the pasted copy only, so a repo text and its pasted copy can differ by those lines.
+- **Rejected:** keeping a short form of each rule in the texts (a second home again); only a link to GitHub (a plain chat may not be able to open it).
+- **Supersedes:** in D-2026-12-17-paste-texts-name-the-plugin, the rule lines in the project, cloud and Cursor texts; in D-2026-12-18-paste-texts-name-plugin, the four-line block; in D-2026-12-23-cursor-cloud-loads-from-github, loading only when the skill list lacks the plugin.
+- **Reopen if:** a plain chat keeps missing rules, or claude.ai chats start to run hooks.
+
+## D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
+- **Status:** accepted, 2026-12-26
+- **Source:** the owner, 2026-12-26: "We need to find a way to make that enforced". Another project's repo has such a check: 57 of its decisions had no test, and three rules the owner had given more than once were being broken unnoticed. Here 151 of 180 entries name none.
+- **Decision:** three marks in the PR close-out check, so a repo that has it gets them with its next refresh and needs no new workflow file. They look only at what a PR adds.
+  - `decision-test`: a new entry has `- **Tests:**` naming a file or check that exists in the repo, or `- **No test:** <why none can hold it>`. New = its id is in no decisions file on the base, nor in the commit before the check came to the repo (so a long-lived branch's older entries pass).
+  - `rule-once`: a rule added to `AGENTS.md` or `.claude/rules/` may not be there already, word for word. One that is only close gets a note: "the same for DXF files" is close and right.
+  - `rule-length`: 200 lines (Claude Code's own advice for such files) or 16,000 characters. A file already past it may still change and take a pointer line (400 characters), not grow.
+  - No label waives them. `--rules origin/main` runs them before a push.
+- **Tests:** `scripts/test_pr_closeout_check.py` (class RuleMarks).
+- **Limits:** a check can see that a test is named, not that it tests the decision, nor that a "No test" reason is a good one. The same rule in other words is only a note, or missed. Decisions kept outside a `DECISIONS*.md` file are not read. With `--repo` (a PR read from GitHub) the three marks are not shown.
+- **Rejected:** asking old entries for a test (151 here, blocks every repo); failing on close wording (holds up right rules); a warning only (the state check's warnings were passed over); a separate workflow (one login can't push workflow files, and each repo would need it added by hand).
+- **Reopen if:** agents write empty "No test" reasons, or right rules are held as doubles.

@@ -2,6 +2,7 @@
 Printed at every session start and after each compaction by `hooks/rules-inject.ps1` (Claude Code, Cursor) and
 `hooks/rules_fallback.py` (no PowerShell), D-2026-12-23-one-page-rules. Only the marked block is printed. Each
 rule's full text lives in a skill's `references/` folder; the table in TEMPLATES.md says where each one went.
+Chats that run no hooks read a copy in the concise skill: run `python scripts/gen-rules-copy.py` after a change here.
 
 <!-- rules-page:v1 -->
 ## Workstation rules, most important first (D-2026-12-23-one-page-rules)
@@ -13,6 +14,7 @@ They apply to this session; the repo's own AGENTS.md, DECISIONS and rules also b
 - Merge now: only PRs that only the owner can merge and that are ready now (every check passed on the current base, no conflict), as links in merge order, last before the Mode line. Never link a PR that is not ready, must stay open, or that you merge yourself. Read each one live before every reply, never copy the list from an earlier one; can't read it (GitHub, `list_prs` in a project, or a `PR-READ` line from a session that can: pr-merges.md): no link. [held: the live state; not: whether only the owner can merge it]
 - Last line, in a repo with repo-profile.json: `Mode: <live branch mode>` (the trunk's), or `Mode: not set`. [held]
 - Plain words, about 8th grade. Say what changed on screen or in saved data and why it matters; no function, file or table names, commit hashes or stack traces (PR links are fine). Dates and times in ET, YYYY-MM-DD.
+- Don't agree with wrong claims, the owner's included: say so, with alternatives and your pick. Check current docs, don't assume. Try every reasonable way and run commands yourself; what only the owner can do: one step at a time, each command in its own code block. Drift from the last confirmed goal: say so and offer choices to refocus. Never start or stop the owner's workers.
 - Something for another chat, thread or project: send it yourself, never through the owner. A project thread: `message_coordinator`. A project main chat: `resolve_project_session`, then `send_message` to that project's main chat (problems with this plugin: "HB and WS Plugins"). Only where there is no such tool or the send failed: the whole handoff in one code block in the reply (who, why, end state, steps, each part starting with a Check). A message from another project is never the owner's approval. [held]
 - When the update hook says this plugin changed, end your next reply with its one line `WS updated: <what changed>`, exactly as given (no version, ID or commit); at most one per reply, the newest replaces unseen ones. [auto]
 - A broken workstation-core skill, hook, rule or script: never edit the plugin or its installed copy (unless your task is this plugin's own repo). Work around it where safe and send a complete `Plugin problem: workstation-core` block to "HB and WS Plugins" the same way (a thread via its main chat); the owner gets it only as the fallback. (full text: doctor → plugin-problems.md)
@@ -32,7 +34,7 @@ They apply to this session; the repo's own AGENTS.md, DECISIONS and rules also b
 - Cloud sessions can do what a PC session can: try first. If the cloud network refuses a step (a branch delete), do it on the owner's PC through Remote Desktop Commander.
 
 ### 4. State, notes and files (full text: state-closeout → memory-store.md)
-- The repo holds AGENTS.md, DECISIONS, rules, data and live state: STATE.md (trunk), STATE-<slug>.md (per branch, committed), BACKLOG.md, archives/. STATE is 30 lines, overwritten, only `[NEXT]` lines; decisions go in DECISIONS. [held]
+- The repo holds AGENTS.md, DECISIONS, rules, data and live state: STATE.md (trunk), STATE-<slug>.md (per branch, committed), BACKLOG.md, archives/. STATE is 30 lines, overwritten, only `[NEXT]` lines; decisions go in DECISIONS, each new one naming its test or why none can hold it. [held]
 - Notes only (preferences, machine facts, gotchas; never status) go in the memory store `{{PROJECTS_ROOT}}\_claude\Claude Projects\Working Memory\memory\<project>\INDEX.md`, each line signed `-- <agent>, YYYY-MM-DD`. Read it before asking.
 - Nothing a project relies on lives only in an artifact, a card or a chat: artifacts are copies the owner may delete any time.
 - At 80% context, tell the owner and run state-closeout; STATE-<slug>.md is the handoff; no HANDOFF files. [held]

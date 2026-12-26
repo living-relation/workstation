@@ -31,8 +31,9 @@ in `additional_context` only. The instruction tells the agent to open its reply 
 `WORKSTATION RULES NOT LOADED: <reason>`. `state-inject.ps1` uses the same loud fail.
 Chat on claude.ai runs no plugin hooks (unified experience: unverified, see above) and reads no local files; `<Projects>\AGENTS.md` still carries both blocks for agents
 without hooks. The paste texts carry no header check (D-2026-12-03-no-paste-header-check): sessions with no hook
-(cloud, claude.ai chat) have no header to look for. Each paste text opens with a `## workstation-core` block that tells Claude to use the plugin, so a session
-with no hook still uses its skills (D-2026-12-18-paste-texts-name-plugin).
+(cloud, claude.ai chat) have no header to look for. Each paste text has a workstation-core block that tells Claude to use the plugin and, where the one-page rules are not
+shown, to read the copy in the concise skill (`skills/concise/references/rules-page.md`, made by `scripts/gen-rules-copy.py`), so a
+session with no hook still gets every rule (D-2026-12-18-paste-texts-name-plugin, D-2026-12-26-owner-texts-one-home).
 
 ## Subagent rules (`subagent-rules.ps1`)
 

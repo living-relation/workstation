@@ -93,7 +93,9 @@ class Base(unittest.TestCase):
         return p.returncode, p.stdout
 
 
-class EventMode(Base):
+class RepoBase(Base):
+    """A temp repo with a trunk and the PR's branch."""
+
     def setUp(self):
         super().setUp()
         self.repo = self.tmp / "r"
@@ -128,6 +130,8 @@ class EventMode(Base):
     def check(self, *extra, **kw):
         return self.run_check("--event", str(self.event(**kw)), "--base", "main", *extra, cwd=self.repo)
 
+
+class EventMode(RepoBase):
     def test_complete_pr_passes(self):
         self.commit("app.py", "a = 2\n")
         self.commit("STATE.md", good_state("two"))
@@ -653,6 +657,146 @@ class SameFormatRulesAsTheStateLint(unittest.TestCase):
         for name in ("POINTER_LINE", "CARRIED", "STATUS", "UPDATED", "QUESTION_COUNTER"):
             self.assertEqual(getattr(self.check, name).pattern, getattr(self.lint, name).pattern, name)
             self.assertEqual(getattr(self.check, name).flags, getattr(self.lint, name).flags, name)
+
+
+class RuleMarks(RepoBase):
+    """D-2026-12-26-new-rules-name-their-test: only what a PR adds is held, never what the repo already holds."""
+
+    OLD = "# Decisions\n\n## D-2026-01-01-old: an old one\n- **Decision:** x\n"
+    LONG_RULE = "- Every bracket drawing shows the bend radius in the title block and never in a loose note.\n"
+
+    def setUp(self):
+        super().setUp()
+        git(self.repo, "checkout", "-q", "main")
+        self.commit("DECISIONS.md", self.OLD)
+        self.commit("tests/test_bend.py", "x\n")
+        self.commit("AGENTS.md", "# Guide\n" + self.LONG_RULE)
+        git(self.repo, "branch", "-q", "-f", BR, "main")
+        git(self.repo, "checkout", "-q", BR)
+
+    def rules(self, *extra):
+        return self.run_check("--rules", "main", *extra, cwd=self.repo)
+
+    def entry(self, tail, ident="D-2026-02-02-new"):
+        self.commit("DECISIONS.md", f"{self.OLD}\n## {ident}: a new one\n- **Decision:** y\n{tail}")
+        return self.rules()
+
+    def test_new_decision_without_a_test_fails_and_the_old_one_does_not(self):
+        code, out = self.entry("")
+        self.assertEqual(code, 1, out)
+        self.assertIn("D-2026-02-02-new names no test and gives no reason", out)
+        self.assertNotIn("D-2026-01-01-old", out)
+        self.assertIn("close-out: missing decision-test", out)
+
+    def test_ci_runs_the_rule_marks_and_no_label_waives_them(self):
+        self.entry("")
+        self.archive()
+        code, out = self.check(labels=["no-state-change"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("::error title=PR close-out: decision-test::", out)
+
+    def test_forms_that_pass(self):
+        for tail in ("- **Tests:** `tests/test_bend.py` (both sides).\n", "- Tests: test_bend.py\n",
+                     "- **Test:** new cases in\n  `tests/test_bend.py`\n", "- **Tests:** the `test_bend` check\n",
+                     "- **No test:** only a person can judge the wording\n", "- No test: only a person can judge it\n"):
+            code, out = self.entry(tail)
+            self.assertEqual(code, 0, tail + out)
+            self.assertIn("say why none can hold them: 1", out)
+
+    def test_forms_that_fail(self):
+        for tail, why in (("- **Tests:** yes, all pass\n", "names no file or check"),
+                          ("- **Tests:** `tests/test_gone.py`\n", "names no file or check"),
+                          ("- **No test:** none\n", "not why"), ("- **No test:**\n", "not why"),
+                          ("- **Rejected:** a test in tests/test_bend.py\n", "names no test")):
+            code, out = self.entry(tail)
+            self.assertEqual(code, 1, tail + out)
+            self.assertIn(why, out)
+
+    def test_adr_numbers_and_code_blocks(self):
+        code, out = self.entry("", ident="ADR-349")
+        self.assertEqual(code, 1, out)
+        self.assertIn("ADR-349", out)
+        self.commit("DECISIONS.md", self.OLD + "\n```\n## D-2026-02-02-sample: only an example\n```\n")
+        self.assertEqual(self.rules()[0], 0)
+
+    def test_moving_or_editing_an_old_entry_is_not_new(self):
+        self.commit("DECISIONS.md", "# Decisions\n")
+        self.commit("archives/DECISIONS-20260301.md", self.OLD.replace("- **Decision:** x", "- **Decision:** x, moved"))
+        code, out = self.rules()
+        self.assertEqual(code, 0, out)
+        self.assertIn("new decisions: none", out)
+
+    def test_entries_from_before_the_check_arrived_pass(self):
+        self.entry("")  # already on a long-lived branch when the check comes
+        self.commit(".github/pr-closeout-check.py", CHECK.read_text(encoding="utf-8"))
+        code, out = self.rules()
+        self.assertEqual(code, 0, out)
+        with (self.repo / "DECISIONS.md").open("a", encoding="utf-8") as f:
+            f.write("\n## D-2026-03-03-later: after the check\n- **Decision:** z\n")
+        git(self.repo, "commit", "-q", "-am", "later")
+        code, out = self.rules()
+        self.assertEqual(code, 1, out)
+        self.assertIn("D-2026-03-03-later", out)
+        self.assertNotIn("D-2026-02-02-new", out)
+
+    def test_a_rule_written_twice_fails(self):
+        self.commit(".claude/rules/drawings.md", "# Drawings\n" + self.LONG_RULE.replace("bend radius", "**bend\n  radius**"))
+        code, out = self.rules()
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing rule-once", out)
+        self.assertIn("AGENTS.md:2", out)
+
+    def test_a_double_the_repo_already_holds_passes_and_a_move_passes(self):
+        git(self.repo, "checkout", "-q", "main")
+        self.commit(".claude/rules/drawings.md", self.LONG_RULE)
+        git(self.repo, "checkout", "-q", "-B", BR)
+        self.commit(".claude/rules/drawings.md", self.LONG_RULE + "- Another rule about something else entirely, on its own line.\n")
+        self.assertEqual(self.rules()[0], 0)
+        self.commit("AGENTS.md", "# Guide\n")
+        self.commit(".claude/rules/drawings.md", self.LONG_RULE)
+        self.assertEqual(self.rules()[0], 0)
+
+    def test_a_close_rule_is_only_a_note(self):
+        self.commit(".claude/rules/drawings.md", self.LONG_RULE.replace("bracket", "panel"))
+        code, out = self.rules()
+        self.assertEqual(code, 0, out)
+        self.assertIn("NOTE", out)
+        self.assertIn("almost the same as AGENTS.md:2", out)
+
+    def test_the_shipped_rule_file_is_never_held(self):
+        self.commit(".claude/rules/00-state-protocol.md", self.LONG_RULE + "filler\n" * 300)
+        code, out = self.rules()
+        self.assertEqual(code, 0, out)
+
+    def test_rule_file_length(self):
+        self.commit(".claude/rules/big.md", "short\n" * 201)
+        code, out = self.rules()
+        self.assertEqual(code, 1, out)
+        self.assertIn("close-out: missing rule-length", out)
+        self.commit(".claude/rules/big.md", "short\n" * 200)
+        self.assertEqual(self.rules()[0], 0)
+
+    def test_a_file_already_too_long_may_change_but_not_grow(self):
+        git(self.repo, "checkout", "-q", "main")
+        self.commit("AGENTS.md", "filler words\n" * 400)
+        git(self.repo, "checkout", "-q", "-B", BR)
+        self.commit("AGENTS.md", "filler words\n" * 400 + "- One pointer: see .claude/rules/big.md\n")
+        self.assertEqual(self.rules()[0], 0)
+        self.commit("AGENTS.md", "filler words\n" * 450)
+        self.assertEqual(self.rules()[0], 1)
+
+    def test_state_in_a_subfolder_reads_that_folder_only(self):
+        self.commit("DECISIONS.md", self.OLD + "\n## D-2026-02-02-theirs: not ours\n- **Decision:** y\n")
+        self.commit("mod/DECISIONS.md", "## D-2026-02-02-ours: ours\n- **Decision:** y\n")
+        code, out = self.rules("--state-dir", "mod")
+        self.assertEqual(code, 1, out)
+        self.assertIn("D-2026-02-02-ours", out)
+        self.assertNotIn("theirs", out)
+
+    def test_unknown_base_is_not_a_pass(self):
+        code, out = self.run_check("--rules", "origin/gone", cwd=self.repo)
+        self.assertEqual(code, 2, out)
+        self.assertIn("close-out: not checked", out)
 
 
 class Copies(unittest.TestCase):

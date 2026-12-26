@@ -16,6 +16,8 @@ Turned on once per session when the user runs "/concise" or says "concise mode" 
 
 A plain "be concise" or "shorter" about one answer applies to that reply only; it does not turn the mode on.
 
+**No "Workstation rules, most important first" page at the start of this chat** (a plain claude.ai chat runs no hooks, so nothing prints it): read [references/rules-page.md](references/rules-page.md) before your first reply and follow it.
+
 ## On / off
 - **Turned on:** say once, in one line, "Concise mode on." Don't repeat it, re-confirm it or re-run the skill in later replies.
 - **Called again while on:** it stays on. Don't re-announce it; just answer.

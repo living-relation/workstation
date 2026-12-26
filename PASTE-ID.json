@@ -1,8 +1,8 @@
 {
-  "instructions-for-claude.md": "c32f7cc78ae1",
-  "claude-project-instructions.md": "326b06bf142f",
+  "instructions-for-claude.md": "687b907434e2",
+  "claude-project-instructions.md": "84b49526b43d",
   "claude-project-memory.md": "0517348c69df",
-  "claude-code-user-claude-md.md": "2c55f054dcaf",
-  "claude-cloud-environment-setup-script.sh": "c002a62a0c1d",
-  "cursor-user-rules.md": "bd86db68e28f"
+  "claude-code-user-claude-md.md": "c8341e806f27",
+  "claude-cloud-environment-setup-script.sh": "d540f9bdabac",
+  "cursor-user-rules.md": "0fafe573ab88"
 }

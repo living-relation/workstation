@@ -45,7 +45,7 @@ The memory store's full rules (folder layout, junction, signing, loop rules, no 
 | `[DONE]` | finished and committed | dropped; git history is the record |
 | `[NEXT]` | the one next action | stays in STATE under Next Single Step (1, at most 2) |
 | `[TASK]` | later work on this branch | `TASK.md`; STATE may name the step number |
-| `[ADR]` | why a choice was made | appended to DECISIONS (ID, Status, Context, Decision, Rejected, Supersedes, Reopen if); STATE keeps only the ID in `Latest_ADR` |
+| `[ADR]` | why a choice was made | appended to DECISIONS (ID, Status, Context, Decision, Tests or No test, Rejected, Supersedes, Reopen if). `Tests:` names the test, hook or check that fails when the decision is broken; `No test:` says why none can hold it. A new entry with neither fails the PR close-out check (D-2026-12-26-new-rules-name-their-test). STATE keeps only the ID in `Latest_ADR` |
 | `[RULE]` | how files must be made, named, ordered or checked | `.claude/rules/<domain>.md`, naming its enforcer (a check, a hook, or "none yet"); then `python ${CLAUDE_PLUGIN_ROOT}/scripts/state/rules_sync.py`. Never hand-edit `.cursor/rules/` |
 | `[SOT]` | raw values: numbers, pins, IDs, sizes, tolerances | the data file or SPEC the router names, **only after the owner's yes**. Until then: a BACKLOG line marked `needs owner yes` |
 | `[BKLG]` | out of scope now | appended to `BACKLOG.md` with the date and where it came from |

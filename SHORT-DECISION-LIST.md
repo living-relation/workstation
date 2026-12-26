@@ -71,10 +71,10 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-17-guard-hardening: hooks read commands as words, never delete notes, and ask on exact matches
 - D-2026-12-18-no-git-mode: a plain folder with no git still gets checked state files
 - D-2026-12-18-item-id-two-digits: STATE Question_Counter takes one or two digits
-- D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core
+- D-2026-12-18-paste-texts-name-plugin: every paste text tells Claude to use workstation-core [PARTLY REPLACED: part superseded by D-2026-12-26-owner-texts-one-home (the four-line block is now one that also leads to the page of rules)]
 - D-2026-12-18-cursor-copy-refresh: the Cursor copy refreshes itself from main
 - D-2026-12-18-branch-sweep: a SessionStart hook deletes merged branches and old clean worktrees by itself [PARTLY REPLACED: "silent in cloud sessions" part superseded by D-2026-12-18-cloud-full-capability]
-- D-2026-12-17-paste-texts-name-the-plugin: paste texts carry the plugin rules where hooks may not run, and install prints a setup checklist
+- D-2026-12-17-paste-texts-name-the-plugin: paste texts carry the plugin rules where hooks may not run, and install prints a setup checklist [PARTLY REPLACED: part superseded by D-2026-12-26-owner-texts-one-home (the texts no longer carry PR-watch, plain-reporting or plugin-problem lines)]
 - D-2026-12-18-handoff-blocks-stand-alone: every plugin-problem handoff stands on its own
 - D-2026-12-18-custom-memory-store: autoMemoryDirectory may point straight at a custom store
 - D-2026-12-18-throwaway-repos: commit and push on main are allowed in throwaway temp test repos
@@ -144,7 +144,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-23-closeout-batch-pr: the batch pull request of an integration-mode repo closes out with its feeder branches' filed notes, and a renamed repo is not a fork
 - D-2026-12-23-guard-own-prs-only: a session is stopped only for pull requests it opened or pushed to, and a draft is not stopped for a moved base
 - D-2026-12-23-open-questions-file: a repo may keep its open questions in its own file, and the question check reads that file
-- D-2026-12-23-cursor-cloud-loads-from-github: a Cursor chat without the plugin reads it from GitHub
+- D-2026-12-23-cursor-cloud-loads-from-github: a Cursor chat without the plugin reads it from GitHub [PARTLY REPLACED: part superseded by D-2026-12-26-owner-texts-one-home (the agent loads the page whenever it can't see it, not only when the skill list is empty)]
 - D-2026-12-23-cursor-worker-plugins: chats on a Cursor worker load the plugins
 - D-2026-12-23-shortcut-owner: another program's setup shortcut no longer stops Workstation setup
 - D-2026-12-23-auto-pc-setup: a PC whose Workstation setup is behind updates itself, with no question [PARTLY REPLACED: "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)]
@@ -187,6 +187,8 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-25-sweep-reused-by-mode: in a short-lived repo a merged branch is cleaned up even when several pull requests came from it
 - D-2026-12-25-passed-on-pr-read: a chat that can't see a repo may link a PR that another session just read as ready
 - D-2026-12-25-sweep-keeps-ignored-files: the branch sweep keeps a work folder that holds local files git ignores
+- D-2026-12-26-owner-texts-one-home: the owner's pasted texts hold no working rules; the rules live once, in the plugin
+- D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

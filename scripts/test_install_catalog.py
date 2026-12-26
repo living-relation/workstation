@@ -326,17 +326,6 @@ class PasteTextsNamePlugin(unittest.TestCase):
             self.assertIn("`%s`" % named, text)
             self.assertTrue((ROOT / named).is_file(), named)
 
-    def test_hookless_surfaces_carry_the_pr_watch_rule(self):
-        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV, INSTRUCTIONS_CURSOR):
-            text = path.read_text(encoding="utf-8")
-            self.assertTrue("set_monitor" in text or "subscribe_pr_activity" in text, path.name)
-
-    def test_project_and_cloud_texts_carry_reporting_and_plugin_problem_rules(self):
-        for path in (INSTRUCTIONS_PROJECT, INSTRUCTIONS_ENV):
-            text = path.read_text(encoding="utf-8")
-            self.assertIn("Plugin problem: workstation-core", text, path.name)
-            self.assertIn("No function names, file names or commit hashes", text, path.name)
-
     def test_project_text_fits_its_box(self):
         self.assertLess(len(INSTRUCTIONS_PROJECT.read_text(encoding="utf-8")), 16000)
 
