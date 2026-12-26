@@ -94,7 +94,8 @@ Full text of the two PR rules behind this skill (the one-page rules printed each
    says why. Never add the label to turn a check green, and never to a merged PR: do the close-out.
 7. **After the merge: clean up what you made that nothing else cleans** (D-2026-12-09-agent-cleanup-scope; the reminder hook says so after every merge that worked, and pr-ci-guard holds your turn while a PR you opened has merged but its branch is still on GitHub, D-2026-12-22-closeout-check). Without
    asking, delete your own scratch clones, scratch and temp files, temp backups, duplicates and anything
-   you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned.
+   you made outside the working repo folder, plus a worktree of yours that is abandoned or orphaned
+   (look first with `git status --ignored`: `git worktree remove` also deletes files git ignores, such as a `.env` or notes, without a word).
    Branches follow the branch mode (D-2026-12-12-branch-delete-by-mode): in short-lived mode, once the
    PR has merged, delete its branch, local and remote, when nothing was pushed to it after the merge
    (its head is the merged PR's `head.sha`; this also covers squash merges); a feeder branch merged into an integration branch

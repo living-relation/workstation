@@ -424,6 +424,77 @@ class Worktrees(Base):
         self.assertIn("feat/dirty", self.local_branches())
         self.assertEqual(len([a for a in state["ask"] if "worktree" in a]), 2)
 
+    def test_worktree_with_ignored_local_files_kept_and_asked(self):
+        (self.repo / ".gitignore").write_text(".env\n*.local.json\nnotes/\n", encoding="utf-8")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "-m", "ignore")
+        for i, name in enumerate((".env", "app.local.json", "notes/plan.txt")):
+            sha, wt = self.add_wt("feat/local%d" % i)
+            self.pr("feat/local%d" % i, sha)
+            (wt / name).parent.mkdir(exist_ok=True)
+            (wt / name).write_text("only copy", encoding="utf-8")
+        state = self.sweep()
+        for i, name in enumerate((".env", "app.local.json", "notes/plan.txt")):
+            self.assertTrue((self.tmp / ("wt-feat-local%d" % i) / name).is_file(), name)
+            self.assertIn("feat/local%d" % i, self.local_branches())
+            self.assertTrue(any("feat/local%d" % i in a and name.split("/")[0] in a for a in state["ask"]), name)
+
+    def ignored(self, name, ignore, **files):
+        """A merged worktree with these ignored files in it (path -> text)."""
+        (self.repo / ".gitignore").write_text(ignore, encoding="utf-8")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "--allow-empty", "-m", "ignore")
+        sha, wt = self.add_wt(name)
+        self.pr(name, sha)
+        for f, text in files.pop("files").items():
+            (wt / f).parent.mkdir(parents=True, exist_ok=True)
+            (wt / f).write_text(text, encoding="utf-8")
+        return wt
+
+    def test_rebuildable_and_empty_ignored_files_do_not_keep_it(self):
+        wt = self.ignored("feat/r", "node_modules/\n__pycache__/\ndist/\n.venv/\n*.pyc\nTASK.md\ntools/\n", files={
+            "node_modules/a/index.js": "x", "pkg/__pycache__/m.pyc": "x", "dist/app.js": "x", ".venv/pyvenv.cfg": "x",
+            "TASK.md": "", "tools/node_modules/b.js": "x"})
+        state = self.sweep()
+        self.assertFalse(wt.exists())
+        self.assertEqual(state["ask"], [])
+
+    def test_a_tracked_folder_with_a_tool_name_is_not_rebuildable(self):
+        (self.repo / "build").mkdir()
+        (self.repo / "build" / "make.sh").write_text("echo", encoding="utf-8")
+        held = self.ignored("feat/src", "*.env\n", files={"build/local.env": "only copy"})
+        gone = self.ignored("feat/venv", "*.env\n", files={".venv/.gitignore": "*\n", ".venv/lib/a.py": "x"})
+        self.sweep()
+        self.assertTrue((held / "build/local.env").is_file())
+        self.assertFalse(gone.exists())
+
+    def test_copy_of_the_main_folders_file_does_not_keep_it_but_a_changed_one_does(self):
+        for f, text in ((".env", "KEY=1"), ("cfg/a.json", "1"), ("cfg/b.json", "2")):
+            (self.repo / f).parent.mkdir(exist_ok=True)
+            (self.repo / f).write_text(text, encoding="utf-8")
+        same = self.ignored("feat/same", ".env\ncfg/\n", files={".env": "KEY=1", "cfg/a.json": "1"})
+        changed = self.ignored("feat/changed", ".env\ncfg/\n", files={".env": "KEY=2", "cfg/a.json": "1"})
+        inside = self.ignored("feat/inside", ".env\ncfg/\n", files={"cfg/a.json": "1", "cfg/b.json": "changed"})
+        state = self.sweep()
+        self.assertFalse(same.exists())
+        self.assertTrue(changed.exists() and inside.exists())
+        self.assertEqual(len(state["ask"]), 2)
+
+    def test_big_ignored_folder_is_kept_without_reading_it_all(self):
+        files = {"data/%03d.txt" % i: "" for i in range(bs.IGNORED_WALK + 1)}
+        wt = self.ignored("feat/big", "data/\n", files=files)
+        self.sweep()
+        self.assertTrue(wt.exists())
+
+    def test_untracked_files_count_even_when_git_is_told_to_hide_them(self):
+        run(self.repo, "config", "status.showUntrackedFiles", "no")
+        sha, wt = self.add_wt("feat/hidden")
+        self.pr("feat/hidden", sha)
+        (wt / "notes.txt").write_text("unsaved", encoding="utf-8")
+        state = self.sweep()
+        self.assertTrue((wt / "notes.txt").is_file())
+        self.assertTrue(any("uncommitted work" in a for a in state["ask"]))
+
     def test_session_worktree_and_open_pr_worktree_kept(self):
         sha, path = self.add_wt("feat/mine")
         self.pr("feat/mine", sha)

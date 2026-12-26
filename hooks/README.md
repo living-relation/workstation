@@ -326,11 +326,13 @@ repo (`WORKSTATION_BRANCH_SWEEP_HOURS`), and returns at once. The pass fetches w
 `gh api`, and deletes, without asking: a branch whose tip is the head of a merged pull request with no open one
 (local and on GitHub; covers squash merges), a local branch already inside the base with no activity for 7 days
 (`WORKSTATION_BRANCH_SWEEP_IDLE_DAYS`), and a worktree of such a branch that is clean (untracked files count),
-holds no non-empty `TASK.md` and was untouched for 24 hours (`WORKSTATION_BRANCH_SWEEP_IDLE_HOURS`); folders that are
+holds no non-empty `TASK.md`, holds no local file that git ignores (D-2026-12-25-sweep-keeps-ignored-files: a `.env`, local
+settings, notes; not counted: files a tool makes again such as `node_modules`, caches and build output, empty files, and an
+identical copy of the main folder's file) and was untouched for 24 hours (`WORKSTATION_BRANCH_SWEEP_IDLE_HOURS`); folders that are
 gone are pruned. It never touches the main worktree, a locked worktree, the session's own worktree, or a kept branch:
 the default branch, `base_branch`, `integration_branch`, `keep_branches` (names or globs) in `repo-profile.json`, and
 main, master, dev, develop, development, trunk, staging, production, release/*, hotfix/*. A branch with commits pushed
-after its merge, or an old merged worktree with uncommitted work or a `TASK.md`, is only listed: the next session start
+after its merge, or an old merged worktree with uncommitted work, a `TASK.md` or such local files, is only listed: the next session start
 shows what was cleaned and tells the agent to ask the owner about those. Without gh only the local inside-the-base
 test runs. Cloud sessions run it too (D-2026-12-18-cloud-full-capability): a GitHub delete is tried with `gh api`, then
 with `git push origin --delete`; when the cloud network refuses both, the note names the branches and tells the agent
