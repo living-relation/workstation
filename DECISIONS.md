@@ -1106,7 +1106,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the question is still never asked, or the owner wants refreshes without asking.
 
 ## D-2026-12-22-auto-template-refresh: a repo whose workstation-core files are behind is refreshed without asking
-- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question)
+- **Status:** accepted, 2026-12-22 (the owner in the HB and WS Plugins project chat); "no question" superseded by D-2026-12-24-auto-update-switch, then by D-2026-12-24-one-update-question (one yes/no question); no question again since D-2026-12-27-repo-files-update-themselves
 - **Source:** the owner, 2026-12-22, on the "repo files are behind" question: "It should just do it automatically".
 - **Decision:** when the session-start notice says a repo's template files are behind (or not stamped), the agent refreshes them itself after the current task's first result, with no card and no question: branch, state-init refresh mode (its plan goes in the PR), `markers.py stamp-repo`, and the PR goes through the repo's normal route (checks, merge per its branch mode). The repo's own rules still bind; a repo that the rules or the owner's notes keep out of workstation-core rollouts is skipped with a one-line note. In a claude.ai project thread, the thread tells the main chat and the main chat starts the refresh, so two threads never refresh the same repo. The doctor skill and state-init refresh mode say the same. `markers.py defer-repo` stays as a quiet switch for one TEMPLATE-ID.
 - **Supersedes:** the "ask once on a card" part of D-2026-12-22-template-refresh-ask.
@@ -1800,7 +1800,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Tests:** `scripts/test_ask_guard.py` (the report's text and five more part lines pass; five real handoffs with size words are still held).
 
 ## D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
-- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat)
+- **Status:** accepted, 2026-12-24 (the owner in the HB and WS Plugins project chat); part superseded by D-2026-12-27-repo-files-update-themselves (the question about a repo's files; the PC setup question stays)
 - **Source:** the owner, 2026-12-24: "no more switch. I just have to get asked in a pop-up that I can click yes or no and that's it"; on the PC setup question: "Is it possible to give it a timeout so that if it sits for longer than 10 minutes it automatically accepts and installs?" and "I know there's a setting to do that for all prompts but I only want it for this one prompt".
 - **Context:** turning the switch on added a sentence to Claude's own permission settings. Claude on the owner's PC declined that twice, by its own judgment, even with his yes, so "just say turn it on" did not work.
 - **Decision:**
@@ -1998,3 +1998,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** Cursor gets only the reminder at chat start. A plain claude.ai chat runs no hooks. Words are counted, not judged: a wordy 90-word reply passes. Whether the prompt hook sees every kind of project wake was not proven live; where it sees none, detail is never assumed and the progress-post check stays off.
 - **Rejected:** more rule text (it is what wore off); on everywhere by default (the owner: only if it's turned on); holding once per session (it then returns); a second reply to correct a long plain-text one (more to read, not less); folding it into ask-guard (another open PR rewrites that file).
 - **Reopen if:** the limits hold back answers the owner wanted, or replies stay long where the mode is on.
+
+## D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
+- **Status:** accepted, 2026-12-27
+- **Source:** the owner in the Spark Robotic Projects chat, passed on 2026-12-27 with his Allow: "All the updates are supposed to be automatic. Why haven't they been updating here". A copy in one of his repos had fallen about 20 versions behind. His first answer on this question, 2026-12-22, was the same: "It should just do it automatically".
+- **Context:** since D-2026-12-24-one-update-question a session had to ask before it updated a repo's files. That entry came from his words about the setup on his PC; the coordinator read his newer words as covering a repo's files and not the PC setup.
+- **Decision:**
+  - A repo's workstation files are behind: one session per version updates them through that repo's own pull request and checks, with no question. It looks for an open pull request that already does it first. In a claude.ai project a thread with another task tells the main chat, which starts it.
+  - A file that was changed in the repo is never overwritten (D-2026-12-22-refresh-keeps-hand-edits). It stays, and the pull request and the report name it.
+  - `scripts/update_ask.py not-now --repo` stays, for when the owner says by himself to skip a version. A repo that keeps no shared files is still left alone.
+  - ask-guard holds a card that asks whether to update a repo's copied files, every time, and says to do it.
+  - The question about this PC's setup, its 10 minutes and its no do not change.
+- **Supersedes:** the part of D-2026-12-24-one-update-question about a repo's files.
+- **Tests:** `scripts/test_update_ask.py` (test_a_repos_files_are_updated_without_a_question), `scripts/test_ask_guard.py` (test_a_card_about_updating_a_repos_files_is_held_every_time), `scripts/test_template_drift.py` (a changed file is kept).
+- **Limits:** a repo updates only when a session opens in it. A cloud session can't see that another one has the job; the open pull request check covers that.
+- **Rejected:** a scheduled job that updates every repo (no session in the repo to run its checks or fix what fails).
+- **Reopen if:** an update breaks a repo's own files, or two sessions open the same update twice.

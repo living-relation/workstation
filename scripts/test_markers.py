@@ -95,14 +95,14 @@ class RepoCheck(unittest.TestCase):
             (repo / "repo-profile.json").write_text(json.dumps({"version": 1, "template_id": "000000000000"}))
             self.assertIn("behind", hook(repo)["agent"])
 
-    def test_behind_is_asked_first_and_a_no_is_remembered(self):
+    def test_behind_is_updated_without_a_question_and_a_no_is_remembered(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t)
             git_repo(repo, {"version": 1, "template_id": "000000000000"})
             msg = hook(repo)["agent"]
-            self.assertIn("Ask the user before you change anything", msg)
+            self.assertNotIn("Ask the user before", msg)
             self.assertIn("tell the main chat", msg)
-            self.assertNotIn("without asking", msg)
+            self.assertIn("without asking the user", msg)
             markers.defer_repo(repo)
             data = json.loads((repo / "repo-profile.json").read_text())
             self.assertEqual(data["template_refresh_deferred"], markers.template_id())
