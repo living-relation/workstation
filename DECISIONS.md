@@ -1983,6 +1983,22 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** a hook sees only its own chat's cards, so "one card in the whole project" rests on threads sending their questions to the main chat; the shared note of other chats' cards goes stale and is not used to hold. "Not mentioned" and "most blocking first" are rules only. Outside project sessions (cards answered at once) the repeat and queue checks do not run on a finished reply. The owner's own pasted texts and each project's instructions may still carry the older wording until he pastes the new lines.
 - **Reopen if:** the owner wants carded questions listed in replies again, or threads to ask him directly.
 
+## D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
+- **Status:** accepted, 2026-12-27
+- **Source:** the owner, 2026-12-26 23:07 ET in the HB and WS Plugins project: "please continue to persist using concise mode always remind yourself to turn it on if you forget keep it on all the time"; 23:08 ET: "concise mode begins to fail on other threads also and all my projects ... find a way to make it actually work every time without me having to remind the agent"; and: "But only if it's turned on".
+- **Context:** the mode was skill text, read once at the start of a session. Replies grew as the session did: of 12 real posts from that project, 4 ran 149 to 222 words where the good ones ran 15 to 97. The older reply checks hold a miss once per session, which is how it came back. Checked in a project thread: session-start hooks run there, a post to the owner is a tool call a hook sees before it goes out, and the owner's `CLAUDE.md` is on disk in cloud sessions.
+- **Decision:** `hooks/concise-guard.py`.
+  - It acts only where the mode is on: the session (the concise skill was called, or the owner's words), then a saved standing answer (a claude.ai project's shared files, so each thread starts on; else this PC), then the owner's own instruction line. "Concise off" wins until he turns it on again.
+  - While on: one reminder line with every message from the owner and at every session start, also after a compaction.
+  - A post to the owner is held before it goes out when it runs over 120 words, or 200 when his last message asked for detail, an explanation, a summary or a table; over 15 bullets; three or more code names; or a second progress post since his last message. A question block is never counted, and cards are not matched.
+  - A reply is held twice in a row at most, then goes through; the next long one is held again.
+  - Plain text in Claude Code is shown before a hook sees it: a long one is noted and named in the next reminder, not answered with a second reply.
+  - The concise skill says a standing answer starts a chat with the mode on.
+- **Tests:** `scripts/test_concise_guard.py`.
+- **Limits:** Cursor gets only the reminder at chat start. A plain claude.ai chat runs no hooks. Words are counted, not judged: a wordy 90-word reply passes. Whether the prompt hook sees every kind of project wake was not proven live; where it sees none, detail is never assumed and the progress-post check stays off.
+- **Rejected:** more rule text (it is what wore off); on everywhere by default (the owner: only if it's turned on); holding once per session (it then returns); a second reply to correct a long plain-text one (more to read, not less); folding it into ask-guard (another open PR rewrites that file).
+- **Reopen if:** the limits hold back answers the owner wanted, or replies stay long where the mode is on.
+
 ## D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
 - **Status:** accepted, 2026-12-27
 - **Source:** the owner, 2026-12-26 in another project (quoted to this project by its main chat). 23:42 ET: "Focus on the goals on the to-do list and see if there's any old stuff you can get off of the list so we stop drifting farther away from the goal". 23:48 ET: "There's a scope drift rule that wasn't being followed? Send that to WS project so it gets fixed it needs to not happen again".

@@ -420,6 +420,35 @@ session exits at once.
 Per-session mark in the temp folder (`workstation-keeper/`). Fails open. Off switch: `WORKSTATION_KEEPER_GUARD=off`.
 Tests: `scripts/test_keeper_guard.py`.
 
+## Concise guard (`concise-guard.py`, `run-py.sh`)
+
+D-2026-12-27-concise-mode-holds. Concise mode wore off in long sessions because it was only text. This hook acts,
+and only where the mode is on:
+- **On or off**, first answer wins: the session (a `Skill` call for the concise skill, or the owner's words "concise
+  mode", "concise on", "/concise"; "concise off", "normal mode" turn it off and a later skill call does not undo
+  that), then the standing answer (`status-board/ws-concise.json` in a claude.ai project's shared files, so every
+  thread of that project starts with it on; else `workstation-core/ws-concise.json` in the Claude config folder),
+  then the owner's own `CLAUDE.md` line "its concise skill from your first reply". None: off, nothing happens.
+  The owner's words with "always", "persist", "keep it on" or "from now on" save the standing answer;
+  `concise-guard.py on|off --standing` does it by hand, `status` says what holds and why.
+- **prompt** (UserPromptSubmit): one reminder line with every message while on. Only the owner's own words turn the
+  mode on or off or count as asking for detail (in a project wake: the `from="human"` message and `cited
+  author="user"` parts; a machine's wake changes nothing).
+- **pre** (PreToolUse `mcp__hearthbot__post_message|reply`): a post is held when it runs over 120 words (200 when
+  the owner's last message asked for detail, an explanation, a summary or a table), has more than 15 bullets, names
+  three or more files, functions or commits, or is a second `progress` post since his last message. Not counted:
+  a question block (it must go out in full), code blocks, link addresses, and the Mode, Checked and updated lines.
+  Held twice in a row at most, then the next try goes through; the count starts again with the next post, so it
+  never ends for the session. Cards are not matched and never held.
+- **stop** (Stop): plain text in Claude Code is on screen before a hook sees it, and a second reply would add to it.
+  A long one is noted and the next reminder names its word count. Skipped in project sessions.
+- **start** (SessionStart, every source; Cursor `sessionStart`): the reminder again, so it survives a compaction.
+- **Where it cannot act:** Cursor runs only the chat-start reminder (no hook there adds text to a message or sees a
+  reply before it shows). A plain claude.ai chat runs no hooks: only the skill text holds there.
+- `concise-guard.py check <file>... [--detail]` measures saved replies and changes nothing.
+State: `workstation-concise/<session>.json` in the temp folder (14 days). Fails open. Limits:
+`WORKSTATION_CONCISE_WORDS`, `WORKSTATION_CONCISE_DETAIL_WORDS`. Off switch for the owner: `WORKSTATION_CONCISE_GUARD=off`.
+
 ## Test window clean-up (`window-cleanup.py`, `run-py.sh`)
 
 D-2026-12-23-window-cleanup, D-2026-12-24-window-owner-certain. A session closes the windows, tabs and terminals its own tests opened, and nothing else.
