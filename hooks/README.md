@@ -433,7 +433,7 @@ and only where the mode is on:
   `concise-guard.py on|off --standing` does it by hand, `status` says what holds and why.
 - **prompt** (UserPromptSubmit): one reminder line with every message while on. Only the owner's own words turn the
   mode on or off or count as asking for detail (in a project wake: the `from="human"` message and `cited
-  author="user"` parts; a machine's wake changes nothing).
+  author="user"` parts; a machine's wake, a report from another session or a system notice changes nothing).
 - **pre** (PreToolUse `mcp__hearthbot__post_message|reply`): a post is held when it runs over 120 words (200 when
   the owner's last message asked for detail, an explanation, a summary or a table), has more than 15 bullets, names
   three or more files, functions or commits, or is a second `progress` post since his last message. Not counted:

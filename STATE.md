@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 8711b0c
+Last_Verified_SHA: cdd83d7
 Updated: 2026-12-27 -- Claude (new work names the goal line it serves; a main chat runs session-start and saves answers in the repo)
 
 ## Current Goal
