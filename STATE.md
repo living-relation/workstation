@@ -20,4 +20,5 @@ Updated: 2026-12-27 -- Claude (new work names the goal line it serves; a main ch
 - Backlog: BACKLOG.md
 - Latest_ADR: D-2026-12-27-main-chat-reads-the-repo-first, D-2026-12-27-new-work-names-its-goal-line, D-2026-12-26-cards-once-text-repeats
 - Kept_Branches: none
+- Question_Counter: C1
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
