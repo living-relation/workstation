@@ -205,7 +205,19 @@ coordinator-kit (or its slash command). A hold must never leave the owner with s
     unchanged it goes through. "Not waiting on you" lines pass. Open questions are not checked here: ask-guard holds
     a reply whose text-only open questions are not written out in full (D-2026-12-26-cards-once-text-repeats), so this guard no
     longer asks for a card link in their place.
-- **prompt** (UserPromptSubmit): each wake of a marked session gets one reminder line: check thread reports
+  - **drift** (D-2026-12-27-new-work-names-its-goal-line): a `start_thread` with a written brief, or a
+    `message_thread` that gives a go-ahead or adds work ("go ahead", "yes, do", "also fix"), is held until it has a
+    line `Serves: <finish-list ID>`, `Serves: parked` or `Serves: owner's ask <his words, when>`; twice in a row at
+    most, then it goes through. The hold prints the goal and the open finish-list lines. Never held: a call with one
+    of the owner's messages attached, a thread started with no brief text, a message with no go-ahead words, a
+    project with no finish list yet. Goal file: `GOAL.md` on the trunk of each repo at the session's folder (or one
+    level below), or the copy in the shared project files (`status-board/goal-<repo>.md`; `status-board/goal.md`
+    for a project with no repo), whichever is newer.
+- **prompt** (UserPromptSubmit), every session with a clone and shared project files: copies each repo's trunk
+  `GOAL.md` to `status-board/goal-<repo>.md` when it is newer (every 30 minutes at most), so a main chat with no
+  checkout can read it. In a marked session, on the first wake and every tenth: the goal and finish list, and
+  "which running threads serve no line?" (no goal file: a reminder to write one from the owner's words).
+- **prompt**, each wake of a marked session gets one reminder line: check thread reports
   against the kit's report check (questions queued, one card at a time), send misses back, nudge quiet threads, post to the owner
   only at a milestone or when something needs him.
 - **compact** (SessionStart `compact|clear`): the kit must be loaded again.

@@ -31,12 +31,25 @@ A hold must never leave the owner with silence, so every hold is short-lived:
     questions are not checked here: the ask-guard hook holds, on every surface including this one, a reply whose open
     text-only questions are not written out in full, a second card and a repeated card
     (D-2026-12-26-cards-once-text-repeats); this guard no longer asks for card links in their place.
-prompt: in a coordinator session, adds one short reminder to each wake: check each thread report against the kit's
-  report check, send misses back, keep threads moving. Loading the kit through its slash command counts.
+  - drift (D-2026-12-27-new-work-names-its-goal-line): a start_thread with a written brief, or a message_thread that
+    gives a go-ahead or adds work ("go ahead", "yes, do", "also fix"), is held until it carries a line
+    `Serves: <finish-list ID>`, `Serves: parked` or `Serves: owner's ask ...`; at most DRIFT_HOLDS (2) times in a
+    row, then it goes through. The hold prints the goal and the finish list. Never held: a call with one of the
+    owner's messages attached (his own ask is always in scope), a thread started with no brief text, a
+    message_thread with no go-ahead words. No goal file, or one with no finish list: no hold, the wake reminder
+    asks for one. The goal and finish list are read from GOAL.md on the trunk of each repo at the session's folder (the
+    folder itself or clones one level below) and from the copies in the project's shared files
+    (status-board/goal-<repo>.md, or status-board/goal.md for a project with no repo); the newer one wins.
+prompt: in every session that has a repo checkout and the project's shared files, copies each repo's trunk GOAL.md
+  to status-board/goal-<repo>.md when the trunk's is newer (at most every 30 minutes), so a main chat with no
+  checkout can read it. In a coordinator session, also adds one short reminder to each wake: check each thread report against the kit's
+  report check, send misses back, keep threads moving. Loading the kit through its slash command counts. On the
+  first wake and every GOAL_EVERY (10) wakes it prints the goal and finish list and asks which running threads
+  serve no line.
 compact: forgets that the kit was loaded (its text left the context); the session stays marked as the coordinator.
 
 Storage: one small file per session in the temp folder (workstation-coordinator/<session>.json); files older than
-14 days are removed. Never in a repo. Fails open: any error is exit 0 with no output.
+14 days are removed. Never in a repo; the only other file written is the goal copy in the shared files. Fails open: any error is exit 0 with no output.
 Off switch for the owner only: WORKSTATION_COORDINATOR_GUARD=off.
 """
 from __future__ import annotations
@@ -45,6 +58,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -67,6 +81,23 @@ MERGE_HEAD = re.compile(r"^\W*(?:waiting for your merge|merge now)\W*$", re.I)
 LINK = re.compile(r"\]\(|https?://|#cmsg_")
 ID_LINE = re.compile(r"^[\s>*_\-•·❓]*([A-Z]\d{1,2})\b(?!\.\d)")
 LABEL_KEY = re.compile(r"title|name|model|effort|(^|_)ids?$", re.I)
+DRIFT = "D-2026-12-27-new-work-names-its-goal-line"
+GOAL_NAME = "GOAL.md"
+DRIFT_HOLDS = 2
+GOAL_EVERY = 10
+SYNC_SECONDS = 1800
+OWNER_KEY = re.compile(r"message_ids?$", re.I)
+SERVES = re.compile(r"(?i)\bserves\**\s*:\s*\**\s*([^\n]+)")
+_DO = r"(?:do|go|fix|add|change|update|edit|make|build|run|start|take|test|check|cover|include|handle|also)"
+GRANT = re.compile(
+    r"\b(?:go ahead|go for it|green light|approved?)\b"
+    rf"|\b(?:yes|yep|ok|okay|sure|agreed|good idea|sounds good|fine)\b[\s,.!:;-]+(?:please\s+)?(?:and\s+)?{_DO}\b"
+    rf"|\balso\s+(?:please\s+)?{_DO}\b|\bwhile you(?:'re|’re| are) (?:at it|there|in there)\b"
+    r"|\b(?:new|extra|another|one more) (?:task|job|piece of work|thing)\b", re.I)
+GOAL_LINE = re.compile(r"(?im)^[\s>*_\-]*goal\**\s*:\s*\**\s*(\S.*?)\s*$")
+FINISH_LINE = re.compile(r"(?m)^\s*[-*]\s*(\[[ xX]\]\s*)?\**([A-Z]{1,2}\d{1,2})\b\**[:.)\s]\s*(\S.*?)\s*$")
+ITEM_ID = re.compile(r"\b[A-Z]{1,2}\d{1,2}\b")
+STAMP = re.compile(r"^<!-- copy of (.+?) GOAL\.md on its trunk, changed (\d+)\b")
 
 
 def state_dir() -> Path:
@@ -187,6 +218,155 @@ def emit(decision: str | None, text: str) -> None:
     print(json.dumps({"hookSpecificOutput": out}))
 
 
+def shared_board() -> Path | None:
+    folder = Path(os.environ.get("WORKSTATION_SHARED_FILES") or "/mnt/project-files")
+    return folder / "status-board" if folder.is_dir() else None
+
+
+def git(repo: Path, *args: str) -> str:
+    try:
+        proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=5)
+        return proc.stdout if proc.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def trunk_goal(repo: Path) -> tuple[str, int]:
+    """(text, time of its last change) of GOAL.md on the repo's trunk as this clone last fetched it; a branch's
+    own edit does not count until it is merged. A folder that is not a git clone: the file itself."""
+    base = "main"
+    try:
+        base = str(json.loads((repo / "repo-profile.json").read_text(encoding="utf-8")).get("base_branch") or base)
+    except (OSError, ValueError, AttributeError):
+        pass
+    for ref in (f"origin/{base}", "origin/HEAD"):
+        text = git(repo, "show", f"{ref}:{GOAL_NAME}")
+        if text.strip():
+            stamp = git(repo, "log", "-1", "--format=%ct", ref, "--", GOAL_NAME).strip()
+            return text, int(stamp) if stamp.isdigit() else 0
+    if not (repo / ".git").exists():
+        try:
+            return (repo / GOAL_NAME).read_text(encoding="utf-8"), int((repo / GOAL_NAME).stat().st_mtime)
+        except OSError:
+            pass
+    return "", 0
+
+
+def checkouts(cwd: str) -> list[Path]:
+    """The session's folder and the clones one level below it (a cloud session holds its repos side by side)."""
+    here = Path(cwd or os.getcwd())
+    try:
+        below = sorted(p for p in here.iterdir() if p.is_dir() and not p.name.startswith("."))[:40]
+    except OSError:
+        below = []
+    return [p for p in [here, *below] if (p / ".git").exists() or (p / GOAL_NAME).is_file()]
+
+
+def goal_sources(cwd: str) -> dict[str, tuple[str, int]]:
+    """Goal file text by repo name: the trunk's in each checkout, or the shared copy when that one is newer."""
+    found: dict[str, tuple[str, int]] = {}
+    for repo in checkouts(cwd):
+        text, stamp = trunk_goal(repo)
+        if text.strip():
+            found[repo.name] = (text, stamp)
+    board = shared_board()
+    for copy in sorted(board.glob("goal*.md")) if board else []:
+        try:
+            text = copy.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        mark = STAMP.match(text)
+        name, stamp = (mark.group(1), int(mark.group(2))) if mark else (copy.stem, int(copy.stat().st_mtime))
+        if text.strip() and (name not in found or stamp > found[name][1]):
+            found[name] = (text, stamp)
+    return found
+
+
+def sync_goal_copies(state: dict, cwd: str) -> bool:
+    """Copy each checkout's trunk GOAL.md into the shared files when it is newer than the copy there. True when the
+    time of this try was noted in the state (so the caller saves it)."""
+    board = shared_board()
+    if not board or time.time() - float(state.get("goal_sync", 0)) < SYNC_SECONDS:
+        return False
+    state["goal_sync"] = time.time()
+    for repo in checkouts(cwd):
+        if not (repo / ".git").exists():
+            continue
+        text, stamp = trunk_goal(repo)
+        if not text.strip():
+            continue
+        copy = board / f"goal-{repo.name}.md"
+        try:
+            old = STAMP.match(copy.read_text(encoding="utf-8")) if copy.is_file() else None
+            if old and int(old.group(2)) >= stamp:
+                continue
+            board.mkdir(parents=True, exist_ok=True)
+            copy.write_text(f"<!-- copy of {repo.name} GOAL.md on its trunk, changed {stamp}; written by the "
+                            f"workstation-core coordinator guard, do not edit: change the repo's file -->\n{text}",
+                            encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+    return True
+
+
+def read_goal(cwd: str) -> tuple[list[str], dict[str, str]]:
+    """(goal lines, open finish-list lines by ID) over every goal file found. A ticked line ([x]) is done."""
+    goals, items = [], {}
+    sources = goal_sources(cwd)
+    for name, (text, _) in sorted(sources.items()):
+        line = GOAL_LINE.search(text)
+        if line:
+            goals.append(line.group(1) if len(sources) == 1 else f"{line.group(1)} ({name})")
+        for done, item, words in FINISH_LINE.findall(text):
+            if "x" not in done.lower():
+                items.setdefault(item, words)
+    return goals, items
+
+
+def goal_words(goals: list[str], items: dict[str, str]) -> str:
+    listed = "; ".join(f"{k} {v[:140]}" for k, v in items.items()) or "none written yet"
+    return f"Goal: {' / '.join(goals) or 'not written yet'}. Finish list: {listed}."
+
+
+NO_GOAL = (f"coordinator-guard ({DRIFT}): this project has no goal file with a finish list yet, so new work cannot be "
+           f"checked against it. Write one from the owner's own words (his last confirmed goal and the to-do list he "
+           f"named; do not ask him for it): `{GOAL_NAME}` at the repo root through a thread's PR, or "
+           "status-board/goal.md in the project's shared files when the project has no repo. Shape: a line "
+           "`Goal: <one line>`, then `## Finish list` with lines `- F1: <what must be true to be finished>`. "
+           "Tick a line (`- [x] F1: ...`) when it is done.")
+
+
+def check_drift(state: dict, name: str, data: dict, cwd: str) -> tuple[str | None, str | None]:
+    """(hold reason, reminder) for a start_thread or message_thread that hands out new work."""
+    if any(v for k, v in data.items() if OWNER_KEY.search(str(k))):
+        return None, None  # the owner's own message is attached: his ask is always in scope
+    text = "\n".join(prose(data))
+    if (name == "start_thread" and len(text) < EMPTY_BRIEF) or (name == "message_thread" and not GRANT.search(text)):
+        return None, None
+    goals, items = read_goal(cwd)
+    if not items:  # no goal file or no finish list yet: the wake reminder asks for one, nothing is held
+        return None, None
+    serves = SERVES.search(text)
+    value = serves.group(1) if serves else ""
+    named = [i for i in ITEM_ID.findall(value) if i in items]
+    if named or re.search(r"\bparked\b", value, re.I) or (re.search(r"\bowner\b", value, re.I) and len(value) > 20):
+        state["drift_holds"] = 0
+        return None, None
+    if int(state.get("drift_holds", 0)) >= DRIFT_HOLDS:  # never a dead end: asked twice, then it goes through
+        state["drift_holds"] = 0
+        return None, f"coordinator-guard ({DRIFT}): sent without a `Serves:` line. " + goal_words(goals, items)
+    state["drift_holds"] = int(state.get("drift_holds", 0)) + 1
+    wrong = f" `Serves: {value[:60]}` names no open line of that list." if serves else ""
+    return (f"coordinator-guard ({DRIFT}): not sent. This hands a thread new work and does not say which line of the "
+            f"project's finish list it serves.{wrong} {goal_words(goals, items)} "
+            "Serves a line: add a line `Serves: <ID>` and send it again. The owner asked for it in his own words: "
+            "attach his message, or add `Serves: owner's ask` with his words and when he said them. Serves no line "
+            "(it only follows from the last step, or a thread proposed it): do not hand it out; add one dated line "
+            "to BACKLOG.md and tell the thread it is parked (`Serves: parked`). Do not ask the owner about this "
+            "hold."), None
+
+
 def check_brief(state: dict, data: dict) -> tuple[str | None, str | None]:
     """(hold reason, reminder) for a start_thread call."""
     missing = brief_missing("\n".join(strings(data)))
@@ -243,6 +423,9 @@ def run_pre(payload: dict) -> int:
         reason = kit_reason(state)
     if not reason and name == "start_thread":
         reason, note = check_brief(state, data)
+    if not reason and name in ("start_thread", "message_thread"):
+        reason, more = check_drift(state, name, data, str(payload.get("cwd") or ""))
+        note = " ".join(t for t in (note, more) if t) or None
     if not reason and name == "post_message":
         reason = check_reply(state, data)
     save_state(session, state)
@@ -278,9 +461,19 @@ def run_prompt(payload: dict) -> int:
     prompt = str(payload.get("prompt") or "")
     if re.search(rf"<command-name>/?[\w:-]*{KIT}</command-name>|^\s*/[\w:-]*{KIT}\b", prompt):
         state.update(coordinator=True, kit=True)
+    cwd = str(payload.get("cwd") or "")
+    synced = sync_goal_copies(state, cwd)
     if not state.get("coordinator"):
+        if synced:
+            save_state(session, state)
         return 0
     text = reminder(state)
+    state["wakes"] = int(state.get("wakes", 0)) + 1
+    if state["wakes"] % GOAL_EVERY == 1:
+        goals, items = read_goal(cwd)
+        text += (f" Scope check ({DRIFT}): {goal_words(goals, items)} Which running threads serve no line of it? "
+                 "Park those: one dated BACKLOG.md line each, tell the thread, no post to the owner about it."
+                 if items else " " + NO_GOAL)
     if state.get("owed"):
         state["owed_wakes"] = int(state.get("owed_wakes", 0)) + 1
         if state["owed_wakes"] >= OWED_WAKES:  # said it three times: stop repeating

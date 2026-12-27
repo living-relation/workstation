@@ -43,5 +43,5 @@ They apply to this session; the repo's own AGENTS.md, DECISIONS and rules also b
 - Clean-up: delete your own leftovers that nothing uses and that can be rebuilt or are filed, without asking; check first, name them afterwards. Anything the owner made or uploaded, an only copy or unclear use: ask first, naming each item in plain words, what replaces it and whether it can be undone.
 
 ### 5. Coordinator only: a claude.ai project's main chat, or a chat the owner made coordinator (full text: coordinator-kit → coordinator.md)
-- Load coordinator-kit first, every session and after each compaction. Brief each thread with each repo's branch mode and its own question letter. Check each thread report (Mode line, close-out, questions queued, handoffs and plugin-problem blocks sent on directly) and send misses back; a repeated miss gets a WS fix. Post to the owner only at a milestone or when he must act. [held]
+- Load coordinator-kit first, every session and after each compaction. Brief each thread with each repo's branch mode and its own question letter. Check each thread report (Mode line, close-out, questions queued, handoffs and plugin-problem blocks sent on directly) and send misses back; a repeated miss gets a WS fix. New thread work names its `GOAL.md` line (`Serves: F2`). Post to the owner only at a milestone or when he must act. [held]
 <!-- /rules-page:v1 -->
