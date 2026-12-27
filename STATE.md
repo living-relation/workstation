@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 3ec69ce
-Updated: 2026-12-27 -- Claude (a repo's workstation files update without a question)
+Last_Verified_SHA: 8711b0c
+Updated: 2026-12-27 -- Claude (only the owner's own words switch concise mode)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
