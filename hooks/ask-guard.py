@@ -55,8 +55,8 @@ text again means this surface has no card tool: the guard stops asking for cards
 claude.ai project session, which has one, only for the questions in that text).
 A question already on a card (a reminder line in the open-question list) needs no Checked: line.
 
-Questions open elsewhere in the project (D-2026-12-23-questions-open-elsewhere): every reply lists every open question
-of the project, so a question another chat already asked needs no card here and no Checked: line. Each cloud session
+Questions open elsewhere in the project (D-2026-12-23-questions-open-elsewhere): a question another chat already
+asked needs no card here and no Checked: line. Each cloud session
 is its own machine, so the guard looks where it can see: the cards other sessions of the project noted in the shared
 project files (status-board/ws-open-cards.json, written by this guard only), the open_items.json data of a status
 board kept there, and the open-questions files on the repo's other fetched branches (this branch's own copy does not
@@ -78,7 +78,7 @@ but has no `Merge now` section (the older `Waiting for your merge` heading still
 a PR it calls not ready (checks failing or running, a conflict, a draft, keep open), is held (at most
 WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row); in a set-up repo, a reply with a section about work still running or
 waiting (Next, In progress, Still working, Waiting on ...) is held once per session, and so is a reply of 60 words or
-more with no `Open questions` line.
+more with no `Open questions` or `Still open` line.
 
 Merge list read live (D-2026-12-25-merge-list-read-live): each PR linked under `Merge now`, or in a line that asks the
 owner to merge it, is read on GitHub before the reply goes out (through pr-ci-guard.py, at most READ_BUDGET seconds).
@@ -88,12 +88,16 @@ live read (D-2026-12-25-passed-on-pr-read): `ask-guard.py read-pr <PR link>` the
 the prompt hook takes it from an incoming message, `read-pr "<line>"` takes it by hand, and it counts for ten minutes.
 A list_threads answer shows no checks, so it can only say that a PR is merged or closed. Else it is held the same way.
 
-Open questions in full (D-2026-12-23-questions-in-full), on a hearthbot reply or post (pre) and a finished reply
-(stop): a listed open question (an ID'd item in an Open questions section, or one with a star pick or a card pointer)
-that points to a card, a link or an earlier message instead of being written out, has no lettered choices, or has
+Cards once, text lists repeat (D-2026-12-26-cards-once-text-repeats, replaces D-2026-12-23-questions-in-full), on a
+hearthbot reply or post (pre) and a finished reply (stop). A question asked as text only is listed in full in every
+reply until answered: a listed open question that points to an earlier message, has no lettered choices, or has
 fewer than 9 words of title and context before its choices is held (pre: at most WORKSTATION_ASK_GUARD_MAX_BLOCKS
-times in a row; stop: once). Questions that went out once in a text need no new Checked: line when listed again. The
-card check waits while a card is open: questions waiting for their card turn are listed in full without a hold. A
+times in a row; stop: once). A question on a card of this chat is different: it may be left out or named in a short
+line with no choices (`Still open: A1 <title>`), and a reply that writes it out again after an earlier reply did is
+held (pre, once per message text: the same text sent again means the owner asked to see it). Where questions go on
+cards (a project session, or a chat that posted one), a reply that asks a new question while another question's card
+is open, or several new ones at once, is held (pre, at most WORKSTATION_ASK_GUARD_MAX_BLOCKS times in a row): the
+others wait in the repo's open-questions file. Questions that went out once in a text need no new Checked: line. A
 Checked: line must name what was read (a file or doc name, code, a screen); a question on how a running app works or
 on who can see or do what needs code files and the app itself named there.
 
@@ -104,9 +108,13 @@ repo-profile.json (a path or a list of paths, from the repo root), else the path
 role mentions open questions, else BACKLOG.md (under `## Open questions`). An ID found in BACKLOG.md also counts.
 A card that asks only "... is out of date. Update it now?" (D-2026-12-24-one-update-question) skips this check and the doc
 search; the card shape and one-open-card checks still apply.
-One card at a time (D-2026-12-22-one-card-at-a-time): an AskUserQuestion call with more than one question counts as
-a card-shape problem, and a request_decision or ask_decision card sent while an earlier card has no answer or
-close_decision after it in the transcript is held once per new card ID.
+One card at a time (D-2026-12-22-one-card-at-a-time, D-2026-12-26-cards-once-text-repeats): an AskUserQuestion call
+with more than one question counts as a card-shape problem. A request_decision or ask_decision card sent while an
+earlier card has no answer or close_decision after it is held every time, and so is the open card itself sent again
+(project sessions). A close_decision call clears the open card, so a card answered in words has a way out. In a
+claude.ai project thread (CLAUDE_CODE_PROJECTS_SESSION=1, request_decision) a question card is held once per ID:
+threads send questions to the main chat with message_coordinator, and the main chat keeps the one queue; sent again
+it goes through (it stops all work and only the owner can clear it).
 
 Project sessions (D-2026-12-22-project-session-guard): in a claude.ai project session (CLAUDE_CODE_PROJECTS_SESSION=1,
 or a hearthbot call seen in this session) plain reply text never reaches the owner, so the stop side skips the
@@ -1034,29 +1042,65 @@ def run_post(payload: dict) -> int:
 
 
 def open_card_check(tool: str, data: dict, payload: dict, session: str) -> str | None:
-    """The hold reason when a new card goes out while an earlier one is still open (D-2026-12-22-one-card-at-a-time),
-    once per new card ID, else None."""
+    """The hold reason when a card goes out while one is still open (D-2026-12-26-cards-once-text-repeats): another
+    question's card every time, and in a project session the open card itself sent again after it was posted; else None. A
+    close_decision call clears the open card before it runs, so a card answered in words or never shown has a way
+    out."""
     if not ASYNC_CARD.search(tool):
         return None
     new_ids = card_ids(tool, data)
     if not new_ids:
         return None
     entries = iter_entries(str(payload.get("transcript_path") or ""))
-    state = load_state(session)
+    again: list[str] = []
     if entries:
         opened = open_card_ids(entries, new_ids)
     else:  # claude.ai project sessions keep no transcript on disk: go by the cards this guard let through
-        opened = [i for i in state.get("open_cards") or [] if i not in new_ids]
-    held = set(state.get("card_wait_held") or [])
-    if not opened or set(new_ids) <= held:
+        state = load_state(session)
+        noted = list(state.get("open_cards") or [])
+        messages = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
+        posted = {i for ids in messages.values() for i in ids}  # the post hook saw these cards go out
+        opened = [i for i in noted if i not in new_ids]
+        again = [i for i in noted if i in new_ids and i in posted]
+    if again:
+        return ("ask-guard (one card at a time, D-2026-12-26-cards-once-text-repeats): card held (not shown). Card "
+                f"{', '.join(again)} is already in front of the owner and has no answer yet: a card is posted once "
+                "and never again while it is open, and replies do not repeat its question. Wait for the answer. "
+                "Only when the owner asked to see it again, or answered it in words: call close_decision on the old "
+                "card first, then post.")
+    if not opened:
         return None
-    state["card_wait_held"] = sorted(held | set(new_ids))
+    return ("ask-guard (one card at a time, D-2026-12-26-cards-once-text-repeats): card held (not shown). Card "
+            f"{', '.join(opened)} has no answer yet, and only one question is in front of the owner at a time. Keep "
+            f"{', '.join(new_ids)} in the repo's open-questions file (the queue, most blocking first), say nothing "
+            f"about it to the owner, and send its card only after {opened[0]} is answered or withdrawn. If the owner "
+            f"answered {opened[0]} in words, or it must be withdrawn because {', '.join(new_ids)} stops all work and "
+            "only the owner can clear it, call close_decision on it first; then this card goes through.")
+
+
+THREAD_CARD = re.compile(r"^mcp__hearthbot__request_decision$")
+
+
+def thread_card_check(tool: str, data: dict, session: str) -> str | None:
+    """In a claude.ai project thread (its card tool is request_decision; the main chat's is ask_decision), the hold
+    reason for a question card, once per question ID: threads send their questions to the main chat, which keeps the
+    project's one queue (D-2026-12-26-cards-once-text-repeats). Sent again, it goes through: the question stops all
+    work and only the owner can clear it."""
+    if not THREAD_CARD.match(tool) or os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") != "1":
+        return None
+    ids = card_ids(tool, data)
+    state = load_state(session)
+    held = set(state.get("thread_card_held") or [])
+    if not ids or set(ids) <= held:
+        return None
+    state["thread_card_held"] = sorted(held | set(ids))
     save_state(session, state)
-    return ("ask-guard (one card at a time, D-2026-12-22-one-card-at-a-time): card held (not shown). Card "
-            f"{', '.join(opened)} has no answer or close after it yet, and only one card is open at a time. Keep "
-            f"{', '.join(new_ids)} in the reply's question list and send its card once {opened[0]} is answered or "
-            "closed (close_decision when the owner answered in words). If that card was answered or never shown, "
-            "send this one again: the guard holds each card for this only once.")
+    return ("ask-guard (one card at a time, D-2026-12-26-cards-once-text-repeats): card held (not shown). In a "
+            "project, the owner sees one question at a time and the main chat keeps the queue, so a thread does not "
+            f"post cards or questions to the owner by itself. Send {', '.join(ids)} in full to the main chat with "
+            "message_coordinator (ID, one line of context, every choice, the ⭐ pick, how much it blocks), write it in "
+            "the repo's open-questions file, and keep working on your pick. Only when it stops all work and only the "
+            "owner can clear it, send this card again: the guard holds each question for this only once.")
 
 
 def note_open_cards(tool: str, data: dict, session: str) -> None:
@@ -1071,11 +1115,14 @@ def note_open_cards(tool: str, data: dict, session: str) -> None:
 
 def note_asked(text: str, session: str) -> None:
     """Record the IDs of ID'd questions with choices that went out in a text, so listing them again in later
-    replies (the open-question list, D-2026-12-23-questions-in-full) needs no new Checked: line."""
-    ids = choice_ids(text)
-    if ids:
+    replies needs no new Checked: line, and a later reply that asks one again is held
+    (D-2026-12-26-cards-once-text-repeats)."""
+    blocks = asked_blocks(text)
+    if blocks:
         state = load_state(session)
-        state["asked"] = sorted(set(state.get("asked") or []) | set(ids))
+        state["asked"] = sorted(set(state.get("asked") or []) | set(blocks))
+        before = state.get("asked_text") if isinstance(state.get("asked_text"), dict) else {}
+        state["asked_text"] = dict(list({**before, **{i: b[:300] for i, b in blocks.items()}}.items())[-20:])
         save_state(session, state)
 
 
@@ -1138,7 +1185,10 @@ CARD_STEPS = (
     "Claude Code: AskUserQuestion; Cursor: AskQuestion): the question starts with its ID (`A1: ...`), each choice "
     "label starts with its letter (`a) ...`), the ⭐ pick first as `a) ⭐ <words>` and set as the card's recommended "
     "choice where the tool has one, and a last `Other (type your answer)` choice where the card has no typing "
-    "box of its own (request_decision). The reply still lists it in full (ID, one line of context, every choice). "
+    "box of its own (request_decision). The reply that asks it writes it out once in full (ID, one line of context, "
+    "every choice); later replies do not repeat a question that has its card. One card at a time: the others wait in "
+    "the repo's open-questions file. In a claude.ai project thread, send the question to the main chat with message_coordinator "
+    "instead of a card: the main chat keeps the project's one queue. "
 )
 OPEN_ELSEWHERE = (
     "A question another chat of this project already has open needs no card here: never make a second card for it, "
@@ -1159,7 +1209,7 @@ def card_check(text: str, payload: dict, state: dict, mode: str, project: bool =
     carded |= carded_from_transcript(iter_entries(str(payload.get("transcript_path") or "")))
     open_ids = [i for i in ids if i not in carded]
     if not open_ids or any_open_card(payload, state):
-        return None  # a card is open: the others wait their turn in the reply's question list
+        return None  # a card is open: the card queue check holds a new question until it is answered
     nagged = set(state.get("card_nagged") or [])
     if any(i in nagged for i in open_ids):
         # held once already and sent again as text: open in another chat, or no card tool here
@@ -1179,7 +1229,7 @@ def card_check(text: str, payload: dict, state: dict, mode: str, project: bool =
             "asks the owner to choose in plain text. " + CARD_STEPS + SEND_AGAIN)
 
 
-# ---------- open questions in full (D-2026-12-23-questions-in-full) ----------
+# ---------- one question at a time, asked once in full (D-2026-12-26-cards-once-text-repeats) ----------
 
 OPEN_HEADING = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}open\s+questions?\b", re.I)
 SECTION_HEAD = re.compile(r"^(?:#{1,6}\s|[^\w\s\-*•>]|\*\*[^*]+\*\*\s*:?\s*$|(?:mode|checked)\s*:)", re.I)
@@ -1214,14 +1264,17 @@ def question_blocks(text: str) -> list[tuple[str, str, bool]]:
     return [(i, b, ins) for i, b, ins in blocks if i]
 
 
-def incomplete_questions(text: str) -> list[tuple[str, str]]:
-    """(ID, what is missing) for each open question the reply lists that is not written out in full."""
+def incomplete_questions(text: str, carded: set[str] | None = None) -> list[tuple[str, str]]:
+    """(ID, what is missing) for each open question the reply lists that is not written out in full. A question that
+    has its card (carded) may be named in a short line instead: its card went out once and is not repeated."""
     out: list[tuple[str, str]] = []
     for qid, block, inside in question_blocks(text):
         pointer = bool(POINTER.search(block))
         choices = FIRST_CHOICE.search(block)
         if not (inside or pointer or "⭐" in block):
-            continue  # a passing mention (\"U1 answered: a\"), not an open-question item
+            continue  # a passing mention ("U1 answered: a"), not an open-question item
+        if not choices and qid in (carded or ()):
+            continue
         if pointer and not choices:
             out.append((qid, "points to a card or an earlier message instead of writing the question out"))
         elif not choices:
@@ -1234,11 +1287,18 @@ def incomplete_questions(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def full_questions_check(text: str, session: str, limit: int | None = None) -> str | None:
-    """The hold reason when a reply lists an open question without its context line and choices, or points to a
-    card or an earlier message in its place; at most `limit` times in a row, else None."""
-    missing = incomplete_questions(text)
+def own_cards(payload: dict, state: dict) -> set[str]:
+    """IDs of the questions this chat put on a card of its own."""
+    return set(state.get("own_cards") or []) | carded_from_transcript(
+        iter_entries(str(payload.get("transcript_path") or "")))
+
+
+def full_questions_check(text: str, session: str, limit: int | None = None, payload: dict | None = None) -> str | None:
+    """The hold reason when a reply lists an open question asked as text only without its context line and choices,
+    or points to an earlier message in its place; at most `limit` times in a row, else None. A question on a card of
+    this chat may be left out or named in one short line (D-2026-12-26-cards-once-text-repeats)."""
     state = load_state(session)
+    missing = incomplete_questions(text, own_cards(payload or {}, state))
     if not missing:
         if state.get("full_questions_held"):
             state["full_questions_held"] = 0
@@ -1252,10 +1312,74 @@ def full_questions_check(text: str, session: str, limit: int | None = None) -> s
     state["full_questions_held"] = int(state.get("full_questions_held") or 0) + 1
     save_state(session, state)
     shown = "; ".join(f"{qid} {why}" for qid, why in missing[:4])
-    return ("ask-guard (open questions in full, D-2026-12-23-questions-in-full): message held (not sent). Every "
-            "reply ends with every open question written out in full, even when it is on a card: "
-            "`- **A1 <title>:** <one line: what it is and why it matters>. a) ⭐ <pick> · b) <other>`. Never \"on the "
-            f"card\", a link or \"see above\" in its place. Not in full: {shown}. Write them out and send again.")
+    return ("ask-guard (open questions in full, D-2026-12-26-cards-once-text-repeats): message held (not sent). A "
+            "question asked as text only (no card) is written out in full in every reply until it is answered: "
+            "`- **A1 <title>:** <one line: what it is and why it matters>. a) ⭐ <pick> · b) <other>`. Never a link or "
+            f"\"see above\" in its place. Not in full: {shown}. Write them out and send again. A question that has its "
+            "own card is different: its card and text go out once, and later replies leave it out or name it in one "
+            "short line (`Still open: A1 <title>`).")
+
+
+def asked_blocks(text: str) -> dict[str, str]:
+    """ID -> the item's text, for each ID'd question in a text that offers lettered choices or a star pick."""
+    ids = choice_ids(text)
+    return {i: block for i, block, _ in question_blocks(text) if i in ids}
+
+
+def one_question_check(text: str, payload: dict, session: str, project: bool, limit: int | None = None) -> str | None:
+    """The hold reason when a reply jumps the card queue or repeats a carded question
+    (D-2026-12-26-cards-once-text-repeats): where questions go on cards (a project session, or a chat that posted
+    one), a reply that asks a question while another question's card is open, or asks several new ones at once (at
+    most `limit` times in a row); and a reply that writes out again a question that has its card and that an earlier
+    reply already asked (once per message text: the same text sent again means the owner asked to see it)."""
+    asked = asked_blocks(text)
+    if not asked:
+        return None
+    state = load_state(session)
+    cards = own_cards(payload, state)
+    limit = max_blocks() if limit is None else limit
+    before = state.get("asked_text") if isinstance(state.get("asked_text"), dict) else {}
+    why = None
+    if (project or cards) and not state.get("no_card_tool"):
+        entries = iter_entries(str(payload.get("transcript_path") or ""))
+        opened = open_card_ids(entries, []) if entries else list(state.get("open_cards") or [])
+        other = [i for i in opened if i not in asked]
+        new = [i for i in asked if i not in opened and i not in before]
+        if other and new:
+            why = (f"it asks {', '.join(new)} while the card for {', '.join(other)} has no answer yet. Keep "
+                   f"{', '.join(new)} in the repo's open-questions file (the queue, most blocking first), leave it "
+                   f"out of the reply, and ask it only after {other[0]} is answered or withdrawn (close_decision "
+                   "when the owner answered in words)")
+        elif len(new) > 1:
+            why = (f"it asks {len(new)} new questions at once ({', '.join(new)}). Ask only the most blocking one, on "
+                   "its card; the others wait in the repo's open-questions file (the queue, most blocking first) and "
+                   "are not mentioned")
+    if why:
+        if int(state.get("one_question_held") or 0) >= limit:
+            state["one_question_held"] = 0
+            save_state(session, state)
+            return None
+        state["one_question_held"] = int(state.get("one_question_held") or 0) + 1
+        save_state(session, state)
+        return ("ask-guard (cards wait in line, D-2026-12-26-cards-once-text-repeats): message held (not sent). Only "
+                f"one question card is in front of the owner at a time, and {why}. Then send again.")
+    if state.get("one_question_held"):
+        state["one_question_held"] = 0
+        save_state(session, state)
+    repeated = [i for i, block in asked.items()
+                if i in cards and i in before and same_question(block, str(before[i]))]
+    if not repeated:
+        return None
+    digest = hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:16]
+    if state.get("repeat_held") == digest:
+        return None
+    state["repeat_held"] = digest
+    save_state(session, state)
+    return ("ask-guard (a card is not repeated, D-2026-12-26-cards-once-text-repeats): message held (not sent). "
+            f"{', '.join(repeated)} is on a card and an earlier reply already wrote it out. A card and its question go "
+            "out once and are not repeated while open: leave it out, or name it in one short line "
+            f"(`Still open: {repeated[0]} <few-word title>`). Only when the owner asked to see it again, send this "
+            "message again unchanged.")
 
 
 # ---------- open questions recorded in the repo (D-2026-12-23-repo-not-artifacts) ----------
@@ -2026,7 +2150,7 @@ def merge_list_check(text: str, session: str, limit: int | None = None) -> str |
 
 # D-2026-12-23-owner-action-replies: a reply ends with its open questions (or `Open questions: none`), and holds no
 # section about work that is still running or waiting.
-TURN_MARK = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}open\s+questions?\b", re.I | re.M)
+TURN_MARK = re.compile(r"^[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}(?:open\s+questions?|still\s+open)\b", re.I | re.M)
 TURN_MIN_WORDS = 60
 WAIT_SECTION = re.compile(
     r"^(?![-*•]\s)[^\w\n]{0,12}(?:\d+[.)]\s*)?[^\w\n]{0,8}"
@@ -2066,14 +2190,15 @@ def turn_block_check(text: str, payload: dict, session: str) -> str | None:
         return ("ask-guard (replies carry only what the owner must act on, D-2026-12-23-owner-action-replies): "
                 f"message held (not sent). It has a section about work still running or waiting (\"{waits[0][:80]}\"). "
                 "Leave that out: lead with the result (Done), then only what the owner must answer, do, merge or "
-                "delete (Open questions in full, For you, Merge now), then the Mode line. Add them and send again; "
+                "delete (Open questions, For you, Merge now), then the Mode line. Add them and send again; "
                 "the guard holds a reply for this only once per session.")
     if long_bare and not state.get("turn_block_held"):
         state["turn_block_held"] = True
         save_state(session, state)
         return ("ask-guard (end-of-turn sections, D-2026-12-23-owner-action-replies): this reply to the owner has no "
                 "open questions line. End a reply of more than a few lines with: Done (the result), then Open "
-                "questions (every open one in full: ID, one line of context, every choice, the ⭐ pick; or `Open "
+                "questions (each one asked as text only, in full: ID, one line of context, every choice, the ⭐ pick; "
+                "a question on an open card is not repeated, at most `Still open: A1 <title>`; else `Open "
                 "questions: none`), For you (what the owner must do), Merge now (only PRs ready for him to merge), "
                 "then the Mode line. Add them and send again. A short direct answer can skip them; the guard holds a "
                 "reply for this only once per session.")
@@ -2179,7 +2304,7 @@ def decide(units: list[str], has_id: bool, is_text: bool, text: str, payload: di
         state["checked_blocks"] = state.get("checked_blocks", 0) + 1
         save_state(session, state)
         if problem == "app":
-            return ("ask-guard (look before asking, D-2026-12-23-questions-in-full): this question is about how a "
+            return ("ask-guard (look before asking, D-2026-12-18-read-before-asking): this question is about how a "
                     "running app works or who can see or do what. Look in its code and in the app itself first; "
                     "if that does not answer it, name the code files and the screens you checked on the `Checked:` "
                     "line and send it again.")
@@ -2316,6 +2441,7 @@ def run_pre(payload: dict) -> int:
         ids = card_ids(tool, data)
         if ids:
             state["carded"] = sorted(set(state.get("carded") or []) | set(ids))
+            state["own_cards"] = sorted(set(state.get("own_cards") or []) | set(ids))
             save_state(session, state)
     units, has_id, is_text = tool_questions(tool, data)
     text = str(data.get("text") or "")
@@ -2325,7 +2451,8 @@ def run_pre(payload: dict) -> int:
         update = update_card(tool, data)
         if update:
             units = []
-        between = lambda: (shape() or open_card_check(tool, data, payload, session)  # noqa: E731
+        between = lambda: (shape() or (None if update else thread_card_check(tool, data, session))  # noqa: E731
+                           or open_card_check(tool, data, payload, session)
                            or (None if update else backlog_record_check(tool, data, payload, session)))
     if is_text:
         carded = set(state.get("carded") or []) | set(state.get("asked") or []) | carded_from_transcript(
@@ -2337,7 +2464,9 @@ def run_pre(payload: dict) -> int:
     if not reason and is_text:
         reason = direct_send_check(text, session, is_project_session(tool)) or relay_check(text, session)
     if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
-        reason = (full_questions_check(text, session) or merge_list_check(text, session)
+        reason = (full_questions_check(text, session, payload=payload)
+                  or one_question_check(text, payload, session, is_project_session(tool))
+                  or merge_list_check(text, session)
                   or live_merge_check(text, session) or turn_block_check(text, payload, session) or mode_check(text, payload, session))
     if reason:
         deny(reason)
@@ -2368,7 +2497,7 @@ def run_stop(payload: dict) -> int:
                 held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                     "Then send again.", "Send the handoff now in one short follow-up reply.")
             if not held:
-                held = full_questions_check(text, session, limit=1)
+                held = full_questions_check(text, session, limit=1, payload=payload)
                 if held:
                     held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                         "Write them out and send again.", "Send them in full now in one short follow-up reply.")
