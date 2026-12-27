@@ -29,8 +29,8 @@ A hold must never leave the owner with silence, so every hold is short-lived:
   - reply: a post_message line that says something waits on the owner with no link (to the open card or the PR)
     is held once; sent again, it goes through. Lines that say something does not wait on him are skipped. Open
     questions are not checked here: the ask-guard hook holds, on every surface including this one, a reply whose open
-    questions are not written out in full (D-2026-12-23-questions-in-full); this guard no longer asks for card links
-    in their place.
+    text-only questions are not written out in full, a second card and a repeated card
+    (D-2026-12-26-cards-once-text-repeats); this guard no longer asks for card links in their place.
 prompt: in a coordinator session, adds one short reminder to each wake: check each thread report against the kit's
   report check, send misses back, keep threads moving. Loading the kit through its slash command counts.
 compact: forgets that the kit was loaded (its text left the context); the session stays marked as the coordinator.
@@ -163,7 +163,7 @@ def brief_missing(text: str) -> list[str]:
 
 def reply_lines(text: str) -> list[str]:
     """Lines that say something waits on the owner with no link. Open questions are the ask-guard hook's to check
-    (written out in full, D-2026-12-23-questions-in-full), so a question line is never asked for a card link here."""
+    (D-2026-12-26-cards-once-text-repeats), so a question line is never asked for a card link here."""
     waits = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -210,8 +210,8 @@ def check_reply(state: dict, data: dict) -> str | None:
     reason = None
     if waits:
         reason = (f"coordinator-guard ({DECISION}): message held (not shown yet). Please check it live before saying "
-                  "something waits on the owner: a card that is still open (its question written out in full in the "
-                  "reply), or a PR only he can merge (repo rules) that is ready now, linked under Merge now; if it "
+                  "something waits on the owner: a card that is still open (posted once, not repeated), "
+                  "or a PR only he can merge (repo rules) that is ready now, linked under Merge now; if it "
                   "does not really wait on him, do it or send it back to the thread, and drop the claim. Lines: "
                   + short(waits) + ". If it is right as written, send it again unchanged: it goes through.")
     return hold_once(state, "reply", reason)
@@ -261,13 +261,15 @@ def reminder(state: dict) -> str:
     last = f" {owed} thread(s) you started still lack a branch mode or question letter: send them." if owed else ""
     return (f"coordinator-guard ({DECISION}): you are this project's coordinator. {first}This wake: check any thread "
             "report against the kit's report check before you pass it on (Mode line, close-out marks on a PR it "
-            "opened or merged, \"waiting on you\" really true, handoffs sent on directly, open questions written out "
-            "in full) "
+            "opened or merged, \"waiting on you\" really true, handoffs sent on directly, its questions sent to you "
+            "and queued, not posted by the thread) "
             "and send each miss back to the thread; check thread states and nudge quiet or wrongly blocked threads, "
             "resolve finished ones. Send handoffs and plugin-problem blocks to the other project's main chat yourself "
             "(resolve_project_session, then send_message), never through the owner "
             "(D-2026-12-23-direct-project-handoffs). Post to the owner only at a milestone or when something needs "
-            "him, never a list of running or waiting threads (D-2026-12-23-owner-action-replies)." + last)
+            "him, never a list of running or waiting threads (D-2026-12-23-owner-action-replies). One question card "
+            "at a time, posted once and never repeated; the rest wait in the open-questions file "
+            "(D-2026-12-26-cards-once-text-repeats)." + last)
 
 
 def run_prompt(payload: dict) -> int:
