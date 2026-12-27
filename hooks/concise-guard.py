@@ -52,7 +52,8 @@ DETAIL = re.compile(r"\b(explain\w*|more\s+detail\w*|in\s+detail|detailed|elabor
 OWNER_LINE = re.compile(r"concise skill from (your|the) first reply", re.I)
 HUMAN = re.compile(r"<message\b[^>]*\bfrom=\"human\"[^>]*>(.*?)</message>|<cited\b[^>]*\bauthor=\"user\"[^>]*>(.*?)</cited>",
                    re.S)
-MACHINE = re.compile(r"<wake\b|<coordinator-relay>|<relay\b|<task-notification>|<system-note>")
+MACHINE = re.compile(r"<wake\b|<coordinator-relay>|<relay\b|<task-notification>|<system-note>|<cross-session-message\b"
+                     r"|<system-reminder>|\[SYSTEM NOTIFICATION")
 POST = re.compile(r"^mcp__hearthbot__(post_message|reply)$")
 SKILL = re.compile(r"(^|:)concise$")
 
