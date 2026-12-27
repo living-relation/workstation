@@ -2014,3 +2014,34 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** a repo updates only when a session opens in it. A cloud session can't see that another one has the job; the open pull request check covers that.
 - **Rejected:** a scheduled job that updates every repo (no session in the repo to run its checks or fix what fails).
 - **Reopen if:** an update breaks a repo's own files, or two sessions open the same update twice.
+
+## D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
+- **Status:** accepted, 2026-12-27
+- **Source:** the owner, 2026-12-26 in another project (quoted to this project by its main chat). 23:42 ET: "Focus on the goals on the to-do list and see if there's any old stuff you can get off of the list so we stop drifting farther away from the goal". 23:48 ET: "There's a scope drift rule that wasn't being followed? Send that to WS project so it gets fixed it needs to not happen again".
+- **Context:** the drift rule was one sentence in the one-page rules with nothing holding it, and the coordinator kit leaned on a `spec-drift` plugin that cloud sessions do not have. That project's goal was one chain, live. At 15:22 ET the owner asked for wrong fasteners to be fixed; the main chat then said yes, step by step, to material edits in 30 files, two assembly files, plate pictures, a strength question and a crash test. Each step followed from the last, so none looked like drift. The owner stopped it at 23:41 ET.
+- **Decision:**
+  - A project's goal and finish list live in `GOAL.md` at the repo root: `Goal: <one line>`, then `## Finish list` with lines `- F1: <what must be true>`, ticked when done. A project with no repo keeps `status-board/goal.md` in its shared files. Written from the owner's words; only he changes the goal.
+  - The coordinator guard holds a thread brief, and a message to a thread that gives a go-ahead or adds work, until it has `Serves: <open finish-list ID>`, `Serves: parked` or `Serves: owner's ask <his words, when>`. Twice in a row at most, then it goes through with a note. The hold prints the goal and the open lines and says: what serves no line becomes one dated BACKLOG line, and the owner is not asked.
+  - Never held: a call with one of the owner's own messages attached, a thread started straight on his message, a message with no go-ahead words, a project with no finish list yet (the wake reminder asks for one).
+  - On the first wake and every tenth, the main chat is shown the goal and finish list and asked which running threads serve no line.
+  - A main chat with no checkout: any session that has the clone copies the trunk's `GOAL.md` into the shared files (`status-board/goal-<repo>.md`) when the trunk's is newer; the guard reads whichever is newer.
+  - The kit no longer names `spec-drift`; its job is this file and this check.
+- **Tests:** `scripts/test_coordinator_guard.py` (test_replay_of_the_drift_stops_at_the_first_material_change and the tests after it).
+- **Limits:** the guard reads words, not meaning: a main chat can write a wrong `Serves:` line, and a go-ahead worded unlike the listed phrases passes. It cannot see what a thread does by itself inside its brief, nor drift in a chat with no threads. Nothing checks that the finish list matches what the owner said. The other ideas sent with the report (a question to the owner names the line it unblocks) are not built: they would add words to his cards.
+- **Rejected:** a `Serves:` line on every message to a thread (noise on ordinary replies); holding until the line is there with no way through (a guard must never dead-end a session); keeping the list in STATE.md (rewritten by every merge, 30 lines); asking the owner to confirm each hold (more questions for him).
+- **Reopen if:** main chats write `Serves:` lines that are not true, or right go-aheads are held often.
+
+## D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
+- **Status:** accepted, 2026-12-27
+- **Source:** the owner, 2026-12-26 23:52 ET in another project (quoted to this project by its main chat): "Workstation rules literally fucking says that shit supposed to be written to the repo what are you doing. When is the last time session start was run".
+- **Context:** that main chat had never run session-start, also not after a compaction, and nothing noticed; this project's main chat had not either since its last restart. Goals, finish lists, the question queue, the merge order and the owner's answers sat in project memory and project files, not in the repo. The start reminder named the coordinator kit only. A main chat often has no repo checkout, so the skill had nothing to read there, and no file could say when it last ran. That main chat also asked the owner whether things he had asked for should wait.
+- **Decision:**
+  - The coordinator guard's start hold asks for session-start as well as the kit, with the same limit (twice, then calls go through), and again after each compaction. The wake reminder names it until it has run.
+  - Each call of session-start, in any session, is noted (when, main chat or not, which repos) in `status-board/ws-session-starts.json` in the project's shared files, or the temp folder where there are none. The session scan prints the last ones.
+  - session-start has a step for a main chat with no checkout: read through GitHub, else have one repo thread send the state back; whatever sits only in memory, project files or the chat is written into the repo by a thread that session.
+  - A tapped card's wake reminds the main chat to have the answer written into the repo that turn.
+  - A card that asks the owner whether something should wait is held once.
+- **Tests:** `scripts/test_coordinator_guard.py` (test_main_chat_that_never_ran_session_start_is_held and the tests after it).
+- **Limits:** the guard sees that the skill was called, not that its steps were done. It cannot see a decision saved only in memory; that part is a reminder and a duty. The run note is a log outside the repo (session-start changes no repo file), and it is lost with the shared files. An answer given in words, not on a card, gets no reminder. The state check still allows only its six pointer names and a one-letter question counter (BACKLOG).
+- **Rejected:** a `Last_Session_Start` line in STATE.md (session-start is read-only, and every merge rewrites the file); holding replies until a thread's note arrives (the owner would wait on a thread); holding every card with the word "later" more than once.
+- **Reopen if:** main chats call the skill and skip its steps, or answers keep landing only in memory.

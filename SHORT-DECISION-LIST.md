@@ -192,6 +192,8 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
 - D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
 - D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
+- D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
+- D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
