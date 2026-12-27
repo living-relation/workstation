@@ -1966,3 +1966,19 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** a check can see that a test is named, not that it tests the decision, nor that a "No test" reason is a good one. The same rule in other words is only a note, or missed. Decisions kept outside a `DECISIONS*.md` file are not read. With `--repo` (a PR read from GitHub) the three marks are not shown.
 - **Rejected:** asking old entries for a test (151 here, blocks every repo); failing on close wording (holds up right rules); a warning only (the state check's warnings were passed over); a separate workflow (one login can't push workflow files, and each repo would need it added by hand).
 - **Reopen if:** agents write empty "No test" reasons, or right rules are held as doubles.
+
+## D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
+- **Status:** accepted, 2026-12-27
+- **Source:** the owner, 2026-12-26 23:07 ET in the HB and WS Plugins project: "please continue to persist using concise mode always remind yourself to turn it on if you forget keep it on all the time"; 23:08 ET: "concise mode begins to fail on other threads also and all my projects ... find a way to make it actually work every time without me having to remind the agent"; and: "But only if it's turned on".
+- **Context:** the mode was skill text, read once at the start of a session. Replies grew as the session did: of 12 real posts from that project, 4 ran 149 to 222 words where the good ones ran 15 to 97. The older reply checks hold a miss once per session, which is how it came back. Checked in a project thread: session-start hooks run there, a post to the owner is a tool call a hook sees before it goes out, and the owner's `CLAUDE.md` is on disk in cloud sessions.
+- **Decision:** `hooks/concise-guard.py`.
+  - It acts only where the mode is on: the session (the concise skill was called, or the owner's words), then a saved standing answer (a claude.ai project's shared files, so each thread starts on; else this PC), then the owner's own instruction line. "Concise off" wins until he turns it on again.
+  - While on: one reminder line with every message from the owner and at every session start, also after a compaction.
+  - A post to the owner is held before it goes out when it runs over 120 words, or 200 when his last message asked for detail, an explanation, a summary or a table; over 15 bullets; three or more code names; or a second progress post since his last message. A question block is never counted, and cards are not matched.
+  - A reply is held twice in a row at most, then goes through; the next long one is held again.
+  - Plain text in Claude Code is shown before a hook sees it: a long one is noted and named in the next reminder, not answered with a second reply.
+  - The concise skill says a standing answer starts a chat with the mode on.
+- **Tests:** `scripts/test_concise_guard.py`.
+- **Limits:** Cursor gets only the reminder at chat start. A plain claude.ai chat runs no hooks. Words are counted, not judged: a wordy 90-word reply passes. Whether the prompt hook sees every kind of project wake was not proven live; where it sees none, detail is never assumed and the progress-post check stays off.
+- **Rejected:** more rule text (it is what wore off); on everywhere by default (the owner: only if it's turned on); holding once per session (it then returns); a second reply to correct a long plain-text one (more to read, not less); folding it into ask-guard (another open PR rewrites that file).
+- **Reopen if:** the limits hold back answers the owner wanted, or replies stay long where the mode is on.

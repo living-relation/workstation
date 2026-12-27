@@ -26,6 +26,10 @@
       {
         "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/window-cleanup.py\" start",
         "timeout": 15
+      },
+      {
+        "command": "python \"${CURSOR_PLUGIN_ROOT}/hooks/concise-guard.py\" start",
+        "timeout": 10
       }
     ],
     "preToolUse": [

@@ -189,6 +189,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-25-sweep-keeps-ignored-files: the branch sweep keeps a work folder that holds local files git ignores
 - D-2026-12-26-owner-texts-one-home: the owner's pasted texts hold no working rules; the rules live once, in the plugin
 - D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
+- D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 
