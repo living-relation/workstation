@@ -299,10 +299,10 @@ Decision D-2026-12-14-two-markers: SessionStart compares two pairs of short ids 
 `TEMPLATE-ID` (plugin) against `template_id` in the working repo's `repo-profile.json` means "the repo's copied files are
 behind". `SETUP-ID` (plugin) against `%LOCALAPPDATA%\Workstation\setup-id.json` (written by `install.ps1`) means "the PC
 setup is behind", once per PC, whatever repo is open. The hook reads at most four small files, runs no installer, and
-prints a message. What is behind gets one yes/no question, once per version, and there is no switch (`scripts/update_ask.py`,
-D-2026-12-24-one-update-question): one session per PC asks about the PC setup, one session per PC asks about a repo's files, and
-the others stay quiet. Yes = refresh the repo files through a PR, or re-run the PC setup (`install.ps1 -Unattended`). No = quiet
-until the next version. For the PC setup only, a card that says so counts no answer in 10 minutes as yes, where the session can
+prints a message, to one session per version (`scripts/update_ask.py`); the others stay quiet, and there is no switch. A repo's
+files: that session refreshes them through a PR without asking and keeps files changed in the repo
+(D-2026-12-27-repo-files-update-themselves). The PC setup: it asks one yes/no question (D-2026-12-24-one-update-question);
+yes = re-run it (`install.ps1 -Unattended`), no = quiet until the next version. For the PC setup only, a card that says so counts no answer in 10 minutes as yes, where the session can
 wake itself up. A refusal by auto mode or a permission check is reported plainly and not worked around
 (D-2026-12-23-refused-setup-said). Silent when the PC's id is not in `SETUP-ID-HISTORY`: a newer version set it up. Silent in cloud sessions (no PC),
 in this plugin's own repo (repo files), in a repo without `repo-profile.json`, and on a PC with no Workstation folder.

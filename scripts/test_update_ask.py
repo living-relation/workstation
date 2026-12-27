@@ -1,5 +1,5 @@
-"""scripts/update_ask.py (D-2026-12-24-one-update-question): one session per PC asks once per version, a no holds
-until the next one, and what the old on/off switch left behind counts for nothing and can still be taken out."""
+"""scripts/update_ask.py (D-2026-12-24-one-update-question, D-2026-12-27-repo-files-update-themselves): one session per PC asks once per version about
+the PC setup, one updates a repo's files without asking, a no holds until the next one, and what the old on/off switch left behind counts for nothing and can still be taken out."""
 import json
 import os
 import shutil
@@ -109,7 +109,7 @@ def test_a_choice_of_the_old_switch_counts_for_nothing(pc, old):
 
 
 PROFILE = {'version': 1, 'stores': ['code'], 'branch_mode': 'short-lived', 'template_id': '0' * 12}
-ASK_REPO = 'The workstation files in this repo are out of date. Update them now?'
+DO_REPO = 'Update them yourself, without asking the user'
 
 
 def repo(pc, name='work', **extra):
@@ -120,14 +120,17 @@ def repo(pc, name='work', **extra):
     return r
 
 
-def test_the_question_about_a_repo_has_no_time_limit(pc):
+def test_a_repos_files_are_updated_without_a_question(pc):
     pc.stamp(markers.setup_id())
     r = repo(pc, auto_update='on')
     shown, text = pc.start('s1', r)
-    assert ASK_REPO in text and 'No time limit' in text and '10 minutes' not in text and 'tell the main chat' in text
-    assert 'without asking' not in text and ASK not in text and 'Claude will ask you once' in shown
-    assert pc.start('s2', r) == ('', ''), 'another session has the question'
-    assert ASK_REPO in pc.start('s2', repo(pc, 'other'))[1], 'each repo has its own'
+    for words in (DO_REPO, 'open pull requests first', 'tell the main chat', 'changed in this repo is never overwritten', 'name it in the pull'):
+        assert words in text, words
+    for words in ('Update them now?', 'Ask the user', '10 minutes', ASK):
+        assert words not in text, words
+    assert 'ask' not in shown and 'stay as they are' in shown
+    assert pc.start('s2', r) == ('', ''), 'another session has the job'
+    assert DO_REPO in pc.start('s2', repo(pc, 'other'))[1], 'each repo has its own'
     assert pc.start('s3', repo(pc, 'none', shared_files='off')) == ('', ''), 'a repo that keeps no shared files'
     assert pc.start('s3', ROOT) == ('', ''), "the plugin's own repo"
 

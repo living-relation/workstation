@@ -178,7 +178,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-24-no-plugin-overlap: workstation and the CAD plugin share nothing and hold no copy of each other
 - D-2026-12-24-repo-keeps-no-shared-files: a repo can say that it keeps none of the shared workstation files
 - D-2026-12-24-physical-thread-not-handoff: a screw thread or a cut-out window is not a project thread or an app window in the reply checks
-- D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch
+- D-2026-12-24-one-update-question: one yes/no question when a PC setup or a repo's files are out of date, no switch [PARTLY REPLACED: part superseded by D-2026-12-27-repo-files-update-themselves (the question about a repo's files; the PC setup question stays)]
 - D-2026-12-24-window-owner-certain: a session closes a window only when it is certain that it opened it
 - D-2026-12-24-split-decision-log: a repo can keep a short decision log and open its archive one entry at a time
 - D-2026-12-24-open-question-not-an-answer: a question that is only listed as open never counts as its own answer
@@ -191,6 +191,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
 - D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
 - D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
+- D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
 - D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
 - D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
 
