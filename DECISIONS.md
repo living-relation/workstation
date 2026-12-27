@@ -2045,3 +2045,16 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** the guard sees that the skill was called, not that its steps were done. It cannot see a decision saved only in memory; that part is a reminder and a duty. The run note is a log outside the repo (session-start changes no repo file), and it is lost with the shared files. An answer given in words, not on a card, gets no reminder. The state check still allows only its six pointer names and a one-letter question counter (BACKLOG).
 - **Rejected:** a `Last_Session_Start` line in STATE.md (session-start is read-only, and every merge rewrites the file); holding replies until a thread's note arrives (the owner would wait on a thread); holding every card with the word "later" more than once.
 - **Reopen if:** main chats call the skill and skip its steps, or answers keep landing only in memory.
+
+## D-2026-12-27-one-line-decisions-are-read: the close-out check reads a decision kept as one list line
+- **Status:** accepted, 2026-12-27
+- **Source:** a plugin problem from another project's chat, 2026-12-27, checked here: its repo keeps decisions as one list line each (`- YYYY-MM-DD ADR-YYYY-MM-DD-slug (...)`), and the `decision-test` mark of D-2026-12-26-new-rules-name-their-test printed "new decisions: none" for a PR that added four. handbuilt-cad's file (249 dated lines with no ID) read as 0 entries too.
+- **Decision:**
+  - An entry is a heading with a decision ID, as before, or one list line at the margin that starts with a date or a decision ID. Its ID is that ID, else the date and its first six words. Its body runs to the next list line at the margin or the next heading, so indented `- **Tests:**` lines under it count.
+  - A list-line entry may name its test in the line itself: `Test:`, `Tests:` or `Check:` followed by a file or check of the repo, or `No test:` and why.
+  - `ADR-YYYY-MM-DD-slug` is read as one whole ID (it was cut to `ADR-YYYY`, so two such headings counted as one decision).
+  - A changed decisions file that holds IDs but no entry the check can read gets a NOTE instead of silence.
+  - List lines under a heading entry stay part of that entry.
+- **Tests:** `scripts/test_pr_closeout_check.py` (test_one_line_decision_with_an_id_is_read, test_one_line_decision_forms_that_pass, test_dated_line_with_no_id_is_read_and_held, test_two_dated_adr_headings_are_two_decisions, test_ids_with_no_readable_entry_get_a_note).
+- **Limits:** a dated line with no ID is known by its date and first words, so rewording the start of an old line makes it count as new. A decisions table or other shape still only gets the NOTE. A repo gets this with its next refresh of the copied files.
+- **Reopen if:** old lines get held after small edits, or another repo keeps decisions in a shape that is still not read.
