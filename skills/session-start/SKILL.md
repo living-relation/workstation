@@ -33,12 +33,14 @@ Works the same in Grok, Claude Code and Cursor. It runs when the user calls it (
 - **No memory-only claims.** Every fact in the note and report names the file it came from, opened this session. If you can't open it, write "not verified: <claim>" instead of stating it.
 - **Report factual contradictions, do not guess them.** Contradictions between facts go in the note as open questions for the user. A conflict between an older agent doc and the workstation-core template (`AGENTS.md` router, state-init profiles, repo STATE) is not a blocker and not a reason to stop: step 8 offers state-init or repo-cleanup to migrate it.
 
+- **A project's main chat with no repo checkout** (D-2026-12-27-main-chat-reads-the-repo-first): still run this skill after every start and compaction. Read each repo through GitHub when you can (`gh api repos/<owner>/<repo>/contents/STATE.md`, `GOAL.md`, `BACKLOG.md`). When you can't, ask one thread that has the repo to run the scan (step 0) and send back, per repo: goal and finish list, last good commit, next step, open questions, and what is stale; read the goal copy in the shared files (`status-board/goal-<repo>.md`) meanwhile. Then steps 1b, 5 and 7 as usual. Step 5 matters most here: a goal, finish list, question queue, merge order or owner's answer that sits only in project memory, project files or the chat is "outside the repo"; have a thread write each into the repo this session. Never work from memory of what the repo said.
+
 ---
 
 ## Steps
 
 ### 0. Scan
-Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). It answers steps 1.4, 1.6 and 1.7, the split-log part of 1.2, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
+Run `python ${CLAUDE_SKILL_DIR}/scripts/session_scan.py --repo <dir> --fetch` first (read-only; `--json` for structure). Its last lines say when session-start was last noted for this repo and in the main chat (the coordinator guard notes each call of this skill). It answers steps 1.4, 1.6 and 1.7, the split-log part of 1.2, step 2 and the git part of step 3. Check by hand only a part it marks "not checked: <why>" (`--help` lists the commands it runs).
 
 ### 1. Read in this order (stop when you have the answer)
 1. **Router:** root `AGENTS.md`, then the nearest nested `AGENTS.md` above the folder you'll work in (closest wins). If a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` is in the repo, follow the fold-and-delete rule above before other work.

@@ -197,6 +197,12 @@ coordinator-kit (or its slash command). A hold must never leave the owner with s
   - **kit:** `start_thread`, `ask_decision` and `post_message` are held until the coordinator-kit skill has been
     called, at most `WORKSTATION_COORDINATOR_GUARD_MAX_BLOCKS` (default 2) times between compactions; then they go
     through. A Skill call counts even if it fails; nothing is held when the skill file is missing.
+  - **session-start** (D-2026-12-27-main-chat-reads-the-repo-first): the kit hold, with the same limit, also asks
+    for the session-start skill after every start and compaction. Each Skill call (or slash command) for
+    session-start, in any session, adds a line to `status-board/ws-session-starts.json` in the shared project files
+    (none: the temp folder): when, main chat or not, which repos; 40 kept. The session scan prints the last ones.
+  - **wait:** an `ask_decision` that asks the owner whether something should wait is held once; sent again
+    unchanged it goes through.
   - **brief:** a `start_thread` with a written brief that names no branch mode (`short-lived`, `integration`,
     `no-git`, `Mode: not set`, `no repo`) or no question letter is held once; sent again it goes through. A thread
     started with no brief text is never held. Either way the coordinator is reminded, on that call and on the
@@ -217,6 +223,7 @@ coordinator-kit (or its slash command). A hold must never leave the owner with s
   `GOAL.md` to `status-board/goal-<repo>.md` when it is newer (every 30 minutes at most), so a main chat with no
   checkout can read it. In a marked session, on the first wake and every tenth: the goal and finish list, and
   "which running threads serve no line?" (no goal file: a reminder to write one from the owner's words).
+  A wake that carries a tapped card adds: save the owner's answer in the repo this turn.
 - **prompt**, each wake of a marked session gets one reminder line: check thread reports
   against the kit's report check (questions queued, one card at a time), send misses back, nudge quiet threads, post to the owner
   only at a milestone or when something needs him.

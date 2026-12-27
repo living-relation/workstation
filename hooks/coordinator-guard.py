@@ -21,6 +21,13 @@ A hold must never leave the owner with silence, so every hold is short-lived:
     skill has been called in this session, at most WORKSTATION_COORDINATOR_GUARD_MAX_BLOCKS (default 2) times
     between compactions; after that the calls go through and only the wake reminder keeps asking. A Skill call
     counts even when it fails, and nothing is held when the skill file is missing from this plugin copy.
+  - session-start (D-2026-12-27-main-chat-reads-the-repo-first): the same hold, with the same limit, also asks
+    for the session-start skill, so a main chat reads the repo's goal, state and open items after every start and
+    compaction instead of working from memory. Every Skill call for session-start, in any session, adds a line
+    (when, which kind of chat, which repos) to status-board/ws-session-starts.json in the project's shared files
+    (no shared files: the temp folder), newest last, 40 kept; the session scan prints the last one.
+  - wait: an ask_decision that asks the owner whether something should wait ("should X wait until ...?") is held
+    once; sent again unchanged it goes through.
   - brief: a start_thread whose brief has text but names no branch mode (short-lived, integration, no-git,
     "Mode: not set", "no repo") or no question letter is held once; sent again, it goes through. A thread started
     with no brief text (straight on the owner's message) is never held. Either way the guard notes that the thread
@@ -46,7 +53,8 @@ prompt: in every session that has a repo checkout and the project's shared files
   report check, send misses back, keep threads moving. Loading the kit through its slash command counts. On the
   first wake and every GOAL_EVERY (10) wakes it prints the goal and finish list and asks which running threads
   serve no line.
-compact: forgets that the kit was loaded (its text left the context); the session stays marked as the coordinator.
+  A wake that carries a tapped card (reason="decision-chosen") adds: save his answer in the repo this turn.
+compact: forgets that the kit was loaded and that session-start ran (their text left the context); the session stays marked as the coordinator.
 
 Storage: one small file per session in the temp folder (workstation-coordinator/<session>.json); files older than
 14 days are removed. Never in a repo; the only other file written is the goal copy in the shared files. Fails open: any error is exit 0 with no output.
@@ -65,7 +73,17 @@ import time
 from pathlib import Path
 
 KIT = "coordinator-kit"
+START = "session-start"
+STARTED = "D-2026-12-27-main-chat-reads-the-repo-first"
+STARTS_NAME = "ws-session-starts.json"
+STARTS_KEPT = 40
+CHOSEN = re.compile(r"<wake\b[^>]*\breason=\"decision-chosen\"")
+SHOULD_WAIT = re.compile(
+    r"\b(?:should|shall|can|could|may|do you want|would you like|ok(?:ay)?|fine)\b[^.?!\n]{0,120}"
+    r"\b(?:wait|hold off|be held|later|defer(?:red)?|postponed?|put off|paused?|parked?|on hold|after (?:that|this))\b"
+    r"[^.!\n]{0,80}\?", re.I)
 KIT_FILE = Path(__file__).resolve().parents[1] / "skills" / KIT / "SKILL.md"
+START_FILE = Path(__file__).resolve().parents[1] / "skills" / START / "SKILL.md"
 DECISION = "D-2026-12-22-coordinator-duties"
 KEEP_DAYS = 14
 OWED_WAKES = 3
@@ -169,15 +187,44 @@ def hold_once(state: dict, check: str, reason: str | None) -> str | None:
     return reason
 
 
+def starts_file() -> Path:
+    """Where each run of session-start is noted: the project's shared files, else this machine's temp folder."""
+    named = os.environ.get("WORKSTATION_SESSION_STARTS")
+    return Path(named) if named else (shared_board() or state_dir()) / STARTS_NAME
+
+
+def note_start(state: dict, cwd: str) -> None:
+    """One line per session-start run (when, which kind of chat, which repos), so "when did it last run?" has a
+    file to answer it. Newest last; the oldest fall off."""
+    path = starts_file()
+    try:
+        runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError, AttributeError):
+        runs = []
+    runs.append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                 "who": "main chat" if state.get("coordinator") else "chat or thread",
+                 "repos": [r.name for r in checkouts(cwd) if (r / ".git").exists()]})
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"runs": runs[-STARTS_KEPT:]}, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def kit_reason(state: dict) -> str | None:
-    """Ask for the kit a few times per session (or per compaction), then stop holding."""
-    if state.get("kit") or not KIT_FILE.is_file() or state.get("kit_holds", 0) >= max_blocks():
+    """Ask for the kit and for session-start a few times per session (or per compaction), then stop holding."""
+    need = [] if state.get("kit") or not KIT_FILE.is_file() else [f"workstation-core:{KIT}"]
+    if not state.get("started") and START_FILE.is_file():
+        need.append(f"workstation-core:{START}")
+    if not need or state.get("kit_holds", 0) >= max_blocks():
         return None
     state["kit_holds"] = state.get("kit_holds", 0) + 1
-    return (f"coordinator-guard ({DECISION}): this session is the project's coordinator, and the coordinator kit is "
-            "not loaded in this session (or it was, before a compaction). Load it first: call the Skill tool with "
-            "skill workstation-core:coordinator-kit, then follow its coordinator duties and send this again. "
-            "If the skill will not load, send this again anyway: it goes through.")
+    which = DECISION if KIT in need[0] else STARTED
+    return (f"coordinator-guard ({which}): this session is the project's coordinator, and since it started (or since "
+            f"the last compaction) it has not run: {' and '.join(need)}. Call the Skill tool for each first; "
+            "session-start reads the repo's goal, state and open items, so nothing is worked from memory (no repo "
+            "checkout here: its main-chat steps say how). Then send this again. "
+            "If a skill will not load, send this again anyway: it goes through.")
 
 
 def brief_missing(text: str) -> list[str]:
@@ -397,14 +444,32 @@ def check_reply(state: dict, data: dict) -> str | None:
     return hold_once(state, "reply", reason)
 
 
+def check_wait_question(state: dict, data: dict) -> str | None:
+    """Hold once a card that asks the owner whether something should wait."""
+    asked = SHOULD_WAIT.search("\n".join(strings(data)))
+    reason = None
+    if asked:
+        reason = (f"coordinator-guard ({STARTED}): card held (not shown yet). It asks the owner whether something "
+                  f"should wait: \"{asked.group(0)[:160]}\". What he asked for does not wait and is not asked "
+                  "about: do it. What he did not ask for is parked in BACKLOG.md without a question. Only when two "
+                  "of his own asks cannot both go first is the order his to pick: then send this again unchanged, "
+                  "it goes through.")
+    return hold_once(state, "wait", reason)
+
+
 def run_pre(payload: dict) -> int:
     tool = str(payload.get("tool_name") or "")
     data = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session = str(payload.get("session_id") or "")
     if tool == "Skill":
-        if KIT in " ".join(strings(data)).lower():  # an attempt counts, so a broken skill never blocks
+        asked = " ".join(strings(data)).lower()
+        if KIT in asked or START in asked:  # an attempt counts, so a broken skill never blocks
             state = load_state(session)
-            state.update(coordinator=True, kit=True)
+            if KIT in asked:
+                state.update(coordinator=True, kit=True)
+            else:
+                state["started"] = time.time()
+                note_start(state, str(payload.get("cwd") or ""))
             save_state(session, state)
         return 0
     if not GUARDED.match(tool):
@@ -428,6 +493,8 @@ def run_pre(payload: dict) -> int:
         note = " ".join(t for t in (note, more) if t) or None
     if not reason and name == "post_message":
         reason = check_reply(state, data)
+    if not reason and name == "ask_decision":
+        reason = check_wait_question(state, data)
     save_state(session, state)
     if reason:
         emit("deny", reason)
@@ -440,6 +507,9 @@ def reminder(state: dict) -> str:
     first = "" if state.get("kit") or not KIT_FILE.is_file() else (
         "Load the coordinator kit first (Skill tool, workstation-core:coordinator-kit); it is not loaded in this "
         "session. ")
+    if not state.get("started") and START_FILE.is_file():
+        first += (f"Run session-start (Skill tool, workstation-core:{START}; {STARTED}): it has not run in this "
+                  "chat since it started or was last compacted. ")
     owed = int(state.get("owed", 0))
     last = f" {owed} thread(s) you started still lack a branch mode or question letter: send them." if owed else ""
     return (f"coordinator-guard ({DECISION}): you are this project's coordinator. {first}This wake: check any thread "
@@ -462,12 +532,21 @@ def run_prompt(payload: dict) -> int:
     if re.search(rf"<command-name>/?[\w:-]*{KIT}</command-name>|^\s*/[\w:-]*{KIT}\b", prompt):
         state.update(coordinator=True, kit=True)
     cwd = str(payload.get("cwd") or "")
+    if re.search(rf"<command-name>/?[\w:-]*{START}</command-name>|^\s*/[\w:-]*{START}\b", prompt):
+        state["started"] = time.time()
+        note_start(state, cwd)
+        save_state(session, state)
     synced = sync_goal_copies(state, cwd)
     if not state.get("coordinator"):
         if synced:
             save_state(session, state)
         return 0
     text = reminder(state)
+    if CHOSEN.search(prompt):
+        text += (f" The owner just answered a card ({STARTED}): his answer is saved in the repo this turn, not only in "
+                 "memory or project files. Send it to the thread that owns the work (or one repo thread) to write "
+                 "into DECISIONS or the rules and to take out of the open-questions file, and keep the thread's "
+                 "name or the commit to show when asked.")
     state["wakes"] = int(state.get("wakes", 0)) + 1
     if state["wakes"] % GOAL_EVERY == 1:
         goals, items = read_goal(cwd)
@@ -486,8 +565,8 @@ def run_prompt(payload: dict) -> int:
 def run_compact(payload: dict) -> int:
     session = str(payload.get("session_id") or "")
     state = load_state(session)
-    if state.get("kit") or state.get("kit_holds"):
-        state.update(kit=False, kit_holds=0)
+    if state.get("kit") or state.get("kit_holds") or state.get("started"):
+        state.update(kit=False, kit_holds=0, started=0)
         save_state(session, state)
     return 0
 

@@ -45,9 +45,14 @@ def denied(out):
     return bool(out) and out["hookSpecificOutput"].get("permissionDecision") == "deny"
 
 
-def load_kit(tmp_path, session="s1"):
+def skill(name, tmp_path, session="s1"):
     return run("pre", {"session_id": session, "tool_name": "Skill",
-                       "tool_input": {"skill": "workstation-core:coordinator-kit"}}, tmp_path)
+                       "tool_input": {"skill": f"workstation-core:{name}"}}, tmp_path)
+
+
+def load_kit(tmp_path, session="s1"):
+    skill("session-start", tmp_path, session)
+    return skill("coordinator-kit", tmp_path, session)
 
 
 def reason(out):
@@ -274,6 +279,7 @@ def test_prompt_reminder_only_for_the_coordinator(tmp_path):
     "/workstation-core:coordinator-kit please",
 ])
 def test_slash_command_counts_as_loading_the_kit(tmp_path, prompt):
+    run("prompt", {"session_id": "s1", "prompt": "/workstation-core:session-start"}, tmp_path)
     out = run("prompt", {"session_id": "s1", "prompt": prompt}, tmp_path)
     assert "Load the coordinator kit first" not in out["hookSpecificOutput"]["additionalContext"]
     assert pre("start_thread", {"prompt": GOOD_BRIEF}, tmp_path) is None
@@ -491,3 +497,65 @@ def test_drift_rule_is_in_the_duties_and_the_kit(tmp_path):
     for text in (duties, kit, page):
         assert "Serves:" in text and "GOAL.md" in text
     assert "spec-drift" not in kit  # a plugin most sessions do not have is not relied on
+
+
+# ---------- a main chat reads the repo first (D-2026-12-27-main-chat-reads-the-repo-first) ----------
+
+def test_main_chat_that_never_ran_session_start_is_held(tmp_path):
+    """Two main chats, 2026-12-26: neither had run session-start since its last restart, and nothing noticed."""
+    skill("coordinator-kit", tmp_path)
+    out = pre("start_thread", {"prompt": GOOD_BRIEF}, tmp_path)
+    assert denied(out) and "workstation-core:session-start" in reason(out) and "coordinator-kit" not in reason(out)
+    wake = run("prompt", {"session_id": "s1", "prompt": "wake"}, tmp_path)["hookSpecificOutput"]["additionalContext"]
+    assert "Run session-start" in wake
+    skill("session-start", tmp_path)
+    assert pre("start_thread", {"prompt": GOOD_BRIEF}, tmp_path) is None
+    wake = run("prompt", {"session_id": "s1", "prompt": "wake"}, tmp_path)["hookSpecificOutput"]["additionalContext"]
+    assert "Run session-start" not in wake
+
+
+def test_session_start_is_asked_for_again_after_a_compaction_and_never_dead_ends(tmp_path):
+    load_kit(tmp_path)
+    run("compact", {"session_id": "s1"}, tmp_path)
+    out = pre("post_message", {"text": "Done."}, tmp_path)
+    assert denied(out) and "session-start" in reason(out) and "coordinator-kit" in reason(out)
+    assert denied(pre("post_message", {"text": "Done."}, tmp_path))
+    assert pre("post_message", {"text": "Done."}, tmp_path) is None  # asked twice, then replies go out
+
+
+def test_each_session_start_run_is_noted_where_it_can_be_read(tmp_path):
+    (tmp_path / "shared").mkdir()
+    skill("session-start", tmp_path, "a-thread")
+    load_kit(tmp_path, "main")
+    skill("session-start", tmp_path, "main")
+    runs = json.loads((tmp_path / "shared" / "status-board" / "ws-session-starts.json").read_text())["runs"]
+    assert [r["who"] for r in runs] == ["chat or thread", "chat or thread", "main chat"]
+    assert all(r["at"].endswith("Z") and "repos" in r for r in runs)
+
+
+@pytest.mark.parametrize("question", [
+    "C1 Should the vault link wait until the drawings are approved?",
+    "Q2 Do you want the approval screen to be held until later?",
+    "Can the fastener fix be deferred to next week?",
+])
+def test_a_card_asking_whether_his_ask_should_wait_is_held_once(tmp_path, question):
+    load_kit(tmp_path)
+    data = {"question": question, "options": [{"label": "a) wait"}, {"label": "b) now"}]}
+    out = pre("ask_decision", data, tmp_path)
+    assert denied(out) and "does not wait" in reason(out)
+    assert pre("ask_decision", data, tmp_path) is None
+
+
+def test_other_cards_are_not_held(tmp_path):
+    load_kit(tmp_path)
+    for question in ("C1 Which finish for the bracket?", "C2 Keep the old title block? It was changed later."):
+        assert pre("ask_decision", {"question": question, "options": [{"label": "a) x"}]}, tmp_path) is None
+
+
+def test_a_tapped_card_reminds_to_save_the_answer_in_the_repo(tmp_path):
+    load_kit(tmp_path)
+    tap = '<wake reason="decision-chosen" current-time="x"><system-note>decision_id=cmsg_1</system-note></wake>'
+    out = run("prompt", {"session_id": "s1", "prompt": tap}, tmp_path)["hookSpecificOutput"]["additionalContext"]
+    assert "saved in the repo this turn" in out
+    out = run("prompt", {"session_id": "s1", "prompt": "hello"}, tmp_path)["hookSpecificOutput"]["additionalContext"]
+    assert "saved in the repo this turn" not in out

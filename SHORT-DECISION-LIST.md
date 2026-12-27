@@ -191,6 +191,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
 - D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
 - D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
+- D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

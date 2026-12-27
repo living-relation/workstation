@@ -595,6 +595,23 @@ def check_prs(repo: Path, use_gh: bool, limit: int) -> dict:
 
 # ---------------------------------------------------------------- run and print
 
+def check_session_starts(name: str | None) -> dict:
+    """The last noted session-start runs (the coordinator guard notes each Skill call for session-start), so "when
+    did it last run?" has an answer. This run is noted when the skill is called, so it may be the newest line."""
+    import tempfile
+    named = os.environ.get("WORKSTATION_SESSION_STARTS")
+    shared = Path(os.environ.get("WORKSTATION_SHARED_FILES") or "/mnt/project-files")
+    folder = shared / "status-board" if shared.is_dir() else Path(tempfile.gettempdir()) / "workstation-coordinator"
+    path = Path(named) if named else folder / "ws-session-starts.json"
+    try:
+        runs = [r for r in json.loads(path.read_text(encoding="utf-8")).get("runs", []) if isinstance(r, dict)]
+    except (OSError, ValueError, AttributeError):
+        return {"checked": True, "file": norm(path), "runs": []}
+    here = [r for r in runs if not r.get("repos") or name in r.get("repos", [])]
+    main = [r for r in runs if r.get("who") == "main chat"]
+    return {"checked": True, "file": norm(path), "runs": here[-3:], "main_chat": main[-1:]}
+
+
 def safe(name: str, fn, *args) -> dict:
     try:
         return fn(*args)
@@ -629,6 +646,7 @@ def scan(repo: Path, fetch: bool = False, use_gh: bool = True, limit: int = 8, h
     report["stop"] = stop
     report["signs"] = stop_signs(stop)
     report["git"] = safe("git", check_git, repo, use_gh, limit)
+    report["session_starts"] = safe("session_starts", check_session_starts, name)
     return report
 
 
@@ -790,6 +808,11 @@ def human(r: dict) -> str:
             out += fmt_list(prs["prs"])
         else:
             out.append("  open PRs by me: " + nc(prs))
+    st = r.get("session_starts") or {}
+    out.append("Session-start runs noted (UTC, newest last; %s)" % (st.get("file") or "not checked"))
+    out += ["  %s  %s  %s" % (x.get("at"), x.get("who"), ", ".join(x.get("repos") or []) or "no checkout")
+            for x in st.get("runs") or []] or ["  none noted for this repo"]
+    out += ["  main chat, last: %s" % x.get("at") for x in st.get("main_chat") or []]
     return "\n".join(out)
 
 
