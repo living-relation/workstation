@@ -75,6 +75,16 @@
         ]
       },
       {
+        "matcher": "^Skill$|^mcp__hearthbot__(post_message|reply)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py\" pre",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "^(Bash|PowerShell)$|^mcp__.*__(start_process|interact_with_process|fusion_mcp_execute)$",
         "hooks": [
           {
@@ -171,6 +181,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/status-board.py\" stop",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py\" stop",
+            "timeout": 10
           }
         ]
       }
@@ -229,6 +244,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/status-board.py\" start",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py\" start",
+            "timeout": 10
           }
         ]
       },
@@ -274,6 +294,11 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-guard.py\" prompt",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py\" prompt",
             "timeout": 10
           }
         ]

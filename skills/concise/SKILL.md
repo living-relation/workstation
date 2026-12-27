@@ -12,7 +12,9 @@ description: >-
 Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
 ## When to use
-Turned on once per session when the user runs "/concise" or says "concise mode" / "concise on". From then on it applies to every chat reply in that session until the user turns it off ("concise off", "normal mode"). A new chat or session starts with it off, unless the project's saved preferences, memory or project instructions say concise mode is on for that project: then it is on from the first reply, without announcing it.
+Turned on once per session when the user runs "/concise" or says "concise mode" / "concise on". From then on it applies to every chat reply in that session until the user turns it off ("concise off", "normal mode"). A new chat or session starts with it off, unless a standing answer says on: the user's own instructions ("its concise skill from your first reply"), the project's saved preferences, memory or project instructions, or the answer the concise guard saved. Then it is on from the first reply, without announcing it, and every thread of that project starts with it on.
+
+**It is held, not only written** (D-2026-12-27-concise-mode-holds): while the mode is on, the concise guard adds one reminder line to every message from the user and again after a compaction, and holds a post to the user that runs over 120 words (200 when he asked for detail in that message), over 15 bullets, names code, or is one more progress post. A question is never counted or held. Where it is off the guard does nothing. `python ${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py status` says whether it is on and why.
 
 A plain "be concise" or "shorter" about one answer applies to that reply only; it does not turn the mode on.
 
@@ -22,9 +24,9 @@ A plain "be concise" or "shorter" about one answer applies to that reply only; i
 - **Turned on:** say once, in one line, "Concise mode on." Don't repeat it, re-confirm it or re-run the skill in later replies.
 - **Called again while on:** it stays on. Don't re-announce it; just answer.
 - **Turned off:** say once, "Concise mode off," then go back to normal replies.
-- **"More detail on this":** expand that one reply; the mode stays on.
+- **"More detail on this":** expand that one reply (up to 200 words; longer goes in a file or doc); the mode stays on.
 - **Long sessions:** if the history or a summary shows it on, it stays on. Don't ask or re-announce.
-- Never carry it into a new chat, and never save it as a standing preference unless the user asks (when they ask to make it persistent for a project, save that in the project's preferences / memory).
+- Never carry it into a new chat, and never save it as a standing preference unless the user asks. When they ask to keep it on ("always", "persist", "keep it on", "from now on"), the guard saves that by itself where it sees the message; where it does not, run `python ${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py on --standing` (`off --standing` to end it) and also save it in the project's preferences / memory.
 - The reply shape applies to chat replies only, not to files, code, commits or documents being written. The work habits below apply to the work itself.
 
 ## Reply shape (every reply while on)
