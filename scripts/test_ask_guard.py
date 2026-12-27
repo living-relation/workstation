@@ -1130,16 +1130,27 @@ def test_card_needs_its_question_in_the_backlog_once(repo, tmp_path):
 
 
 UPDATE_CARDS = ["V3: The Workstation setup on this PC is out of date. Update it now? No answer in 10 minutes = Yes, it installs.",
-                "V3: The Workstation setup on DansPC is out of date. Update it now?",
-                "V3: The workstation files in this repo are out of date. Update them now?"]
+                "V3: The Workstation setup on DansPC is out of date. Update it now?"]
+REPO_UPDATE_CARDS = ["V3: The workstation files in this repo are out of date. Update them now?",
+                     "V3: This repo's copy of the drawing template is out of date. Update it now?"]
+
+
+@pytest.mark.parametrize("question", REPO_UPDATE_CARDS)
+def test_a_card_about_updating_a_repos_files_is_held_every_time(repo, tmp_path, question):
+    """D-2026-12-27-repo-files-update-themselves: those files are updated without asking."""
+    card = {"question": question, "recommended": 0, "options": [{"label": "a) ⭐ Yes"}, {"label": "b) No"}]}
+    for _ in range(2):
+        out = reason(run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="ru"), tmp_path))
+        assert "without asking" in out and "as it is" in out
+    asked = {"questions": [{"question": question, "header": "V3", "options": card["options"]}]}
+    assert "without asking" in reason(run("pre", pre("AskUserQuestion", asked, repo, session="rv"), tmp_path))
 
 
 @pytest.mark.parametrize("question", UPDATE_CARDS)
 def test_update_question_card_goes_out_the_first_time(repo, tmp_path, question):
     _profiled(repo)
     (repo / "DECISIONS.md").write_text("## D-2026-12-24-x: update question\n- PC setup behind: one session asks \"The "
-                                       "Workstation setup on this PC is out of date. Update it now?\" on a card. The "
-                                       "workstation files in a repo get the same question.\n", encoding="utf-8")
+                                       "Workstation setup on this PC is out of date. Update it now?\" on a card.\n", encoding="utf-8")
     card = {"question": question, "recommended": 0,
             "options": [{"label": "a) ⭐ Yes", "consequence": "I update it for you, with the same parts as last time."},
                         {"label": "b) No", "consequence": "I ask again only when the next version is out."},

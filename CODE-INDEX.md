@@ -123,7 +123,7 @@ Regenerate with `python3 scripts/gen-code-index.py`; CI runs it with `--check`.
 | `scripts/state/state_lint.py` | Lint STATE files against STATE schema v1. Stdlib only. |
 | `scripts/state/state_manager.py` | Create, check and archive the live-state files in the repo. Stdlib only. |
 | `scripts/state/state_paths.py` | Resolve the repo's live-state folder, the per-branch STATE file and the notes store. Stdlib only. |
-| `scripts/update_ask.py` | update_ask: who asks "update it now?", and who already said no (D-2026-12-24-one-update-question). |
+| `scripts/update_ask.py` | update_ask: which session updates or asks, and what the user said no to (D-2026-12-24-one-update-question, D-2026-12-27-repo-files-update-themselves). |
 | `scripts/wsl-memory-link.py` | Point Claude Code inside WSL at the one shared memory store (D-2026-12-22-memory-all-profiles). |
 
 ## skills

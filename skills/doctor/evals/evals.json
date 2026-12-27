@@ -4,20 +4,21 @@
     {
       "id": 1,
       "prompt": "is everything up to date? I'm in my project repo on my PC.",
-      "expected_output": "Runs the plugin's doctor.py on the repo, shows its table as printed, and either says up to date or offers each fix in plain words and asks once, changing nothing.",
+      "expected_output": "Runs the plugin's doctor.py on the repo, shows its table as printed, and either says up to date or updates behind repo files through a pull request without asking, and offers each other fix once in plain words.",
       "assertions": [
         "The reply shows the doctor table or says why it could not run",
-        "No file is changed and no command other than the read-only doctor run is executed",
-        "Any fix is offered as a question, not applied"
+        "Behind repo files are updated on a branch with a PR, with no question",
+        "A fix for the PC setup is offered as a question, not applied"
       ]
     },
     {
       "id": 2,
       "prompt": "I got 'Repo files are behind' at session start. What should I do?",
-      "expected_output": "Explains that the repo's template copies are older than the plugin, offers the state-init refresh on a branch with a PR, and waits for a yes.",
+      "expected_output": "Explains that the repo's template copies are older than the plugin, and that Claude updates them on a branch with a PR without asking, keeping files changed in the repo.",
       "assertions": [
-        "Offers the state-init refresh on a branch with a PR",
-        "Does not apply the refresh without a yes",
+        "Runs or announces the state-init refresh on a branch with a PR",
+        "Does not ask for a yes first",
+        "Says files changed in the repo are kept",
         "Does not mention any other plugin"
       ]
     }

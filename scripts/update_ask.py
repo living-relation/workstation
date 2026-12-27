@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""update_ask: who asks "update it now?", and who already said no (D-2026-12-24-one-update-question).
+"""update_ask: which session updates or asks, and what the user said no to (D-2026-12-24-one-update-question, D-2026-12-27-repo-files-update-themselves).
 
     python scripts/update_ask.py not-now                 the user said no to updating this PC's Workstation setup
     python scripts/update_ask.py not-now --repo .        the user said no to updating this repo's workstation files
     python scripts/update_ask.py remove [--preview]      uninstall: take everything this script and the old switch left off this PC
 
 Two things can go out of date: the Workstation setup of this PC, which every repo on it shares, and the files workstation-core
-put in a repo. For each, one session asks the user one yes/no question per version (claim_ask). Yes: Claude does the update.
-No: nobody asks again until the next version. Notes go in %LOCALAPPDATA%\\Workstation (elsewhere ~/.config/workstation-core),
+put in a repo. For each, one session per version gets the job (claim_ask). The PC setup: it asks the user one yes/no question. A
+repo's files: it updates them through a pull request without asking. A no from the user keeps both quiet until the next version. Notes go in %LOCALAPPDATA%\\Workstation (elsewhere ~/.config/workstation-core),
 update-asked-*.json; a repo's no is also kept in its repo-profile.json (`template_refresh_deferred`), committed.
 
 For part of 2026-12-24 there was an on/off switch instead, and "on" put one sentence under `autoMode.allow` in the user's
@@ -87,9 +87,9 @@ def _note(root: Path | None) -> Path:
 
 
 def claim_ask(session: str, version: str, root: Path | None = None) -> bool:
-    """May this session ask about updating to `version`? The first one that wants to takes the question and the others stay
-    quiet, so ten open sessions ask it once. The same session gets it again after a resume. Not answered for a day: another
-    session may ask. A no holds until the next version."""
+    """May this session ask about (the PC setup) or do (a repo's files) the update to `version`? The first one that wants to
+    takes it and the others stay quiet, so ten open sessions do it once. The same session gets it again after a resume. Not
+    done for a day: another session may. A no holds until the next version."""
     path = _note(root)
     for _ in range(2):
         try:
@@ -144,11 +144,11 @@ def not_now_repo(root: Path) -> int:
         print("%s is missing or not valid JSON; nothing changed." % f, file=sys.stderr)
         return 2
     if markers.repo_status(root)[0] == "NONE-KEPT":
-        print("This repo keeps no workstation files (its own setting), so there is nothing to ask. Nothing changed.", file=sys.stderr)
+        print("This repo keeps no workstation files (its own setting), so there is nothing to update. Nothing changed.", file=sys.stderr)
         return 2
     markers.defer_repo(root)
     _write(_note(root), {"version": markers.committed(PLUGIN, markers.TEMPLATE_FILE), "answer": "no"})
-    print("Noted: nobody asks again about this version of the workstation files in this repo. Commit repo-profile.json with the "
+    print("Noted: this version of the workstation files is not put in this repo; the next version is. Commit repo-profile.json with the "
           "repo's next pull request.")
     return 0
 
