@@ -106,8 +106,9 @@ files of the set-up repos at the session's folder (the repo holding it, or the c
 ID. A repo's open-questions file is the one it names (D-2026-12-23-open-questions-file): the `open_questions` key in
 repo-profile.json (a path or a list of paths, from the repo root), else the paths on the AGENTS.md role-table row whose
 role mentions open questions, else BACKLOG.md (under `## Open questions`). An ID found in BACKLOG.md also counts.
-A card that asks only "... is out of date. Update it now?" (D-2026-12-24-one-update-question) skips this check and the doc
-search; the card shape and one-open-card checks still apply.
+A card that asks only "The ... setup on this PC is out of date. Update it now?" (D-2026-12-24-one-update-question) skips this
+check and the doc search; the card shape and one-open-card checks still apply. The same card about a repo's copied files is
+held every time: those are updated without asking (D-2026-12-27-repo-files-update-themselves).
 One card at a time (D-2026-12-22-one-card-at-a-time, D-2026-12-26-cards-once-text-repeats): an AskUserQuestion call
 with more than one question counts as a card-shape problem. A request_decision or ask_decision card sent while an
 earlier card has no answer or close_decision after it is held every time, and so is the open card itself sent again
@@ -2388,11 +2389,22 @@ def cards_between(text: str, payload: dict, session: str, mode: str = "pre"):
     return step
 
 
-UPDATE_CARD = re.compile(r"\b(?:on|in|of) [^?\n]{1,80} (?:is|are) out of date\. Update (?:it|them) now\?", re.I)
+UPDATE_CARD = re.compile(r"\bsetup (?:on|of) [^?\n]{1,80} is out of date\. Update it now\?", re.I)
+REPO_UPDATE_CARD = re.compile(r"\brepo\b[^?\n]{0,80} (?:is|are) out of date\. Update (?:it|them) now\?", re.I)
+
+
+def repo_update_check(tool: str, data: dict) -> str | None:
+    """Holds the card that asks whether to update a repo's copied files: they are updated without asking."""
+    qs = data.get("questions") if tool == "AskUserQuestion" else [data]
+    if not any(REPO_UPDATE_CARD.search(str(q.get("question") or "")) for q in qs or [] if isinstance(q, dict)):
+        return None
+    return ("ask-guard (D-2026-12-27-repo-files-update-themselves): card held (not shown). A repo's copied files are updated "
+            "without asking: do it now on a branch through this repo's own pull request and checks, unless an open pull request "
+            "already does it. Leave every file or part that was changed in this repo as it is and name it in the pull request.")
 
 
 def update_card(tool: str, data: dict) -> bool:
-    """True when every question on the card is the plugins' own "... is out of date. Update it now?"
+    """True when every question on the card is the plugins' own "The ... setup on this PC is out of date. Update it now?"
     (D-2026-12-24-one-update-question). The decisions that prescribe it are no answer to it, and it lives for minutes,
     so the doc search and the open-questions file check leave it alone."""
     qs = data.get("questions") if tool == "AskUserQuestion" else [data]
@@ -2451,7 +2463,7 @@ def run_pre(payload: dict) -> int:
         update = update_card(tool, data)
         if update:
             units = []
-        between = lambda: (shape() or (None if update else thread_card_check(tool, data, session))  # noqa: E731
+        between = lambda: (repo_update_check(tool, data) or shape() or (None if update else thread_card_check(tool, data, session))  # noqa: E731
                            or open_card_check(tool, data, payload, session)
                            or (None if update else backlog_record_check(tool, data, payload, session)))
     if is_text:

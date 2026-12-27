@@ -12,10 +12,11 @@ It reads a few small files and runs nothing else. Silent when the ids match, whe
 next version" for this TEMPLATE-ID (`template_refresh_deferred` in repo-profile.json), when the repo has no
 repo-profile.json (state-init not run) or its profile says it keeps no shared files (D-2026-12-24-repo-keeps-no-shared-files), in the workstation repo itself (repo files), on a PC without a
 Workstation folder, and in cloud sessions (no PC). Fails open: any error is exit 0 with no output.
-It never installs or edits anything (it writes only which session asks). What is behind gets one yes/no question, and there is no
-switch (D-2026-12-24-one-update-question): one session asks, once per version (scripts/update_ask.py), the others stay quiet, and
-a no holds until the next version. Yes: the repo files are refreshed through a PR; the PC setup, which every repo on the PC
-shares, is re-run (install.ps1 -Unattended). No answer in 10 minutes counts as yes for the PC question only, and only where the
+It never installs or edits anything (it writes only which session has the job). One session per version is told
+(scripts/update_ask.py), the others stay quiet, and there is no switch. Repo files behind: that session refreshes them through
+a PR without asking, and keeps every file that was changed in the repo (D-2026-12-27-repo-files-update-themselves).
+PC setup behind, which every repo on the PC shares: it asks one yes/no question (D-2026-12-24-one-update-question); yes re-runs
+install.ps1 -Unattended, a no holds until the next version. No answer in 10 minutes counts as yes for the PC question only, and only where the
 card says so and the session can wake itself up. When auto mode or a permission check refuses the command, the agent
 says so plainly and stops (D-2026-12-23-refused-setup-said). A PC where setup never ran is never suggested an install.
 Off switch for the owner only: WORKSTATION_MARKERS=off.
@@ -82,12 +83,13 @@ ASK = ("Ask the user before you change anything (D-2026-12-24-one-update-questio
        "question card where there is a card tool. If this chat, the project or an open pull request already covers it, don't ask. ")
 
 
-def _ask_repo(root: Path) -> str:
-    return (ASK + "In a claude.ai project thread, tell the main chat in one line instead; it asks once and starts the refresh, so two "
-            "threads never refresh the same repo. The question: \"The workstation files in this repo are out of date. Update them now?\" "
-            "a) \u2b50 Yes: I update them through a pull request and this repo's own checks. b) No: I ask again only when the next "
-            "version is out. No time limit: wait for the answer. No: run `python \"%s\" not-now --repo \"%s\"` and commit "
-            "repo-profile.json with this repo's next pull request. Yes: " % (TOOL, root))
+def _do_repo(root: Path) -> str:
+    return ("Update them yourself, without asking the user (D-2026-12-27-repo-files-update-themselves): no card, no question. Look at this "
+            "repo's open pull requests first: when one already does this update, leave it to that one. In a claude.ai project thread "
+            "whose task is something else, tell the main chat in one line instead; it starts the update, so two threads never do the "
+            "same one. A file that was changed in this repo is never overwritten: it stays as it is, and you name it in the pull "
+            "request and to the user. Only when the user says by themselves not to update: run `python \"%s\" not-now --repo \"%s\"` "
+            "and commit repo-profile.json with this repo's next pull request. Do it " % (TOOL, root))
 
 
 def _ask_pc() -> str:
@@ -126,15 +128,15 @@ def findings(cwd: Path, session: str = "") -> list[tuple[str, str]]:
                     "not stamped yet" if not have else "behind", want_t, have or "none")
                 steps = (
                     "after the current task's first result: branch, "
-                    "run `python \"%s\" repo-status --repo .`, then the workstation-core:state-init refresh (its plan "
+                    "run `python \"%s\" repo-status --repo .`, then the workstation-core:state-init refresh mode (its plan "
                     "goes in the PR), then `python \"%s\" stamp-repo --repo .`, and take the PR through the repo's "
                     "normal route (checks, merge per its branch mode). The repo's own rules still bind: where they or "
                     "the owner's notes say this repo takes no workstation-core rollouts, skip it and say so in one "
                     "line. Take an `auto_update` line out of repo-profile.json in the same PR if it has one (the old switch; "
                     "nothing reads it)."
                     % (script, script))
-                out.append((state + " " + _ask_repo(root) + steps,
-                            "The workstation files in this repo are out of date. Claude will ask you once whether to update them now."))
+                out.append((state + " " + _do_repo(root) + steps,
+                            "The workstation files in this repo are out of date. Claude updates them through a pull request; files changed in this repo stay as they are."))
     local = os.environ.get("LOCALAPPDATA")
     if want_s and local:
         folder = Path(local) / "Workstation"

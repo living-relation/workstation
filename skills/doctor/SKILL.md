@@ -8,7 +8,7 @@ description: >-
 ---
 # Doctor
 
-**In one line:** answer "is everything current?" with one table, then offer the fix. It changes nothing by itself.
+**In one line:** answer "is everything current?" with one table, then fix what is behind: repo files without asking, the rest on a yes.
 
 Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (for example in the Cursor copy), use the plugin's install folder: two levels above this skill's folder.
 
@@ -24,16 +24,16 @@ A broken plugin piece found while using it elsewhere is reported, not fixed: the
 ## Steps
 1. Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py --repo .`. Show the table as it is.
 2. If it says "Up to date", stop.
-3. If not, offer each fix in plain words and ask once. Never apply without the user's yes (the questions below; D-2026-12-24-one-update-question):
-   - **Repo files behind:** ask, then on a yes: branch, run the state-init refresh (its plan goes in the PR, then `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py . --apply` copies only the BEHIND files and keeps EDITED ones, which were changed in the repo; D-2026-12-22-refresh-keeps-hand-edits), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
+3. If not, do the repo files without asking (D-2026-12-27-repo-files-update-themselves) and offer each other fix in plain words, asked once and applied only on the user's yes (D-2026-12-24-one-update-question):
+   - **Repo files behind:** do it now, no question, unless an open PR already does: branch, run the state-init refresh (its plan goes in the PR, then `python ${CLAUDE_PLUGIN_ROOT}/skills/git-checker/template_drift.py . --apply` copies only the BEHIND files and keeps EDITED ones, which were changed in the repo; D-2026-12-22-refresh-keeps-hand-edits), `python ${CLAUDE_PLUGIN_ROOT}/scripts/markers.py stamp-repo --repo .`, open a PR (safe-repo-preflight).
    - **Autopilot missing:** on a branch, `python ${CLAUDE_PLUGIN_ROOT}/scripts/repo_profile.py autopilot --repo . --default`, check the commands it found, open a PR. Can ride in the same PR as a repo-files refresh.
    - **PC setup behind:** ask, then on a yes step 0 of the workstation-core:pc-setup skill (the same parts as last time, no dry run). Windows PC only; in a cloud session say "run this on your PC".
    - **Paste texts behind:** offer a) ⭐ open them now (`${CLAUDE_PLUGIN_ROOT}/scripts/paste-instructions.ps1 -Only <names>` in a window the user answers; only their Enter records a paste), b) already pasted on another PC or account (`-Ack <names>`), c) later (`-Snooze`, 24 hours). Every Claude Code project and every cloud environment needs the same text.
    - **Plugin behind:** it updates by itself (claude.ai sync at the next session start; the Cursor copy refreshes itself through its own Cursor hook, D-2026-12-18-cursor-copy-refresh); `/reload-plugins` loads it now.
 4. Re-run the doctor after a fix and show the new table.
 
-## One yes/no question, no switch
-There is no automatic update switch (D-2026-12-24-one-update-question). If the user asks for one, say so and that Claude asks when something is out of date.
+## No switch: repo files by themselves, the PC on a yes
+There is no automatic update switch (D-2026-12-24-one-update-question). If the user asks for one, say so: a repo's files update without a question, and for this PC Claude asks once.
 
 **This PC:** "The Workstation setup on this PC is out of date. Update it now?" a) ⭐ Yes: I update it for you, with the same parts as last time. b) No: I ask again only when the next version is out.
 - One session per PC asks, once: the one the behind notice speaks to. If this chat or the project already asked it, don't ask again.
@@ -43,11 +43,11 @@ There is no automatic update switch (D-2026-12-24-one-update-question). If the u
 - Everywhere else (AskUserQuestion, Cursor, plain text) the question waits. Never change Claude Code's `askUserQuestionTimeout`; it covers every question.
 - **Refused** (auto mode, a permission check, or your own judgment): that is the answer. No second try and no other way; say so plainly.
 
-**A repo's files:** "The workstation files in this repo are out of date. Update them now?" with the same Yes and No. Yes goes through a pull request and that repo's own checks. No: the same command with `--repo .`, then commit `repo-profile.json` with the repo's next pull request. This question has no time limit.
+**A repo's files:** no question (D-2026-12-27-repo-files-update-themselves). One session updates them through a pull request and that repo's own checks. A file that was changed in the repo is never overwritten: it stays, and the PR and the report name it. Only when the user says by themselves not to update: the same command with `--repo .`, then commit `repo-profile.json` with the repo's next pull request; it holds until the next version.
 
 ## Gotchas
 - Updating a command-line plugin copy by hand: `claude plugin update` trusts the local catalog copy and can say "already at the latest version" when it is not. Run `claude plugin marketplace update <catalog>` first, then the update (this plugin's plugin-autoupdate hook does the same).
 
 ## Hard rules
-- Read-only until the user says yes, or the 10-minute rule above counts as one. No backups, no force-push, no `--no-verify`.
+- Apart from the repo files: read-only until the user says yes, or the 10-minute rule above counts as one. No backups, no force-push, no `--no-verify`.
 - Do not mention any other plugin. This table covers workstation-core only.

@@ -4,19 +4,20 @@
 
 - **Plugin**: the workstation-core copy that comes from claude.ai (or the Claude Code catalog). It updates itself. Skills, hooks and rules arrive this way. It cannot create shortcuts, junctions or settings on your PC.
 - **PC setup**: the setup below, once per PC, not per repo. No clone needed. When it is behind (`SETUP-ID`), one session asks you whether to update it, and does it on your yes. The `doctor` skill shows it.
-- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). When they are behind (`TEMPLATE-ID`), one session asks you, and refreshes them through a pull request on your yes.
+- **Repo files**: what `state-init` copies into a working repo (CI scripts, rules text, AGENTS block). When they are behind (`TEMPLATE-ID`), one session refreshes them through a pull request, without asking.
 
-## Updates: one yes or no question
+## Updates: repo files by themselves, the PC on your yes
 
-The plugin itself always updates. For the other two, one session asks you once when something is out of date, and there is nothing to switch on or off (D-2026-12-24-one-update-question).
+The plugin itself always updates, and so do the files it put in a repo (D-2026-12-27-repo-files-update-themselves). For this PC, one session asks you once (D-2026-12-24-one-update-question). There is nothing to switch on or off.
 
 | | This PC | This repo |
 |---|---|---|
 | Covers | the Workstation setup, which all your projects on the PC share | the files workstation-core put in the repo |
-| The question | "The Workstation setup on this PC is out of date. Update it now?" | "The workstation files in this repo are out of date. Update them now?" |
-| Yes | Claude re-runs the setup with the same parts as last time | Claude updates them through a pull request and the repo's own checks |
-| No | not asked again until the next version | not asked again until the next version |
-| No answer | in a claude.ai project thread the card says "No answer in 10 minutes = Yes, it installs."; everywhere else the question waits | the question waits |
+| The question | "The Workstation setup on this PC is out of date. Update it now?" | none |
+| What happens | on your yes, Claude re-runs the setup with the same parts as last time | Claude updates them through a pull request and the repo's own checks |
+| What you changed there | does not apply | a file changed in the repo is never overwritten; the pull request names it |
+| You say no | not asked again until the next version | tell Claude; that version is skipped |
+| No answer | in a claude.ai project thread the card says "No answer in 10 minutes = Yes, it installs."; everywhere else the question waits | does not apply |
 
 - **One at a time:** one session per PC asks, and only one update runs at a time.
 - **Why the 10 minutes only work in a project thread:** in the Claude Code app or terminal a question card can only time out through a setting that covers every question (`askUserQuestionTimeout`), so the plugin leaves that alone.
