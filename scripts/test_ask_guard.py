@@ -323,12 +323,15 @@ def test_no_card_tool_outside_a_project_ends_the_card_holds(repo, tmp_path):
 
 
 def test_card_is_recorded_and_the_full_question_passes(repo, tmp_path):
+    post = lambda text: run("pre", pre("mcp__hearthbot__post_message", {"text": text}, repo, session="c2"), tmp_path)  # noqa: E731
     assert run("pre", pre("mcp__hearthbot__request_decision", CARD, repo, session="c2"), tmp_path) is None
-    # the card is extra: the reply still writes the question out in full (D-2026-12-23-questions-in-full)
-    reminder = "❓ Open questions\n- **B1 Which paint colour for the lobby wall?:** on the card"
-    out = reason(run("pre", pre("mcp__hearthbot__post_message", {"text": reminder}, repo, session="c2"), tmp_path))
-    assert "in full" in out and "B1" in out
-    assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c2"), tmp_path) is None
+    assert post(COLOUR) is None  # the reply that asks it writes it out once
+    # a card is not repeated (D-2026-12-26-cards-once-text-repeats): later replies leave it out or name it shortly
+    assert post("✅ Done\n- The primer is on.\n\nStill open: B1 lobby colour") is None
+    assert post("❓ Open questions\n- **B1 Which paint colour for the lobby wall?:** on the card") is None
+    out = reason(post(COLOUR))
+    assert "not repeated" in out and "B1" in out and "Still open: B1" in out
+    assert post(COLOUR) is None  # the same text again: the owner asked to see it
 
 
 def test_card_seen_in_transcript_counts(repo, tmp_path):
@@ -785,11 +788,11 @@ def _card_use(qid):
          "input": {"question": f"{qid}: Which printer runs the job tonight?"}}]}}
 
 
-def test_second_card_while_one_is_open_is_held_once(tmp_path):
+def test_second_card_while_one_is_open_is_held_every_time(tmp_path):
     tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
-    out = reason(run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path))
-    assert "one card at a time" in out and "K1" in out and "K2" in out
-    assert run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path) is None
+    for _ in range(3):
+        out = reason(run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path))
+        assert "one card at a time" in out and "K1" in out and "K2" in out and "open-questions file" in out
 
 
 def test_card_after_an_answer_or_a_close_passes(tmp_path):
@@ -858,11 +861,39 @@ def test_a_session_that_posted_through_hearthbot_is_not_checked_at_the_end_of_a_
 
 def test_open_card_is_remembered_without_a_transcript(tmp_path):
     assert run("pre", _card("K1", "p4", "", tmp_path), tmp_path) is None
-    out = reason(run("pre", _card("K2", "p4", "", tmp_path), tmp_path))
-    assert "one card at a time" in out and "K1" in out and "K2" in out
-    assert run("pre", _card("K2", "p4", "", tmp_path), tmp_path) is None  # sent again: the guard holds it once
+    for _ in range(3):  # held until K1 is answered or closed, however often it is sent
+        out = reason(run("pre", _card("K2", "p4", "", tmp_path), tmp_path))
+        assert "one card at a time" in out and "K1" in out and "K2" in out
+    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_1", "chose": 0}, tmp_path, session="p4")
+    assert run("pre", close, tmp_path) is None
+    assert run("pre", _card("K2", "p4", "", tmp_path), tmp_path) is None
     out = reason(run("pre", _card("K3", "p4", "", tmp_path), tmp_path))
     assert "K2" in out and "K1" not in out  # the open card is now the one that went out last
+
+
+def test_the_open_card_is_not_posted_again(tmp_path):
+    _post_card("K1", "p4b", tmp_path, "cmsg_card1")
+    for _ in range(2):
+        out = reason(run("pre", _card("K1", "p4b", "", tmp_path), tmp_path))
+        assert "never again while it is open" in out and "K1" in out
+    assert _prompt(TAP % ("K1", "cmsg_card1"), "p4b", tmp_path) is None  # answered: the ID is free again
+    assert run("pre", _card("K1", "p4b", "", tmp_path), tmp_path) is None
+
+
+def test_a_card_that_never_went_out_can_be_sent_again(tmp_path):
+    _post_card("K1", "p4c", tmp_path, "cmsg_card1", note=False)  # let through here, then refused further on
+    assert run("pre", _card("K1", "p4c", "", tmp_path), tmp_path) is None
+
+
+def test_a_project_thread_sends_its_question_to_the_main_chat(tmp_path):
+    env = {"CLAUDE_CODE_PROJECTS_SESSION": "1"}
+    out = reason(run("pre", _card("K1", "p4d", "", tmp_path), tmp_path, **env))
+    assert "message_coordinator" in out and "main chat" in out and "K1" in out
+    assert run("pre", _card("K1", "p4d", "", tmp_path), tmp_path, **env) is None  # it stops all work: sent again
+    main = dict(_card("K2", "p4e", "", tmp_path), tool_name="mcp__hearthbot__ask_decision")
+    assert run("pre", main, tmp_path, **env) is None  # the main chat keeps the queue and posts the cards
+    update = pre("mcp__hearthbot__request_decision", dict(CARD, question=UPDATE_CARDS[1]), tmp_path, session="p4f")
+    assert run("pre", update, tmp_path, **env) is None
 
 
 def test_close_decision_clears_the_open_card(tmp_path):
@@ -942,7 +973,7 @@ def test_a_tap_takes_the_card_out_of_the_projects_open_cards(tmp_path):
 
 
 
-# ---------- open questions in full, context, owner-only replies (D-2026-12-23-questions-in-full and friends) ----------
+# ---------- text-only questions in full, cards once, context, owner-only replies (D-2026-12-26-cards-once-text-repeats and friends) ----------
 
 FULL = ("❓ Open questions\n- **B1 Lobby colour:** the lobby wall is bare and the painters come on Monday. "
         "a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer")
@@ -956,10 +987,20 @@ FULL = ("❓ Open questions\n- **B1 Lobby colour:** the lobby wall is bare and t
     ("❓ Open questions\n- **B1 Colour:** a) ⭐ blue · b) green\nChecked: DECISIONS.md - no answer", "no line of context"),
 ])
 def test_open_question_not_in_full_is_held(tmp_path, text, why):
-    tpath = transcript(tmp_path, [owner("go"), _card_use("B1")])  # B1 is on its card: only the list shape counts
+    # a question asked as text only is listed in full in every reply (D-2026-12-26-cards-once-text-repeats)
+    carded = "a)" in text  # with choices and no card it would be held for a card first: only the list shape counts
+    tpath = transcript(tmp_path, [owner("go"), _card_use("B1")]) if carded else None
     msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="q1", tpath=tpath)
     out = reason(run("pre", msg, tmp_path))
     assert "in full" in out and "B1" in out and why in out
+
+
+@pytest.mark.parametrize("text", ["❓ Open questions\n- **B1 Lobby colour:** on the card", "Still open: B1 lobby colour",
+                                  "✅ Done\n- The primer is on.\n\nOpen questions: none"])
+def test_a_question_on_its_card_may_be_left_out_or_named_shortly(tmp_path, text):
+    tpath = transcript(tmp_path, [owner("go"), _card_use("B1")])
+    msg = pre("mcp__hearthbot__post_message", {"text": text}, tmp_path, session="q1b", tpath=tpath)
+    assert run("pre", msg, tmp_path) is None
 
 
 def test_full_question_passes_and_holds_stop_after_two(tmp_path):
@@ -997,11 +1038,30 @@ def test_relisted_question_needs_no_new_checked_line(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__post_message", again, repo, session="q6"), tmp_path) is None
 
 
-def test_question_waiting_for_its_card_turn_is_not_held_for_a_card(repo, tmp_path):
+def test_a_new_question_waits_while_a_card_is_open(repo, tmp_path):
     tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
     text = FULL.replace("B1", "K2")
     msg = pre("mcp__hearthbot__post_message", {"text": text}, repo, session="q7", tpath=tpath)
-    assert run("pre", msg, tmp_path) is None
+    out = reason(run("pre", msg, tmp_path))
+    assert "cards wait in line" in out and "K1" in out and "K2" in out and "open-questions file" in out
+    assert reason(run("pre", msg, tmp_path)) and run("pre", msg, tmp_path) is None  # two holds in a row, then through
+
+
+def test_several_new_questions_at_once_are_held_where_cards_exist(repo, tmp_path):
+    both = FULL.replace("\nChecked", "\n- **B2 Door colour:** the door is bare too and gets painted the same day. "
+                        "a) ⭐ white · b) grey\nChecked")
+    msg = pre("mcp__hearthbot__post_message", {"text": both}, repo, session="q7b")
+    assert "card" in reason(run("pre", msg, tmp_path))  # first the card ask, once
+    out = reason(run("pre", msg, tmp_path))
+    assert "2 new questions at once" in out and "most blocking" in out
+
+
+def test_text_only_questions_are_listed_again_in_every_reply(repo, tmp_path):
+    # no card tool on this surface: the list of open questions repeats until answered, as before
+    payload = {"session_id": "q7c", "cwd": str(repo), "last_assistant_message": FULL}
+    assert run("stop", payload, tmp_path)["decision"] == "block"  # the card ask, once
+    assert run("stop", payload, tmp_path) is None
+    assert run("stop", payload, tmp_path) is None
 
 
 @pytest.mark.parametrize("checked, held", [
@@ -1171,7 +1231,10 @@ def test_rule_texts_name_the_repos_own_open_questions_file():
 def test_new_rules_ship_in_the_rule_blocks():
     tpl = ROOT / "skills" / "concise" / "references"
     cards = (tpl / "question-cards.md").read_text(encoding="utf-8")
-    assert "D-2026-12-23-questions-in-full" in cards and ":** on the card`, with no choices" not in cards
+    assert "D-2026-12-26-cards-once-text-repeats" in cards and ":** on the card`, with no choices" not in cards
+    assert "A card goes out once" in cards and "main chat keeps the queue" in cards
+    page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
+    assert "every open one in full, every reply" not in page and "posted once" in page and "Still open: A1" in page
     merges = ROOT / "skills" / "pr-closeout" / "references" / "pr-merges.md"
     assert "D-2026-12-23-merge-now-list" in merges.read_text(encoding="utf-8")
     assert "D-2026-12-23-owner-action-replies" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")

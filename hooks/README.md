@@ -150,14 +150,19 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
   `request_decision`, which has no typing box). Questions already on a card, or already sent once in a text, need no
   new `Checked:` line when listed again. The card ask waits while a card is open: the other questions wait their turn
-  in the reply's list.
-- **Open questions in full (D-2026-12-23-questions-in-full):** a reply (pre, and Stop outside project sessions) that
-  lists an open question pointing to a card, a link or "see above", with no lettered choices, or with fewer than 9
-  words of title and context before its choices is held (pre: at most twice in a row; Stop: once). A `Checked:` line
+  in the repo's open-questions file.
+- **Cards once, text lists repeat (D-2026-12-26-cards-once-text-repeats):** a reply (pre, and Stop outside project
+  sessions) that lists an open question asked as text only with a link or "see above" in its place, with no lettered
+  choices, or with fewer than 9 words of title and context before its choices is held (pre: at most twice in a row;
+  Stop: once). A question on a card of the chat may be left out or named in a short line (`Still open: A1 <title>`).
+  Held before sending: a second card while one is open, every time (`close_decision` clears it); the open card posted
+  again; a reply asking a new question while a card is open, or several new ones at once (twice in a row at most); a
+  reply writing a carded question out a second time (once per text); and, once per question, a card from a project
+  thread, which sends its questions to the main chat. A `Checked:` line
   must name what was read; a question on how a running app works or on access needs code files and the app named.
 - **Owner-only replies (D-2026-12-23-owner-action-replies, D-2026-12-23-merge-now-list):** in a set-up repo, a reply
   with a section about work still running or waiting (Next, In progress, Still working, Waiting on ...) and a long
-  reply with no `Open questions` line are each held once per session. A reply saying a PR waits on the owner's merge
+  reply with no `Open questions` or `Still open` line are each held once per session. A reply saying a PR waits on the owner's merge
   needs a `Merge now` section, and a merge section that calls a PR not ready (checks failing or running, conflicts,
   draft, keep open) is held.
 - **Merge list read live (D-2026-12-25-merge-list-read-live):** each PR linked under `Merge now`, or in a line asking the owner to
@@ -198,10 +203,10 @@ coordinator-kit (or its slash command). A hold must never leave the owner with s
     next three wakes, until a `message_thread` carries both.
   - **reply:** a `post_message` with a "waiting on you" line that has no link (card or PR) is held once; sent again
     unchanged it goes through. "Not waiting on you" lines pass. Open questions are not checked here: ask-guard holds
-    any reply whose open questions are not written out in full (D-2026-12-23-questions-in-full), so this guard no
+    a reply whose text-only open questions are not written out in full (D-2026-12-26-cards-once-text-repeats), so this guard no
     longer asks for a card link in their place.
 - **prompt** (UserPromptSubmit): each wake of a marked session gets one reminder line: check thread reports
-  against the kit's report check (open questions in full), send misses back, nudge quiet threads, post to the owner
+  against the kit's report check (questions queued, one card at a time), send misses back, nudge quiet threads, post to the owner
   only at a milestone or when something needs him.
 - **compact** (SessionStart `compact|clear`): the kit must be loaded again.
 State: `workstation-coordinator/<session>.json` in the temp folder (14 days). Fails open. Off switch for the owner:

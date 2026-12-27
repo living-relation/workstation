@@ -24,7 +24,7 @@ CAPS = {
     "cursor-user-rules.md": 3300,
 }
 # words of rules that live on the page; a text that uses one is repeating it
-ON_THE_PAGE = ["Merge now", "on the card", "backup", "force-push", "ff-only", "--no-verify", "subscribe_pr_activity",
+ON_THE_PAGE = ["Merge now", "posted once", "backup", "force-push", "ff-only", "--no-verify", "subscribe_pr_activity",
                "set_monitor", "request_decision", "AskUserQuestion", "resolve_project_session", "message_coordinator",
                "Remote Desktop Commander", "open-questions file", "Mode:", "HANDOFF files", "80%", "Plugin problem:"]
 

@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 58d48b1
+Last_Verified_SHA: c2231b9
 Updated: 2026-12-27 -- Claude (concise mode is held by a check where the owner turned it on)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
-- Spec_Ref: DECISIONS.md (newest: D-2026-12-27-concise-mode-holds, D-2026-12-26-new-rules-name-their-test, D-2026-12-26-owner-texts-one-home)
+- Spec_Ref: DECISIONS.md (newest: D-2026-12-27-concise-mode-holds, D-2026-12-26-cards-once-text-repeats, D-2026-12-26-new-rules-name-their-test)
 
 ## Active Blocker
 - Status: NONE
@@ -18,6 +18,6 @@ Updated: 2026-12-27 -- Claude (concise mode is held by a check where the owner t
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: D-2026-12-27-concise-mode-holds, D-2026-12-26-new-rules-name-their-test, D-2026-12-26-owner-texts-one-home
+- Latest_ADR: D-2026-12-27-concise-mode-holds, D-2026-12-26-cards-once-text-repeats, D-2026-12-26-new-rules-name-their-test
 - Kept_Branches: none
 - Last_Cleanup: 2026-12-23 @ 669f804 (PR 237: git-checker, repo-cleanup, iterative-cleaning; 6 backlog lines archived)
