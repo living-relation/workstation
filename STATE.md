@@ -2,7 +2,7 @@
 Repo: workstation
 Branch: main
 Last_Verified_SHA: 0fa603a
-Updated: 2026-12-28 -- Claude (two skill texts fixed; question P1 added)
+Updated: 2026-12-28 -- Claude (two skill texts fixed; question P1 answered: all four)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.

@@ -13,7 +13,7 @@ Updated: 2026-12-28 -- Claude (skill audit fixes)
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Main chat asks question P1 (BACKLOG.md) in its turn.
+- [NEXT] Owner pastes the Grok Bot clean-up message (BACKLOG.md, For the owner).
 
 ## Pointers
 - Branch_States: none
