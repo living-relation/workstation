@@ -194,6 +194,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
 - D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
 - D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
+- D-2026-12-27-one-line-decisions-are-read: the close-out check reads a decision kept as one list line
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

@@ -28,8 +28,11 @@ Marks (pr-closeout steps 3 and 6, and step 7 after the merge):
 Rule marks (D-2026-12-26-new-rules-name-their-test; from local git, so in CI and with --rules, not with --repo). They
 look only at what the PR adds, so nothing a repo already holds can fail:
 - decision-test: each new entry in a DECISIONS*.md file has a `- **Tests:**` line that names a file or check of this
-  repo, or a `- **No test:** <why no test can hold it>` line. New = its ID (D-YYYY-MM-DD-slug or ADR-n) is in no
-  decisions file on the base, nor in the commit before this check arrived in the repo.
+  repo, or a `- **No test:** <why no test can hold it>` line. New = its ID (D-YYYY-MM-DD-slug, ADR-YYYY-MM-DD-slug
+  or ADR-n) is in no decisions file on the base, nor in the commit before this check arrived in the repo. An entry
+  is a heading with such an ID, or one list line that starts with a date or such an ID (its ID is then that ID, or
+  the date and its first words); a list-line entry may also name its test in the line itself ("Test: ...",
+  "Check: ...", "No test: ..."). A changed decisions file that holds IDs but no entry this check can read gets a NOTE.
 - rule-once: a rule the PR adds to AGENTS.md or .claude/rules/ is not there a second time, word for word. One that is
   only close to another gets a NOTE.
 - rule-length: AGENTS.md and each .claude/rules/ file stay within RULE_LINES lines and RULE_CHARS characters. A file
@@ -84,7 +87,13 @@ STATUS = re.compile(r"^- Status:\s*(NONE|BLOCKED)\s*$")
 UPDATED = re.compile(r"^Updated:\s*\d{4}-\d{2}-\d{2}\s+--\s+\S")
 QUESTION_COUNTER = re.compile(r"^- Question_Counter:\s*[A-Z][1-9][0-9]?\s*$")
 DECISION_FILE = re.compile(r"(^|/)DECISIONS[^/]*\.md$", re.I)
-DECISION_HEAD = re.compile(r"^(#{2,4})[ \t]+\W*(D-\d{4}-\d{2}-\d{2}-[\w-]*\w|ADR-?\d+)\b", re.I)
+DECISION_ID = r"(?:D|ADR)-\d{4}-\d{2}-\d{2}-[\w-]*\w|ADR-?\d+"
+DECISION_HEAD = re.compile(rf"^(#{{2,4}})[ \t]+\W*({DECISION_ID})\b", re.I)
+# a decision kept as one list line: "- YYYY-MM-DD ADR-YYYY-MM-DD-slug (...)", "- D-YYYY-MM-DD-slug: ...", or a dated
+# line with no id, "- YYYY-MM-DD: what was decided"
+DECISION_BULLET = re.compile(rf"^[-*+][ \t]+[*_`\[]*(?:(\d{{4}}-\d{{2}}-\d{{2}})\b[*_`\]]*[ \t:,-]*)?[*_`\[]*({DECISION_ID})?", re.I)
+INLINE_TEST = re.compile(r"(?<![\w*_`])[*_]*((?:no[ \t]+)?tests?|checks?)[*_]*[ \t]*:[*_]*", re.I)
+ANY_ID = re.compile(rf"\b(?:{DECISION_ID})\b", re.I)
 TEST_FIELD = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?[*_]*(no[ \t]+)?tests?[*_]*[ \t]*:[*_]*[ \t]*(.*)$", re.I)
 RULE_FILE = re.compile(r"(^|/)(AGENTS\.md|\.claude/rules/.+\.md)$")
 SHIPPED_RULE_FILE = "00-state-protocol.md"
@@ -489,19 +498,37 @@ def tree_files(top: Path, ref: str) -> list[str]:
     return out.splitlines()
 
 
+def bullet_entry(line: str) -> tuple[str, str] | None:
+    """(ID, first body line) when a list line is a decision by itself: it starts with a date or a decision ID."""
+    found = DECISION_BULLET.match(line)
+    if not found or not (found.group(1) or found.group(2)):
+        return None
+    rest = line[found.end():]
+    ident = found.group(2) or " ".join([found.group(1)] + re.findall(r"\w+", rest.lower())[:6])
+    # a test named in the line itself becomes a field line, so the same reading holds both shapes
+    fields = INLINE_TEST.sub(lambda m: "\n- " + ("No test" if m.group(1).lower().startswith("no") else "Tests") + ":",
+                             rest)
+    return ident, fields
+
+
 def decisions(text: str) -> list[tuple[str, str]]:
-    """[(ID, body)] of a decisions file. A body ends at the next heading of the same or a higher level."""
+    """[(ID, body)] of a decisions file. A heading entry's body ends at the next heading of the same or a higher
+    level; a list-line entry's at the next list line at the margin or the next heading."""
     out, ident, level, body, fenced = [], "", 0, [], False
     for line in text.splitlines() + ["# end"]:
         if line.lstrip().startswith("```"):
             fenced = not fenced and line != "# end"
         mark = re.match(r"^(#{1,6})[ \t]", line) if not fenced or line == "# end" else None
-        if mark and ident and len(mark.group(1)) <= level:
+        item = not fenced and re.match(r"^[-*+][ \t]", line)
+        if ident and ((mark and len(mark.group(1)) <= level) or (level == 7 and (mark or item))):
             out.append((ident, "\n".join(body)))
             ident = ""
         head = DECISION_HEAD.match(line) if mark and not ident else None
+        lone = bullet_entry(line) if item and not ident else None
         if head:
             ident, level, body = head.group(2), len(head.group(1)), []
+        elif lone:
+            ident, level, body = lone[0], 7, [lone[1]]  # 7: below every heading level
         elif ident:
             body.append(line)
     return out
@@ -593,7 +620,11 @@ def rule_marks(base: str, top: Path, folder: str) -> tuple[list[tuple[str, bool,
                for ident, _ in decisions(git_out(top, "show", f"{ref}:{p}") or "")}
         tracked = set(head_files) | {Path(p).name for p in head_files} | {Path(p).stem for p in head_files}
         for p in logs:
-            for ident, body in decisions(git_out(top, "show", f"HEAD:{p}") or ""):
+            text = git_out(top, "show", f"HEAD:{p}") or ""
+            if ANY_ID.search(text) and not decisions(text):
+                notes.append(f"{p} holds decision IDs but no entry this check can read (a heading or a list line that "
+                             "starts with the date or the ID), so its new decisions are not checked")
+            for ident, body in decisions(text):
                 if ident.lower() not in old:
                     new.append(ident)
                     why = test_problem(body, tracked)

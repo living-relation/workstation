@@ -688,6 +688,51 @@ class RuleMarks(RepoBase):
         self.assertNotIn("D-2026-01-01-old", out)
         self.assertIn("close-out: missing decision-test", out)
 
+    # one-line decisions (reported from two repos, 2026-12-27: four new ones read as "new decisions: none")
+    def line(self, text):
+        lines = ("# Decisions\n\n## 2026\n\n- 2026-01-01 ADR-2026-01-01-old-line (owner): kept as it was.\n\n"
+                 "- 2026-01-02: an old dated line with no id at all.\n")
+        self.commit("DECISIONS.md", lines)
+        git(self.repo, "branch", "-q", "-f", "main", BR)
+        self.commit("DECISIONS.md", f"{lines}\n{text}")
+        return self.rules()
+
+    def test_one_line_decision_with_an_id_is_read(self):
+        code, out = self.line("- 2026-02-02 ADR-2026-02-02-fuse-map (owner): fuses follow the map.\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("ADR-2026-02-02-fuse-map names no test and gives no reason", out)
+        self.assertNotIn("old-line", out)
+        self.assertNotIn("2026-01-02", out)
+
+    def test_one_line_decision_forms_that_pass(self):
+        for text in ("- 2026-02-02 ADR-2026-02-02-fuse-map (owner): fuses follow the map. Check: tests/test_bend.py.\n",
+                     "- 2026-02-02 ADR-2026-02-02-fuse-map: fuses follow the map. Test: `test_bend` holds it.\n",
+                     "- **D-2026-02-02-fuse-map**: fuses follow the map. No test: only a person can judge it.\n",
+                     "- 2026-02-02: Fuses follow the map (the owner).\n  - **Tests:** `tests/test_bend.py`\n",
+                     "- 2026-02-02: Fuses follow the map.\n\n  - **No test:** only a person can judge the wording\n"):
+            code, out = self.line(text)
+            self.assertEqual(code, 0, text + out)
+            self.assertIn("new decisions name their test or say why none can hold them: 1", out)
+
+    def test_dated_line_with_no_id_is_read_and_held(self):
+        code, out = self.line("- 2026-02-02: Fuses follow the map (the owner).\n  - why: the map is the source.\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("2026-02-02 fuses follow the map the owner names no test and gives no reason", out)
+
+    def test_two_dated_adr_headings_are_two_decisions(self):
+        self.commit("DECISIONS.md", f"{self.OLD}\n## ADR-2026-02-02-a: one\n- **Tests:** `tests/test_bend.py`\n"
+                                    "\n## ADR-2026-02-03-b: two\n- **Decision:** y\n")
+        code, out = self.rules()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ADR-2026-02-03-b names no test", out)
+        self.assertNotIn("ADR-2026-02-02-a", out)
+
+    def test_ids_with_no_readable_entry_get_a_note(self):
+        self.commit("DECISIONS.md", "# Decisions\n\n| id | what |\n|---|---|\n| ADR-2026-02-02-a | fuses |\n")
+        code, out = self.rules()
+        self.assertIn("NOTE", out)
+        self.assertIn("holds decision IDs but no entry this check can read", out)
+
     def test_ci_runs_the_rule_marks_and_no_label_waives_them(self):
         self.entry("")
         self.archive()
