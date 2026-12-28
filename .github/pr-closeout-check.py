@@ -89,8 +89,8 @@ QUESTION_COUNTER = re.compile(r"^- Question_Counter:\s*[A-Z][1-9][0-9]?\s*$")
 DECISION_FILE = re.compile(r"(^|/)DECISIONS[^/]*\.md$", re.I)
 DECISION_ID = r"(?:D|ADR)-\d{4}-\d{2}-\d{2}-[\w-]*\w|ADR-?\d+"
 DECISION_HEAD = re.compile(rf"^(#{{2,4}})[ \t]+\W*({DECISION_ID})\b", re.I)
-# a decision kept as one list line: "- 2026-12-01 ADR-2026-12-01-slug (...)", "- D-2026-12-01-slug: ...", or a dated
-# line with no id, "- 2026-12-01: what was decided"
+# a decision kept as one list line: "- YYYY-MM-DD ADR-YYYY-MM-DD-slug (...)", "- D-YYYY-MM-DD-slug: ...", or a dated
+# line with no id, "- YYYY-MM-DD: what was decided"
 DECISION_BULLET = re.compile(rf"^[-*+][ \t]+[*_`\[]*(?:(\d{{4}}-\d{{2}}-\d{{2}})\b[*_`\]]*[ \t:,-]*)?[*_`\[]*({DECISION_ID})?", re.I)
 INLINE_TEST = re.compile(r"(?<![\w*_`])[*_]*((?:no[ \t]+)?tests?|checks?)[*_]*[ \t]*:[*_]*", re.I)
 ANY_ID = re.compile(rf"\b(?:{DECISION_ID})\b", re.I)
