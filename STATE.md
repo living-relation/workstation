@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 250364a
-Updated: 2026-12-27 -- Claude (the close-out check reads decisions kept as one list line)
+Last_Verified_SHA: 2a5a06a
+Updated: 2026-12-28 -- Claude (question C1 closed: both PC setups were current when checked)
 
 ## Current Goal
 - Objective: Shared rules, skills, hooks and state templates for every repo (workstation-core plugin), plus the PC tools in workstation/; what each piece does and why is in DECISIONS.md.
