@@ -238,11 +238,11 @@ def test_open_questions_are_not_asked_for_card_links_here(tmp_path):
     assert pre("post_message", {"text": "W3 is on the card in the audit thread."}, tmp_path) is None
 
 
-def test_reminder_asks_for_one_card_at_a_time(tmp_path):
+def test_reminder_asks_for_a_card_for_every_question(tmp_path):
     coordinator(tmp_path)
     out = run("prompt", {"session_id": "s1", "prompt": "a thread finished"}, tmp_path)
     text = out["hookSpecificOutput"]["additionalContext"]
-    assert "One question card at a time, posted once and never repeated" in text and "card links" not in text
+    assert "Every open question gets its own card, many open at once" in text and "card links" not in text
     assert "questions sent to you and queued" in text and "written out in full" not in text
     assert "never a list of running or waiting threads" in text
 

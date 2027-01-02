@@ -1082,7 +1082,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** these hold replies that follow the rules, or the rules are still broken often (then hold every time).
 
 ## D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first
-- **Status:** accepted, 2026-12-22 (the owner's plugin-problem report from st185-link-ecu-config, part WS-4); part superseded by D-2026-12-26-cards-once-text-repeats (the others wait in the open-questions file, not in the reply's list; one open card in the whole project; a second card is held every time)
+- **Status:** superseded by D-2027-01-01-every-question-on-a-card (every open question gets its card, many open at once); was accepted, 2026-12-22; part superseded earlier by D-2026-12-26-cards-once-text-repeats (the owner's plugin-problem report from st185-link-ecu-config, part WS-4)
 - **Source:** the owner's standing rule of 2026-12-18: "ask all questions using a mult choice card i can click, one at a time". The card rule allowed up to 4 per call and never said to wait.
 - **Decision:** one open card at a time in each chat; the next card goes out only after the last one is answered or closed. Ask the question that blocks the most work first and keep working on the rest meanwhile; the other open questions wait in the reply's question list. In `memory/templates/question-cards.md` and every paste text that carries the card rule.
 - **Reopen if:** the owner wants several cards at once again.
@@ -1968,7 +1968,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** agents write empty "No test" reasons, or right rules are held as doubles.
 
 ## D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
-- **Status:** accepted, 2026-12-26
+- **Status:** accepted, 2026-12-26; part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once)
 - **Source:** the owner, three times on 2026-12-26 in the HB and WS Plugins project chat. 17:47 ET: "You're asking too many questions at once. Do I need to repeat myself". 20:25 ET: "you're jumping ahead again and I need you to stop doing that". 22:07 ET: "you've asked too many cards in a row without my answering earlier ones. You need to queue them instead of just spitting them out any time". 22:11 ET, making it exact: "My rule about repeating questions was when they're included only in chat in a list in the actual chat response that's where the list should be repeated. If you're using cards you don't repeat the cards".
 - **Context:** D-2026-12-23-questions-in-full asked for every open question in full in every reply, carded or not, and the guards held a reply without the list. The main chat posted the same card three times in an hour with no answer in between, and threads posted their own cards beside it. The one-card check held a second card only once, then let it through.
 - **Decision:**
@@ -1979,7 +1979,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
   - ask-guard: a second card while one is open is held every time, not once; `close_decision` clears the open card, so one answered in words has a way out. In a project session the open card posted again is held, once the guard saw it go out. A reply that asks a new question while a card is open, or several new ones at once, is held (twice in a row at most). A reply that writes a carded question out a second time is held once per text. A project thread's card is held once per question with the steps to send it to the main chat; the "out of date. Update it now?" card is left alone. A carded question may be left out of a reply or named without choices; a `Still open` line counts for the end-of-turn check.
   - Changed together: the one-page rules, the question-card rule, the question rule, plain reporting, the concise skill, the coordinator rules and kit, the artifact keeper skill, the shared agent guide and the coordinator guard's reminder.
 - **Supersedes:** the "every open question in full in every reply, even when it is on a card" part of D-2026-12-23-questions-in-full; the "other open questions wait in the reply's question list" and "in each chat" parts of D-2026-12-22-one-card-at-a-time.
-- **Tests:** `scripts/test_ask_guard.py` (test_second_card_while_one_is_open_is_held_every_time, test_the_open_card_is_not_posted_again, test_a_project_thread_sends_its_question_to_the_main_chat, test_a_new_question_waits_while_a_card_is_open, test_card_is_recorded_and_the_full_question_passes, test_text_only_questions_are_listed_again_in_every_reply), `scripts/test_coordinator_guard.py` (test_reminder_asks_for_one_card_at_a_time).
+- **Tests:** `scripts/test_ask_guard.py` (test_the_open_card_is_not_posted_again, test_a_project_thread_sends_its_question_to_the_main_chat, test_card_is_recorded_and_the_full_question_passes, test_text_only_questions_are_listed_again_in_every_reply).
 - **Limits:** a hook sees only its own chat's cards, so "one card in the whole project" rests on threads sending their questions to the main chat; the shared note of other chats' cards goes stale and is not used to hold. "Not mentioned" and "most blocking first" are rules only. Outside project sessions (cards answered at once) the repeat and queue checks do not run on a finished reply. The owner's own pasted texts and each project's instructions may still carry the older wording until he pastes the new lines.
 - **Reopen if:** the owner wants carded questions listed in replies again, or threads to ask him directly.
 
@@ -2058,3 +2058,17 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Tests:** `scripts/test_pr_closeout_check.py` (test_one_line_decision_with_an_id_is_read, test_one_line_decision_forms_that_pass, test_dated_line_with_no_id_is_read_and_held, test_two_dated_adr_headings_are_two_decisions, test_ids_with_no_readable_entry_get_a_note).
 - **Limits:** a dated line with no ID is known by its date and first words, so rewording the start of an old line makes it count as new. A decisions table or other shape still only gets the NOTE. A repo gets this with its next refresh of the copied files.
 - **Reopen if:** old lines get held after small edits, or another repo keeps decisions in a shape that is still not read.
+
+## D-2027-01-01-every-question-on-a-card: every open question gets its own card, and many cards may be open at once
+- **Status:** accepted, 2027-01-01
+- **Source:** the owner, 2027-01-01 ET, in the HB and WS Plugins project chat. 23:10, right after a list of the open questions: "And for these here, make them all cards". 23:11: "You have to make cards for all".
+- **Context:** the guard held every card while another was open (D-2026-12-26-cards-once-text-repeats), so the main chat could post one and was stopped on the next.
+- **Decision:**
+  - Every open question goes on its own card right away. Any number may be open at once; none waits for another's answer. One `AskUserQuestion` call may hold several questions, one entry each.
+  - A card still goes out once and is not posted again while it is open. A project's threads still send their questions to the main chat, which posts the cards.
+  - ask-guard no longer holds a card, or a reply with a new question, because another card is open. It notes every open card, clears each by its own tap or `close_decision`, and holds only the same card posted again.
+- **Supersedes:** D-2026-12-22-one-card-at-a-time; the "one card is open at a time in the whole project", "every other question waits" and "withdrawn first" parts of D-2026-12-26-cards-once-text-repeats.
+- **Tests:** `scripts/test_ask_guard.py` (test_many_cards_may_be_open_at_once, test_each_card_is_cleared_by_its_own_answer, test_the_open_card_is_not_posted_again, test_several_questions_in_one_card_call_pass), `scripts/test_coordinator_guard.py` (test_reminder_asks_for_a_card_for_every_question).
+- **Limits:** the hook cannot post a card; it asks for one when a reply writes a question out as text, and the coordinator reminder names the rule on every wake.
+- **Rejected:** a cap on open cards (he said all); cards straight from threads (he asked for questions in the main chat).
+- **Reopen if:** the owner asks for fewer cards at a time.

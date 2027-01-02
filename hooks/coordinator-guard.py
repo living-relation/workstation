@@ -36,7 +36,7 @@ A hold must never leave the owner with silence, so every hold is short-lived:
   - reply: a post_message line that says something waits on the owner with no link (to the open card or the PR)
     is held once; sent again, it goes through. Lines that say something does not wait on him are skipped. Open
     questions are not checked here: the ask-guard hook holds, on every surface including this one, a reply whose open
-    text-only questions are not written out in full, a second card and a repeated card
+    text-only questions are not written out in full, and a repeated card
     (D-2026-12-26-cards-once-text-repeats); this guard no longer asks for card links in their place.
   - drift (D-2026-12-27-new-work-names-its-goal-line): a start_thread with a written brief, or a message_thread that
     gives a go-ahead or adds work ("go ahead", "yes, do", "also fix"), is held until it carries a line
@@ -520,9 +520,9 @@ def reminder(state: dict) -> str:
             "resolve finished ones. Send handoffs and plugin-problem blocks to the other project's main chat yourself "
             "(resolve_project_session, then send_message), never through the owner "
             "(D-2026-12-23-direct-project-handoffs). Post to the owner only at a milestone or when something needs "
-            "him, never a list of running or waiting threads (D-2026-12-23-owner-action-replies). One question card "
-            "at a time, posted once and never repeated; the rest wait in the open-questions file "
-            "(D-2026-12-26-cards-once-text-repeats)." + last)
+            "him, never a list of running or waiting threads (D-2026-12-23-owner-action-replies). Every open "
+            "question gets its own card, many open at once, each posted once and never repeated "
+            "(D-2027-01-01-every-question-on-a-card)." + last)
 
 
 def run_prompt(payload: dict) -> int:
