@@ -92,6 +92,17 @@ def test_a_question_goes_out_in_full_however_long(tmp_path):
     assert post(QUESTION, tmp_path) is None
 
 
+def test_a_long_list_of_open_questions_is_not_counted(tmp_path):
+    # D-2027-01-01-no-card-means-listed: any shape, blank lines and code names included
+    words = "the sheet_name and the other_name and my_file.py and its.json change what the sheet says here " * 2
+    items = "\n\n".join(f"**{c}{n} A title**\n{words}\n\n- a) ⭐ this\n- b) that" for c in "ABC" for n in range(1, 9))
+    listed = "**✅ Done**\n- The sign is up.\n\n❓ **Open questions**\n\n" + items
+    prompt("concise mode", tmp_path)
+    assert post(listed + "\n\nMode: short-lived", tmp_path) is None
+    for head in ("\n\n**📋 For you**\n", "\n📋 For you\n"):  # what comes after the list is counted again
+        assert held(post(listed + head + "- " + "word " * 130, tmp_path))
+
+
 def test_a_reply_that_names_a_question_id_is_still_measured(tmp_path):
     prompt("concise on", tmp_path)
     assert held(post("- **Z2, material:** " + LONG, tmp_path))
