@@ -109,7 +109,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-22-copy-ready-handoffs: a reply that asks the owner to pass something on carries the handoff [PARTLY REPLACED: part superseded by D-2026-12-23-direct-project-handoffs (projects send handoffs themselves; the copy-ready block is the fallback)]
 - D-2026-12-22-project-session-guard: the reply guard fits claude.ai project sessions
 - D-2026-12-22-reply-shape-checks: three reply rules that were text only are now checked [PARTLY REPLACED: part superseded by D-2026-12-23-owner-action-replies (the end-of-turn sections) and D-2026-12-23-merge-now-list (the merge section)]
-- D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first [PARTLY REPLACED: part superseded by D-2026-12-26-cards-once-text-repeats (the others wait in the open-questions file, not in the reply's list; one open card in the whole project; a second card is held every time)]
+- D-2026-12-22-one-card-at-a-time: one open question card at a time, most blocking first [REPLACED by D-2027-01-01-every-question-on-a-card]
 - D-2026-12-22-name-deletes: before asking to delete anything, name each item in plain words [PARTLY REPLACED: part superseded by D-2026-12-23-agent-cleanup (the agents' own leftovers are named after the delete, with no question)]
 - D-2026-12-22-plain-update-line: plugin update lines show one plain item, with no repeats
 - D-2026-12-22-template-refresh-ask: the "repo files are behind" question is asked once and remembered [PARTLY REPLACED: "ask once on a card" part superseded by D-2026-12-22-auto-template-refresh]
@@ -189,12 +189,13 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-25-sweep-keeps-ignored-files: the branch sweep keeps a work folder that holds local files git ignores
 - D-2026-12-26-owner-texts-one-home: the owner's pasted texts hold no working rules; the rules live once, in the plugin
 - D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
-- D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
+- D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated [PARTLY REPLACED: part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once)]
 - D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
 - D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
 - D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
 - D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
 - D-2026-12-27-one-line-decisions-are-read: the close-out check reads a decision kept as one list line
+- D-2027-01-01-every-question-on-a-card: every open question gets its own card, and many cards may be open at once
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

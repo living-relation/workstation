@@ -788,30 +788,37 @@ def _card_use(qid):
          "input": {"question": f"{qid}: Which printer runs the job tonight?"}}]}}
 
 
-def test_second_card_while_one_is_open_is_held_every_time(tmp_path):
+def test_many_cards_may_be_open_at_once(tmp_path):
     tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
-    for _ in range(3):
-        out = reason(run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path))
-        assert "one card at a time" in out and "K1" in out and "K2" in out and "open-questions file" in out
+    assert run("pre", _card("K2", "c1", tpath, tmp_path), tmp_path) is None
+    for n in range(1, 10):  # a project session, no transcript (D-2027-01-01-every-question-on-a-card)
+        _post_card(f"K{n}", "c1b", tmp_path, f"cmsg_card{n}")
 
 
-def test_card_after_an_answer_or_a_close_passes(tmp_path):
-    answered = transcript(tmp_path, [owner("go"), _card_use("K1"), owner("K1 a, the big printer")])
-    assert run("pre", _card("K2", "c2", answered, tmp_path), tmp_path) is None
-    closed = transcript(tmp_path, [owner("go"), _card_use("K1"), {"type": "assistant", "message": {
-        "role": "assistant", "content": [{"type": "tool_use", "name": "mcp__hearthbot__close_decision",
-                                          "input": {"message_id": "cmsg_1", "chose": 0}}]}}])
-    assert run("pre", _card("K2", "c3", closed, tmp_path), tmp_path) is None
-    same = transcript(tmp_path, [owner("go"), _card_use("K2")])  # the same card sent again
-    assert run("pre", _card("K2", "c4", same, tmp_path), tmp_path) is None
+def test_each_card_is_cleared_by_its_own_answer(tmp_path):
+    shared = {"WORKSTATION_SHARED_FILES": str(_shared(tmp_path))}
+    for n in (1, 2, 3):
+        assert run("pre", _card(f"K{n}", "c2", "", tmp_path), tmp_path, **shared) is None
+        done = dict(_card(f"K{n}", "c2", "", tmp_path), hook_event_name="PostToolUse", tool_response={"message_id": f"cmsg_c{n}"})
+        assert run("post", done, tmp_path, **shared) is None
+    noted = lambda: [c["id"] for c in json.loads((tmp_path / "shared" / "status-board" / "ws-open-cards.json")  # noqa: E731
+                                                 .read_text(encoding="utf-8"))["cards"]]
+    assert noted() == ["K1", "K2", "K3"]
+    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_c2", "chose": 0}, tmp_path, session="c2")
+    assert run("pre", close, tmp_path, **shared) is None
+    assert noted() == ["K1", "K3"]
+    tap = {"hook_event_name": "UserPromptSubmit", "session_id": "c2", "cwd": str(tmp_path), "prompt": TAP % ("K1", "cmsg_c1")}
+    assert run("prompt", tap, tmp_path, **shared) is None
+    assert noted() == ["K3"]
+    assert "K3" in reason(run("pre", _card("K3", "c2", "", tmp_path), tmp_path, **shared))  # still open
+    assert run("pre", _card("K1", "c2", "", tmp_path), tmp_path, **shared) is None
 
 
-def test_several_questions_in_one_card_call_is_a_shape_problem(tmp_path):
+def test_several_questions_in_one_card_call_pass(tmp_path):
     q = {"options": [{"label": "a) ⭐ yes"}, {"label": "b) no"}]}
     data = {"questions": [dict(q, question="K1: Ship the red one?", header="K1 color"),
                           dict(q, question="K2: Ship it today?", header="K2 date")]}
-    out = reason(run("pre", pre("AskUserQuestion", data, tmp_path, session="c5"), tmp_path))
-    assert "one question per card" in out
+    assert run("pre", pre("AskUserQuestion", data, tmp_path, session="c5"), tmp_path) is None
 
 
 def test_reply_shape_rule_ships_in_plain_reporting():
@@ -857,18 +864,6 @@ def test_a_session_that_posted_through_hearthbot_is_not_checked_at_the_end_of_a_
     payload = {"hook_event_name": "Stop", "session_id": "p3", "cwd": str(repo), "transcript_path": "",
                "last_assistant_message": "The rollout is finished and the final reply is posted."}
     assert run("stop", payload, tmp_path) is None
-
-
-def test_open_card_is_remembered_without_a_transcript(tmp_path):
-    assert run("pre", _card("K1", "p4", "", tmp_path), tmp_path) is None
-    for _ in range(3):  # held until K1 is answered or closed, however often it is sent
-        out = reason(run("pre", _card("K2", "p4", "", tmp_path), tmp_path))
-        assert "one card at a time" in out and "K1" in out and "K2" in out
-    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_1", "chose": 0}, tmp_path, session="p4")
-    assert run("pre", close, tmp_path) is None
-    assert run("pre", _card("K2", "p4", "", tmp_path), tmp_path) is None
-    out = reason(run("pre", _card("K3", "p4", "", tmp_path), tmp_path))
-    assert "K2" in out and "K1" not in out  # the open card is now the one that went out last
 
 
 def test_the_open_card_is_not_posted_again(tmp_path):
@@ -950,7 +945,7 @@ def test_a_tapped_card_is_answered(tmp_path, noted):
 def test_only_the_owners_tap_on_that_card_counts(tmp_path, text):
     _post_card("F1", "t2", tmp_path, "cmsg_card1")
     assert _prompt(text, "t2", tmp_path) is None
-    assert "F1" in reason(run("pre", _card("K2", "t2", "", tmp_path), tmp_path))
+    assert "F1" in reason(run("pre", _card("F1", "t2", "", tmp_path), tmp_path))
 
 
 def test_a_tap_quoted_in_a_tool_result_does_not_count(tmp_path):
@@ -958,7 +953,7 @@ def test_a_tap_quoted_in_a_tool_result_does_not_count(tmp_path):
     payload = dict(_card("F1", "t3", "", tmp_path), hook_event_name="PostToolUse",
                    tool_name="mcp__hearthbot__read_thread", tool_input={}, tool_response=TAP % ("F1", "cmsg_card1"))
     assert run("post", payload, tmp_path) is None
-    assert "F1" in reason(run("pre", _card("K2", "t3", "", tmp_path), tmp_path))
+    assert "F1" in reason(run("pre", _card("F1", "t3", "", tmp_path), tmp_path))
 
 
 def test_a_tap_takes_the_card_out_of_the_projects_open_cards(tmp_path):
@@ -1038,22 +1033,14 @@ def test_relisted_question_needs_no_new_checked_line(repo, tmp_path):
     assert run("pre", pre("mcp__hearthbot__post_message", again, repo, session="q6"), tmp_path) is None
 
 
-def test_a_new_question_waits_while_a_card_is_open(repo, tmp_path):
-    tpath = transcript(tmp_path, [owner("go"), _card_use("K1")])
-    text = FULL.replace("B1", "K2")
-    msg = pre("mcp__hearthbot__post_message", {"text": text}, repo, session="q7", tpath=tpath)
-    out = reason(run("pre", msg, tmp_path))
-    assert "cards wait in line" in out and "K1" in out and "K2" in out and "open-questions file" in out
-    assert reason(run("pre", msg, tmp_path)) and run("pre", msg, tmp_path) is None  # two holds in a row, then through
-
-
-def test_several_new_questions_at_once_are_held_where_cards_exist(repo, tmp_path):
+def test_a_new_question_beside_an_open_card_is_asked_for_its_own_card(repo, tmp_path):
+    assert run("pre", _card("K1", "q7", "", repo), tmp_path) is None
     both = FULL.replace("\nChecked", "\n- **B2 Door colour:** the door is bare too and gets painted the same day. "
                         "a) ⭐ white · b) grey\nChecked")
-    msg = pre("mcp__hearthbot__post_message", {"text": both}, repo, session="q7b")
-    assert "card" in reason(run("pre", msg, tmp_path))  # first the card ask, once
+    msg = pre("mcp__hearthbot__post_message", {"text": both}, repo, session="q7")
     out = reason(run("pre", msg, tmp_path))
-    assert "2 new questions at once" in out and "most blocking" in out
+    assert "B1, B2" in out and "many may be open at once" in out
+    assert run("pre", msg, tmp_path) is None
 
 
 def test_text_only_questions_are_listed_again_in_every_reply(repo, tmp_path):
@@ -1243,9 +1230,9 @@ def test_new_rules_ship_in_the_rule_blocks():
     tpl = ROOT / "skills" / "concise" / "references"
     cards = (tpl / "question-cards.md").read_text(encoding="utf-8")
     assert "D-2026-12-26-cards-once-text-repeats" in cards and ":** on the card`, with no choices" not in cards
-    assert "A card goes out once" in cards and "main chat keeps the queue" in cards
+    assert "A card goes out once" in cards and "main chat posts the cards" in cards and "one open card" not in cards
     page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
-    assert "every open one in full, every reply" not in page and "posted once" in page and "Still open: A1" in page
+    assert "every open one in full, every reply" not in page and "posted once" in page and "any number open at once" in page and "Still open: A1" in page
     merges = ROOT / "skills" / "pr-closeout" / "references" / "pr-merges.md"
     assert "D-2026-12-23-merge-now-list" in merges.read_text(encoding="utf-8")
     assert "D-2026-12-23-owner-action-replies" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")

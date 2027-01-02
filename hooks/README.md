@@ -149,16 +149,15 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   the surface has no card tool, and the guard stops asking for cards that session. A card is held once per session
   if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
   `request_decision`, which has no typing box). Questions already on a card, or already sent once in a text, need no
-  new `Checked:` line when listed again. The card ask waits while a card is open: the other questions wait their turn
-  in the repo's open-questions file.
+  new `Checked:` line when listed again.
 - **Cards once, text lists repeat (D-2026-12-26-cards-once-text-repeats):** a reply (pre, and Stop outside project
   sessions) that lists an open question asked as text only with a link or "see above" in its place, with no lettered
   choices, or with fewer than 9 words of title and context before its choices is held (pre: at most twice in a row;
   Stop: once). A question on a card of the chat may be left out or named in a short line (`Still open: A1 <title>`).
-  Held before sending: a second card while one is open, every time (`close_decision` clears it); the open card posted
-  again; a reply asking a new question while a card is open, or several new ones at once (twice in a row at most); a
-  reply writing a carded question out a second time (once per text); and, once per question, a card from a project
-  thread, which sends its questions to the main chat. A `Checked:` line
+  Held before sending: a card that is
+  open and posted again (`close_decision` clears that card); a reply writing a carded question out a second time (once
+  per text); and, once per question, a card from a project thread, which sends its questions to the main chat. Any
+  number of different cards may be open at once (D-2027-01-01-every-question-on-a-card). A `Checked:` line
   must name what was read; a question on how a running app works or on access needs code files and the app named.
 - **Owner-only replies (D-2026-12-23-owner-action-replies, D-2026-12-23-merge-now-list):** in a set-up repo, a reply
   with a section about work still running or waiting (Next, In progress, Still working, Waiting on ...) and a long

@@ -8,7 +8,7 @@ Before starting work or asking the maintainer anything, read in order: (1) this 
 the repo: `STATE.md` and this branch's `STATE-<slug>.md` at the repo root, (4) the project's notes in
 the shared store, `<Projects>\_claude\Claude Projects\Working Memory\memory\<project>\INDEX.md`
 (WSL: that same folder under the Windows Projects root). If a rule or note already answers a question,
-act on it and cite it - never ask the maintainer something the rules already answer (the ask-guard hook checks each question against the repo docs and earlier messages, D-2026-12-18-read-before-asking). Ask each ID'd question on a tappable card where the surface has a card tool, one card per question and one open card at a time (posted once, never repeated; the others wait in the open-questions file), ⭐ pick recommended, a typing option on every card; text is the fallback (D-2026-12-21-question-cards, D-2026-12-26-cards-once-text-repeats, `question-cards:v1`). Claude desktop
+act on it and cite it - never ask the maintainer something the rules already answer (the ask-guard hook checks each question against the repo docs and earlier messages, D-2026-12-18-read-before-asking). Ask each ID'd question on a tappable card where the surface has a card tool, one card per question, every open question on its card, many open at once (each posted once, never repeated), ⭐ pick recommended, a typing option on every card; text is the fallback (D-2026-12-21-question-cards, D-2027-01-01-every-question-on-a-card, `question-cards:v1`). Claude desktop
 online Memory is a separate account-level list and is not this store.
 
 ## 0b. Where things live
