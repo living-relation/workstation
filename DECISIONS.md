@@ -973,7 +973,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** the spec or Claude Code changes the frontmatter fields or the size guidance, or Claude Code stops filling `${CLAUDE_PLUGIN_ROOT}` in skill bodies.
 
 ## D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on
-- **Status:** accepted, 2026-12-21 (the owner); part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through)
+- **Status:** accepted, 2026-12-21 (the owner); part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through); part superseded by D-2027-01-01-no-other-without-a-box (no `Other` choice on a card with no typing box)
 - **Source:** the owner, 2026-12-21: tappable question cards "should be built into WS as an always on feature", and "Every question card needs to have an other option for me to type in an answer".
 - **Decision:**
   - `memory/templates/question-cards.md` (marker `question-cards:v1`) is printed at every session start by `hooks/rules-inject.ps1` and `hooks/rules_fallback.py` (part 2 of 2 in Claude Code; part 1 has no room under the 10,000-character cap), with a one-line pointer in the question rule. Every ID'd question to the owner goes on a tappable card when the surface has a card tool (claude.ai project threads `request_decision`, Claude Code `AskUserQuestion`, Cursor `AskQuestion` where the model has it); plain text in the question-rule format is the fallback (subagents, headless runs, surfaces with no card tool).
@@ -1968,7 +1968,7 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Reopen if:** agents write empty "No test" reasons, or right rules are held as doubles.
 
 ## D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated
-- **Status:** accepted, 2026-12-26; part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once)
+- **Status:** accepted, 2026-12-26; part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once); part superseded by D-2027-01-01-no-card-means-listed (a question with no card is listed in every reply even before it was asked, and the hook adds it; the `Still open` line is gone)
 - **Source:** the owner, three times on 2026-12-26 in the HB and WS Plugins project chat. 17:47 ET: "You're asking too many questions at once. Do I need to repeat myself". 20:25 ET: "you're jumping ahead again and I need you to stop doing that". 22:07 ET: "you've asked too many cards in a row without my answering earlier ones. You need to queue them instead of just spitting them out any time". 22:11 ET, making it exact: "My rule about repeating questions was when they're included only in chat in a list in the actual chat response that's where the list should be repeated. If you're using cards you don't repeat the cards".
 - **Context:** D-2026-12-23-questions-in-full asked for every open question in full in every reply, carded or not, and the guards held a reply without the list. The main chat posted the same card three times in an hour with no answer in between, and threads posted their own cards beside it. The one-card check held a second card only once, then let it through.
 - **Decision:**
@@ -2072,3 +2072,34 @@ entry that is fully replaced, or that only records finished one-off work, moves 
 - **Limits:** the hook cannot post a card; it asks for one when a reply writes a question out as text, and the coordinator reminder names the rule on every wake.
 - **Rejected:** a cap on open cards (he said all); cards straight from threads (he asked for questions in the main chat).
 - **Reopen if:** the owner asks for fewer cards at a time.
+
+## D-2027-01-01-no-card-means-listed: a question on a card is not listed; one with no card is in every reply, and the plugin puts it there
+- **Status:** accepted, 2027-01-01
+- **Source:** the owner, 2027-01-01 ET, in the HB and WS Plugins project chat. 23:03: "Fully restate ALL open questions EVERY response". 23:09: "The open questions rule isn't being applied every response as i require from WS plugins. Make it automatic". 23:11, settling it: "If you're using a card, you don't need to list them. If you don't use a card, you must list them."
+- **Context:** the rule was text, and a hold that only looked at questions the reply itself named. A reply that left questions out passed, and questions waiting in a repo's file were to stay unmentioned.
+- **Decision:**
+  - A question on an open card is left out of replies. Every other open question is in every reply in full: asked before as text, or only written in a repo's open-questions file.
+  - In a claude.ai project, main chat and threads, cloud sessions included, ask-guard adds the missing ones to the message before it goes out. Nothing is held for it and no second message is needed.
+  - In Claude Code and Cursor a reply is on screen before a hook sees it. There the hook gives the list with each message (Claude Code), and holds a finished reply that lacks a question once, with the list to send.
+  - The list comes from the open-questions files of the project's repos. It is kept in the project's shared files, so a main chat with no clone has it, and is a copy: the repo stays the home.
+  - A question leaves the list when its card is answered, the owner writes its ID and a letter, a reply says `A1 answered`, or it leaves the file. IDs may have two digits there (a repo's list ran past U9).
+  - Concise mode does not count the open questions section, whatever its shape.
+- **Supersedes:** the "`Still open` line" and "not mentioned to the owner until its turn" parts of D-2026-12-26-cards-once-text-repeats.
+- **Tests:** `scripts/test_ask_guard.py` (test_missing_questions_are_added_to_the_reply, test_a_question_on_a_card_is_not_added, test_an_answered_question_leaves_the_list, test_a_main_chat_with_no_clone_has_the_list, test_trunk_and_branch_changes_count, test_plain_text_replies_get_the_list, test_where_the_list_goes), `scripts/test_concise_guard.py` (test_a_long_list_of_open_questions_is_not_counted).
+- **Limits:** a card answered outside any session that runs the guard counts as open for up to 14 days, so its question is not listed meanwhile. An entry with no lettered choices is not listed. Cursor gets no list with each message, only the hold at the end.
+- **Rejected:** holding a reply until the agent adds the list (slower, and it can be given up on); listing carded questions too (his 23:11 words).
+- **Reopen if:** the app stops taking changed message text from a hook, or answered questions keep coming back.
+
+## D-2027-01-01-no-other-without-a-box: a card with no typing box has no Other choice
+- **Status:** accepted, 2027-01-01
+- **Source:** the owner, 2027-01-01 23:32 ET, answering C2: "if you don't provide an input box in "other", you'll NEVER get an answer until i send another response. That's on you." Same message, on two drawing questions: "Show me. Always."
+- **Context:** project cards (`request_decision`, `ask_decision`) have no box to type in, yet the guard asked for a last `Other (type your answer)` choice. A tap on it came back with no words.
+- **Decision:**
+  - Such a card has no `Other` choice, and its question ends with `Or type your own answer in the chat.` ask-guard holds one with `Other` every time, and one without the line once per session. The fixed yes or no update cards need no line.
+  - `AskUserQuestion` keeps its own "Other" box.
+  - His short answers in the chat count, also with no space ("U6a. U13a or where it fits").
+  - A question about how something looks comes with its picture above the card.
+- **Supersedes:** the `Other (type your answer)` part of D-2026-12-21-question-cards.
+- **Tests:** `scripts/test_ask_guard.py` (test_no_other_choice_where_there_is_no_typing_box, test_the_owners_short_picks_are_read). The picture line has no test: a hook can't tell which questions are about looks.
+- **Rejected:** keep `Other` and ask for his words after the tap (he still has to answer twice); a home-made form with a text box as the card (not tried: it is no decision card, so nothing records the answer or closes it).
+- **Reopen if:** the project card tool gets a typing box.

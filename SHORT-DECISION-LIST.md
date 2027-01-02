@@ -97,7 +97,7 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-20-ask-visibility: every new repo asks private or public; no default
 - D-2026-12-20-merge-list: PRs waiting for the owner's merge are listed under the open questions, every reply, read live [PARTLY REPLACED: part superseded by D-2026-12-23-merge-now-list (only PRs ready to merge now are listed, as links at the end of the reply); repeating part superseded by D-2026-12-25-merge-list-read-live (listed again only when a fresh read shows it still open and ready); printing part superseded by D-2026-12-23-one-page-rules (full text now in the pr-closeout skill)]
 - D-2026-12-20-skills-spec: skills follow the Agent Skills spec, checked in CI
-- D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on [PARTLY REPLACED: part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through)]
+- D-2026-12-21-question-cards: every ID'd question goes on a tappable card, always on [PARTLY REPLACED: part superseded by D-2026-12-23-questions-in-full (the reply writes every open question out in full, never one line "on the card"); printing part superseded by D-2026-12-23-one-page-rules (full text now in the concise skill); part superseded by D-2026-12-23-questions-open-elsewhere (in a project session, sending the text again lets only those questions through); part superseded by D-2027-01-01-no-other-without-a-box (no `Other` choice on a card with no typing box)]
 - D-2026-12-21-mit-license: the plugin is MIT licensed
 - D-2026-12-21-session-start-rules-stay: session-start keeps its working-session rules in SKILL.md
 - D-2026-12-22-cloud-git-hooks: a SessionStart hook switches the git hook pack on in cloud clones [PARTLY REPLACED: cloud-only limit and "any other value is left alone" part superseded by D-2026-12-23-git-checks-on-pcs]
@@ -189,13 +189,15 @@ Regenerate with `python3 scripts/gen-decision-list.py`; the repo tests and the c
 - D-2026-12-25-sweep-keeps-ignored-files: the branch sweep keeps a work folder that holds local files git ignores
 - D-2026-12-26-owner-texts-one-home: the owner's pasted texts hold no working rules; the rules live once, in the plugin
 - D-2026-12-26-new-rules-name-their-test: a new decision names what checks it, and a rule is written once
-- D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated [PARTLY REPLACED: part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once)]
+- D-2026-12-26-cards-once-text-repeats: a question card goes out once and the next waits in line; only text-only questions are repeated [PARTLY REPLACED: part superseded by D-2027-01-01-every-question-on-a-card (any number of cards may be open at once and every open question gets one; each card still goes out once); part superseded by D-2027-01-01-no-card-means-listed (a question with no card is listed in every reply even before it was asked, and the hook adds it; the `Still open` line is gone)]
 - D-2026-12-27-concise-mode-holds: concise mode stays on and is checked on every reply, wherever the owner turned it on
 - D-2026-12-27-repo-files-update-themselves: a repo's copied files update without a question; the PC setup still asks
 - D-2026-12-27-new-work-names-its-goal-line: new work for a thread names the finish-list line it serves, or it is parked
 - D-2026-12-27-main-chat-reads-the-repo-first: a project's main chat runs session-start after every start and compaction, and the repo is the home of what it learns
 - D-2026-12-27-one-line-decisions-are-read: the close-out check reads a decision kept as one list line
 - D-2027-01-01-every-question-on-a-card: every open question gets its own card, and many cards may be open at once
+- D-2027-01-01-no-card-means-listed: a question on a card is not listed; one with no card is in every reply, and the plugin puts it there
+- D-2027-01-01-no-other-without-a-box: a card with no typing box has no Other choice
 
 ## History, in `archives/DECISIONS-20261223.md` (replaced or finished; nothing to follow)
 

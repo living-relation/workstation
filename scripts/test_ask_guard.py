@@ -87,6 +87,7 @@ def run(mode, payload, tmp_path, *args, **env):
         fake.write_text(FAKE_GH, encoding="utf-8")
     full.update(WORKSTATION_PR_GUARD_GH=str(fake), WORKSTATION_PR_GUARD_RETRY_SECONDS="0")
     full.pop("CLAUDE_CODE_PROJECTS_SESSION", None)  # a test that means a project session sets it itself
+    full["WORKSTATION_SHARED_FILES"] = str(tmp_path / "no-shared-files")  # never the real ones of the session running this
     full.update(env)
     (tmp_path / "tmp").mkdir(exist_ok=True)
     proc = subprocess.run([sys.executable, str(GUARD), mode, *args], input=json.dumps(payload), capture_output=True,
@@ -298,10 +299,9 @@ def test_runs_through_the_launcher(repo, tmp_path):
 
 COLOUR = ("- **B1 Colour:** the lobby wall is bare; which paint colour goes on it? a) ⭐ blue · b) green\n"
           "Checked: DECISIONS.md - no answer")
-CARD = {"question": "B1: Which paint colour for the lobby wall?", "recommended": 0,
+CARD = {"question": "B1: Which paint colour for the lobby wall? Or type your own answer in the chat.", "recommended": 0,
         "options": [{"label": "a) ⭐ blue", "consequence": "Paint it blue."},
-                    {"label": "b) green", "consequence": "Paint it green."},
-                    {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+                    {"label": "b) green", "consequence": "Paint it green."}]}
 
 
 def test_text_choice_question_is_held_for_a_card_once(repo, tmp_path):
@@ -310,7 +310,7 @@ def test_text_choice_question_is_held_for_a_card_once(repo, tmp_path):
     # sent again unchanged: it is open in another chat, so it goes through; a new question is still held
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path) is None
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": COLOUR}, repo, session="c1"), tmp_path) is None
-    other = COLOUR.replace("B1", "B2")
+    other = COLOUR.replace("B1", "B2") + "\nB1 answered: a."
     assert "B2" in reason(run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path))
     assert run("pre", pre("mcp__hearthbot__post_message", {"text": other}, repo, session="c1"), tmp_path) is None
 
@@ -319,7 +319,7 @@ def test_no_card_tool_outside_a_project_ends_the_card_holds(repo, tmp_path):
     first = {"session_id": "c1b", "cwd": str(repo), "last_assistant_message": COLOUR}
     assert run("stop", first, tmp_path)["decision"] == "block"
     assert run("stop", first, tmp_path) is None
-    assert run("stop", dict(first, last_assistant_message=COLOUR.replace("B1", "B2")), tmp_path) is None
+    assert run("stop", dict(first, last_assistant_message=COLOUR.replace("B1", "B2") + "\nB1 answered: a."), tmp_path) is None
 
 
 def test_card_is_recorded_and_the_full_question_passes(repo, tmp_path):
@@ -330,7 +330,7 @@ def test_card_is_recorded_and_the_full_question_passes(repo, tmp_path):
     assert post("✅ Done\n- The primer is on.\n\nStill open: B1 lobby colour") is None
     assert post("❓ Open questions\n- **B1 Which paint colour for the lobby wall?:** on the card") is None
     out = reason(post(COLOUR))
-    assert "not repeated" in out and "B1" in out and "Still open: B1" in out
+    assert "not repeated" in out and "B1" in out
     assert post(COLOUR) is None  # the same text again: the owner asked to see it
 
 
@@ -436,17 +436,32 @@ def test_doc_answer_comes_before_the_card_ask(repo, tmp_path):
 def test_card_shape_is_checked_once(repo, tmp_path):
     bad = {"question": "Which paint colour for the lobby wall?", "options": [{"label": "Blue"}, {"label": "Green"}]}
     text = reason(run("pre", pre("mcp__hearthbot__request_decision", bad, repo, session="c7"), tmp_path))
-    assert "ID" in text and "letter" in text and "⭐" in text and "Other" in text
+    assert "ID" in text and "letter" in text and "⭐" in text and "in the chat" in text
     assert run("pre", pre("mcp__hearthbot__request_decision", bad, repo, session="c7"), tmp_path) is None
     ask = {"questions": [{"question": "B1: Which paint colour for the lobby wall?", "header": "B1 Colour",
                           "options": [{"label": "a) ⭐ blue"}, {"label": "b) green"}]}]}
     assert run("pre", pre("AskUserQuestion", ask, repo, session="c8"), tmp_path) is None
 
 
-def test_request_decision_needs_an_other_choice(repo, tmp_path):
-    no_other = dict(CARD, options=CARD["options"][:2])
-    text = reason(run("pre", pre("mcp__hearthbot__request_decision", no_other, repo, session="cA"), tmp_path))
-    assert "Other" in text and "ID" not in text
+@pytest.mark.parametrize("tool", ["request_decision", "ask_decision"])
+def test_no_other_choice_where_there_is_no_typing_box(repo, tmp_path, tool):
+    # D-2027-01-01-no-other-without-a-box: a tap on it brings no words
+    call = lambda card: run("pre", pre(f"mcp__hearthbot__{tool}", card, repo, session="cA"), tmp_path)  # noqa: E731
+    other = dict(CARD, options=[*CARD["options"], {"label": "c) Other (type your answer)", "consequence": "Reply in words."}])
+    for _ in range(3):
+        text = reason(call(other))
+        assert "typing box" in text and "start each" not in text
+    assert call(dict(CARD, options=[*CARD["options"], {"label": "c) the other blue", "consequence": "x"}])) is None
+    untold = dict(CARD, question="B2: Which paint colour for the lobby wall?")
+    text = reason(run("pre", pre(f"mcp__hearthbot__{tool}", untold, repo, session="cB"), tmp_path))
+    assert "type your own answer in the chat" in text
+
+
+def test_the_owners_short_picks_are_read(tmp_path):
+    mod = _guard_module()
+    said = ("I8 show me both. U6a. U8 however best fits. U10 what's this? U13a or where it fits. U16 a. U15 a picture please. "
+            "U18b no warning ever. B1: a, B2=c, H19 a please. C2 if you don't")
+    assert mod.owner_picks(said) == {"U6", "U13", "U16", "U18", "B1", "B2", "H19"}
 
 
 def test_card_check_runs_outside_a_repo(tmp_path):
@@ -464,12 +479,16 @@ def test_card_rule_ships_on_the_page_and_in_the_concise_skill():
     assert "`request_decision`" in page and "`ask_decision`" in page and "question-cards.md" in page
 
 
-def _card_tool_pattern():
+def _guard_module():
     import importlib.util
     spec = importlib.util.spec_from_file_location("ask_guard_mod", GUARD)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.CARD_TOOL
+    return mod
+
+
+def _card_tool_pattern():
+    return _guard_module().CARD_TOOL
 
 
 def test_hook_matcher_covers_every_claude_code_card_tool():
@@ -776,9 +795,9 @@ def test_long_reply_outside_a_set_up_repo_is_not_checked(tmp_path):
 
 
 def _card(qid, session, tpath, cwd):
-    data = {"question": f"{qid}: Which folder holds the parts?",
+    data = {"question": f"{qid}: Which folder holds the parts? Or type your own answer in the chat.",
             "options": [{"label": "a) ⭐ the models folder", "consequence": "x"},
-                        {"label": "b) Other (type your answer)", "consequence": "y"}], "recommended": 0}
+                        {"label": "b) the parts folder", "consequence": "y"}], "recommended": 0}
     return pre("mcp__hearthbot__request_decision", data, cwd, session=session, tpath=tpath)
 
 
@@ -1051,6 +1070,184 @@ def test_text_only_questions_are_listed_again_in_every_reply(repo, tmp_path):
     assert run("stop", payload, tmp_path) is None
 
 
+BACKLOG = """# BACKLOG
+- [BKLG] later work
+
+## Open questions
+- **B1 Lobby colour** (not asked yet; the slot case is answered: 2X): the lobby wall is bare. a) ⭐ blue · b) green. Checked: x.md - no answer
+- **U12 Door colour:** the door is bare too and gets painted the same day.
+  a) ⭐ white · b) grey
+- **B3 Floor:** tile or wood for the floor. a) ⭐ tile · b) wood. Answered 2026-12-30: a
+- **M6 screws:** a note, no choices
+Checked for every line above: DECISIONS.md - no answer.
+
+## For the owner
+- C1 a to-do a) not a question
+"""
+B1 = "- **B1 Lobby colour:** the lobby wall is bare. a) ⭐ blue · b) green."
+U12 = "- **U12 Door colour:** the door is bare too and gets painted the same day. a) ⭐ white · b) grey"
+SHORT = "The primer is on.\n\nMode: short-lived"
+
+
+def _sent(text, cwd, tmp_path, session="n1", **env):
+    """The text that reaches the owner: as sent, or as the hook changed it."""
+    data = {"text": text, "update_type": "result"}
+    out = run("pre", pre("mcp__hearthbot__post_message", data, cwd, session=session), tmp_path, **env)
+    if not out:
+        return text
+    got = out["hookSpecificOutput"]
+    assert got["permissionDecision"] == "allow", got
+    assert got["updatedInput"]["update_type"] == "result"  # the rest of the call is kept
+    return got["updatedInput"]["text"]
+
+
+def _asks(repo):
+    _profiled(repo)
+    (repo / "BACKLOG.md").write_text(BACKLOG, encoding="utf-8")
+    return repo
+
+
+def test_missing_questions_are_added_to_the_reply(repo, tmp_path):
+    # D-2027-01-01-no-card-means-listed: every reply, short ones too, with nothing held
+    _asks(repo)
+    want = f"The primer is on.\n\n❓ **Open questions**\n{B1}\n{U12}\n\nMode: short-lived"
+    for _ in range(3):
+        assert _sent(SHORT, repo, tmp_path) == want
+    assert "card" in reason(run("pre", _post(repo, "n2", want), tmp_path))  # typed by the agent: asked once to use cards
+    assert _sent(want, repo, tmp_path, session="n2") == want  # all there: nothing to add
+
+
+@pytest.mark.parametrize("text, want", [
+    ("✅ Done\n- x\n\nOpen questions: none\n\nMode: short-lived",
+     "✅ Done\n- x\n\n❓ **Open questions**\n{q}\n\nMode: short-lived"),
+    ("✅ Done\n- x\n\n📋 For you\n- y\n\nMode: short-lived",
+     "✅ Done\n- x\n\n❓ **Open questions**\n{q}\n\n📋 For you\n- y\n\nMode: short-lived"),
+    ("❓ Open questions\n- **B1 Lobby colour:** on the card\n\n📋 For you\n- y\n\nMode: short-lived",
+     "❓ Open questions\n{q}\n\n📋 For you\n- y\n\nMode: short-lived"),
+    ("x\n\nStill open: B1 lobby colour\n\nMode: short-lived", "x\n\n❓ **Open questions**\n{q}\n\nMode: short-lived"),
+    ("```\nOpen questions: none\n```\n\nMode: short-lived",
+     "```\nOpen questions: none\n```\n\n❓ **Open questions**\n{q}\n\nMode: short-lived"),
+])
+def test_where_the_list_goes(repo, tmp_path, text, want):
+    assert _sent(text, _asks(repo), tmp_path) == want.replace("{q}", f"{B1}\n{U12}")
+
+
+def test_a_question_on_a_card_is_not_added(repo, tmp_path):
+    shared = {"WORKSTATION_SHARED_FILES": str(_shared(tmp_path))}
+    _asks(repo)
+    card = dict(CARD, question="U12: Which colour for the bare door? Or type your own answer in the chat.")
+    assert run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="n3"), tmp_path, **shared) is None
+    for session in ("n3", "another-chat"):
+        sent = _sent(SHORT, repo, tmp_path, session=session, **shared)
+        assert B1 in sent and "U12" not in sent
+    close = pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_1"}, repo, session="n3")
+    assert run("pre", close, tmp_path, **shared) is None  # withdrawn, no choice: open again, with no card
+    assert U12 in _sent(SHORT, repo, tmp_path, session="n3", **shared)
+
+
+@pytest.mark.parametrize("how", ["tap", "close", "words", "reply", "file"])
+def test_an_answered_question_leaves_the_list(repo, tmp_path, how):
+    shared = {"WORKSTATION_SHARED_FILES": str(_shared(tmp_path))}
+    _asks(repo)
+    assert U12 in _sent(SHORT, repo, tmp_path, **shared)
+    say = lambda text: run("prompt", {"hook_event_name": "UserPromptSubmit", "session_id": "n1", "cwd": str(repo), "prompt": text}, tmp_path, **shared)  # noqa: E731,E501
+    if how in ("tap", "close"):
+        card = pre("mcp__hearthbot__request_decision", dict(CARD, question="U12: Which colour for the bare door? Or type your own answer in the chat."), repo, session="n1")
+        assert run("pre", card, tmp_path, **shared) is None
+        run("post", dict(card, hook_event_name="PostToolUse", tool_response={"message_id": "cmsg_d"}), tmp_path, **shared)
+    if how == "tap":
+        say(TAP % ("U12", "cmsg_d"))
+    elif how == "close":
+        run("pre", pre("mcp__hearthbot__close_decision", {"message_id": "cmsg_d", "chose": 0}, repo, session="n1"), tmp_path, **shared)
+    elif how == "words":
+        say(TYPED % "what about U12 and B1?")  # a question back is no answer
+        assert U12 in _sent(SHORT, repo, tmp_path, **shared)
+        say(TYPED % "U12 b please")
+    elif how == "reply":
+        assert U12 in _sent("U12 is not answered yet.\n\nMode: short-lived", repo, tmp_path, **shared)
+        assert "Door" not in _sent("U12 answered: b, grey.\n\nMode: short-lived", repo, tmp_path, **shared)
+    else:
+        (repo / "BACKLOG.md").write_text(BACKLOG.replace("- **U12", "- U12 b (2027-01-01): **was"), encoding="utf-8")
+    sent = _sent(SHORT, repo, tmp_path, session="any-chat", **shared)
+    assert B1 in sent and "U12" not in sent
+
+
+def test_a_question_asked_as_text_stays_listed_with_no_repo(tmp_path):
+    full = f"❓ **Open questions**\n{U12}"
+    run("pre", pre("mcp__hearthbot__post_message", {"text": full}, tmp_path, session="n5"), tmp_path)  # the card ask, once
+    assert _sent(full, tmp_path, tmp_path, session="n5") == full
+    assert _sent("The primer is on.", tmp_path, tmp_path, session="n5") == f"The primer is on.\n\n{full}"
+
+
+def _origin_clone(tmp_path, first):
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    (origin / "repo-profile.json").write_text('{"version": 1, "branch_mode": "short-lived"}', encoding="utf-8")
+    (origin / "BACKLOG.md").write_text(first, encoding="utf-8")
+    _git(origin, "add", "-A")
+    _git(origin, *IDENT, "commit", "-qm", "start")
+    subprocess.run(["git", "clone", "-q", "-b", "main", str(origin), str(clone)], check=True, capture_output=True)
+    return origin, clone
+
+
+IDENT = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null")
+
+
+def test_trunk_and_branch_changes_count(tmp_path):
+    head = "# BACKLOG\n\n## Open questions\n"
+    b4 = "- **B4 Lamp:** a lamp by the door or none at all. a) ⭐ lamp · b) none"
+    b5 = "- **B5 Rug:** a rug on the floor or a bare one. a) ⭐ rug · b) bare"
+    origin, clone = _origin_clone(tmp_path, head + B1 + "\n" + U12 + "\n")
+    (origin / "BACKLOG.md").write_text(head + B1 + "\n" + b4 + "\n", encoding="utf-8")  # U12 answered, B4 new
+    _git(origin, *IDENT, "commit", "-qam", "answer")
+    _git(clone, "fetch", "-q")
+    (clone / "BACKLOG.md").write_text(head + U12 + "\n" + b5 + "\n", encoding="utf-8")  # B1 answered, B5 new here
+    sent = _sent(SHORT, clone, tmp_path)
+    assert b4 in sent and b5 in sent and "B1" not in sent and "U12" not in sent
+
+
+def test_a_main_chat_with_no_clone_has_the_list(tmp_path):
+    shared = {"WORKSTATION_SHARED_FILES": str(_shared(tmp_path)), "CLAUDE_CODE_PROJECTS_SESSION": "1"}
+    home = tmp_path / "home"
+    for name, line in (("one", B1), ("two", U12)):
+        (home / name / ".git").mkdir(parents=True)
+        (home / name / "repo-profile.json").write_text('{"branch_mode": "short-lived"}', encoding="utf-8")
+        (home / name / "BACKLOG.md").write_text("## Open questions\n" + line + "\n", encoding="utf-8")
+    sent = _sent(SHORT, home / "one", tmp_path, session="thread", **shared)  # every clone of the project counts
+    assert B1 in sent and U12 in sent
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    sent = _sent("The primer is on.", empty, tmp_path, session="main", **shared)
+    assert B1 in sent and U12 in sent
+    # the kept copy is old: the repo's file is read on GitHub, and a question gone from it is off the list
+    kept = tmp_path / "shared" / "status-board" / "ws-open-questions.json"
+    store = json.loads(kept.read_text(encoding="utf-8"))
+    row = dict(next(r for r in store["repos"].values() if "B1" in r["open"]), at=1)
+    store["repos"] = {"o/one": row}
+    kept.write_text(json.dumps(store), encoding="utf-8")
+    fake = tmp_path / "gh_contents.py"
+    fake.write_text("import base64, json, sys\nassert sys.argv[-1] == 'repos/o/one/contents/BACKLOG.md'\nprint(json.dumps({'content':"
+                    f" base64.b64encode({('## Open questions' + chr(10) + U12)!r}.encode()).decode()}}))", encoding="utf-8")
+    sent = _sent("The primer is on.", empty, tmp_path, session="main", WORKSTATION_PR_GUARD_GH=str(fake), **shared)
+    assert U12 in sent and "B1" not in sent
+
+
+def test_plain_text_replies_get_the_list(repo, tmp_path):
+    _asks(repo)
+    ask = {"hook_event_name": "UserPromptSubmit", "session_id": "n6", "cwd": str(repo), "prompt": "is the primer on?"}
+    told = run("prompt", ask, tmp_path)["hookSpecificOutput"]["additionalContext"]
+    assert B1 in told and U12 in told
+    assert run("prompt", ask, tmp_path, CLAUDE_CODE_PROJECTS_SESSION="1") is None  # there the hook adds them itself
+    stop = {"session_id": "n6", "cwd": str(repo), "last_assistant_message": SHORT}
+    out = run("stop", stop, tmp_path)
+    assert out["decision"] == "block" and B1 in out["reason"] and U12 in out["reason"]
+    assert run("stop", stop, tmp_path) is None
+    full = SHORT.replace("Mode", f"❓ Open questions\n{B1}\n{U12}\nChecked: AGENTS.md - no answer\n\nMode")
+    run("stop", dict(stop, last_assistant_message=full), tmp_path)  # the card ask, once
+    assert run("stop", dict(stop, last_assistant_message=full), tmp_path) is None
+
+
 @pytest.mark.parametrize("checked, held", [
     ("Checked: the docs - no answer", True),
     ("Checked: DECISIONS.md, STATE - no answer", False),
@@ -1140,11 +1337,10 @@ def test_update_question_card_goes_out_the_first_time(repo, tmp_path, question):
                                        "Workstation setup on this PC is out of date. Update it now?\" on a card.\n", encoding="utf-8")
     card = {"question": question, "recommended": 0,
             "options": [{"label": "a) ⭐ Yes", "consequence": "I update it for you, with the same parts as last time."},
-                        {"label": "b) No", "consequence": "I ask again only when the next version is out."},
-                        {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+                        {"label": "b) No", "consequence": "I ask again only when the next version is out."}]}
     sid = "u%d" % UPDATE_CARDS.index(question)
     assert run("pre", pre("mcp__hearthbot__request_decision", card, repo, session=sid), tmp_path) is None
-    other = dict(card, question="V4: Which update route for the setup on this PC, now that it is out of date?")
+    other = dict(card, question="V4: Which update route for the setup on this PC, now that it is out of date? Or type your own answer in the chat.")
     assert run("pre", pre("mcp__hearthbot__request_decision", other, repo, session=sid + "x"), tmp_path) is not None
 
 
@@ -1229,10 +1425,10 @@ def test_rule_texts_name_the_repos_own_open_questions_file():
 def test_new_rules_ship_in_the_rule_blocks():
     tpl = ROOT / "skills" / "concise" / "references"
     cards = (tpl / "question-cards.md").read_text(encoding="utf-8")
-    assert "D-2026-12-26-cards-once-text-repeats" in cards and ":** on the card`, with no choices" not in cards
+    assert ":** on the card`, with no choices" not in cards
     assert "A card goes out once" in cards and "main chat posts the cards" in cards and "one open card" not in cards
     page = (ROOT / "memory" / "templates" / "rules-page.md").read_text(encoding="utf-8")
-    assert "every open one in full, every reply" not in page and "posted once" in page and "any number open at once" in page and "Still open: A1" in page
+    assert "every open one in full, every reply" not in page and "posted once" in page and "any number open at once" in page and "No card: in full in every reply until answered" in page and "D-2027-01-01-no-card-means-listed" in cards
     merges = ROOT / "skills" / "pr-closeout" / "references" / "pr-merges.md"
     assert "D-2026-12-23-merge-now-list" in merges.read_text(encoding="utf-8")
     assert "D-2026-12-23-owner-action-replies" in (tpl / "plain-reporting.md").read_text(encoding="utf-8")
@@ -1244,10 +1440,9 @@ def test_new_rules_ship_in_the_rule_blocks():
 
 # ---------- a listed open question is not an answer (D-2026-12-24-open-question-not-an-answer) ----------
 
-PAINT = {"question": "V1: Which paint colour goes on the bare lobby wall, blue or green?", "recommended": 0,
+PAINT = {"question": "V1: Which paint colour goes on the bare lobby wall, blue or green? Or type your own answer in the chat.", "recommended": 0,
          "options": [{"label": "a) ⭐ Blue paint", "consequence": "The lobby wall is painted blue."},
-                     {"label": "b) Green paint", "consequence": "The lobby wall is painted green."},
-                     {"label": "c) Other (type your answer)", "consequence": "Reply in words."}]}
+                     {"label": "b) Green paint", "consequence": "The lobby wall is painted green."}]}
 PAINT_ASK = {"questions": [{"question": PAINT["question"], "header": "V1 Paint",
                             "options": [{"label": "a) ⭐ Blue paint"}, {"label": "b) Green paint"}]}]}
 ENTRY = ("- **V1 Lobby paint:** the lobby wall is bare; which paint colour goes on it, blue or green?\n"
@@ -1354,10 +1549,9 @@ def test_lookup_keeps_line_numbers_right_below_the_open_questions(repo):
 
 # ---------- one hold per question, and only for lines about it (D-2026-12-24-one-hold-per-question) ----------
 
-U1 = {"question": "U1: Which depth should the PDU enclosure have, 120 mm or 160 mm?", "recommended": 0, "options": [
+U1 = {"question": "U1: Which depth should the PDU enclosure have, 120 mm or 160 mm? Or type your own answer in the chat.", "recommended": 0, "options": [
     {"label": "a) ⭐ 160 mm", "consequence": "Room for the relay board and the main fuse; costs 12 dollars more."},
-    {"label": "b) 120 mm", "consequence": "Fits under the dash, but the wires bend tightly behind the connectors."},
-    {"label": "c) Other (type your answer)", "consequence": "Tell me in your own words what you want instead."}]}
+    {"label": "b) 120 mm", "consequence": "Fits under the dash, but the wires bend tightly behind the connectors."}]}
 NOISE = ("# Backlog\n\n- 2026-12-01: part prices: the relay board costs 38 dollars, the main fuse 4 dollars, the connectors 12.\n"
          "- 2026-12-02: plugin update: type the new words into the file instead of the page.\n"
          "- 2026-12-03: fuse ratings: 25 amps on the fuel pump wires, tell the owner when a fuse is under that.\n"
@@ -1411,7 +1605,7 @@ def test_after_one_hold_a_checked_line_lets_the_question_through(repo, tmp_path)
                                      encoding="utf-8")
     call = lambda card: run("pre", pre("mcp__hearthbot__request_decision", card, repo, session="h1"), tmp_path)  # noqa: E731
     assert "still open" in reason(call(U1))
-    reworded = dict(U1, question="U1: How deep should the PDU box be, what depth of enclosure, 120 mm or 160 mm?")
+    reworded = dict(U1, question="U1: How deep should the PDU box be, what depth of enclosure, 120 mm or 160 mm? Or type your own answer in the chat.")
     for line in CHECKS:
         assert call(_with_check(reworded, line)) is None, line
 

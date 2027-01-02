@@ -134,7 +134,8 @@ def test_missing_skill_file_never_holds(tmp_path):
     payload = {"session_id": "s1", "tool_name": "mcp__hearthbot__start_thread", "tool_input": {"prompt": GOOD_BRIEF}}
     proc = subprocess.run([sys.executable, str(copy / GUARD.name), "pre"], input=json.dumps(payload),
                           capture_output=True, text=True, timeout=30,
-                          env=dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp)))
+                          env=dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
+                                   WORKSTATION_SHARED_FILES=str(tmp / "none")))
     assert proc.returncode == 0 and not proc.stdout.strip()
 
 

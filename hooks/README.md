@@ -147,9 +147,19 @@ runs on Windows, WSL and Linux cloud sessions alike (`run-py.sh`).
   (from the card call and the transcript). A text message (pre) or finished reply (Stop) with an ID'd question that
   offers lettered choices but never had a card is held once, with the card steps; sending the same text again means
   the surface has no card tool, and the guard stops asking for cards that session. A card is held once per session
-  if it misses the shape (ID first, lettered labels, ⭐ pick, and a last `Other (type your answer)` choice on
-  `request_decision`, which has no typing box). Questions already on a card, or already sent once in a text, need no
+  if it misses the shape (ID first, lettered labels, ⭐ pick, and the line `Or type your own answer in the
+  chat.` on `request_decision` and `ask_decision`, which have no typing box; an `Other` choice there is held every time). Questions already on a card, or already sent once in a text, need no
   new `Checked:` line when listed again.
+- **No card means listed (D-2027-01-01-no-card-means-listed):** an open question that is on no open card is in every
+  reply, and the hook puts it there. **pre** (`post_message|reply`): returns the message with the missing ones in its
+  Open questions section (`updatedInput`, with `allow`; a hold from any hook still wins). **prompt** (Claude Code): adds
+  the list to each message's context, or the command that prints it when it is long. **stop** (Claude Code, Cursor): a
+  finished reply that lacks one is held once with the list to send. Read from: the open-questions files of the session's
+  set-up repos, the trunk's last fetched copy plus this branch's changes; a project session counts every clone side by
+  side. Kept in `status-board/ws-open-questions.json` in the project's shared files (this guard only), else in the
+  session's own record; a repo with no clone here is read on GitHub when the kept copy is over 10 minutes old. Off the
+  list: a question on a card noted in the last 14 days, a tapped card, a `close_decision` with a choice, the owner's own
+  "A1 a", a reply line "A1 answered", or the entry gone from the file. By hand: `ask-guard.py open-questions`.
 - **Cards once, text lists repeat (D-2026-12-26-cards-once-text-repeats):** a reply (pre, and Stop outside project
   sessions) that lists an open question asked as text only with a link or "see above" in its place, with no lettered
   choices, or with fewer than 9 words of title and context before its choices is held (pre: at most twice in a row;
@@ -436,7 +446,7 @@ and only where the mode is on:
 - **pre** (PreToolUse `mcp__hearthbot__post_message|reply`): a post is held when it runs over 120 words (200 when
   the owner's last message asked for detail, an explanation, a summary or a table), has more than 15 bullets, names
   three or more files, functions or commits, or is a second `progress` post since his last message. Not counted:
-  a question block (it must go out in full), code blocks, link addresses, and the Mode, Checked and updated lines.
+  the open questions section (it goes out in full), code blocks, link addresses, and the Mode, Checked and updated lines.
   Held twice in a row at most, then the next try goes through; the count starts again with the next post, so it
   never ends for the session. Cards are not matched and never held.
 - **stop** (Stop): plain text in Claude Code is on screen before a hook sees it, and a second reply would add to it.

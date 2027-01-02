@@ -63,6 +63,7 @@ LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 URL = re.compile(r"https?://\S+")
 TRAILER = re.compile(r"^\W*(mode|checked|(hb|ws) updated|state|open questions:\s*none|still open)\b", re.I)
 QUESTION_HEAD = re.compile(r"^\W*open questions?\b(?!:?\s*none)|^\s*❓", re.I)
+SECTION_HEAD = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]+\*\*\s*:?\s*$|(?!⭐|❓)[^\w\s*_`>#\[(\"'•·-]|mode\s*:)", re.I)
 ID_START = re.compile(r"^\W*[A-Z]\d{1,2}\b")
 CHOICE = re.compile(r"(^|\s)a\)\s")
 BULLET = re.compile(r"^\s*([-*•]|\d+[.)])\s+\S")
@@ -166,9 +167,14 @@ def number(name: str, default: int) -> int:
 
 # ---------- measuring a reply ----------
 
+def ends_questions(line: str) -> bool:
+    """A heading or the Mode line, so the open questions above it are over. A question's own bold title is neither."""
+    return bool(SECTION_HEAD.match(line)) and not ID_START.match(line)
+
+
 def measure(text: str) -> dict:
-    """Words, bullets and code names in a reply. Code blocks, the question block (a question must go out in full),
-    link addresses and the last lines the rules ask for (Mode, Checked, updated) are not counted."""
+    """Words, bullets and code names in a reply. Code blocks, the open questions section up to the next heading (every
+    question with no card goes out in full in every reply, D-2027-01-01-no-card-means-listed), link addresses and the last lines the rules ask for (Mode, Checked, updated) are not counted."""
     blocks: list[list[str]] = [[]]
     fenced = False
     for line in (text or "").splitlines():
@@ -181,11 +187,20 @@ def measure(text: str) -> dict:
         else:
             blocks[-1].append(line)
     kept: list[str] = []
+    asking = False
     for block in blocks:
         plain = [re.sub(r"[*_`#>]", "", line).strip() for line in block]
-        if plain and (QUESTION_HEAD.match(plain[0]) or (any(ID_START.match(p) for p in plain)
+        if plain and QUESTION_HEAD.match(plain[0]):
+            asking = True
+        elif block and ends_questions(block[0]):
+            asking = False
+        if plain and (asking or (any(ID_START.match(p) for p in plain)
                                                         and any(CHOICE.search(p) for p in plain))):
-            continue  # a question goes out in full
+            head = next((n for n, line in enumerate(block) if n and ends_questions(line)), None)
+            if head is None:
+                continue  # a question goes out in full
+            asking = False
+            block, plain = block[head:], plain[head:]  # another section right under it, with no blank line between
         kept.extend(line for line, bare in zip(block, plain) if not TRAILER.match(bare))
     body = URL.sub(" ", LINK.sub(lambda m: m.group(1) if m.group(0)[0] != "!" else " ", "\n".join(kept)))
     names = sorted({m.group(0) for rx in (FILE, HASH, CODE_NAME) for m in rx.finditer(body)})
@@ -220,8 +235,8 @@ def owner_text(prompt: str) -> str | None:
 def reminder(state: dict, where: str = "") -> str:
     limit = number("WORKSTATION_CONCISE_WORDS", WORDS)
     text = (f"Concise mode is ON{f' ({where})' if where else ''} and stays on until the owner says \"concise off\". "
-            f"Every reply to him: the result first, plain everyday words, at most {limit} words outside one "
-            "question, only what he must answer, do or merge, no status or waiting lists, one reply per message.")
+            f"Every reply to him: the result first, plain everyday words, at most {limit} words outside the "
+            "open questions, only what he must answer, do or merge, no status or waiting lists, one reply per message.")
     if state.get("detail"):
         text += f" His last message asked for detail: up to {number('WORKSTATION_CONCISE_DETAIL_WORDS', DETAIL_WORDS)} words this time."
     if state.get("last_over"):

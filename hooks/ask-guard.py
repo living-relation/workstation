@@ -99,6 +99,18 @@ Questions that went out once in a text need no new Checked: line. A
 Checked: line must name what was read (a file or doc name, code, a screen); a question on how a running app works or
 on who can see or do what needs code files and the app itself named there.
 
+No card means listed (D-2027-01-01-no-card-means-listed): each open question that is on no open card goes out in full in
+every reply, and this hook puts it there. Before a hearthbot reply or post goes out (pre), the questions it lacks are
+added to its Open questions section (the hook returns the changed text), so nothing has to be remembered or sent again.
+A plain-text reply (Claude Code, Cursor) is on screen before a hook sees it: the prompt hook hands over the list with
+each message, and a finished reply that lacks one is held once with the list to send. Open are the entries in the
+open-questions files of the session's set-up repos (the trunk's last fetched copy, plus what this branch added, less
+what it answered) and questions a reply asked as text. In a claude.ai project they are kept in the shared project files
+(status-board/ws-open-questions.json, written by this guard only), so a main chat with no clone has the list too; it
+reads the repos' files on GitHub itself when the kept copy is over ten minutes old and GitHub answers. A question is
+done once its card was tapped or closed with a choice, the owner wrote its ID and a letter, a reply says
+"A1 answered", or it left the file. `ask-guard.py open-questions` prints the list.
+
 Open questions live in the repo (D-2026-12-23-repo-not-artifacts): a card whose ID is in none of the open-questions
 files of the set-up repos at the session's folder (the repo holding it, or the clones one level below) is held once per
 ID. A repo's open-questions file is the one it names (D-2026-12-23-open-questions-file): the `open_questions` key in
@@ -137,6 +149,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import base64
 import html
 import importlib.util
 import json
@@ -186,10 +199,10 @@ anything everything now new old good best better right left next first last also
 claude agent owner user dan daniel thanks thank hi hey
 """.split())
 
-ID_LINE = re.compile(r"^\s*(?:[-*>]\s*)?(?:\*\*|__)?\s*(?:❓\s*)?([A-Z][1-9])\b(?!\.\d)")
+ID_LINE = re.compile(r"^\s*(?:[-*>]\s*)?(?:\*\*|__)?\s*(?:❓\s*)?([A-Z][1-9]\d?)\b(?!\.\d)")
 CHOICES = re.compile(r"(?:^|[\s(·|])[a-c]\)\s")
 CARD_TOOL = re.compile(r"^(?:AskUserQuestion|AskQuestion|ask_question)$|(?:^|__)(?:request_decision|ask_decision)$")
-CARD_ID = re.compile(r"^\W*([A-Z][1-9])\b(?!\.\d)")
+CARD_ID = re.compile(r"^\W*([A-Z][1-9]\d?)\b(?!\.\d)")
 CHECKED = re.compile(r"(?im)^[\s>*_-]*(?:\*\*)?\s*checked\s*(?:\*\*)?\s*[:\-]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 WORD = re.compile(r"[a-z0-9]+")
@@ -280,13 +293,14 @@ def text_questions(text: str) -> tuple[list[str], bool]:
 
 CHECKED_PART = re.compile(r"(?m)(?:^[\s>*_-]*[Cc]hecked|(?<=\s)[*_]*Checked)\s*[*_]*\s*:[^\n]*")
 OTHER_CHOICE = re.compile(r"[\s·|;,]*\b[a-h]\)\s*[*_⭐ ]*other\b\s*(?=[(:,.·|;—-]|$)[^·|\n]*", re.I)
+TYPE_LINE = re.compile(r"[^.?!\n]*\btype\b[^.?!\n]*\bin (?:the|this) chat\b[^.?!\n]*[.?!]?", re.I)
 OTHER_LABEL = re.compile(r"^\W*(?:[a-h]\)\W*)?other\s*(?:[(:,.;—-]|$)", re.I)
 
 
 def subject(text) -> str:
     """The part of a question that says what it is about: no `Checked:` line and no "Other (type your answer)" choice,
-    whose words are the same on every card (D-2026-12-24-one-hold-per-question)."""
-    return OTHER_CHOICE.sub(" ", CHECKED_PART.sub(" ", str(text or "")))
+    and no "type your own answer in the chat" line, whose words are the same on every card (D-2026-12-24-one-hold-per-question)."""
+    return OTHER_CHOICE.sub(" ", TYPE_LINE.sub(" ", CHECKED_PART.sub(" ", str(text or ""))))
 
 
 def option_labels(options) -> str:
@@ -487,14 +501,14 @@ def doc_files(root: Path) -> list[Path]:
 OPEN_Q_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(?:[^\w#]*)(?:\d+[.)]\s*)?open[ -]questions?"
                             r"(?:\s+(?:for|from|to)\s+[\w ]+)?\s*(?:\(.*\))?\W*$", re.I)
 ANSWERED_HEADING = re.compile(r"^\s{0,3}#{1,6}\s.*\b(?:answered|decided|closed|resolved|done)\b", re.I)
-ENTRY_ID = re.compile(r"^\s*(?:#{1,6}\s+|[-*>|]\s*|\d+[.)]\s+)?(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\b(?!\.\d)")
+ENTRY_ID = re.compile(r"^\s*(?:#{1,6}\s+|[-*>|]\s*|\d+[.)]\s+)?(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\d?\b(?!\.\d)")
 ENTRY_CHOICE = re.compile(r"^\W*(?:[a-h]\)|checked:)", re.I)
 # "Answered 2026-12-24: b", "**Answer:** green"; not "until answered:", "no answer:", "type your answer:"
 ANSWER_MARK = re.compile(r"(?<!\bno )(?<!\buntil )(?<!\byour )(?<!\bnot )\b(?:answer|answered|decided)\b"
                          r"(?:[\s,]+(?:by\s+\w+|on|\(?\d{4}-\d\d-\d\d\)?)){0,3}\s*[*_]*\s*:", re.I)
 
 
-PICKED = re.compile(r"^\W*(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\s*[=:]?\s*\(?[a-h]\)?[*_]*\s*(?:[:(.,=]|$)")  # "- A1 b (2026-12-24): ..."
+PICKED = re.compile(r"^\W*(?:\[[ xX]\]\s*)?\W*[A-Z][1-9]\d?\s*[=:]?\s*\(?[a-h]\)?[*_]*\s*(?:[:(.,=]|$)")  # "- A1 b (2026-12-24): ..."
 
 
 def _heading_level(line: str) -> int:
@@ -551,6 +565,8 @@ def open_question_lines(lines: list[str], own_file: bool) -> set[int]:
     for i in sorted(out):
         if ENTRY_ID.match(lines[i]):
             entry = range(i, _entry_end(lines, i, n))
+            if "not asked yet" in lines[i].lower():
+                continue  # "the slot case is answered: ..." in such an entry is about another point
             if PICKED.match(lines[i]) or ANSWER_MARK.search("\n".join(lines[j] for j in entry)):
                 out.difference_update(entry)
     return out
@@ -810,6 +826,17 @@ def card_ids(tool: str, data: dict) -> list[str]:
     return out
 
 
+def typing_problems(question: str, labels: list[str]) -> list[str]:
+    """A card with no typing box: a tap on "Other" comes back with no words, so it has no such choice and says where
+    to type instead (D-2027-01-01-no-other-without-a-box). The fixed "Update it now?" cards are yes or no only."""
+    problems = []
+    if any(OTHER_LABEL.match(lab) for lab in labels):
+        problems.append("take out the `Other` choice: this card has no typing box, so a tap on it brings no answer")
+    if labels and not TYPE_LINE.search(question) and not UPDATE_CARD.search(question) and not REPO_UPDATE_CARD.search(question):
+        problems.append("end the question with `Or type your own answer in the chat.`")
+    return problems
+
+
 def card_problems(tool: str, data: dict) -> list[str]:
     """What a card is missing from the card shape (ID first, lettered labels, the star pick)."""
     qs = [q for q in data.get("questions") or [] if isinstance(q, dict)] if isinstance(data.get("questions"), list) \
@@ -824,8 +851,7 @@ def card_problems(tool: str, data: dict) -> list[str]:
             problems.append("start each choice label with its letter (`a) ...`)")
         if labels and not any("⭐" in lab for lab in labels):
             problems.append("mark the recommended choice `a) ⭐ <words>`, listed first")
-        if labels and "questions" not in data and not re.search(r"\bother\b", labels[-1], re.I):
-            problems.append("end with an `Other (type your answer)` choice, since this card has no typing box")
+        problems += [] if "questions" in data else typing_problems(question, labels)
     return list(dict.fromkeys(problems))
 
 
@@ -929,7 +955,7 @@ def open_elsewhere(text: str, payload: dict, known: set[str]) -> set[str]:
         return set()
     seen = [(str(r.get("id") or ""), str(r.get("question") or "")) for r in noted_cards()] + board_questions()
     found = {i for i, q in seen if i in asked and same_question(asked[i], q)}
-    for repo in setup_repos(str(payload.get("cwd") or os.getcwd())):
+    for repo in project_repos(str(payload.get("cwd") or os.getcwd())):
         left = [i for i in asked if i not in found]
         if not left:
             break
@@ -990,9 +1016,29 @@ def run_prompt(payload: dict) -> int:
     state = load_state(session)
     if state.pop("listed_prs", None) is not None:  # a new turn: PR states read in the last one no longer count
         save_state(session, state)
+    picks = owner_picks(str(payload.get("prompt") or ""))
+    if picks:
+        finish_questions(session, picks, only_open=True)
+    clear_taps(payload, session, state)
+    if not owner_reads_tools_only(session, []):  # plain-text replies: a hook can't add to them, so hand over the list
+        lacking = questions_without_card(sync_questions(payload, session), payload, session)
+        if lacking:
+            listed = "\n".join(lacking.values())
+            if len(listed) > 7000:
+                listed = f"Print them with: python \"{Path(__file__).resolve()}\" open-questions {session}"
+            note = ("Open questions with no card (D-2027-01-01-no-card-means-listed): end every reply to the owner with an "
+                    f"Open questions section holding each of these in full, or put them on cards: {', '.join(lacking)}.\n"
+                    + listed)
+            print(json.dumps({"additional_context": note} if is_cursor(payload) else {"hookSpecificOutput": {
+                "hookEventName": "UserPromptSubmit", "additionalContext": note}}))
+    return 0
+
+
+def clear_taps(payload: dict, session: str, state: dict) -> None:
+    """Take the cards the owner tapped in this prompt off the open ones, and their questions off the list."""
     taps = tapped_cards(str(payload.get("prompt") or ""))
     if not taps:
-        return 0
+        return
     noted = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
     done: set[str] = set()
     for message_id, ids in taps:
@@ -1002,13 +1048,13 @@ def run_prompt(payload: dict) -> int:
             known = {i for card in noted.values() for i in card}
             done |= {i for i in ids if i not in known}
     if done:
+        finish_questions(session, done)
         state["open_cards"] = [i for i in state.get("open_cards") or [] if i not in done]
         state["card_messages"] = noted
         save_state(session, state)
         if any(c.get("session") == session and c.get("id") in done for c in noted_cards()):
             note_shared_card(session, [(str(c.get("id")), str(c.get("question") or "")) for c in noted_cards()
                                        if c.get("session") == session and c.get("id") not in done])
-    return 0
 
 
 def run_post(payload: dict) -> int:
@@ -1027,7 +1073,7 @@ def run_post(payload: dict) -> int:
         session = str(payload.get("session_id") or payload.get("conversation_id") or "")
         state = load_state(session)
         noted = state.get("card_messages") if isinstance(state.get("card_messages"), dict) else {}
-        state["card_messages"] = dict(list({**noted, message_id: ids}.items())[-20:])
+        state["card_messages"] = dict(list({**noted, message_id: ids}.items())[-90:])
         save_state(session, state)
     return 0
 
@@ -1164,8 +1210,8 @@ CARD_STEPS = (
     "Put each one on its own tappable card with this surface's card tool (claude.ai project: request_decision; "
     "Claude Code: AskUserQuestion; Cursor: AskQuestion): the question starts with its ID (`A1: ...`), each choice "
     "label starts with its letter (`a) ...`), the ⭐ pick first as `a) ⭐ <words>` and set as the card's recommended "
-    "choice where the tool has one, and a last `Other (type your answer)` choice where the card has no typing "
-    "box of its own (request_decision). The reply that asks it writes it out once in full (ID, one line of context, "
+    "choice where the tool has one, and `Or type your own answer in the chat.` at the end of the question where the card has no typing "
+    "box of its own (request_decision, ask_decision; no `Other` choice there). The reply that asks it writes it out once in full (ID, one line of context, "
     "every choice); later replies do not repeat a question that has its card. Every open question gets its own card now: "
     "many may be open at once. In a claude.ai project thread, send the question to the main chat with message_coordinator "
     "instead of a card: the main chat posts the cards. "
@@ -1273,12 +1319,15 @@ def own_cards(payload: dict, state: dict) -> set[str]:
         iter_entries(str(payload.get("transcript_path") or "")))
 
 
-def full_questions_check(text: str, session: str, limit: int | None = None, payload: dict | None = None) -> str | None:
+def full_questions_check(text: str, session: str, limit: int | None = None, payload: dict | None = None,
+                         known: set[str] | None = None) -> str | None:
     """The hold reason when a reply lists an open question asked as text only without its context line and choices,
     or points to an earlier message in its place; at most `limit` times in a row, else None. A question on a card of
-    this chat may be left out or named in one short line (D-2026-12-26-cards-once-text-repeats)."""
+    this chat may be left out or named. known: questions on the kept list, whose words are the repo's or an earlier
+    reply's, so they are not measured again once their choices are there."""
     state = load_state(session)
-    missing = incomplete_questions(text, own_cards(payload or {}, state))
+    missing = [(i, why) for i, why in incomplete_questions(text, own_cards(payload or {}, state))
+               if i not in (known or ()) or "line of context" not in why]
     if not missing:
         if state.get("full_questions_held"):
             state["full_questions_held"] = 0
@@ -1295,9 +1344,8 @@ def full_questions_check(text: str, session: str, limit: int | None = None, payl
     return ("ask-guard (open questions in full, D-2026-12-26-cards-once-text-repeats): message held (not sent). A "
             "question asked as text only (no card) is written out in full in every reply until it is answered: "
             "`- **A1 <title>:** <one line: what it is and why it matters>. a) ⭐ <pick> · b) <other>`. Never a link or "
-            f"\"see above\" in its place. Not in full: {shown}. Write them out and send again. A question that has its "
-            "own card is different: its card and text go out once, and later replies leave it out or name it in one "
-            "short line (`Still open: A1 <title>`).")
+            f"\"see above\" in its place. Not in full: {shown}. Write them out and send again. A question on a "
+            "card is left out of the reply.")
 
 
 def asked_blocks(text: str) -> dict[str, str]:
@@ -1327,9 +1375,332 @@ def repeated_card_check(text: str, payload: dict, session: str) -> str | None:
     save_state(session, state)
     return ("ask-guard (a card is not repeated, D-2026-12-26-cards-once-text-repeats): message held (not sent). "
             f"{', '.join(repeated)} is on a card and an earlier reply already wrote it out. A card and its question go "
-            "out once and are not repeated while open: leave it out, or name it in one short line "
-            f"(`Still open: {repeated[0]} <few-word title>`). Only when the owner asked to see it again, send this "
+            "out once and are not repeated while open: leave it out. Only when the owner asked to see it again, send this "
             "message again unchanged.")
+
+
+# ---------- questions with no card are in every reply (D-2027-01-01-no-card-means-listed) ----------
+
+QUESTIONS_NAME = "ws-open-questions.json"  # a name only this guard uses, in the project's shared files
+GITHUB_AGE = 600     # a repo with no clone here is read again on GitHub after this long
+GITHUB_BUDGET = 6.0  # seconds for those reads
+FILED_ID = re.compile(r"^(?:[-*>|]\s*|#{1,6}\s+|\d+[.)]\s+)?(?:\[ \]\s*)?[*_❓\s]*([A-Z][1-9]\d?)\b(?!\.\d)")
+STATUS_NOTE = re.compile(r"(\*\*)\s*\((?:not asked yet|ready to ask)\b(?:[^()]|\([^()]*\))*\)\s*:?\s*", re.I)
+SAID_DONE = re.compile(r"\b(?:answered|withdrawn|decided|on hold)\b", re.I)
+NOT_DONE = re.compile(r"\b(?:not|no|never|until|once|when|if|after|before|unless|nothing|none|waits?|waiting)\b|n['’]t\b", re.I)
+ANY_ID = re.compile(r"\b[A-Z][1-9]\d?\b(?!\.\d)")
+OWNER_PICK = re.compile(r"\b([A-Z][1-9]\d?)(?:[a-h]\b|\b\s*(?:[:=,-]|is\b)?\s*\(?(?:[b-h]\b|a\b(?!\s+(?!(?:please|or|and|but|with)\b)[a-z])))(?!['’])")
+HUMAN = re.compile(r"<message\b[^>]*\bfrom=\"human\"[^>]*>(.*?)</message>|<cited\b[^>]*\bauthor=\"user\"[^>]*>(.*?)</cited>",
+                   re.S)
+MACHINE = re.compile(r"<wake\b|<coordinator-relay>|<relay\b|<task-notification>|<system-note>|<cross-session-message\b"
+                     r"|\[SYSTEM NOTIFICATION")
+
+
+def project_repos(cwd: str) -> list[Path]:
+    """setup_repos, and in a claude.ai project session also the set-up clones beside the one holding cwd: the open
+    questions are the project's, whichever clone the last command ran in."""
+    repos = setup_repos(cwd)
+    if len(repos) == 1 and os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        return setup_repos(str(repos[0].parent)) or repos
+    return repos
+
+
+def filed_questions(text: str, own_file: bool) -> dict[str, str]:
+    """ID -> the question as one list line, for each open entry with lettered choices in an open-questions file."""
+    lines = text.splitlines()
+    out: dict[str, str] = {}
+    for i in sorted(open_question_lines(lines, own_file)):
+        m = FILED_ID.match(lines[i])
+        if not m:
+            continue
+        parts = [ln.strip() for ln in lines[i:_entry_end(lines, i, len(lines))] if ln.strip() and not CHECKED.match(ln)
+                 and not re.match(r"\s*checked for\b", ln, re.I)]
+        entry = re.sub(r"^(?:[-*>|]\s+|#{1,6}\s+|\d+[.)]\s+)?(?:\[ \]\s*)?", "", " ".join(parts))
+        entry = re.sub(r"\s(?:Queue|Checked):\s.*$", "", entry)  # notes for the agents
+        if FIRST_CHOICE.search(entry):
+            out.setdefault(m.group(1), "- " + STATUS_NOTE.sub(r":\1 ", entry))
+    return out
+
+
+def repo_questions(repo: Path) -> dict:
+    """The repo's open questions: name, when the trunk copy was fetched, its files, {ID: text} on the trunk, and what
+    this checkout added to or took out of them."""
+    files, source = open_question_files(repo)
+    files = list(dict.fromkeys([*files, DEFAULT_OPEN_Q]))
+    url = _git(repo, "config", "--get", "remote.origin.url").strip()
+    m = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url)
+    trunk = next((t for t in TRUNKS if _git(repo, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{t}").strip()), "")
+    base = _git(repo, "merge-base", "HEAD", f"origin/{trunk}").strip() if trunk else ""
+    here: dict[str, str] = {}
+    top: dict[str, str] = {}
+    start: dict[str, str] = {}
+    for name in files:
+        own_file = bool(source) and name != DEFAULT_OPEN_Q
+        try:
+            here |= filed_questions((repo / name).read_text(encoding="utf-8", errors="replace"), own_file)
+        except OSError:
+            pass
+        if base:
+            top |= filed_questions(_git(repo, "show", f"origin/{trunk}:{name}"), own_file)
+            start |= filed_questions(_git(repo, "show", f"{base}:{name}"), own_file)
+    at = time.time()
+    if base:
+        fetched = Path(_git(repo, "rev-parse", "--git-path", "FETCH_HEAD").strip() or "FETCH_HEAD")
+        try:
+            at = (fetched if fetched.is_absolute() else repo / fetched).stat().st_mtime
+        except OSError:
+            at = float(_git(repo, "log", "-1", "--format=%ct", f"origin/{trunk}").strip() or 0)
+    else:
+        top = start = here
+    return {"name": m.group(1) if m else str(repo), "at": at, "files": files, "own": bool(source), "open": top,
+            "added": {i: q for i, q in here.items() if i not in start and i not in top},
+            "gone": {i: q for i, q in start.items() if i not in here}}
+
+
+def load_store(session: str) -> dict:
+    """The kept questions: the project's shared file, else this session's own record."""
+    shared = shared_files()
+    data = load_state(session).get("questions")
+    if shared:
+        try:
+            data = json.loads((shared / "status-board" / QUESTIONS_NAME).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        if isinstance(data, dict) and data.get("owner") != CARDS_OWNER:
+            data = None
+    data = data if isinstance(data, dict) else {}
+    return {"owner": CARDS_OWNER} | {k: data[k] if isinstance(data.get(k), dict) else {} for k in ("repos", "asked", "done")}
+
+
+def save_store(session: str, store: dict) -> None:
+    """Never fails: with no kept copy the next reply builds it again."""
+    oldest = time.time() - CARD_DAYS * 86400
+    for part in ("asked", "done"):
+        store[part] = {i: r for i, r in store[part].items() if isinstance(r, dict) and float(r.get("at") or 0) > oldest}
+    shared = shared_files()
+    if not shared:
+        state = load_state(session)
+        state["questions"] = store
+        save_state(session, state)
+        return
+    path = shared / "status-board" / QUESTIONS_NAME
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = json.dumps(store, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
+        if not path.is_file() or path.read_text(encoding="utf-8") != new:
+            path.write_text(new, encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
+def take_snapshot(store: dict, name: str, row: dict) -> None:
+    """Keep a repo's trunk list when it is newer than the kept one. A question that left the file was answered."""
+    old = store["repos"].get(name) if isinstance(store["repos"].get(name), dict) else {}
+    if float(old.get("at") or 0) > float(row["at"]):
+        return
+    for i, q in (old.get("open") or {}).items():
+        if i not in row["open"] and same_question(q, str((store["asked"].get(i) or {}).get("text") or "")):
+            store["asked"].pop(i, None)
+    store["repos"][name] = row
+
+
+def github_snapshot(name: str, row: dict, guard) -> dict | None:
+    """The same list read from the repo's default branch on GitHub, for a session with no clone of it; else None."""
+    found: dict[str, str] = {}
+    for f in row.get("files") or [DEFAULT_OPEN_Q]:
+        got = guard.gh_api(f"repos/{name}/contents/{f}")
+        if not isinstance(got, dict) or not got.get("content"):
+            return None
+        text = base64.b64decode(got["content"]).decode("utf-8", errors="replace")
+        found |= filed_questions(text, bool(row.get("own")) and f != DEFAULT_OPEN_Q)
+    return dict(row, at=time.time(), open=found)
+
+
+def sync_questions(payload: dict, session: str) -> dict:
+    """The kept questions, brought up to date with the repos this session can read."""
+    store = load_store(session)
+    now = time.time()
+    local = set()
+    for repo in project_repos(str(payload.get("cwd") or os.getcwd())):
+        row = repo_questions(repo)
+        name, added, gone = row.pop("name"), row.pop("added"), row.pop("gone")
+        local.add(name)
+        take_snapshot(store, name, row)
+        for i, q in added.items():
+            if i not in store["done"]:
+                store["asked"].setdefault(i, {"text": q, "session": session, "at": now})
+        for i, q in gone.items():
+            if i in store["repos"][name]["open"]:
+                store["done"].setdefault(i, {"text": q, "at": now})
+            if same_question(q, str((store["asked"].get(i) or {}).get("text") or "")):
+                store["asked"].pop(i, None)
+    guard = None
+    deadline = time.monotonic() + GITHUB_BUDGET
+    for name, row in list(store["repos"].items()):
+        if name in local or not re.fullmatch(r"[\w.-]+/[\w.-]+", name) or not shared_files() \
+                or now - max(float(row.get("at") or 0), float(row.get("tried") or 0)) < GITHUB_AGE:
+            continue
+        guard = guard or pr_guard_module()
+        if not guard or time.monotonic() > deadline:
+            break
+        guard._deadline = deadline
+        try:
+            fresh = github_snapshot(name, row, guard)
+        except Exception:  # noqa: BLE001 - keep the kept copy
+            fresh = None
+        finally:
+            guard._deadline = None
+        if fresh:
+            take_snapshot(store, name, fresh)
+        else:
+            row["tried"] = now
+    save_store(session, store)
+    return store
+
+
+def questions_without_card(store: dict, payload: dict, session: str) -> dict[str, str]:
+    """ID -> text of every open question that is on no open card, in a steady order."""
+    texts: dict[str, str] = {}
+    for row in store["repos"].values():
+        texts |= row.get("open") or {}
+    texts |= {i: str(r.get("text") or "") for i, r in store["asked"].items()}
+    carded = set(load_state(session).get("open_cards") or []) | carded_from_transcript(
+        iter_entries(str(payload.get("transcript_path") or "")))
+    for c in noted_cards():
+        i = str(c.get("id") or "")
+        if i in texts and same_question(texts[i], str(c.get("question") or "")):
+            carded.add(i)
+    done = {i for i, r in store["done"].items() if i in texts and (not r.get("text") or same_question(texts[i], r["text"]))}
+    return {i: texts[i] for i in sorted(texts, key=lambda i: (i[0], int(i[1:]))) if i not in carded | done and texts[i]}
+
+
+def finish_questions(session: str, ids, only_open: bool = False) -> None:
+    """Note questions as answered, so they leave the list at once, before the repo's file is changed."""
+    store = load_store(session)
+    cards = {str(c.get("id")): str(c.get("question") or "") for c in noted_cards()}
+    for i in ids:
+        text = str((store["asked"].get(i) or {}).get("text") or "") or next(
+            (r["open"][i] for r in store["repos"].values() if i in (r.get("open") or {})), "")
+        if text or not only_open:
+            store["done"][i] = {"text": text or cards.get(i, ""), "at": time.time()}
+            store["asked"].pop(i, None)
+    save_store(session, store)
+
+
+def said_done(text: str) -> set[str]:
+    """IDs a line of the reply calls answered, withdrawn or on hold ("A1 answered: a")."""
+    out: set[str] = set()
+    for line in visible_lines(text):
+        m = SAID_DONE.search(line)
+        if m and not FIRST_CHOICE.search(line) and not NOT_DONE.search(line[: m.start()]):
+            out.update(ANY_ID.findall(line[: m.start()]))
+    return out
+
+
+def owner_picks(prompt: str) -> set[str]:
+    """IDs the owner answered in his own words ("A1 a, B2: c")."""
+    parts = [a or b for a, b in HUMAN.findall(prompt)]
+    words_ = "\n".join(parts) if parts else "" if MACHINE.search(prompt) else prompt
+    return set(OWNER_PICK.findall(words_))
+
+
+def add_questions(text: str, questions: dict[str, str]) -> str:
+    """The reply with these questions in its Open questions section: a short line that stands for one is taken out, and
+    a section is made above the to-dos, the merge list and the Mode line when the reply has none."""
+    lines = (text or "").splitlines()
+    kept, fenced = [], False
+    for line in lines:
+        fenced ^= bool(FENCE.match(line))
+        m = ID_LINE.match(line.strip())
+        short = re.match(r"^\W*still\s+open\b", line, re.I)
+        if not fenced and ((m and m.group(1) in questions) or (short and set(ANY_ID.findall(line)) & set(questions)
+                                                              and set(ANY_ID.findall(line)) <= set(questions))):
+            continue
+        kept.append(line)
+    lines, block = kept, list(questions.values())
+    outside, fenced = [], False
+    for i, line in enumerate(lines):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            outside.append(i)
+
+    def ends(i: int) -> bool:
+        bare = lines[i].strip()
+        return bool(bare) and not ID_LINE.match(bare) and bool(SECTION_HEAD.match(bare) or MERGE_HEADING.match(bare)
+                                                               or re.match(r"(?:WS|HB) updated:", bare))
+
+    head = next((i for i in outside if OPEN_HEADING.match(lines[i].strip()) and not ID_LINE.match(lines[i].strip())), None)
+    if head is None:
+        at = next((i for i in outside if MERGE_HEADING.match(lines[i].strip()) or MODE_LINE.match(lines[i])
+                   or re.match(r"^\W*for you\b\W*$", lines[i].strip(), re.I)
+                   or re.match(r"(?:WS|HB) updated:", lines[i].strip())), len(lines))
+        block = ["❓ **Open questions**", *block]
+    else:
+        if re.search(r"open\s+questions?\W*none\b", lines[head], re.I):
+            lines[head] = "❓ **Open questions**"
+        at = next((i for i in outside if i > head and ends(i)), len(lines))
+    above, below = lines[:at], lines[at:]
+    while above and not above[-1].strip():
+        above.pop()
+    gap = [] if head is not None and len(above) - 1 >= head else [""]
+    return "\n".join([*above, *(gap if above else []), *block, *([""] + below if below else [])])
+
+
+def complete_reply(text: str, payload: dict, session: str) -> tuple[str, dict[str, str], set[str]]:
+    """(the reply with every open question that has no card, the ones that were added, every ID on the kept list). Also keeps questions the reply
+    asks as text and takes off the ones it calls answered."""
+    store = load_store(session)  # brought up to date just before (sync_questions)
+    full = {i: block for i, block, _ in question_blocks(text) if FIRST_CHOICE.search(block)}
+    done = said_done(text) - set(full)
+    if done:
+        finish_questions(session, done, only_open=True)
+        store = load_store(session)
+    listed = questions_without_card(store, payload, session)
+    lacking = {i: q for i, q in listed.items() if i not in full}
+    return (add_questions(text, lacking) if lacking else text), lacking, set(listed)
+
+
+def missing_list_check(text: str, payload: dict, session: str) -> str | None:
+    """For a finished plain-text reply: the hold reason, with the list to send, when it lacks an open question that has
+    no card; once, then the next reply is free to end."""
+    sync_questions(payload, session)
+    _, lacking, _ = complete_reply(text, payload, session)
+    keep_asked(text, session)
+    state = load_state(session)
+    if not lacking or state.get("list_held"):
+        state["list_held"] = False
+        save_state(session, state)
+        return None
+    state["list_held"] = True
+    save_state(session, state)
+    return ("ask-guard (no card means listed, D-2027-01-01-no-card-means-listed): your reply already reached the owner "
+            "without these open questions, which are on no card. Send them now in one short follow-up reply, as they are "
+            "here (or put each on a card). One that is answered: say `A1 answered: <choice>` and take it out of the "
+            "repo's open-questions file.\n\n❓ **Open questions**\n" + "\n".join(lacking.values()))
+
+
+def keep_asked(text: str, session: str) -> None:
+    """Keep the questions a sent reply asked as text, so the next replies carry them too."""
+    store = load_store(session)
+    for i, block, _ in question_blocks(text):
+        if not FIRST_CHOICE.search(block):
+            continue
+        was = store["done"].get(i)
+        if was and (not was.get("text") or same_question(block, was["text"])):
+            continue  # an old list pasted again does not reopen an answered question
+        store["done"].pop(i, None)
+        store["asked"][i] = {"text": re.sub(r"^(?![-*•]\s)", "- ", block), "session": session, "at": time.time()}
+    save_store(session, store)
+
+
+def run_open_questions(argv: list[str]) -> int:
+    """`open-questions [session id]`: print the open questions with no card, one list line each."""
+    session = argv[0] if argv else ""
+    payload = {"cwd": os.getcwd()}
+    for q in questions_without_card(sync_questions(payload, session), payload, session).values():
+        print(q)
+    return 0
 
 
 # ---------- open questions recorded in the repo (D-2026-12-23-repo-not-artifacts) ----------
@@ -2147,9 +2518,8 @@ def turn_block_check(text: str, payload: dict, session: str) -> str | None:
         save_state(session, state)
         return ("ask-guard (end-of-turn sections, D-2026-12-23-owner-action-replies): this reply to the owner has no "
                 "open questions line. End a reply of more than a few lines with: Done (the result), then Open "
-                "questions (each one asked as text only, in full: ID, one line of context, every choice, the ⭐ pick; "
-                "a question on an open card is not repeated, at most `Still open: A1 <title>`; else `Open "
-                "questions: none`), For you (what the owner must do), Merge now (only PRs ready for him to merge), "
+                "questions (each one that is on no card, in full: ID, one line of context, every choice, the ⭐ "
+                "pick; one on a card is not listed; else `Open questions: none`), For you (what the owner must do), Merge now (only PRs ready for him to merge), "
                 "then the Mode line. Add them and send again. A short direct answer can skip them; the guard holds a "
                 "reply for this only once per session.")
     return None
@@ -2366,12 +2736,13 @@ def card_shape_between(tool: str, data: dict, session: str):
     def step():
         problems = card_problems(tool, data)
         state = load_state(session)
-        if not problems or state.get("card_shape_held"):
+        always = [p for p in problems if "typing box" in p]  # an Other choice with nowhere to type never goes out
+        if not problems or (state.get("card_shape_held") and not always):
             return None
         state["card_shape_held"] = True
         save_state(session, state)
         return ("ask-guard (question cards, D-2026-12-21-question-cards): card held (not shown). Please "
-                + "; ".join(problems) + ". Then send it again; the guard checks the shape only once per session.")
+                + "; ".join(problems) + ". Then send it again; the guard checks the shape only once per session (an `Other` choice with no typing box: every time).")
     return step
 
 
@@ -2388,11 +2759,17 @@ def run_pre(payload: dict) -> int:
     if tool.startswith("mcp__hearthbot__"):
         state = load_state(session)
         closing = bool(CLOSE_CARD.search(tool))
+        answered: list[str] = []
         if not state.get("hearthbot") or (closing and state.get("open_cards")):
             state["hearthbot"] = True
             if closing:
-                close_cards(state, str(data.get("message_id") or ""))
+                before = list(state.get("open_cards") or [])
+                left = close_cards(state, str(data.get("message_id") or ""))
+                if data.get("chose") is not None:  # with no choice it is withdrawn: open again, with no card
+                    answered = [i for i in before if i not in left]
             save_state(session, state)
+        if answered:
+            finish_questions(session, answered)
         if closing:
             left = state.get("open_cards") or []
             note_shared_card(session, [(str(c.get("id")), str(c.get("question") or "")) for c in noted_cards()
@@ -2408,6 +2785,10 @@ def run_pre(payload: dict) -> int:
             save_state(session, state)
     units, has_id, is_text = tool_questions(tool, data)
     text = str(data.get("text") or "")
+    reply = bool(re.match(r"^mcp__hearthbot__(reply|post_message)$", tool))
+    if reply:
+        live_modes(str(payload.get("cwd") or os.getcwd()))  # fetches the trunk when the last fetch is old
+        sync_questions(payload, session)
     between = None
     if is_card:
         shape = card_shape_between(tool, data, session)
@@ -2426,17 +2807,26 @@ def run_pre(payload: dict) -> int:
     reason = decide(units, has_id, is_text, text, payload, "pre", between, card_text(data) if is_card else "")
     if not reason and is_text:
         reason = direct_send_check(text, session, is_project_session(tool)) or relay_check(text, session)
-    if not reason and re.match(r"^mcp__hearthbot__(reply|post_message)$", tool):
-        reason = (full_questions_check(text, session, payload=payload)
+    sent, added, known = text, {}, set()
+    if not reason and reply:
+        sent, added, known = complete_reply(text, payload, session)
+        reason = (full_questions_check(sent, session, payload=payload, known=known)
                   or repeated_card_check(text, payload, session)
                   or merge_list_check(text, session)
-                  or live_merge_check(text, session) or turn_block_check(text, payload, session) or mode_check(text, payload, session))
+                  or live_merge_check(text, session) or turn_block_check(sent, payload, session) or mode_check(text, payload, session))
     if reason:
         deny(reason)
     else:
         note_open_cards(tool, data, session)
         if is_text:
             note_asked(text, session)
+        if reply:
+            keep_asked(text, session)
+        if added:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": dict(data, text=sent),
+                "additionalContext": f"ask-guard (D-2027-01-01-no-card-means-listed): the open questions with no card were added to "
+                f"your message for you ({', '.join(added)}). Don't send them again in a second message."}}))
     return 0
 
 
@@ -2460,7 +2850,8 @@ def run_stop(payload: dict) -> int:
                 held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                     "Then send again.", "Send the handoff now in one short follow-up reply.")
             if not held:
-                held = full_questions_check(text, session, limit=1, payload=payload)
+                held = missing_list_check(text, payload, session) or full_questions_check(
+                    text, session, limit=1, payload=payload, known=set(questions_without_card(load_store(session), payload, session)))
                 if held:
                     held = held.replace("message held (not sent)", "your reply already reached the owner").replace(
                         "Write them out and send again.", "Send them in full now in one short follow-up reply.")
@@ -2520,6 +2911,8 @@ def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     if mode == "lookup":
         return run_lookup(argv[2:])
+    if mode == "open-questions":
+        return run_open_questions(argv[2:])
     if mode == "read-pr":
         return run_read_pr(argv[2:])
     if os.environ.get("WORKSTATION_ASK_GUARD", "").lower() == "off":

@@ -14,7 +14,7 @@ Paths: `${CLAUDE_PLUGIN_ROOT}` is this plugin's folder. If it shows unfilled (fo
 ## When to use
 Turned on once per session when the user runs "/concise" or says "concise mode" / "concise on". From then on it applies to every chat reply in that session until the user turns it off ("concise off", "normal mode"). A new chat or session starts with it off, unless a standing answer says on: the user's own instructions ("its concise skill from your first reply"), the project's saved preferences, memory or project instructions, or the answer the concise guard saved. Then it is on from the first reply, without announcing it, and every thread of that project starts with it on.
 
-**It is held, not only written** (D-2026-12-27-concise-mode-holds): while the mode is on, the concise guard adds one reminder line to every message from the user and again after a compaction, and holds a post to the user that runs over 120 words (200 when he asked for detail in that message), over 15 bullets, names code, or is one more progress post. A question is never counted or held. Where it is off the guard does nothing. `python ${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py status` says whether it is on and why.
+**It is held, not only written** (D-2026-12-27-concise-mode-holds): while the mode is on, the concise guard adds one reminder line to every message from the user and again after a compaction, and holds a post to the user that runs over 120 words (200 when he asked for detail in that message), over 15 bullets, names code, or is one more progress post. The open questions list is never counted. Where it is off the guard does nothing. `python ${CLAUDE_PLUGIN_ROOT}/hooks/concise-guard.py status` says whether it is on and why.
 
 A plain "be concise" or "shorter" about one answer applies to that reply only; it does not turn the mode on.
 
@@ -33,10 +33,10 @@ A plain "be concise" or "shorter" about one answer applies to that reply only; i
 One reply per turn, sent only once the information is in hand: never several replies in a row. A reply carries only the result and what the owner must act on (D-2026-12-23-owner-action-replies). Use these sections, in this order, each a short bulleted list; leave out a section that has nothing:
 
 - **✅ Done**: the result, first. Group related items into one bullet with a bold lead label (e.g. `- **Route B finished:** B3 shared settings (PR #82), B4 cross-board links (PR #84)`). PR numbers in parentheses after the item they belong to. A fact that matters to a choice goes into that question's context line, not into a separate list.
-- **❓ Open questions**: every unanswered question that was asked as text only (earlier ones too), in full, every reply until it is answered. A question on a card goes out once, card and text, and is not repeated: leave it out or write `Still open: A1 <title>` (D-2026-12-26-cards-once-text-repeats). Each one in this exact shape:
+- **❓ Open questions**: every open question that is on no card, in full, in every reply until it is answered; one on a card is not listed (D-2027-01-01-no-card-means-listed). In a project the ask-guard hook adds the missing ones by itself. Each one in this exact shape:
   `- **<ID> <few-word title>:** <one line of context: what it is and why it matters>. a) ⭐ <option> · b) <option> · c) <option>`
   - IDs, choices and the ⭐ follow the question rule (full text: [references/questions.md](references/questions.md); the one-page rules printed each session start carry its short form); this skill adds only the shape above.
-  - Where a card tool exists, every open question goes on its own tappable card, many open at once ([references/question-cards.md](references/question-cards.md)). The card is extra: the reply that asks the question writes the line above in full, once.
+  - Where a card tool exists, every open question goes on its own tappable card, many open at once ([references/question-cards.md](references/question-cards.md)). Only a question that could not go on a card is written out here.
   - None open: `Open questions: none`.
   - Ask only what the repo docs and the owner's earlier messages do not answer (read before asking, D-2026-12-18-read-before-asking). Last line of the section: `Checked: <files you read> - no answer`.
 - **📋 For you**: what the owner must do, delete or paste that is not a question, as a short list. Nothing about work still running or waiting: no Next, In progress or thread-status lists.
@@ -46,7 +46,7 @@ A project summary only when the owner asks for one, as a short bulleted list at 
 
 Last line, only when a principle changed a choice: `🧭 **Principles:** <name> (<the choice it changed>) · <name> (...)`, after Open questions. Name only principles whose file you read this session.
 
-No intro, no TL;DR line, no closing summary, no status footer beyond these sections (this replaces any end-of-turn checklist or emoji footer the user's other preferences ask for, while concise mode is on). Aim for 15 bullets or fewer in the whole reply. A short answer to a direct question can skip the headers.
+No intro, no TL;DR line, no closing summary, no status footer beyond these sections (this replaces any end-of-turn checklist or emoji footer the user's other preferences ask for, while concise mode is on). Aim for 15 bullets or fewer, the open questions not counted. A short answer to a direct question can skip the headers.
 
 Example:
 
@@ -64,8 +64,8 @@ Example:
 - Plain, simple words, at about an 8th-grade reading level. Explain things the way you would to a smart non-expert.
 - Assume the user has no background in coding, servers or other technical topics unless they or the context show otherwise.
 - Short, scannable summaries, mostly bullets with bold labels.
-- No filler, no wordiness, and no repeating what a recent reply already said.
-- One screen max: the user should never have to scroll.
+- No filler, no wordiness, and no repeating what a recent reply already said (open questions with no card are the exception).
+- One screen max, the open questions not counted.
 - Keep jargon to a minimum. Give long technical explanations only when the user asks for more detail.
 - **Plain reporting, no code jargon** (full text: [references/plain-reporting.md](references/plain-reporting.md), D-2026-12-17-plain-reporting): say what changed in the app or system and why it matters, not how the code does it. No function, file, table or column names, migration numbers, schema, RPC, commit hashes or stack traces; define an unavoidable technical word in one short line. Talk in screens, buttons, who can see or do what, test vs live server, and saved data. PR links are fine; describe a PR by what it does for users.
 
