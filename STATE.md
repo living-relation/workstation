@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: workstation
 Branch: main
-Last_Verified_SHA: 24858db
+Last_Verified_SHA: 15bb727
 Updated: 2027-01-01 -- Claude (an open question with no card is added to every reply by a hook)
 
 ## Current Goal
